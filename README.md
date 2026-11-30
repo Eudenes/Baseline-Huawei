@@ -131,6 +131,27 @@ helper **v2.2+** com `paramiko` (o instalador já instala; para atualizar, rode 
 Rotas do helper: `POST /sftp/login {user,pwd,useMml}`, `POST /sftp/logout`, `GET /sftp/ls?path=`,
 `GET /sftp/scan?root=&depth=`, `GET /sftp/peek?path=`, `GET /sftp/probe?root=&depth=`.
 
+## Potência (aba 6) — limites da documentação Huawei
+
+A conta de RS/PA/PB usa os limites de hardware da documentação Huawei (SRAN16.1 / V100R016C10),
+gravados em `js/pw_hw.js`. Liga/desliga em **1 · Padrão → Limites da documentação Huawei**
+(desligado = regra antiga, potência do DSP BRDMFRINFO).
+
+- **RRU / AAU convencional** (conta por canal): `Maximum Output Power` de cada *Technical Specifications*
+  (ex.: RRU5904 4x60 W, RRU5909s 2x60 W, RRU3962 2x80 W). O modelo vem do DSP BRDMFRINFO (rodada 2).
+  RRU multibanda usa o limite conjunto da doc (ex.: RRU3962 1800+2100: 2x80 W no total; RRU5513t).
+  O desconto de 1 W para RRU de 60/80 W continua valendo (campo "Desconto RRU 60/80 W").
+- **AAU Massive MIMO** (AAU5726 1800+2100 e AWS+PCS, AAU5711/5711a): a potência é a **total da portadora**
+  (soma dos 32 canais), tirada da *Typical Power Configuration Reference for AAU (07)*. AAU5726: 1800 ≤ 200 W,
+  2100 ≤ 200 W, juntas ≤ 300 W; máx. 2 LTE por banda; 2100 até 2 UMTS + 2 LTE; LTE de 5 MHz ≤ 60 W.
+  Exemplo da doc: 2 LTE 1800 + 2 UMTS + 2 LTE 2100 → 65 / 65 · 20 / 20 · 65 / 65 W.
+  Células no mesmo EARFCN (sector split) dividem a potência da portadora (aparece "confira").
+  Portas CRS vêm do LST CELL ("CRS Port Number"); sem ele, 4 portas.
+- **3G planejado** (seção 2): informe quantas portadoras UMTS vão entrar em cada RRU/AAU (e os W por canal na RRU).
+  A potência LTE já sai recalculada e aparece o **Max Output Power** (0,1 dBm) sugerido para o ULOCELL.
+  Na AAU5726 os W do UMTS são os da tabela da doc para a combinação.
+- Combinação fora da doc (ex.: 3 ou 4 EARFCNs LTE numa banda da AAU5726) fica bloqueada; dá para digitar a potência na coluna "Usar".
+
 ## BKP, CFGFILE e SW (aba 2)
 
 Precisa do helper **v3.4+** (rode o instalador de novo; a aba avisa quando o helper do PC é antigo) e
