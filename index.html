@@ -470,6 +470,25 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
 .scP td.new select.ed,.scP select.ed{background:#fffbe6;border:1px solid #e9cf6a;border-radius:5px;padding:2px 3px;font-size:12px}
 .scP .flag{display:inline-block;font-size:11px;border-radius:10px;padding:1px 7px;margin:1px 3px 1px 0;background:#eef0f4;color:#4b5263;white-space:nowrap}
 .scP .flag.w{background:#fff1d6;color:#8a5a00}.scP .flag.b{background:#fde4e2;color:#a3221a}.scP .flag.i{background:#e7efff;color:#1d4f9c}.scP .flag.d{background:#e6f6ec;color:#17643a}
+.scP table.pw tr.gh td{background:#f2f4f9;border-top:2px solid #c3cad8;padding:8px 10px;white-space:normal;cursor:default}
+.scP .gh-in{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.scP .gh-id{min-width:230px}
+.scP .gh-id b{font-size:13px}
+.scP .gh-sub{font-size:11.5px;color:var(--c-muted);margin-top:2px}
+.scP .gh-use{display:flex;flex-direction:column;gap:3px;min-width:300px}
+.scP .gh-bar{display:flex;width:300px;height:12px;border-radius:6px;overflow:hidden;background:#e1e5ee;position:relative}
+.scP .gh-bar i{display:block;height:100%;border-right:1px solid #fff}
+.scP .gh-bar i.l0{background:#1f8a70}.scP .gh-bar i.l1{background:#3fae8f}.scP .gh-bar i.l2{background:#7cc7b1}
+.scP .gh-bar i.u{background:#8a63c9}.scP .gh-bar i.x{background:#d0362b}
+.scP .gh-bar em{position:absolute;top:-2px;bottom:-2px;width:2px;background:#1d2433}
+.scP .gh-num{font:12.5px var(--mono)}
+.scP .gh-num b.ok{color:#13723f}.scP .gh-num b.over{color:#b42318}.scP .gh-num b.low{color:#b26b00}
+.scP .gh-leg{font-size:11.5px;color:var(--c-muted)}
+.scP .gh-leg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 3px 0 6px;vertical-align:-1px}
+.scP .gh-cur{font-size:12px}
+.scP .gh-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-left:auto}
+.scP .gh-tools input.ed{width:52px}
+.scP table.pw tr.r td.st{padding-left:14px}
 .scP table.pw.hw td{white-space:normal;vertical-align:top}
 .scP table.pw.hw td.nw{white-space:nowrap}
 .scP .hw-doc{font-size:11px;color:var(--c-muted)}
@@ -1683,15 +1702,7 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
 
   <section class="pw-card">
     <div class="pw-scripthead">
-      <h3 class="pw-h">2 · Hardware × documentação Huawei</h3>
-    </div>
-    <p class="pw-note" style="margin:0 0 8px">Para cada RRU/AAU: limite da doc, portadoras em uso × capacidade e a combinação usada. Em <b>3G planejado</b> informe as portadoras UMTS que vão entrar (ex.: ativar UMTS 2100) — a potência LTE já sai recalculada e aparece o <b>Max Output Power</b> para criar o ULOCELL.</p>
-    <div class="pw-tblwrap" id="pwHw"></div>
-  </section>
-
-  <section class="pw-card">
-    <div class="pw-scripthead">
-      <h3 class="pw-h">3 · Células LTE</h3>
+      <h3 class="pw-h">2 · Células LTE por porta</h3>
       <button class="pw-btn ghost" type="button" id="pwImpAll" title="Copia o PA e o PB que já estão configurados no site para o Proposto de todas as células">⇐ Importar PA/PB atuais (todas)</button>
     </div>
     <div class="pw-tblwrap" id="pwTbl"></div>
@@ -1699,7 +1710,7 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
 
   <section class="pw-card">
     <div class="pw-scripthead">
-      <h3 class="pw-h">4 · Script para aplicar no site</h3>
+      <h3 class="pw-h">3 · Script para aplicar no site</h3>
       <label class="pw-chk"><input type="checkbox" id="pwOnlyChg"> só células que mudam</label>
     </div>
     <div class="pw-scripts">
@@ -4686,6 +4697,7 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
     if (mp == null) mp = okMp(locMp[u.id]);
     return mp;
   }
+  function fmtP(w) { return w < 1 ? fmt(xround(w * 1000, 1)) + " mW" : fmt(w) + " W"; }
   function mpW(d) { return Math.pow(10, d / 100) / 1000; }          // 0,1 dBm → W
   function wMp(w) { return Math.round(100 * Math.log10(w * 1000)); } // W → 0,1 dBm
   function plan3g(k) { var p = (ed.p3g || {})[k]; return p && +p.n > 0 ? { n: Math.floor(+p.n), w: +p.w > 0 ? +p.w : null, b: p.b || "" } : null; }
@@ -4711,7 +4723,7 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
       var inUse = Object.keys(bandsL).concat(Object.keys(bandsU)).filter(Boolean);
       if (hw.mm) {
         var tks = (hw.tbl || []).map(function (t) { return HW.T[t]; }).filter(function (t) { return t && t.B; });
-        var tUse = tks.filter(function (t) { return inUse.length && inUse.every(function (b) { return b === t.A || b === t.A2 || b === t.B; }); });
+        var tUse = tks.filter(function (t) { return inUse.length && inUse.every(function (b) { return HW.inT(t, b); }); });
         d.umtsBands = (tUse.length ? tUse : tks).map(function (t) { return t.B; });
       } else {
         // RRU/AAU de uma banda só: 3G só na banda que ela já usa; multibanda: bandas que a doc deixa juntas
@@ -4731,19 +4743,21 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
       if (hw.mm) {
         // ---------- Massive MIMO: potência da portadora pela Typical Power Configuration ----------
         var tk = null;
-        (hw.tbl || []).forEach(function (t) { var tt = HW.T[t]; if (tt && !tk && d.bands.every(function (b) { return b === tt.A || b === tt.A2 || b === tt.B; })) tk = t; });
+        (hw.tbl || []).forEach(function (t) { var tt = HW.T[t]; if (tt && !tk && d.bands.every(function (b) { return HW.inT(tt, b); })) tk = t; });
         if (!tk) { d.err = (hw.doc || f.name) + (hw.tbl && hw.tbl.length ? " — bandas " + d.bands.join("+") + " fora da doc" : "") + " → digite a potência da célula"; return; }
         var t = HW.T[tk]; d.doc = t.doc; d.tbl = tk;
-        var inA = function (b) { return b === t.A || b === t.A2; };
+        var inA = function (b) { return HW.inA(t, b); };
         var eA = {}, eB = {};
         L.forEach(function (c) { var key = c.dl || ("cel" + c.id), m = inA(bk(c)) ? eA : eB; (m[key] = m[key] || []).push(c); });
         d.carrier = {};
         var ka = Object.keys(eA), kb = Object.keys(eB);
         var bwOf = function (cs) { return Math.max.apply(null, cs.map(function (c) { return bwMHz(c.bwRaw) || 0; })); };
-        var q = { A: ka.map(function (x) { return bwOf(eA[x]); }), B: kb.map(function (x) { return bwOf(eB[x]); }), U: t.B ? nU(t.B) : 0 };
-        if (q.A.length > 2 || q.B.length > 2) d.warn.push("doc: máx. 2 portadoras LTE por banda (" + (q.A.length + q.B.length) + " EARFCNs nesta AAU)");
+        var q = { A: ka.map(function (x) { return bwOf(eA[x]); }), B: kb.map(function (x) { return bwOf(eB[x]); }), U: t.B ? nU(t.B) : 0,
+          labelA: t.As ? (d.bands.filter(function (b) { return inA(b); })[0] || t.A) : t.A };
+        var maxA = t.As ? t.rows.length : 2;
+        if (q.A.length > maxA || q.B.length > 2) d.warn.push("doc: máx. " + maxA + " portadoras LTE por banda (" + (q.A.length + q.B.length) + " EARFCNs nesta AAU)");
         if (q.U > 2) d.warn.push("doc: máx. 2 portadoras UMTS na " + t.B + " (" + q.U + " configuradas/planejadas)");
-        d.cap.push("LTE " + t.A + ": " + q.A.length + "/2" + (t.B ? " · UMTS " + t.B + ": " + q.U + "/2 · LTE " + t.B + ": " + q.B.length + "/2" : ""));
+        d.cap.push("LTE " + q.labelA + ": " + q.A.length + "/" + maxA + (t.B ? " · UMTS " + t.B + ": " + q.U + "/2 · LTE " + t.B + ": " + q.B.length + "/2" : ""));
         var lk = HW.aauLookup(tk, q);
         if (!lk || !lk.ok) { d.err = (lk ? lk.err : "sem tabela") + " — confira a capacidade ou digite a potência"; return; }
         d.row = lk; d.umtsDoc = lk.umts;
@@ -4763,11 +4777,12 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
             if (cs.length > 1) d.warn.push("EARFCN " + x + " com " + cs.length + " células (" + cs.map(function (c) { return c.id; }).join("+") + "): potência da portadora dividida entre elas — confira (sector split)");
           });
         }
-        put(ka, eA, lk.lteA, t.A); put(kb, eB, lk.lteB, t.B || "");
+        put(ka, eA, lk.lteA, q.labelA); put(kb, eB, lk.lteB, t.B || "");
         // 3G existente acima do documentado
+        d.nU = q.U; d.uCur = 0;
         (t.B ? (bandsU[t.B] || []) : []).forEach(function (uc) {
           var mp = umtsMp(uc, null, locMp); if (mp == null) { d.warn.push("3G " + uc.id + ": sem Max Output Power lido"); return; }
-          var w = mpW(mp); if (w > lk.umts + 0.5) d.warn.push("3G " + uc.id + ": " + fmt(w, 1) + " W configurado > " + HW.fmtW(lk.umts) + " W da doc nesta combinação");
+          var w = mpW(mp); d.uCur += w; if (w > lk.umts + 0.5) d.warn.push("3G " + uc.id + ": " + fmt(w, 1) + " W configurado > " + HW.fmtW(lk.umts) + " W da doc nesta combinação");
         });
         return;
       }
@@ -4785,7 +4800,7 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
         if (pw && pw.w > 0 && pw.w !== hw.b[b].w && !hw.variant && !(pw.n && pw.n !== hw.b[b].ch)) d.warn.push("BRDMFRINFO diz " + pw.txt + ", doc diz " + hw.b[b].ch + "x" + hw.b[b].w + " W — usei a doc");
         var disc = w > 40 ? ed.g.margin : 0;
         d.bandW[b] = w - disc;
-        d.cap.push(b + ": " + hw.b[b].ch + "x" + w + " W" + (disc ? " − " + disc : ""));
+        d.cap.push(b + ": " + hw.b[b].ch + "x" + fmtP(w) + (disc ? " − " + disc : ""));
         var nl = Object.keys(carriers(bandsL[b] || [])).length;
         if (hw.b[b].lte && nl > hw.b[b].lte) d.warn.push("doc: máx. " + hw.b[b].lte + " LTE na " + b + " (" + nl + " EARFCNs)");
         if (nU(b) && hw.b[b].umts && nU(b) > hw.b[b].umts) d.warn.push("doc: máx. " + hw.b[b].umts + " UMTS na " + b + " (" + nU(b) + ")");
@@ -4800,7 +4815,10 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
           if (d.plan.w) { w += d.plan.n * d.plan.w; tx.push("3G planejado: " + d.plan.n + " × " + fmt(d.plan.w) + " W"); }
           else d.warn.push("3G planejado na " + b + ": informe os W por portadora");
         }
-        d.uw[b] = xround(w, 1); d.utxt[b] = tx.join(" · ");
+        d.uw[b] = w >= 1 ? xround(w, 1) : xround(w, 3); d.utxt[b] = tx.join(" · ");
+        // LampSite: UMTS + LTE na mesma banda → a doc dá a potência LTE por canal já separada do UMTS
+        var hb = hw.b[b];
+        if (hb.ul != null && nU(b) > 0) { d.ulRule = d.ulRule || {}; d.ulRule[b] = true; d.bandW[b] = hb.ul; d.cap.push(b + " com UMTS: LTE " + hb.ch + "x" + fmtP(hb.ul)); }
       });
       // várias bandas no mesmo PA: divide pela regra da doc
       var shared = null, opt = null;
@@ -4872,9 +4890,9 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
         else {
           r.rruW = dmm.carrier[c.id]; r.autoW = xround(dmm.cell[c.id], 2); r.rruSrc = dmm.src[c.id];
           if (dmm.cell[c.id] !== dmm.carrier[c.id]) { r.n = Math.round(dmm.carrier[c.id] / dmm.cell[c.id]); r.splitTxt = "÷" + r.n; }
-          flags.push(["d", "doc " + dmm.f.name + ": " + dmm.row.txt]);
+          flags.push(["d", "doc " + dmm.f.name + ": " + dmm.row.txt, "hw"]);
         }
-        dmm.warn.forEach(function (w) { flags.push(["w", w]); }); if (dmm.warn.length) warn = true;
+        dmm.warn.forEach(function (w) { flags.push(["w", w, "hw"]); }); if (dmm.warn.length) warn = true;
         r.W = r.man ? +e.w : r.autoW;
         if (r.man && dmm.carrier && dmm.carrier[c.id] && +e.w > dmm.carrier[c.id] + 1e-9) { flags.push(["w", "acima da doc (" + HW.fmtW(dmm.carrier[c.id]) + " W)"]); warn = true; }
       } else {
@@ -4885,14 +4903,14 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
         var dr = dks.filter(function (d) { return d.mode === "rru"; });
         if ((us.some(isAau) || c.ants.some(function (a) { return a.ch === "BEAM"; })) && !dr.length) manNeed = ed.g.doc === false ? "AAU — ligue \"Limites da documentação Huawei\" ou digite a potência" : "AAU sem tabela de potência na documentação — digite a potência";
         var multi = c.rrus.some(function (k) { return (bandsByRru[k] || []).length > 1; });
-        var docMulti = dr.some(function (d) { return d.multi && !d.indep; });
-        if (multi) { r.multi = true; flags.push(["b", "RRU multibanda" + (docMulti ? " (limite conjunto da doc)" : "")]); }
+        var docMulti = dr.some(function (d) { return d.multi && !d.indep; }); r.docMulti = docMulti;
+        if (multi) { r.multi = true; flags.push(["b", "RRU multibanda" + (docMulti ? " (limite conjunto da doc)" : ""), "hw"]); }
         var best = null;
         us.forEach(function (u) {
           var d = DK[u.k], w, src, doc = false;
           if (d && d.mode === "rru" && !d.err && d.bandW && d.bandW[bkey] != null) {
             w = d.bandW[bkey]; doc = true;
-            var hb = d.f.hw.b[bkey]; src = "doc " + d.f.name + " " + hb.ch + "x" + hb.w + " W" + (hb.w > 40 && ed.g.margin ? " − " + ed.g.margin : "");
+            var hb = d.f.hw.b[bkey]; src = "doc " + d.f.name + " " + hb.ch + "x" + fmtP(d.ulRule && d.ulRule[bkey] ? hb.ul : hb.w) + (d.ulRule && d.ulRule[bkey] ? " (UMTS+LTE)" : "") + (hb.w > 40 && ed.g.margin ? " − " + ed.g.margin : "");
           } else {
             var pw = parseW(u.desc);
             if (pw) { var disc = pw.w > 40 ? g.margin : 0; w = pw.w - disc; src = pw.txt + (disc ? " − " + disc : " (40 W: sem desconto)") + (d && d.mode === "none" ? " · modelo fora da doc" : ""); }
@@ -4904,17 +4922,19 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
         if (!best) { best = { w: g.defW, src: "célula sem RRU ligada", u: null, found: false }; flags.push(["w", "sem ligação célula→RRU"]); warn = true; }
         else if (!best.found) { flags.push(["w", best.src]); warn = true; }
         r.rruW = best.w; r.rruSrc = best.src; r.rruU = best.u;
-        if (best.doc) flags.push(["d", best.src]);
-        dr.forEach(function (d) { d.warn.forEach(function (w) { flags.push(["w", w]); warn = true; }); });
-        // células LTE nas mesmas portas
-        var sh = lte.filter(function (o) { return overlap(o, c); });
+        if (best.doc) flags.push(["d", best.src, "hw"]);
+        dr.forEach(function (d) { d.warn.forEach(function (w) { flags.push(["w", w, "hw"]); warn = true; }); });
+        // células LTE nas mesmas portas (RRU/pRRU com PA separado por banda: só a mesma banda divide)
+        var sameBand = dr.some(function (d) { return d.indep; });
+        var bOf = function (o) { return HW ? HW.bandKey(o.freq, o.band) : ""; };
+        var sh = lte.filter(function (o) { return overlap(o, c) && (!sameBand || bOf(o) === bkey); });
         r.share = sh;
         r.n = sh.length;
         var iotSame = iot.filter(function (o) { return overlap(o, c); });
         if (iotSame.length) flags.push(["i", "IoT " + iotSame.map(function (o) { return o.id; }).join(",") + " no mesmo setor (ignorado)"]);
-        if (r.n >= 3) { flags.push(["w", r.n + " LTE na mesma porta — confira"]); warn = true; }
+        if (r.n >= 3) { flags.push(["w", r.n + " LTE na mesma porta — confira", "hw"]); warn = true; }
         // 3G no mesmo PA (+ 3G planejado na aba Hardware)
-        var um = M.umts.filter(function (u) { return overlap(u, c); });
+        var um = M.umts.filter(function (u) { return overlap(u, c) && (!sameBand || bOf(u) === bkey); });
         r.umts = um;
         var uw = 0, ut = [];
         if (um.length && um.some(function (u) { return okMp(u.locMp) == null; })) r.needUl = true;
@@ -4926,11 +4946,11 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
         var pl = null;
         dr.forEach(function (d) { if (!pl && d.plan && d.plan.b === bkey && d.plan.w) pl = d.plan; });
         if (!dr.length) c.rrus.forEach(function (k) { var p = plan3g(k); if (!pl && p && p.w && (!p.b || p.b === bkey)) pl = p; });
-        if (pl) { uw += pl.n * pl.w; ut.push("3G planejado: " + pl.n + " × " + fmt(pl.w) + " W"); flags.push(["i", "+" + pl.n + " 3G planejado (" + fmt(pl.n * pl.w) + " W/canal)"]); }
+        if (pl) { uw += pl.n * pl.w; ut.push("3G planejado: " + pl.n + " × " + fmt(pl.w) + " W"); flags.push(["i", "+" + pl.n + " 3G planejado (" + fmt(pl.n * pl.w) + " W/canal)", "hw"]); }
         r.umtsAuto = um.length || pl ? xround(uw, 1) : 0;
         r.umtsTxt = ut.join(" · ");
         r.umtsW = e.umts != null && e.umts !== "" ? +e.umts : r.umtsAuto;
-        if (um.length) flags.push(["i", um.length + " portadora(s) 3G no mesmo PA"]);
+        if (um.length) flags.push(["i", um.length + " portadora(s) 3G no mesmo PA", "hw"]);
         if (ut.some(function (x) { return /sem Max/.test(x); })) { flags.push(["w", "3G sem Max Output Power — digite"]); warn = true; }
         // potência por canal
         if (docMulti) {
@@ -4942,8 +4962,12 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
             if (e.umts != null && e.umts !== "") flags.push(["w", "3G digitado não muda a conta multibanda — use 3G planejado na seção Hardware"]);
           } else r.autoW = 0;
         } else {
-          var total = Math.floor(r.rruW - r.umtsW + 1e-9);
+          var ulr = dr.some(function (d) { return d.ulRule && d.ulRule[bkey]; });
+          var unit = r.rruW < 10 ? 0.001 : 1;   // LampSite (mW): divide em mW
+          var total = Math.floor((r.rruW - (ulr ? 0 : r.umtsW)) / unit + 1e-9);
+          if (ulr && r.umtsW) flags.push(["i", "UMTS+LTE na mesma banda: LTE com o valor da doc"]);
           var part = splitW(total, sh.map(function (o) { return { id: o.id, bw: bwMHz(o.bwRaw) || 0 }; }), g.split);
+          if (unit !== 1) { Object.keys(part.w).forEach(function (id) { part.w[id] = xround(part.w[id] * unit, 3); }); part.txt = part.txt.replace(/\d+/g, function (x) { return fmt(xround(+x * unit, 3)); }); }
           r.autoW = part.w[c.id];
           r.splitTxt = r.n > 1 ? part.txt : "";
         }
@@ -5054,26 +5078,122 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
     if (!R.M.hasR2) m.push("Rodada 2 (DSP BRDMFRINFO) ainda não processada: a potência das RRUs ficou no padrão de " + ed.g.defW + " W. Processe a rodada 2 na aba Entrada.");
     var el = $("pwMsg"); el.textContent = m.join("\n"); el.className = "pw-msg" + (m.length ? " warn" : "");
   }
-  function table(R) {
-    var h = '<table class="pw"><thead><tr><th rowspan="2" class="ck"><input type="checkbox" id="pwAll" title="Marcar/desmarcar todas"></th><th rowspan="2">Célula</th><th rowspan="2">Banda</th><th rowspan="2">BW</th><th rowspan="2">Portas</th><th rowspan="2">RRU</th>' +
-      '<th class="grp" colspan="5" title="RRU: W por canal · AAU Massive MIMO (Σ): W total da célula">Potência por canal (W) · AAU Σ</th><th class="grp" colspan="4">Atual</th><th class="grp" colspan="5">Proposto</th><th rowspan="2">Observações</th></tr><tr>' +
-      '<th>RRU</th><th>LTE juntas</th><th>3G (W)</th><th>Auto</th><th>Usar</th><th>RS</th><th>PA</th><th>PB</th><th title="Importar o PA/PB atuais para o Proposto">PA/PB</th><th>RS</th><th>PA</th><th>PB</th><th>RSmml</th><th>Uso</th></tr></thead><tbody>';
+  // W que o estado atual (RS/PA) usa — inversa da conta da planilha (B11)
+  function curW(r) {
+    if (r.cur.rsMml == null || r.cur.pa == null || !r.bw || !RB[String(r.bw)]) return null;
+    return Math.pow(10, r.cur.rsMml / 100) * RB[String(r.bw)] * 12 * Math.pow(10, r.cur.pa / 10) / 1000;
+  }
+  function wTxt(w) { return w == null || !isFinite(w) ? "—" : (Math.abs(w) < 1 && w !== 0 ? fmt(xround(w * 1000, 1)) + " mW" : fmt(xround(w, w < 10 ? 2 : 1)) + " W"); }
+  // agrupa as células que dividem a mesma potência: mesma porta (RRU), RRU multibanda inteira ou AAU Massive MIMO inteira
+  function groups(R) {
+    var par = {};
+    function f(x) { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; }
+    R.rows.forEach(function (r) { par[r.id] = r.id; });
+    R.rows.forEach(function (r) { if (!r.mm && !r.docMulti) (r.share || []).forEach(function (o) { if (par[o.id] !== undefined && (o.rrus || []).join() === (r.c.rrus || []).join()) par[f(r.id)] = f(o.id); }); });
+    var G = {}, order = [];
     R.rows.forEach(function (r) {
-      var u = r.rruU, k = r.k;
-      var rru = u ? esc((u.model || u.type || "RRU") + " · " + u.cab + "/" + u.srn + "/" + u.slot) : '<span class="muted">—</span>';
+      var k = r.rruU ? r.rruU.k : "—", kind = r.mm ? "mm" : (r.docMulti ? "multi" : "port");
+      var key = kind === "port" ? "p:" + k + ":" + f(r.id) : "u:" + k;
+      var g = G[key];
+      if (!g) { g = G[key] = { key: key, k: k, kind: kind, u: r.rruU, d: (R.dk || {})[k], rows: [] }; order.push(g); }
+      g.rows.push(r);
+    });
+    order.forEach(function (g) {
+      var r0 = g.rows[0], d = g.d, ports = {}, bands = {};
+      g.rows.forEach(function (r) {
+        (r.c.ants || []).forEach(function (a) { if (a.k === g.k) ports[a.ch] = 1; });
+        bands[r.freq || r.band || "?"] = 1;
+      });
+      g.ports = Object.keys(ports).sort(); g.bands = Object.keys(bands);
+      g.lte = g.rows.map(function (r) { return { r: r, w: r.block ? null : r.W, cw: curW(r) }; });
+      if (g.kind === "mm") {
+        g.unit = "(total da AAU)";
+        g.lim = d && d.row ? d.row.t.tot : null;
+        g.umts = d && d.row ? d.row.umts * (d.nU || 0) : 0; g.umtsN = d ? d.nU || 0 : 0;
+        g.umtsCur = d ? d.uCur || 0 : 0;
+      } else if (g.kind === "multi") {
+        g.unit = "por canal (bandas juntas)";
+        g.lim = d ? (d.shared != null ? d.shared : d.bands.reduce(function (a, b) { return a + (d.bandW[b] || 0); }, 0)) : null;
+        g.umts = d ? d.bands.reduce(function (a, b) { return a + (d.uw[b] || 0); }, 0) : 0; g.umtsCur = g.umts;
+      } else {
+        g.unit = "por canal";
+        g.lim = Math.min.apply(null, g.rows.map(function (r) { return r.rruW; }).filter(function (x) { return x != null; }));
+        if (!isFinite(g.lim)) g.lim = null;
+        var ulr = d && d.ulRule && d.ulRule[window.PW_HW ? window.PW_HW.bandKey(r0.freq, r0.band) : ""];
+        g.umts = ulr ? 0 : Math.max.apply(null, g.rows.map(function (r) { return r.umtsW || 0; }).concat([0])); g.umtsCur = g.umts; g.ulr = ulr;
+      }
+      g.prop = g.lte.reduce(function (a, x) { return a + (x.w || 0); }, 0) + g.umts;
+      g.cur = g.lte.every(function (x) { return x.cw != null; }) ? g.lte.reduce(function (a, x) { return a + x.cw; }, 0) + g.umtsCur : null;
+      g.block = g.lte.some(function (x) { return x.w == null; });
+    });
+    return order;
+  }
+  function ghHtml(g) {
+    var u = g.u, d = g.d, HW = window.PW_HW;
+    var name = (d && d.f ? d.f.name : (u ? (u.model || u.type || "RRU") : "sem RRU ligada"));
+    var id = u ? u.cab + "/" + u.srn + "/" + u.slot + (u.name ? " · " + u.name : "") : "";
+    var portTxt = g.kind === "mm" ? (u && u.tx ? u.tx + "T" : "feixe") + " · todas as células da AAU" : g.kind === "multi" ? "RRU multibanda · " + g.ports.join(" ") : g.ports.join(" ");
+    var lim = g.lim, tot = Math.max(lim || 0, g.prop, g.cur || 0) || 1;
+    // barra empilhada: uma faixa por célula LTE + 3G; linha preta = limite da doc
+    var bar = '<div class="gh-bar">';
+    g.lte.forEach(function (x, i) { if (x.w) bar += '<i class="l' + (i % 3) + '" style="width:' + (100 * x.w / tot) + '%" title="' + esc(x.r.id + " " + x.r.name + ": " + wTxt(x.w)) + '"></i>'; });
+    if (g.umts) bar += '<i class="u" style="width:' + (100 * g.umts / tot) + '%" title="3G: ' + esc(wTxt(g.umts)) + '"></i>';
+    if (lim) bar += '<em style="left:calc(' + Math.min(100, 100 * lim / tot) + '% - 1px)" title="limite: ' + esc(wTxt(lim)) + '"></em>';
+    bar += "</div>";
+    var pct = lim ? g.prop / lim : null, cls = pct == null ? "" : pct > 1.0001 ? "over" : pct < 0.9 ? "low" : "ok";
+    var num = '<div class="gh-num"><b class="' + cls + '">' + wTxt(g.prop) + "</b> de " + (lim ? wTxt(lim) : "—") + " " + esc(g.unit) +
+      (pct != null ? ' · <b class="' + cls + '">' + Math.round(pct * 100) + "%</b>" + (cls === "low" ? " (sobra " + wTxt(lim - g.prop) + ")" : cls === "over" ? " (passa " + wTxt(g.prop - lim) + ")" : "") : "") +
+      (g.block ? ' · <span class="flag b">célula sem cálculo</span>' : "") + "</div>";
+    var leg = '<div class="gh-leg">' + g.lte.map(function (x, i) { return '<i class="l' + (i % 3) + '" style="background:' + ["#1f8a70", "#3fae8f", "#7cc7b1"][i % 3] + '"></i>' + esc(x.r.id) + " " + wTxt(x.w); }).join("") +
+      (g.umts || g.umtsN ? '<i style="background:#8a63c9"></i>3G ' + (g.kind === "mm" ? (g.umtsN + "×" + wTxt(d && d.row ? d.row.umts : 0)) : wTxt(g.umts)) : "") + (g.ulr ? ' <span class="flag i">UMTS+LTE: LTE pela doc</span>' : "") + "</div>";
+    var cur = g.cur == null ? '<span class="muted">atual: —</span>' :
+      'atual <b class="mono">' + wTxt(g.cur) + "</b>" + (lim ? (g.cur > lim + (g.kind === "mm" ? 0 : (+ed.g.margin || 0)) + 0.05 ? ' <span class="flag b">acima do limite</span>' : g.cur < lim * 0.9 ? ' <span class="flag w">sobra ' + esc(wTxt(lim - g.cur)) + "</span>" : ' <span class="flag d">ok</span>') : "");
+    // ferramentas: 3G planejado e combinação da doc
+    var tools = "", k = g.k, p = (ed.p3g || {})[k] || {};
+    var ub = d && d.umtsBands ? d.umtsBands : (d && d.mode === "none" ? ["2100"] : []);
+    if (u && (ub.length || !d)) {
+      tools += '<span class="gh-leg" style="margin:0">+3G planejado</span><input class="ed' + (+p.n > 0 ? " man" : "") + '" type="number" min="0" step="1" data-k="' + esc(k) + '" data-f="n" value="' + esc(p.n || "") + '" placeholder="0" title="Nº de portadoras UMTS que vão entrar nesta ' + (g.kind === "mm" ? "AAU" : "RRU") + '">';
+      if (g.kind === "mm") tools += '<span class="gh-leg" style="margin:0">× ' + (d && d.row && d.row.t.B ? "W da doc" : "—") + "</span>";
+      else tools += '<span class="gh-leg" style="margin:0">×</span><input class="ed' + (+p.w > 0 ? " man" : "") + '" type="number" min="0" step="any" data-k="' + esc(k) + '" data-f="w" value="' + esc(p.w || "") + '" placeholder="W" title="W por canal de cada portadora UMTS"><span class="gh-leg" style="margin:0">W/canal</span>';
+      if (ub.length > 1) tools += '<select class="ed" data-k="' + esc(k) + '" data-f="b">' + ub.map(function (b) { return '<option value="' + esc(b) + '"' + ((d && d.plan ? d.plan.b : (p.b || "2100")) === b ? " selected" : "") + ">" + esc(b) + "</option>"; }).join("") + "</select>";
+    }
+    if (d && d.f && d.f.hw.opt && d.multi && d.optIdx != null) {
+      var o = d.f.hw.opt;
+      tools += '<select class="ed" data-k="' + esc(k) + '" data-f="opt" title="Combinação da doc para as duas bandas">' + o.list.map(function (x, i) { return '<option value="' + i + '"' + (i === d.optIdx ? " selected" : "") + ">" + esc(o.pair[0] + " " + x[0] + " W + " + o.pair[1] + " " + x[1] + " W") + "</option>"; }).join("") + "</select>";
+    }
+    // Max Output Power sugerido para o 3G planejado/da doc
+    var mo = "";
+    if (d && d.mode === "mm" && d.row && d.row.umts) mo = "3G: Max Output Power " + wMp(d.row.umts) + " (" + fmt(wMp(d.row.umts) / 10, 1) + " dBm)";
+    else if (d && d.plan && d.plan.w) mo = "3G: Max Output Power " + wMp(d.plan.w) + " (" + fmt(wMp(d.plan.w) / 10, 1) + " dBm)";
+    if (mo) tools += '<span class="flag i" title="Valor para o ULOCELL (0,1 dBm)">' + esc(mo) + "</span>";
+    var docTxt = d && d.mode !== "none" ? (d.doc || d.f.hw.doc || "") : (d && d.mode === "none" ? "modelo fora da documentação — potência do DSP BRDMFRINFO" : (ed.g.doc === false ? "limites da doc desligados — potência do DSP BRDMFRINFO" : ""));
+    var capTxt = d && d.cap && d.cap.length ? d.cap.join(" · ") : "";
+    var warns = d ? (d.err ? '<span class="flag b">' + esc(d.err) + "</span>" : "") + d.warn.map(function (w) { return '<span class="flag w">' + esc(w) + "</span>"; }).join("") : "";
+    return '<tr class="gh"><td colspan="19"><div class="gh-in">' +
+      '<div class="gh-id"><b>' + esc(name) + '</b> <span class="mono muted">' + esc(id) + '</span><div class="gh-sub">' + esc(portTxt) + " · " + esc(g.bands.join("+")) + "</div>" +
+      (docTxt ? '<div class="gh-sub" title="' + esc(capTxt) + '">📄 ' + esc(docTxt) + (capTxt ? " — " + esc(capTxt) : "") + "</div>" : "") + "</div>" +
+      '<div class="gh-use">' + bar + num + leg + "</div>" +
+      '<div class="gh-cur">' + cur + "</div>" +
+      '<div class="gh-tools">' + tools + "</div></div>" + (warns ? '<div style="margin-top:5px">' + warns + "</div>" : "") + "</td></tr>";
+  }
+  function table(R) {
+    var h = '<table class="pw"><thead><tr><th rowspan="2" class="ck"><input type="checkbox" id="pwAll" title="Marcar/desmarcar todas"></th><th rowspan="2">Célula</th><th rowspan="2">Banda</th><th rowspan="2">BW</th><th rowspan="2">Portas</th>' +
+      '<th class="grp" colspan="3" title="RRU: W por canal · AAU Massive MIMO: W total da célula">Potência (W)</th><th class="grp" colspan="5">Atual</th><th class="grp" colspan="5">Proposto</th><th rowspan="2">Observações</th></tr><tr>' +
+      '<th title="W do 3G no mesmo PA (por canal)">3G</th><th>Auto</th><th>Usar</th><th title="W que o RS/PA atuais usam">W</th><th>RS</th><th>PA</th><th>PB</th><th title="Importar o PA/PB atuais para o Proposto">PA/PB</th><th>RS</th><th>PA</th><th>PB</th><th>RSmml</th><th>Uso</th></tr></thead><tbody>';
+    groups(R).forEach(function (g) {
+      h += ghHtml(g);
+      g.rows.forEach(function (r) {
+      var k = r.k, cw = curW(r);
       var newCell = function (v, old, txt) { var ch = old != null && old !== v; return '<td class="new' + (ch ? " chg" : "") + '">' + (ch ? '<span class="was">' + esc(txt(old)) + "</span>" : "") + esc(txt(v)) + "</td>"; };
       h += '<tr class="r ' + r.status + (sel === r.id ? " sel" : "") + '" data-id="' + esc(r.id) + '">' +
         '<td class="ck"><input type="checkbox" data-ck="' + esc(r.id) + '"' + (r.block ? " disabled" : (ed.off[r.id] ? "" : " checked")) + '></td>' +
         '<td class="st"><b class="mono">' + esc(r.id) + '</b> <span class="muted">' + esc(r.name) + "</span></td>" +
         "<td>" + esc(r.band ? r.band + (r.freq ? " · " + r.freq : "") : "—") + "</td><td>" + (r.bw ? r.bw + " MHz" : "—") + "</td><td>" + esc(r.txrx || r.ports + "T") + "</td>" +
-        '<td title="' + esc(u ? u.desc : "") + '">' + rru + "</td>" +
-        '<td class="mono" title="' + esc(r.rruSrc) + '">' + (r.mm ? (r.rruW != null ? fmt(xround(r.rruW, 2)) + ' <span class="muted" title="AAU Massive MIMO: potência TOTAL da portadora (soma dos canais), pela Typical Power Configuration">Σ</span>' : "—") : fmt(r.rruW)) + "</td>" +
-        '<td class="mono">' + r.n + (r.n > 1 ? ' <span class="muted">(' + esc(r.share.map(function (o) { return o.id; }).join("+")) + ")</span>" : "") + "</td>" +
-        (r.mm ? '<td class="muted" title="AAU: o 3G entra na combinação da doc (seção 2)">doc</td>' :
-        '<td><input class="ed' + (r.e.umts != null && r.e.umts !== "" ? " man" : "") + '" type="number" step="0.1" min="0" data-f="umts" data-id="' + esc(r.id) + '" value="' + esc(r.e.umts != null && r.e.umts !== "" ? r.e.umts : r.umtsAuto) + '" title="' + esc(r.umtsTxt || "sem 3G lido nas mesmas portas") + '"></td>') +
-        '<td class="mono">' + fmt(r.autoW) + (r.splitTxt ? ' <span class="muted">' + esc(r.splitTxt) + "</span>" : "") + "</td>" +
+        (r.mm ? '<td class="muted" title="AAU: o 3G entra na combinação da doc (cabeçalho do grupo)">doc</td>' :
+        '<td><input class="ed' + (r.e.umts != null && r.e.umts !== "" ? " man" : "") + '" type="number" step="any" min="0" data-f="umts" data-id="' + esc(r.id) + '" value="' + esc(r.e.umts != null && r.e.umts !== "" ? r.e.umts : r.umtsAuto) + '" title="' + esc(r.umtsTxt || "sem 3G lido nas mesmas portas") + '"></td>') +
+        '<td class="mono" title="' + esc(r.rruSrc || "") + '">' + wTxt(r.autoW) + "</td>" +
         '<td><input class="ed' + (r.man ? " man" : "") + '" type="number" step="any" min="0" data-f="w" data-id="' + esc(r.id) + '" value="' + (r.man ? esc(r.e.w) : "") + '" placeholder="' + fmt(r.autoW) + '"></td>' +
-        '<td class="cur mono">' + (r.cur.rsMml != null ? r.cur.rsMml : "—") + '</td><td class="cur mono">' + (r.cur.pa != null ? fmt(r.cur.pa) : "—") + '</td><td class="cur mono">' + (r.cur.pb != null ? r.cur.pb : "—") + "</td>" +
+        '<td class="cur mono">' + wTxt(cw) + '</td><td class="cur mono">' + (r.cur.rsMml != null ? r.cur.rsMml : "—") + '</td><td class="cur mono">' + (r.cur.pa != null ? fmt(r.cur.pa) : "—") + '</td><td class="cur mono">' + (r.cur.pb != null ? r.cur.pb : "—") + "</td>" +
         "<td>" + (canImp(r) ? (isImp(r) ? '<button type="button" class="pw-imp back" data-imp="' + esc(r.id) + '" title="Voltar o PA/PB desta célula ao padrão (' + esc(paLbl(ed.g.pa)) + " / PB " + ed.g.pb + ')">↺ padrão</button>' :
           '<button type="button" class="pw-imp" data-imp="' + esc(r.id) + '" title="Usar no Proposto o PA/PB que já está no site (' + esc(paLbl(r.cur.pa)) + " / PB " + r.cur.pb + ')">⇐ importar</button>') :
           '<span class="muted" title="' + (r.block ? "célula não calculada" : "sem PA/PB atual (rode LST PDSCHCFG e LST CELLDLPCPDSCHPA)") + '">—</span>') + "</td>";
@@ -5083,77 +5203,25 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
           '<td class="new' + (r.cur.pb != null && r.cur.pb !== r.pb ? " chg" : "") + '"><select class="ed" data-f="pb" data-id="' + esc(r.id) + '">' + opts([0, 1, 2, 3], r.e.pb, String, ed.g.pb) + "</select></td>" +
           newCell(k.rsMml, r.cur.rsMml, String) + "<td>" + utilHtml(k.util) + "</td>";
       } else h += '<td colspan="5"><span class="flag b">' + esc(r.block) + "</span></td>";
-      h += "<td>" + r.flags.map(function (f) { return '<span class="flag ' + f[0] + '">' + esc(f[1]) + "</span>"; }).join("") + "</td></tr>";
+      h += "<td>" + r.flags.filter(function (f) { return f[2] !== "hw"; }).map(function (f) { return '<span class="flag ' + f[0] + '">' + esc(f[1]) + "</span>"; }).join("") + "</td></tr>";
+      });
     });
+    if (R.iot.length) h += '<tr class="gh"><td colspan="19"><div class="gh-in"><div class="gh-id"><b>NB-IoT</b><div class="gh-sub">não entra na conta</div></div></div></td></tr>';
     R.iot.forEach(function (c) {
       var cu = R.cur.cells[c.id] || {};
-      h += '<tr class="iot"><td></td><td class="st"><b class="mono">' + esc(c.id) + '</b> <span class="muted">' + esc(c.name) + '</span></td><td>' + esc(c.band || "—") + '</td><td>NB-IoT</td><td colspan="7"></td><td class="mono">' + (cu.rsMml != null ? cu.rsMml : "—") + '</td><td class="mono">' + (cu.pa != null ? fmt(cu.pa) : "—") + '</td><td class="mono">' + (cu.pb != null ? cu.pb : "—") + '</td><td></td><td colspan="5" class="muted">não mexe</td><td><span class="flag">NB-IoT</span></td></tr>';
+      h += '<tr class="iot"><td></td><td class="st"><b class="mono">' + esc(c.id) + '</b> <span class="muted">' + esc(c.name) + '</span></td><td>' + esc(c.band || "—") + '</td><td>NB-IoT</td><td colspan="5"></td><td class="mono">' + (cu.rsMml != null ? cu.rsMml : "—") + '</td><td class="mono">' + (cu.pa != null ? fmt(cu.pa) : "—") + '</td><td class="mono">' + (cu.pb != null ? cu.pb : "—") + '</td><td></td><td colspan="5" class="muted">não mexe</td><td><span class="flag">NB-IoT</span></td></tr>';
     });
-    if (!R.rows.length && !R.iot.length) h += '<tr><td colspan="21" class="muted" style="padding:16px">Nenhuma célula LTE. Processe a rodada 1 na aba <b>Entrada</b> (com LST CELL, LST PDSCHCFG e LST CELLDLPCPDSCHPA).</td></tr>';
+    if (!R.rows.length && !R.iot.length) h += '<tr><td colspan="19" class="muted" style="padding:16px">Nenhuma célula LTE. Processe a rodada 1 na aba <b>Entrada</b> (com LST CELL, LST PDSCHCFG e LST CELLDLPCPDSCHPA).</td></tr>';
     $("pwTbl").innerHTML = h + "</tbody></table>";
     var ok = R.rows.filter(function (r) { return !r.block; }), on = ok.filter(function (r) { return !ed.off[r.id]; }).length, all = $("pwAll");
     all.checked = ok.length > 0 && on === ok.length; all.indeterminate = on > 0 && on < ok.length; all.disabled = !ok.length;
-  }
-  // ===== seção Hardware × documentação =====
-  function hwTable(R) {
-    var el = $("pwHw"); if (!el) return;
-    var HW = window.PW_HW, dk = R.dk || {}, ks = Object.keys(dk).sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
-    if (ed.g.doc === false) { el.innerHTML = '<div class="muted" style="padding:12px">Limites da documentação desligados (seção 1) — usando a potência do DSP BRDMFRINFO.</div>'; return; }
-    if (!HW) { el.innerHTML = '<div class="muted" style="padding:12px">js/pw_hw.js não carregou — usando a potência do DSP BRDMFRINFO.</div>'; return; }
-    if (!ks.length) { el.innerHTML = '<div class="muted" style="padding:12px">Nenhuma RRU/AAU ligada às células. Processe a rodada 1 (LST CELL, SECTOREQM, RRU) e a rodada 2 (DSP BRDMFRINFO) na aba Entrada.</div>'; return; }
-    var h = '<table class="pw hw"><thead><tr><th>RRU / AAU</th><th>Documentação</th><th>Limite da doc</th><th>Em uso</th><th>Resultado</th><th>3G planejado</th><th>Max Output Power 3G</th><th>Observações</th></tr></thead><tbody>';
-    ks.forEach(function (k) {
-      var d = dk[k], u = d.u, st = d.err ? "block" : (d.warn.length || d.mode === "none" ? "warn" : "ok");
-      var nm = (d.f ? d.f.name : (u.model || u.type || "RRU")) + " · " + u.cab + "/" + u.srn + "/" + u.slot + (u.name ? " · " + u.name : "");
-      var bk = function (c) { return HW.bandKey(c.freq, c.band); };
-      var uses = [];
-      (d.bands.length ? d.bands : [""]).forEach(function (b) {
-        var l = d.L.filter(function (c) { return !b || bk(c) === b; }), um = d.U.filter(function (c) { return !b || bk(c) === b; });
-        if (!l.length && !um.length && !(d.plan && d.plan.b === b)) return;
-        uses.push("<b>" + esc(b || "?") + "</b>: " + (l.length ? "LTE " + esc(l.map(function (c) { return c.id + (c.dl ? "@" + c.dl : ""); }).join(", ")) : "") +
-          (um.length ? (l.length ? " · " : "") + "3G " + esc(um.map(function (c) { return c.id; }).join(", ")) : "") +
-          (d.plan && d.plan.b === b ? ' · <span class="flag i">+' + d.plan.n + " 3G planejado</span>" : ""));
-      });
-      if (d.mode === "none" && !d.bands.length) uses = [esc(d.L.map(function (c) { return c.id; }).concat(d.U.map(function (c) { return "3G " + c.id; })).join(", "))];
-      var res = "";
-      if (d.mode === "mm" && d.row) res = esc(d.row.txt) + '<div class="hw-doc">total ' + HW.fmtW(d.row.tot) + " W de " + d.row.t.tot + " W</div>";
-      else if (d.mode === "rru" && d.bandW) res = d.bands.map(function (b) { return esc(b) + ": " + fmt(d.bandW[b]) + " W/canal" + (d.uw && d.uw[b] ? " (3G " + fmt(d.uw[b], 1) + " W)" : ""); }).join("<br>") +
-        (d.shared != null ? "<br>juntas ≤ " + fmt(d.shared) + " W/canal" : "") +
-        (d.multi && !d.indep ? "<br>" + esc(d.L.map(function (c) { return c.id + ": " + fmt(d.cell[c.id]) + " W"; }).join(" · ")) : "");
-      if (d.f && d.f.hw.opt && d.multi && d.optIdx != null) {
-        var o = d.f.hw.opt;
-        res += '<div style="margin-top:4px"><select class="ed" data-k="' + esc(k) + '" data-f="opt">' + o.list.map(function (x, i) { return '<option value="' + i + '"' + (i === d.optIdx ? " selected" : "") + ">" + esc(o.pair[0] + " " + x[0] + " W + " + o.pair[1] + " " + x[1] + " W") + "</option>"; }).join("") + "</select></div>";
-      }
-      // 3G planejado
-      var p = (ed.p3g || {})[k] || {}, ub = d.umtsBands || [], plan = "";
-      if (d.mode === "none" || ub.length) {
-        plan = '<div class="hw-plan"><input class="ed' + (+p.n > 0 ? " man" : "") + '" type="number" min="0" step="1" data-k="' + esc(k) + '" data-f="n" value="' + esc(p.n || "") + '" placeholder="0" title="Nº de portadoras UMTS que vão entrar">×';
-        if (d.mode === "mm") plan += '<span class="mono" title="Potência por portadora UMTS vem da Typical Power Configuration">' + (d.row && (d.row.umts || (d.plan && d.umtsDoc)) ? HW.fmtW(d.row.umts) + " W (doc)" : "W da doc") + "</span>";
-        else plan += '<input class="ed' + (+p.w > 0 ? " man" : "") + '" type="number" min="0" step="0.1" data-k="' + esc(k) + '" data-f="w" value="' + esc(p.w || "") + '" placeholder="W" title="W por canal de cada portadora UMTS (Max Output Power)"> W/canal';
-        if (ub.length > 1) plan += '<select class="ed" data-k="' + esc(k) + '" data-f="b">' + ub.map(function (b) { return '<option value="' + esc(b) + '"' + ((d.plan ? d.plan.b : (p.b || "2100")) === b ? " selected" : "") + ">" + esc(b) + "</option>"; }).join("") + "</select>";
-        else if (ub.length === 1) plan += ' <span class="muted">' + esc(ub[0]) + "</span>";
-        plan += "</div>";
-      } else plan = '<span class="muted">sem UMTS na doc</span>';
-      // Max Output Power sugerido p/ o 3G
-      var mo = "—";
-      if (d.mode === "mm" && d.row && d.row.umts) mo = '<span class="mono">' + wMp(d.row.umts) + "</span> <span class=\"muted\">(" + fmt(wMp(d.row.umts) / 10, 1) + " dBm = " + HW.fmtW(d.row.umts) + " W por portadora)</span>";
-      else if (d.plan && d.plan.w) mo = '<span class="mono">' + wMp(d.plan.w) + "</span> <span class=\"muted\">(" + fmt(wMp(d.plan.w) / 10, 1) + " dBm = " + fmt(d.plan.w) + " W)</span>";
-      var obs = (d.err ? '<span class="flag b">' + esc(d.err) + "</span>" : "") + d.warn.map(function (w) { return '<span class="flag w">' + esc(w) + "</span>"; }).join("") +
-        (d.mode === "none" ? '<span class="flag w">modelo fora da documentação — usa o DSP BRDMFRINFO (' + esc(u.desc ? (parseW(u.desc) || {}).txt || "sem W" : "sem BRDMFRINFO") + ")</span>" : "") +
-        (d.cap.length && d.mode === "mm" ? '<span class="flag i">' + esc(d.cap.join(" · ")) + "</span>" : "");
-      h += '<tr class="r ' + st + '"><td class="st nw"><b>' + esc(nm) + '</b><div class="hw-doc">' + esc(u.desc || u.model || "") + "</div></td>" +
-        '<td><span class="hw-doc">' + esc(d.doc || (d.f && d.f.hw.doc) || "—") + "</span></td>" +
-        "<td>" + (d.mode === "mm" ? (d.row ? esc(Object.keys(d.row.t.max).map(function (x) { return (x === "A" ? d.row.t.A : d.row.t.B) + " ≤ " + d.row.t.max[x] + " W"; }).join(" · ") + (d.row.t.B ? " · juntas ≤ " + d.row.t.tot + " W" : "")) : "—") : esc(d.cap.join(" · ") || "—")) + "</td>" +
-        "<td>" + uses.join("<br>") + "</td><td>" + (res || "—") + "</td><td>" + plan + "</td><td>" + mo + "</td><td>" + obs + "</td></tr>";
-    });
-    el.innerHTML = h + "</tbody></table>";
   }
   function render() {
     if (!$("pane-pw")) return;
     var R = compute(); last = R;
     if (!R) return;
     if (sel && !R.rows.some(function (r) { return r.id === sel; })) sel = null;
-    chips(R); msgs(R); hwTable(R); table(R); impAllBtn(R);
+    chips(R); msgs(R); table(R); impAllBtn(R);
     var s = scripts(R);
     $("pwScript").textContent = s.ap || "— nada para aplicar —";
     $("pwRb").textContent = s.rb || "—";
@@ -5184,21 +5252,22 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
     $("pwDefW").addEventListener("change", function () { var v = num(this.value); ed.g.defW = v == null || v <= 0 ? DEF.defW : v; changed(); });
     $("pwOnlyChg").addEventListener("change", function () { ed.g.onlyChg = this.checked; changed(); });
     $("pwDoc").addEventListener("change", function () { ed.g.doc = this.checked; changed(); });
-    $("pwHw").addEventListener("change", function (e) {
-      var t = e.target, k = t.getAttribute("data-k"), f = t.getAttribute("data-f"); if (!k || !f) return;
-      if (f === "opt") { ed.opt = ed.opt || {}; if (+t.value) ed.opt[k] = +t.value; else delete ed.opt[k]; setTimeout(changed, 0); return; }
-      ed.p3g = ed.p3g || {};
-      var p = ed.p3g[k] || (ed.p3g[k] = {}), v = t.value.trim();
-      if (f === "b") p.b = v; else { var n = num(v); if (n == null || n <= 0) delete p[f]; else p[f] = f === "n" ? Math.floor(n) : n; }
-      if (!(+p.n > 0)) delete ed.p3g[k];
-      setTimeout(changed, 0);
-    });
     $("pwRestore").addEventListener("click", function () {
       if ((Object.keys(ed.c).length || Object.keys(ed.p3g || {}).length) && !confirm("Voltar ao padrão e apagar as edições por célula e o 3G planejado?")) return;
       ed = { v: 2, g: clone(DEF), c: {}, off: {}, p3g: {}, opt: {} }; changed();
     });
     $("pwTbl").addEventListener("change", function (e) {
-      var t = e.target, id = t.getAttribute("data-id"), f = t.getAttribute("data-f"); if (!id || !f) return;
+      var t = e.target, hk = t.getAttribute("data-k");
+      if (hk) {
+        var hf = t.getAttribute("data-f");
+        if (hf === "opt") { ed.opt = ed.opt || {}; if (+t.value) ed.opt[hk] = +t.value; else delete ed.opt[hk]; setTimeout(changed, 0); return; }
+        ed.p3g = ed.p3g || {};
+        var pp = ed.p3g[hk] || (ed.p3g[hk] = {}), vv = t.value.trim();
+        if (hf === "b") pp.b = vv; else { var nn2 = num(vv); if (nn2 == null || nn2 <= 0) delete pp[hf]; else pp[hf] = hf === "n" ? Math.floor(nn2) : nn2; }
+        if (!(+pp.n > 0)) delete ed.p3g[hk];
+        setTimeout(changed, 0); return;
+      }
+      var id = t.getAttribute("data-id"), f = t.getAttribute("data-f"); if (!id || !f) return;
       var c = ed.c[id] || (ed.c[id] = {}), v = t.value.trim();
       var auto = last && last.rows.filter(function (x) { return x.id === id; })[0];
       if (v === "" || (f === "umts" && auto && num(v) === auto.umtsAuto)) delete c[f]; else c[f] = f === "pa" || f === "pb" ? +v : num(v);

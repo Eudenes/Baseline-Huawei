@@ -65,12 +65,65 @@
     AAU3940:  { doc: "Typical Power Configuration Reference for AAU — AAU3940 (2x40 W ou 2x30 W conforme o hardware)", aau: true, variant: true,
       b: { "1800": { ch: 2, w: 40 }, "2100": { ch: 2, w: 40 }, "AWS": { ch: 2, w: 40 }, "1900": { ch: 2, w: 40 } },
       sh: [{ b: ["1800", "2100"], w: 40 }, { b: ["AWS", "1900"], w: 40 }] },
+    AAU3920:  { doc: "Typical Power Configuration Reference for AAU — AAU3920 1800+2100 (UMTS MIMO 2x60 W; 1800+2100 juntas 2x40+2x40 W)", aau: true,
+      b: { "1800": { ch: 2, w: 60 }, "2100": { ch: 2, w: 60, umts: 8 } }, sh: [{ b: ["1800", "2100"], w: 80 }] },
+    AAU3902:  { doc: "Typical Power Configuration Reference for AAU — AAU3902 1800 (2T 2x40 W · 4T 4x20 W)", aau: true, variant: true,
+      b: { "1800": { ch: 2, w: 40, lte: 2 } } },
+    AAU5243:  { doc: "Typical Power Configuration Reference for AAU — AAU5243 1800 4x10 W · 2600 TDD 8x15 W", aau: true,
+      b: { "1800": { ch: 4, w: 10, lte: 2 }, "2600": { ch: 8, w: 15 } } },
+    AAU5972:  { doc: "AAU5972 " + D + " — 1800: 8x30 W (DDB/SSB: confira)", aau: true, b: { "1800": { ch: 8, w: 30, lte: 2 } } },
+    // RU dentro das AAU3910 / AAU3911 / AAU3961 (Typical Power Configuration Reference for AAU)
+    RU3971:   { doc: "Typical Power Configuration Reference for AAU — RU3971 (AAU3910/3911/3961) 4x40 W", aau: true,
+      b: { "1800": { ch: 4, w: 40, lte: 2 }, "2100": { ch: 4, w: 40, lte: 2, umts: 8 }, "1900": { ch: 4, w: 40, lte: 2, umts: 8 }, "AWS": { ch: 4, w: 40, lte: 2 } } },
+    RU3952M:  { doc: "Typical Power Configuration Reference for AAU — RU3952m (AAU3911) 2x60 W", aau: true,
+      b: { "1800": { ch: 2, w: 60, lte: 2 }, "2100": { ch: 2, w: 60, lte: 2, umts: 6 } }, noMulti: true },
+    RU3832:   { doc: "Typical Power Configuration Reference for AAU — RU3832 (AAU3910/3911) 2100 2x40 W · AWS 2x60 W", aau: true,
+      b: { "2100": { ch: 2, w: 40, umts: 6 }, "AWS": { ch: 2, w: 60 } } },
+    RU3260:   { doc: "Typical Power Configuration Reference for AAU — RU3260 2600 2x40 W", aau: true, b: { "2600": { ch: 2, w: 40 } } },
+    RU3261:   { doc: "Typical Power Configuration Reference for AAU — RU3261 2600 4x20 W", aau: true, b: { "2600": { ch: 4, w: 20 } } },
+    RU5301:   { doc: "Typical Power Configuration Reference for AAU — RU5301 2600 4x40 W", aau: true, b: { "2600": { ch: 4, w: 40 } } },
+    // LampSite pRRU (mW por canal; cada banda com o seu PA). ul = LTE por canal quando UMTS e LTE dividem a mesma placa/banda
+    PRRU3901: { doc: "pRRU3901 " + D + " — LTE 2x100 mW · UMTS 1x200 mW · UMTS+LTE 50+2x50 mW", ld: true,
+      b: { "1800": { ch: 2, w: 0.1 }, "2100": { ch: 2, w: 0.1, umts: 1, ul: 0.05 }, "AWS": { ch: 2, w: 0.1, umts: 1, ul: 0.05 }, "1900": { ch: 2, w: 0.1, umts: 1, ul: 0.05 }, "2300": { ch: 2, w: 0.1 }, "2600": { ch: 2, w: 0.1 } } },
+    PRRU3907: { doc: "pRRU3907 " + D + " — LTE 2x70 mW · UMTS 1x140 mW · UMTS+LTE 35+2x35 mW", ld: true,
+      b: { "1800": { ch: 2, w: 0.07 }, "2100": { ch: 2, w: 0.07, umts: 2, ul: 0.035 } } },
+    PRRU3912: { doc: "pRRU3912 " + D + " — LTE 2x100 mW (GSM+LTE 2x50 mW)", ld: true,
+      b: { "900": { ch: 2, w: 0.1 }, "1800": { ch: 2, w: 0.1 }, "2100": { ch: 2, w: 0.1, umts: 3, ul: 0.05 }, "2600": { ch: 2, w: 0.1 } } },
+    PRRU3916: { doc: "pRRU3916 " + D + " — LTE 2x70 mW · UMTS+LTE 35+2x35 mW", ld: true,
+      b: { "800": { ch: 2, w: 0.07 }, "850": { ch: 2, w: 0.07, umts: 2, ul: 0.035 }, "900": { ch: 2, w: 0.07, umts: 2, ul: 0.035 }, "1800": { ch: 2, w: 0.07 }, "2100": { ch: 2, w: 0.07, umts: 2, ul: 0.035 },
+        "AWS": { ch: 2, w: 0.07, umts: 2, ul: 0.035 }, "1900": { ch: 2, w: 0.07, umts: 2, ul: 0.035 }, "2600": { ch: 2, w: 0.07 } } },
+    PRRU5921: { doc: "pRRU5921 " + D, ld: true, b: { "900": { ch: 2, w: 0.1 }, "1800": { ch: 2, w: 0.25 }, "2100": { ch: 2, w: 0.25 }, "2300": { ch: 2, w: 0.25 } } },
+    PRRU5923: { doc: "pRRU5923 " + D, ld: true, b: { "700": { ch: 2, w: 0.1 }, "850": { ch: 2, w: 0.1 }, "900": { ch: 2, w: 0.1 }, "1800": { ch: 2, w: 0.25 }, "2100": { ch: 2, w: 0.25 },
+      "2300": { ch: 2, w: 0.25 }, "AWS": { ch: 2, w: 0.25 }, "1900": { ch: 2, w: 0.25 }, "2600": { ch: 2, w: 0.25 } } },
+    PRRU5928: { doc: "pRRU5928 " + D, ld: true, b: { "850": { ch: 2, w: 0.07 }, "AWS": { ch: 2, w: 0.175 }, "1900": { ch: 2, w: 0.175 }, "2600": { ch: 2, w: 0.175 } } },
+    PRRU5936: { doc: "pRRU5936 " + D, ld: true, b: { "1800": { ch: 2, w: 0.25 }, "2100": { ch: 2, w: 0.25, umts: 4 }, "3500": { ch: 4, w: 0.25 } } },
+    PRRU5961: { doc: "pRRU5961 " + D, ld: true, b: { "900": { ch: 2, w: 0.1 }, "1800": { ch: 2, w: 0.25 }, "2100": { ch: 2, w: 0.25 }, "2300": { ch: 2, w: 0.25 }, "2600": { ch: 2, w: 0.5 },
+      "3500": { ch: 4, w: 0.5 }, "3700": { ch: 4, w: 0.5 } } },
+    PRRU5963: { doc: "pRRU5963 " + D, ld: true, b: { "3500": { ch: 4, w: 0.5 } } },
+    PRRU5973: { doc: "pRRU5973 " + D, ld: true, b: { "3500": { ch: 4, w: 0.5 } } },
     // Massive MIMO (feixe, potência da PORTADORA somando todos os canais)
     AAU5726:  { mm: true, ch: 32, tbl: ["T5726", "T5726AP"] },
     AAU5711A: { mm: true, ch: 32, tbl: ["T5711A"] },
     AAU5711:  { mm: true, ch: 32, tbl: ["T5711"] },
     AAU5733:  { mm: true, ch: 32, tbl: [], doc: "AAU5733 " + D + " — 2600: 240 W (sem tabela típica na pasta)" },
-    AAU5972:  { mm: true, ch: 8, tbl: [], doc: "AAU5972 " + D + " — 1800: 8x30 W, SSB/DDB (sem cálculo automático)" }
+    // Massive MIMO TDD (LTE TDD) — Typical Power Configuration Reference for AAU (07); NR fica fora da aba
+    AAU5831:  { mm: true, ch: 32, tbl: ["TM5831"] },
+    AAU5339W: { mm: true, ch: 32, tbl: ["TM5339"] },
+    AAU5339:  { mm: true, ch: 32, tbl: ["TM5339"] },
+    AAU5313:  { mm: true, ch: 32, tbl: ["TM5313"] },
+    AAU5649:  { mm: true, ch: 64, tbl: ["TM5649"] },
+    AAU5639W: { mm: true, ch: 64, tbl: ["TM5639"] },
+    AAU5639:  { mm: true, ch: 64, tbl: ["TM5639"] },
+    AAU5636W: { mm: true, ch: 64, tbl: ["TM5636"] },
+    AAU5636:  { mm: true, ch: 64, tbl: ["TM5636"] },
+    AAU5631:  { mm: true, ch: 64, tbl: ["TM5631"] },
+    AAU5614:  { mm: true, ch: 64, tbl: ["TM5614"] },
+    AAU5613:  { mm: true, ch: 64, tbl: ["TM5613"] },
+    AAU5281:  { mm: true, ch: 64, tbl: ["TM5281"] },
+    AAU5271:  { mm: true, ch: 64, tbl: ["TM5271"] },
+    AAU5811:  { mm: true, ch: 32, tbl: [], doc: "AAU5811 — só NR TDD na doc" },
+    AAU5612:  { mm: true, ch: 64, tbl: [], doc: "AAU5612 — só NR TDD na doc" },
+    AAU5310:  { mm: true, ch: 32, tbl: [], doc: "AAU5310 — só NR TDD na doc" }
   };
 
   // ---------- Tabelas típicas (Typical Power Configuration Reference for AAU, V100R016C10_07) ----------
@@ -103,6 +156,23 @@
     ] }
   };
 
+  // tabelas de uma banda (LTE TDD): potência da portadora conforme o nº de portadoras
+  function mmT(name, bands, ch, ws) {
+    return { As: bands, A: bands[0], B: null, tot: ws[0], max: { A: ws[0] }, doc: name + " — Typical Power Configuration Reference for AAU (07): " + ws.map(function (w, i) { return (i + 1) + " LTE " + fmtW(w) + " W"; }).join(" · "),
+      rows: ws.map(function (w, i) { return [i + 1, w, BA, 0, 0, 0, 0, []]; }) };
+  }
+  T.TM5831 = mmT("AAU5831 (LTE TDD 3500/3700)", ["3500", "3700"], 32, [80, 80, 80, 60, 48]);
+  T.TM5339 = mmT("AAU5339/5339w (LTE TDD 3500/3700)", ["3500", "3700"], 32, [80, 80, 80, 60, 48]);
+  T.TM5313 = mmT("AAU5313 (LTE TDD 3700)", ["3700", "3500"], 32, [200, 100, 66.656, 50, 40]);
+  T.TM5649 = mmT("AAU5649 (LTE TDD 3600)", ["3500", "3700"], 64, [160, 120, 80, 60, 48, 40, 34.285, 30]);
+  T.TM5639 = mmT("AAU5639/5639w (LTE TDD 2300/2600/3500/3700)", ["2300", "2600", "3500", "3700"], 64, [80, 80, 80, 60, 48, 40, 34.24, 29.952]);
+  T.TM5636 = mmT("AAU5636/5636w (LTE TDD 2600)", ["2600"], 64, [80, 80, 80, 80, 64, 53.312, 45.696, 40]);
+  T.TM5631 = mmT("AAU5631 (LTE TDD 2600)", ["2600"], 64, [80, 80]);
+  T.TM5614 = mmT("AAU5614 (LTE TDD 2600)", ["2600"], 64, [160, 120, 80, 60, 48, 40]);
+  T.TM5613 = mmT("AAU5613 (LTE TDD 3500/3700)", ["3500", "3700"], 64, [200, 100, 66.667, 50, 40, 33.331]);
+  T.TM5281 = mmT("AAU5281 (LTE TDD 3500)", ["3500"], 64, [120, 60, 40]);
+  T.TM5271 = mmT("AAU5271 (LTE TDD 2300/2600)", ["2300", "2600"], 64, [120, 60, 40]);
+
   // ---------- utilidades ----------
   var KEYS = Object.keys(DB).sort(function (a, b) { return b.length - a.length; });
   function find(strs) {
@@ -119,8 +189,8 @@
     var f = String(freq || "").toUpperCase(), n = String(num || "").replace(/^B/i, "");
     if (/1700\/2100|AWS/.test(f) || n === "4" || n === "66") return "AWS";
     if (/1900|PCS/.test(f) || n === "2" || n === "25") return "1900";
-    var m = /^(\d{3,4})/.exec(f); if (m) return m[1];
-    var byNum = { "1": "2100", "3": "1800", "5": "850", "7": "2600", "8": "900", "20": "800", "28": "700", "12": "700", "13": "700", "17": "700", "26": "850", "18": "850", "19": "850", "30": "2300", "40": "2300", "38": "2600", "41": "2600", "42": "3500", "43": "3700", "78": "3500" };
+    var m = /^(\d{3,4})/.exec(f); if (m) return m[1] === "2500" ? "2600" : m[1];
+    var byNum = { "1": "2100", "3": "1800", "5": "850", "7": "2600", "8": "900", "20": "800", "28": "700", "12": "700", "13": "700", "17": "700", "26": "850", "18": "850", "19": "850", "30": "2300", "40": "2300", "38": "2600", "41": "2600", "48": "3500", "42": "3500", "43": "3700", "78": "3500" };
     return byNum[n] || "";
   }
   function bwMatch(list, bw) { return list.indexOf(String(bw)) !== -1 || (bw < 5 && list.indexOf("5") !== -1); }
@@ -137,11 +207,11 @@
       var tot = r[0] * r[1] + r[3] * r[5] + r[4] * r[6];
       if (!best || tot > best.tot) best = { r: r, tot: tot };
     });
-    if (!best) return { ok: false, t: t, err: "combinação " + nA + " LTE " + t.A + (t.B ? " + " + nU + " UMTS + " + nB + " LTE " + t.B : "") + " não existe na Typical Power Configuration" };
-    var r = best.r, multi = (r[0] + r[4]) > 1;
+    if (!best) return { ok: false, t: t, err: "combinação " + nA + " LTE " + (t.As ? t.As.join("/") : t.A) + (t.B ? " + " + nU + " UMTS + " + nB + " LTE " + t.B : "") + " não existe na Typical Power Configuration" };
+    var r = best.r, multi = (r[0] + r[4]) > 1, la = q.labelA || t.A;
     function cap(w, bw) { return multi && +bw === 5 ? Math.min(w, 60) : w; } // nota da doc: LTE 5 MHz ≤ 60 W com várias portadoras
     return { ok: true, t: t, row: r, lteA: q.A.map(function (bw) { return cap(r[1], bw); }), lteB: q.B.map(function (bw) { return cap(r[6], bw); }), umts: r[5], tot: best.tot,
-      txt: (r[0] ? r[0] + "×LTE " + t.A + " " + fmtW(r[1]) + " W" : "") + (r[3] ? (r[0] ? " · " : "") + r[3] + "×UMTS " + t.B + " " + fmtW(r[5]) + " W" : "") + (r[4] ? (r[0] || r[3] ? " · " : "") + r[4] + "×LTE " + t.B + " " + fmtW(r[6]) + " W" : "") };
+      txt: (r[0] ? r[0] + "×LTE " + la + " " + fmtW(r[1]) + " W" : "") + (r[3] ? (r[0] ? " · " : "") + r[3] + "×UMTS " + t.B + " " + fmtW(r[5]) + " W" : "") + (r[4] ? (r[0] || r[3] ? " · " : "") + r[4] + "×LTE " + t.B + " " + fmtW(r[6]) + " W" : "") };
   }
   function fmtW(w) { return String(Math.round(w * 1000) / 1000).replace(".", ","); }
 
@@ -182,5 +252,7 @@
     return flo;
   }
 
-  window.PW_HW = { DB: DB, T: T, find: find, bandKey: bandKey, aauLookup: aauLookup, waterFill: waterFill, fmtW: fmtW };
+  function inT(t, b) { return t.As ? t.As.indexOf(b) !== -1 : (b === t.A || b === t.A2 || b === t.B); }
+  function inA(t, b) { return t.As ? t.As.indexOf(b) !== -1 : (b === t.A || b === t.A2); }
+  window.PW_HW = { inT: inT, inA: inA, DB: DB, T: T, find: find, bandKey: bandKey, aauLookup: aauLookup, waterFill: waterFill, fmtW: fmtW };
 })();
