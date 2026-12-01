@@ -160,9 +160,9 @@ A aba **14 · ENG-SI** junta os IPs de todas as ENG-SI num banco único, visto p
 
 ```
 e-mail com ENG-SI ──Power Automate──► OneDrive (como hoje)
-                              └──────► Google Drive, pasta ENG_SI
-Baseline (aba 14) ──Apps Script (mesmo do histórico)──► lista/baixa só o que é novo
-                  └─ lê o .xlsx no navegador e grava na planilha (abas engsi, engsi_arquivos…)
+                              └──────► Google Drive, pasta ENG_SI (“qualquer pessoa com o link”)
+Baseline (aba 14) ──API do Google Drive + chave──► lista/baixa só o que é novo
+                  └─ lê o .xlsx no navegador ──Apps Script (mesmo do histórico)──► planilha (abas engsi…)
 ```
 
 - **Ler novos**: consulta a pasta e lê só arquivos novos ou alterados (registro por arquivo). Cópias com o
@@ -184,12 +184,18 @@ Baseline (aba 14) ──Apps Script (mesmo do histórico)──► lista/baixa s
 
 ### Configuração (uma vez)
 
-1. **Apps Script** (planilha do histórico → Extensões › Apps Script): atualizar `Historico.gs`, criar o arquivo
-   `EngSi.gs` com o conteúdo de `google-apps-script/EngSi.gs` e publicar **Gerenciar implantações › editar ›
-   Nova versão** (o endereço `/exec` não muda). O Google pede autorização do Drive uma vez.
-2. **Google Drive**: a pasta `ENG_SI` é criada sozinha na 1ª consulta (ou crie com esse nome). Para a carga
-   inicial, arraste os .xlsx da pasta ENG_SI do OneDrive para ela.
-3. **Power Automate**: no fluxo que salva a ENG-SI do e-mail, acrescente a ação **Google Drive › Criar arquivo**
+1. **Apps Script** (planilha do histórico → Extensões › Apps Script): colar `Historico.gs` no `Código.gs`, criar
+   `EngSi.gs` com `google-apps-script/EngSi.gs` e **Implantar › Gerenciar implantações › editar › Nova versão**.
+   O script só mexe na planilha (`@OnlyCurrentDoc`): não pede acesso ao Drive (a conta eng.eudenes@gmail.com
+   bloqueia esse acesso para scripts).
+2. **Chave da API** (console.cloud.google.com, conta eng.eudenes@gmail.com): projeto novo → ativar
+   **Google Drive API** → Credenciais › Criar credenciais › **Chave de API** → restrições: Sites
+   `https://eudenes.github.io/*` e API **Google Drive API**.
+3. **Google Drive**: pasta `ENG_SI` compartilhada como **Qualquer pessoa com o link · Leitor**; carga inicial
+   arrastando os .xlsx do OneDrive. Na aba 14, **⚙ Pasta e chave**: colar o link da pasta e a chave
+   (ficam na aba `engsi_config` da planilha, valem para todos os computadores).
+   Atenção: quem tiver o link da pasta consegue abrir as ENG-SI.
+4. **Power Automate**: no fluxo que salva a ENG-SI do e-mail, acrescente **Google Drive › Criar arquivo**
    (pasta `/ENG_SI`, nome = nome do anexo, conteúdo = conteúdo do anexo).
 
 ## Celular

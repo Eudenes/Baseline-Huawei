@@ -1,20 +1,23 @@
 /**
  * Banco ENG-SI — TELEBIT RAN Ferramenta Huawei (aba 14 · ENG-SI)
- * Fica no MESMO projeto do Historico.gs (a mesma planilha e o mesmo endereço /exec).
+ * Fica no MESMO projeto do Código.gs/Historico.gs (a mesma planilha e o mesmo endereço /exec).
+ * Só mexe NESTA planilha (sem acesso ao Drive — a conta não precisa liberar nada além do que já liberou):
  *
- *   Pasta do Google Drive "ENG_SI": onde o Power Automate grava cada ENG-SI que chega por e-mail.
  *   Aba "engsi":          uma linha por site × tecnologia × operadora × arquivo (IPs, VLAN, origem, status)
  *   Aba "engsi_arquivos": um registro por arquivo (lido, duplicado, ignorado, erro…) — é o que evita reler
  *   Aba "engsi_regras":   operadora ensinada na aba para blocos sem TIM/VIVO no cabeçalho
  *   Aba "engsi_ajustes":  valores corrigidos à mão na aba (VLAN que faltou etc.)
+ *   Aba "engsi_config":   link da pasta ENG_SI do Google Drive e chave da API (preenchidos pela aba 14)
  *
- * Quem lê os .xlsx é o site (no navegador): aqui só se lista/baixa da pasta e se guarda o resultado.
+ * Quem lista e baixa os .xlsx da pasta ENG_SI (compartilhada "qualquer pessoa com o link") é o site,
+ * pela API do Google Drive com a chave; aqui só se guarda o resultado.
  *
- * Leitura:  ?a=eng_db · ?a=eng_list · ?a=eng_file&id=…
- * Gravação: { a: "eng_put", file, rows } · { a: "eng_file", file } · { a: "eng_rule", sig, op } · { a: "eng_fix", key, field, value }
+ * Leitura:  ?a=eng_db
+ * Gravação: { a: "eng_put", file, rows } · { a: "eng_file", file } · { a: "eng_rule", sig, op } ·
+ *           { a: "eng_fix", key, field, value } · { a: "eng_cfg", folder, key }
  */
-var ENG_PASTA = 'ENG_SI';
-var ENG_ABA = 'engsi', ENG_ARQ = 'engsi_arquivos', ENG_REGRAS = 'engsi_regras', ENG_AJ = 'engsi_ajustes';
+var ENG_ABA = 'engsi', ENG_ARQ = 'engsi_arquivos', ENG_REGRAS = 'engsi_regras', ENG_AJ = 'engsi_ajustes', ENG_CFG = 'engsi_config';
+var CFG_COLS = [['k', 'item'], ['v', 'valor'], ['at', 'quando']];
 var ENG_COLS = [['k', 'chave'], ['fid', 'arquivo id'], ['file', 'arquivo'], ['eng', 'ENG-SI'], ['ver', 'versão'], ['site', 'site'], ['op', 'operadora'],
   ['tec', 'tecnologia'], ['reg', 'regional'], ['central', 'central'], ['oc', 'OC'], ['vendor', 'vendor'], ['vlan', 'VLAN'],
   ['infraIp', 'IP infra'], ['infraGw', 'gateway infra'], ['infraRede', 'rede infra'], ['infraMask', 'máscara infra'],
@@ -61,40 +64,18 @@ function engGravar_(nome, cols, objs) {
   rg.setValues(objs.map(function (o) { return engLinha_(o, cols); }));
 }
 
-function engPasta_() {
-  var pr = PropertiesService.getScriptProperties(), id = pr.getProperty('ENG_PASTA_ID');
-  if (id) { try { var f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
-  var it = DriveApp.getFoldersByName(ENG_PASTA), pasta = null;
-  while (it.hasNext()) { var x = it.next(); if (!x.isTrashed()) { pasta = x; break; } }
-  if (!pasta) pasta = DriveApp.createFolder(ENG_PASTA);
-  pr.setProperty('ENG_PASTA_ID', pasta.getId());
-  return pasta;
+function engCfg_() {
+  var o = {}; engLer_(ENG_CFG, CFG_COLS).forEach(function (r) { o[r.k] = r.v; });
+  return { folder: o.folder || '', key: o.key || '' };
 }
-
 function engGet_(p) {
   if (p.a === 'eng_db') {
     return {
       ok: true, rows: engLer_(ENG_ABA, ENG_COLS), files: engLer_(ENG_ARQ, ARQ_COLS),
       rules: engLer_(ENG_REGRAS, [['sig', 'assinatura'], ['op', 'operadora'], ['at', 'quando']]),
-      fixes: engLer_(ENG_AJ, [['key', 'chave'], ['field', 'campo'], ['value', 'valor'], ['at', 'quando']])
+      fixes: engLer_(ENG_AJ, [['key', 'chave'], ['field', 'campo'], ['value', 'valor'], ['at', 'quando']]),
+      cfg: engCfg_()
     };
-  }
-  if (p.a === 'eng_list') {
-    var pasta = engPasta_(), it = pasta.getFiles(), files = [];
-    while (it.hasNext()) {
-      var f = it.next(), nm = f.getName(), mt = f.getMimeType();
-      if (!/\.(xlsx|xlsm)$/i.test(nm) && mt !== MimeType.GOOGLE_SHEETS) continue;
-      files.push({ id: f.getId(), name: nm, size: f.getSize(), mod: f.getLastUpdated().getTime(), mime: mt });
-    }
-    return { ok: true, folder: { id: pasta.getId(), name: pasta.getName(), url: pasta.getUrl() }, files: files };
-  }
-  if (p.a === 'eng_file') {
-    var arq = DriveApp.getFileById(p.id), blob;
-    if (arq.getMimeType() === MimeType.GOOGLE_SHEETS) {   // planilha convertida pelo Drive: exporta de volta para .xlsx
-      var url = 'https://docs.google.com/spreadsheets/d/' + arq.getId() + '/export?format=xlsx';
-      blob = UrlFetchApp.fetch(url, { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } }).getBlob();
-    } else blob = arq.getBlob();
-    return { ok: true, name: arq.getName(), mod: arq.getLastUpdated().getTime(), b64: Utilities.base64Encode(blob.getBytes()) };
   }
   return null;
 }
@@ -112,6 +93,11 @@ function engPost_(d) {
     engGravar_(ENG_ARQ, ARQ_COLS, arqs);
     return { ok: true };
   }
+  if (d.a === 'eng_cfg') {
+    var agora = new Date().toISOString();
+    engGravar_(ENG_CFG, CFG_COLS, [{ k: 'folder', v: String(d.folder || ''), at: agora }, { k: 'key', v: String(d.key || ''), at: agora }]);
+    return { ok: true, cfg: engCfg_() };
+  }
   if (d.a === 'eng_rule') {
     var rc = [['sig', 'assinatura'], ['op', 'operadora'], ['at', 'quando']];
     var regras = engLer_(ENG_REGRAS, rc).filter(function (r) { return r.sig !== d.sig; });
@@ -127,11 +113,4 @@ function engPost_(d) {
     return { ok: true };
   }
   return null;
-}
-
-// Rode UMA VEZ pelo editor (escolha "autorizarEngSi" na lista e clique em Executar):
-// faz o Google pedir a permissão do Drive que a aba 14 precisa.
-function autorizarEngSi() {
-  var pasta = engPasta_();
-  Logger.log('Acesso ao Drive liberado. Pasta: ' + pasta.getName() + ' — ' + pasta.getUrl());
 }

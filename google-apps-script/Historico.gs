@@ -1,8 +1,10 @@
 /**
+ * @OnlyCurrentDoc
+ *
  * Histórico compartilhado — TELEBIT RAN Ferramenta Huawei
- * Este script fica DENTRO de uma planilha Google (Extensões > Apps Script).
- * O mesmo projeto tem o EngSi.gs (aba 14 · ENG-SI), que lê a pasta "ENG_SI" do Google Drive —
- * por isso não há mais o @OnlyCurrentDoc (o Google pede autorização do Drive uma vez).
+ * Este script fica DENTRO de uma planilha Google (Extensões > Apps Script)
+ * e só tem acesso a essa planilha. O mesmo projeto tem o EngSi.gs (banco da aba 14 · ENG-SI);
+ * a pasta ENG_SI do Drive é lida pelo próprio site (link público + chave da API), não por aqui.
  *   Aba "sites":      uma linha por site (id · atualizado · resumo · conteúdo em pedaços)
  *   Aba "excluidos":  sites apagados (para sumirem de todos os computadores)
  * Publicar como: Implantar > Nova implantação > App da Web

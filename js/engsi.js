@@ -1,7 +1,9 @@
 /* engsi.js — aba 14 · ENG-SI do Baseline Huawei (A ABA 13 NÃO EXISTE: a numeração pula do 12 para o 14).
    Banco único dos IPs das ENG-SI (TIM e VIVO), lido por todas as máquinas, inclusive a da VPN e o celular:
    · as ENG-SI chegam na pasta "ENG_SI" do Google Drive (Power Automate: e-mail → OneDrive + Google Drive);
-   · o Apps Script (google-apps-script/EngSi.gs, mesmo endereço do histórico) lista e entrega os arquivos;
+   · a pasta é compartilhada "qualquer pessoa com o link" e o site a lista/baixa direto pela API do Google Drive
+     com uma chave (restrita ao site) — o Apps Script não precisa de permissão no Drive;
+   · link da pasta e chave ficam na planilha (aba engsi_config), gravados pela própria aba;
    · esta aba lê no navegador SÓ o que é novo ou mudou (registro por arquivo + hash do conteúdo: cópias iguais
      viram "duplicado"), extrai os IPs com o ENGSI_CORE (js/engsi_core.js) e grava no banco (planilha, aba engsi);
    · plano B: "Carregar do PC" (arquivos escolhidos à mão).
@@ -18,7 +20,7 @@
   if (!pane) return;
   if (!C) { pane.innerHTML = '<div class="card"><p class="muted">Leitor de ENG-SI (js/engsi_core.js) não carregado.</p></div>'; return; }
   var URL = window.TB_HIST_URL || "", LS = "engsiCacheV1";
-  var S = { db: { rows: [], files: [], rules: [], fixes: [] }, loaded: false, loading: false, outdated: false, err: "", list: null, folder: null,
+  var S = { db: { rows: [], files: [], rules: [], fixes: [] }, cfg: { folder: "", key: "" }, cfgOpen: false, loaded: false, loading: false, outdated: false, err: "", list: null, folder: null,
     busy: false, stop: false, prog: "", msg: "", msgT: "ok", open: {}, f: { q: "", op: "", reg: "", tec: "", st: "", vivo: false, old: false }, af: { q: "", st: "" }, showRev: 30 };
 
   // ---------------------------------------------------------------- estilo (mesmo padrão das outras abas)
@@ -70,8 +72,8 @@
       .then(function (r) { if (!r.ok) throw new Error("Google " + r.status); return r.json(); })
       .then(function (d) { if (!d || !d.ok) throw new Error((d && d.erro) || "resposta inválida do Google"); return d; });
   }
-  function saveCache() { try { localStorage.setItem(LS, JSON.stringify({ at: Date.now(), db: S.db })); } catch (e) {} }
-  function loadCache() { try { var c = JSON.parse(localStorage.getItem(LS) || "null"); if (c && c.db) { S.db = c.db; S.cacheAt = c.at; } } catch (e) {} }
+  function saveCache() { try { localStorage.setItem(LS, JSON.stringify({ at: Date.now(), db: S.db, cfg: S.cfg })); } catch (e) {} }
+  function loadCache() { try { var c = JSON.parse(localStorage.getItem(LS) || "null"); if (c && c.db) { S.db = c.db; S.cacheAt = c.at; } if (c && c.cfg) S.cfg = c.cfg; } catch (e) {} }
   function arr(v) { return Array.isArray(v) ? v : String(v || "").split(" | ").filter(Boolean); }
   function normRow(r) {
     r.obs = arr(r.obs); r.fix = arr(r.fix); r.rank = +r.rank || 0; r.ver = +r.ver || 0;
@@ -85,6 +87,8 @@
       if (!d.rows) { S.outdated = true; throw new Error("o Apps Script ainda não tem a parte ENG-SI"); }
       S.outdated = false;
       S.db = { rows: (d.rows || []).map(normRow), files: d.files || [], rules: d.rules || [], fixes: d.fixes || [] };
+      if (d.cfg) S.cfg = { folder: d.cfg.folder || "", key: d.cfg.key || "" };
+      if (!("cfg" in d)) { S.outdated = true; }
       S.loaded = true; S.err = ""; saveCache();
       window.dispatchEvent(new Event("engsi:db"));
     }).catch(function (e) { S.err = e.message; }).then(function () { S.loading = false; render(); });
@@ -106,7 +110,6 @@
   // ---------------------------------------------------------------- leitura de arquivos
   function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
   function sha(u8) { return crypto && crypto.subtle ? crypto.subtle.digest("SHA-256", u8).then(hex) : Promise.resolve("t" + u8.length); }
-  function b64u8(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
   function regBy(fid) { return S.db.files.filter(function (x) { return String(x.fid) === String(fid); })[0]; }
   function putLocal(entry, rows) {
     S.db.files = S.db.files.filter(function (x) { return String(x.fid) !== String(entry.fid); }).concat([entry]);
@@ -134,10 +137,37 @@
       return gPost({ a: "eng_put", file: e2, rows: rows }).then(function () { putLocal(e2, rows); return e2; });
     });
   }
-  function readDrive(f) {
-    return gGet("a=eng_file&id=" + encodeURIComponent(f.id)).then(function (d) {
-      return processBytes({ fid: f.id, name: f.name, size: f.size, mod: f.mod, src: "drive" }, b64u8(d.b64));
+  // ---- Google Drive direto (pasta "qualquer pessoa com o link" + chave da API)
+  var GD = "https://www.googleapis.com/drive/v3/files";
+  function folderId(v) {
+    var s = String(v || "").trim(), m = /\/folders\/([A-Za-z0-9_-]{10,})/.exec(s) || /[?&]id=([A-Za-z0-9_-]{10,})/.exec(s);
+    return m ? m[1] : /^[A-Za-z0-9_-]{10,}$/.test(s) ? s : "";
+  }
+  function gdErr(r) {
+    return r.text().then(function (t) {
+      var j = null; try { j = JSON.parse(t); } catch (e) {}
+      var msg = j && j.error ? (j.error.message || "") : t.slice(0, 160), why = j && j.error && j.error.errors && j.error.errors[0] ? j.error.errors[0].reason : "";
+      if (r.status === 404) return new Error("pasta/arquivo não encontrado — a pasta ENG_SI está compartilhada como “Qualquer pessoa com o link”?");
+      if (r.status === 403 && /referer|referrer/i.test(msg + why)) return new Error("a chave da API não aceita este site — em Restrições de aplicativo use https://eudenes.github.io/*");
+      if (r.status === 403 && /not been used|disabled|accessNotConfigured/i.test(msg + why)) return new Error("a Google Drive API não está ativada no projeto da chave");
+      if (r.status === 400 && /key/i.test(msg)) return new Error("chave da API inválida");
+      return new Error("Google Drive " + r.status + (msg ? ": " + msg : ""));
     });
+  }
+  function gdFetch(url) { return fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) return gdErr(r).then(function (e) { throw e; }); return r; }); }
+  function needCfg() {
+    var id = folderId(S.cfg.folder);
+    if (!id || !S.cfg.key) { S.cfgOpen = true; throw new Error("falta configurar o link da pasta ENG_SI e a chave da API (botão ⚙ Pasta e chave)"); }
+    return id;
+  }
+  function readDrive(f) {
+    return Promise.resolve().then(function () {
+      needCfg();
+      var url = f.mime === "application/vnd.google-apps.spreadsheet"
+        ? GD + "/" + encodeURIComponent(f.id) + "/export?mimeType=" + encodeURIComponent("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") + "&key=" + encodeURIComponent(S.cfg.key)
+        : GD + "/" + encodeURIComponent(f.id) + "?alt=media&supportsAllDrives=true&key=" + encodeURIComponent(S.cfg.key);
+      return gdFetch(url).then(function (r) { return r.arrayBuffer(); });
+    }).then(function (ab) { return processBytes({ fid: f.id, name: f.name, size: f.size, mod: f.mod, src: "drive" }, new Uint8Array(ab)); });
   }
   function needs(f) {
     var e = regBy(f.id);
@@ -161,10 +191,31 @@
     });
   }
   function listDrive() {
-    return gGet("a=eng_list").then(function (d) {
-      if (!d.files) { S.outdated = true; throw new Error("o Apps Script ainda não tem a parte ENG-SI"); }
-      S.list = d.files; S.folder = d.folder; S.listAt = Date.now(); return d.files;
+    return Promise.resolve().then(function () {
+      var id = needCfg(), key = encodeURIComponent(S.cfg.key), all = [];
+      var meta = gdFetch(GD + "/" + id + "?fields=id,name,mimeType&supportsAllDrives=true&key=" + key).then(function (r) { return r.json(); });
+      function page(tok) {
+        var q = encodeURIComponent("'" + id + "' in parents and trashed = false");
+        return gdFetch(GD + "?q=" + q + "&pageSize=1000&fields=" + encodeURIComponent("nextPageToken,files(id,name,size,modifiedTime,mimeType)") +
+          "&supportsAllDrives=true&includeItemsFromAllDrives=true&key=" + key + (tok ? "&pageToken=" + encodeURIComponent(tok) : ""))
+          .then(function (r) { return r.json(); }).then(function (d) { all = all.concat(d.files || []); return d.nextPageToken ? page(d.nextPageToken) : all; });
+      }
+      return Promise.all([meta, page("")]).then(function (res) {
+        var files = res[1].filter(function (f) { return /\.(xlsx|xlsm)$/i.test(f.name) || f.mimeType === "application/vnd.google-apps.spreadsheet"; })
+          .map(function (f) { return { id: f.id, name: f.name, size: +f.size || 0, mod: Date.parse(f.modifiedTime) || 0, mime: f.mimeType }; });
+        S.folder = { id: id, name: res[0].name || "ENG_SI", url: "https://drive.google.com/drive/folders/" + id };
+        S.list = files; S.listAt = Date.now(); S.listErr = ""; return files;
+      });
     });
+  }
+  function saveCfg(folder, key) {
+    var id = folderId(folder);
+    if (!id) return Promise.reject(new Error("cole o link da pasta ENG_SI (https://drive.google.com/drive/folders/…)"));
+    if (!/^[A-Za-z0-9_-]{30,}$/.test(key)) return Promise.reject(new Error("a chave da API começa com “AIza” e tem uns 39 caracteres"));
+    var old = S.cfg; S.cfg = { folder: "https://drive.google.com/drive/folders/" + id, key: key };
+    return listDrive().then(function (files) {
+      return gPost({ a: "eng_cfg", folder: S.cfg.folder, key: S.cfg.key }).then(function () { saveCache(); S.cfgOpen = false; return files; });
+    }, function (e) { S.cfg = old; throw e; });
   }
   function lerNovos() {
     if (S.busy) return;
@@ -280,7 +331,9 @@
       '<label class="ghost" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;background:#e9ecf3;border-radius:6px;padding:7px 13px;font-weight:600">⬆ Carregar do PC<input type="file" id="engPc" accept=".xlsx,.xlsm" multiple hidden></label>' +
       (stl ? '<button class="ghost" type="button" id="engRelerV"' + (S.busy ? " disabled" : "") + ">Reler com o leitor novo (" + stl + ")</button>" : "") +
       (S.busy ? '<button class="danger" type="button" id="engStop">Parar</button>' : "") +
-      '<button class="ghost sm" type="button" id="engReload" title="buscar o banco de novo no Google">↻ banco</button></div>' +
+      '<button class="ghost sm" type="button" id="engReload" title="buscar o banco de novo no Google">↻ banco</button>' +
+      '<button class="ghost sm" type="button" id="engCfgBtn">⚙ Pasta e chave</button></div>' +
+      (S.cfgOpen || (!S.outdated && S.loaded && (!folderId(S.cfg.folder) || !S.cfg.key)) ? cfgForm() : "") +
       (S.busy ? '<div class="muted" style="font-size:12.5px">' + esc(S.prog) + '</div><div class="eng-prog"><i style="width:' + (S.pct || 0) + '%"></i></div>' : "") +
       (S.msg ? '<div class="eng-msg ' + S.msgT + '">' + esc(S.msg) + "</div>" : "") +
       '<div class="eng-kpis">' +
@@ -290,12 +343,19 @@
     return h + "</section>";
     function k(l, v, c) { return '<div class="eng-k ' + (c || "") + '">' + esc(l) + "<b>" + esc(v) + "</b></div>"; }
   }
+  function cfgForm() {
+    return '<div class="eng-rev" style="background:#f7f9fc;border-color:var(--c-border)"><b>Pasta ENG_SI do Google Drive</b>' +
+      '<div class="muted" style="font-size:12px;margin:2px 0 8px">A pasta precisa estar compartilhada como “Qualquer pessoa com o link · Leitor”. A chave é da Google Drive API, restrita a https://eudenes.github.io/*. Fica salvo na planilha: vale para todos os computadores.</div>' +
+      '<label style="display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--c-muted);margin-bottom:6px">Link da pasta ENG_SI<input id="engCfgF" class="ed" style="width:100%;max-width:560px" placeholder="https://drive.google.com/drive/folders/…" value="' + esc(S.cfg.folder) + '"></label>' +
+      '<label style="display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--c-muted);margin-bottom:8px">Chave da API (começa com AIza)<input id="engCfgK" class="ed" style="width:100%;max-width:560px" placeholder="AIza…" value="' + esc(S.cfg.key) + '"></label>' +
+      '<div class="eng-bar" style="margin:0"><button class="primary sm" type="button" id="engCfgSave">Salvar e testar</button><button class="ghost sm" type="button" id="engCfgCancel">Fechar</button></div></div>';
+  }
   function setupHelp() {
     return '<div class="eng-msg wa"><b>Falta atualizar o Apps Script do histórico (uma vez só)</b><ol class="eng-steps">' +
       "<li>Abra a planilha do histórico → <b>Extensões › Apps Script</b>.</li>" +
-      "<li>No arquivo <b>Historico.gs</b>, cole o conteúdo novo de <span class=mono>google-apps-script/Historico.gs</span> do GitHub.</li>" +
-      "<li>Clique em <b>+ › Script</b>, dê o nome <b>EngSi</b> e cole <span class=mono>google-apps-script/EngSi.gs</span>.</li>" +
-      "<li><b>Implantar › Gerenciar implantações</b> → lápis → Versão: <b>Nova versão</b> → <b>Implantar</b> → autorize o acesso ao Google Drive.</li>" +
+      "<li>No arquivo <b>Código.gs</b>, cole o conteúdo novo de <span class=mono>google-apps-script/Historico.gs</span> do GitHub.</li>" +
+      "<li>No arquivo <b>EngSi.gs</b> (crie em <b>+ › Script</b> se não existir), cole <span class=mono>google-apps-script/EngSi.gs</span>.</li>" +
+      "<li><b>Implantar › Gerenciar implantações</b> → lápis → Versão: <b>Nova versão</b> → <b>Implantar</b>.</li>" +
       "<li>O endereço continua o mesmo. Volte aqui e clique em <b>↻ banco</b>.</li></ol></div>";
   }
 
@@ -400,7 +460,9 @@
     var keepScroll = pane.querySelector(".eng-wrap") ? pane.querySelector(".eng-wrap").scrollTop : 0;
     var foc = document.activeElement && pane.contains(document.activeElement) ? document.activeElement.id : "", selS = foc && $(foc) && $(foc).selectionStart;
     var V = view(), FR = fileRows(), kp = kpis(V, FR), rows = filt(V);
+    var keepF = $("engCfgF") ? $("engCfgF").value : null, keepK = $("engCfgK") ? $("engCfgK").value : null;   // não perde o que está sendo digitado
     pane.innerHTML = cardFonte(kp) + cardIps(V, rows) + cardRevisao(V) + cardArquivos(FR);
+    if (keepF != null && $("engCfgF")) { $("engCfgF").value = keepF; $("engCfgK").value = keepK; }
     var w = pane.querySelector(".eng-wrap"); if (w) w.scrollTop = keepScroll;
     if (foc && $(foc)) { $(foc).focus(); try { if (selS != null) $(foc).setSelectionRange(selS, selS); } catch (e) {} }
     var b = $("bdg-eng"); if (b) b.textContent = kp.novos ? kp.novos + " novo" + (kp.novos > 1 ? "s" : "") : kp.rev ? kp.rev + " rev." : "";
@@ -426,6 +488,14 @@
     if (t.id === "engRelerV") return relerLeitorNovo();
     if (t.id === "engStop") { S.stop = true; S.prog = "parando depois do arquivo atual…"; render(); return; }
     if (t.id === "engReload") return loadDb();
+    if (t.id === "engCfgBtn") { S.cfgOpen = !S.cfgOpen; return render(); }
+    if (t.id === "engCfgCancel") { S.cfgOpen = false; return render(); }
+    if (t.id === "engCfgSave") {
+      var fv = $("engCfgF").value, kv = $("engCfgK").value.trim();
+      say("Testando a pasta…", "ok"); render();
+      return saveCfg(fv, kv).then(function (fs) { say("Pasta conectada: " + fs.length + " arquivo(s). Clique em Ler novos.", "ok"); }, function (er) { S.cfgOpen = true; say("Não deu: " + er.message, "er"); })
+        .then(function () { render(); if ($("engCfgF") && S.cfgOpen) { $("engCfgF").value = fv; $("engCfgK").value = kv; } });
+    }
     if (t.id === "engClr") { S.f = { q: "", op: "", reg: "", tec: "", st: "", vivo: false, old: false }; return render(); }
     if (t.id === "engXls") return exportar();
     if (t.id === "engMoreRev") { S.showRev += 30; return render(); }
