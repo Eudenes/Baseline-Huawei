@@ -179,6 +179,11 @@ Baseline (aba 14) ──API do Google Drive + chave──► lista/baixa só o q
   site/IP/VLAN/ENG-SI, detalhe com a célula de origem de cada valor, copiar, exportar .xlsx.
 - **Revisão**: corrigir valores (salvos no banco para todos, aba `engsi_ajustes`) ou ensinar a operadora de um
   tipo de bloco (aba `engsi_regras`; o arquivo é relido na hora).
+- **Link para o original**: nome/nº da ENG-SI abre o arquivo no Google Drive (tabela, detalhe, revisão, arquivos).
+- **Mostrar a planilha e ensinar**: abre a ENG-SI dentro da aba (amarelo = células que o leitor usou); clicando
+  numa célula diz-se o que ela é (ex.: VLAN VIVO). Com rótulo em cima ou à esquerda vira regra (`lab|col|rótulo|grupo`
+  em `engsi_regras`) usada nos próximos arquivos — valor embaixo/ao lado do mesmo rótulo, dentro ou fora de tabela;
+  sem rótulo, só ajusta aquele site. “Reler com o leitor/regras novas” aplica as regras nos arquivos já lidos.
 - **RS_4G etapa 0 b)**: botão **Usar o banco ENG-SI (aba 14)**; ao escolher um site que está no banco os IPs
   vêm sozinhos (uma ENG-SI do próprio site arrastada à mão tem prioridade).
 

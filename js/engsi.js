@@ -57,6 +57,17 @@
     "#pane-eng .eng-msg{padding:7px 10px;border-radius:8px;margin:6px 0;font-size:12.5px}",
     "#pane-eng .eng-msg.ok{background:var(--c-okbg);color:var(--c-ok)}#pane-eng .eng-msg.er{background:#fde8e8;color:#a32020}#pane-eng .eng-msg.wa{background:#fff3dc;color:#8a5a00}",
     "#pane-eng .eng-steps{margin:6px 0 0 18px;padding:0;font-size:12.5px;line-height:1.7}",
+    "#pane-eng a.eng-lnk{color:#1f4e9a;text-decoration:none;border-bottom:1px dotted #1f4e9a}#pane-eng a.eng-lnk:hover{color:var(--c-accent);border-color:var(--c-accent)}",
+    "#pane-eng .eng-vw{margin-top:8px;border:1px solid var(--c-border);border-radius:8px;background:#fff;padding:8px}",
+    "#pane-eng .eng-vw .tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}#pane-eng .eng-vw .tabs button.on{background:var(--c-accent);color:#fff}",
+    "#pane-eng .eng-grid2{max-height:48vh;overflow:auto;border:1px solid var(--c-border);border-radius:6px}",
+    "#pane-eng .eng-grid2 table{border-collapse:collapse;font:11.5px var(--mono)}",
+    "#pane-eng .eng-grid2 th{position:sticky;top:0;background:var(--c-alt);color:var(--c-muted);font-weight:600;padding:2px 6px;border:1px solid var(--c-border);z-index:1}",
+    "#pane-eng .eng-grid2 td{border:1px solid #eef0f4;padding:2px 6px;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}",
+    "#pane-eng .eng-grid2 td.rn{background:var(--c-alt);color:var(--c-muted);cursor:default;position:sticky;left:0}",
+    "#pane-eng .eng-grid2 td.src{background:#fff3dc}#pane-eng .eng-grid2 td.sel{outline:2px solid var(--c-accent);outline-offset:-2px;background:#fff1f1}#pane-eng .eng-grid2 td:hover{background:#f2f6ff}",
+    "#pane-eng .eng-teach{margin-top:8px;padding:8px 10px;border:1px dashed var(--c-accent);border-radius:8px;background:#fffafa;font-size:12.5px}",
+    "#pane-eng .eng-teach select{border:1px solid var(--c-border);border-radius:6px;padding:4px 6px;font:12.5px var(--font)}",
     "#pane-eng .eng-prog{height:6px;background:var(--c-alt);border-radius:4px;overflow:hidden;margin-top:6px}#pane-eng .eng-prog i{display:block;height:100%;background:var(--c-accent);width:0}"
   ].join("\n");
   document.head.appendChild(css);
@@ -112,9 +123,16 @@
     });
     var pf = {};
     Object.keys(cnt).forEach(function (p) { var o = cnt[p]; if (o.VIVO >= 3 && !o.TIM) pf[p] = "VIVO"; else if (o.TIM >= 3 && !o.VIVO) pf[p] = "TIM"; });
-    var rules = {}; S.db.rules.forEach(function (x) { if (x.sig && x.op) rules[x.sig] = x.op; });
-    return { prefix: pf, rules: rules };
+    var rules = {}, labels = [];
+    S.db.rules.forEach(function (x) {
+      if (!x.sig || !x.op) return;
+      if (/^lab\|/.test(x.sig)) { var a = x.sig.split("|"), b = x.op.split("|"); labels.push({ kind: a[1], lab: a[2], ctx: a.slice(3).join("|"), field: b[0], op: b[1] }); }
+      else rules[x.sig] = x.op;
+    });
+    return { prefix: pf, rules: rules, labels: labels };
   }
+  function labelRules() { return S.db.rules.filter(function (x) { return /^lab\|/.test(x.sig || "") && x.op; }); }
+  function curParser() { return C.VERSION + "." + labelRules().length; }      // muda quando o leitor ou as regras ensinadas mudam
 
   // ---------------------------------------------------------------- leitura de arquivos
   function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
@@ -132,7 +150,7 @@
   // info: { fid, name, size, mod, src: "drive" | "pc" }
   function processBytes(info, u8) {
     return sha(u8).then(function (h) {
-      var base = { fid: info.fid, name: info.name, size: String(info.size || u8.length), mod: String(info.mod || ""), hash: h, src: info.src, parser: String(C.VERSION), at: new Date().toISOString() };
+      var base = { fid: info.fid, name: info.name, size: String(info.size || u8.length), mod: String(info.mod || ""), hash: h, src: info.src, parser: curParser(), at: new Date().toISOString() };
       var fm = C.fileMeta(info.name); base.eng = fm.eng; base.ver = String(fm.ver);
       var dup = S.db.files.filter(function (x) { return x.hash === h && String(x.fid) !== String(info.fid) && (x.state === "lido" || x.state === "sem-ip"); })[0];
       var moved = dup && dup.name === info.name ? dup : null;           // mesmo arquivo com ID novo no Drive: relê e aposenta o registro antigo
@@ -197,7 +215,7 @@
     if (String(e.fid) !== String(f.id)) return false;              // mesmo nome e tamanho, só mudou o ID
     return String(e.mod) !== String(f.mod) || String(e.size) !== String(f.size);
   }
-  function stale(e) { return (e.state === "lido" || e.state === "sem-ip") && (+e.parser || 0) < C.VERSION; }
+  function stale(e) { return (e.state === "lido" || e.state === "sem-ip") && String(e.parser || "") !== curParser(); }
   function runQueue(items, fn, label) {
     if (S.busy) return Promise.resolve();
     S.busy = true; S.stop = false; var ok = 0, bad = 0, i = 0;
@@ -326,6 +344,17 @@
   function fPill(s) { var lab = { lido: "Lido", novo: "Novo", duplicado: "Duplicado", ignorado: "Ignorado", erro: "Erro", "sem-ip": "Sem IP 4G/5G", antigo: "Versão antiga", mudou: "Mudou no Drive" }[s] || s; return '<span class="pill f-' + esc(s === "mudou" ? "novo" : s) + '">' + esc(lab) + "</span>"; }
   function ipm(ip, m) { return ip ? esc(ip) + (m ? '<span class="muted">' + esc(m) + "</span>" : "") : '<span class="muted">—</span>'; }
   function fdate(v) { var n = +v; if (!n) return v ? esc(String(v).slice(0, 10)) : ""; var d = new Date(n); return ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2) + "/" + d.getFullYear(); }
+  // ID atual do arquivo no Drive (o registro pode ter um ID antigo do mesmo arquivo) e link para abrir o original
+  function driveId(fid, name) {
+    fid = String(fid || ""); if (!fid || /^pc:/.test(fid)) return "";
+    if (S.list) { if (S.list.some(function (f) { return f.id === fid; })) return fid; var f2 = S.list.filter(function (f) { return f.name === name; })[0]; if (f2) return f2.id; }
+    return fid;
+  }
+  function fileUrl(fid, name) { var id = driveId(fid, name); return id ? "https://docs.google.com/spreadsheets/d/" + encodeURIComponent(id) + "/edit" : ""; }
+  function fileLink(fid, name, text) {
+    var u = fileUrl(fid, name);
+    return u ? '<a class="eng-lnk" href="' + esc(u) + '" target="_blank" rel="noopener" title="abrir a ENG-SI original no Google Drive">' + text + " ↗</a>" : text;
+  }
   function hhmm(t) { var d = new Date(t); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
   function uniq(a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }).sort(); }
 
@@ -361,7 +390,7 @@
       '<button class="primary" type="button" id="engNovos"' + (S.busy ? " disabled" : "") + ">⟳ Ler novos" + (S.list ? " (" + novos + ")" : "") + "</button>" +
       '<button class="ghost" type="button" id="engLista"' + (S.busy ? " disabled" : "") + ">Consultar a pasta</button>" +
       '<label class="ghost" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;background:#e9ecf3;border-radius:6px;padding:7px 13px;font-weight:600">⬆ Carregar do PC<input type="file" id="engPc" accept=".xlsx,.xlsm" multiple hidden></label>' +
-      (stl ? '<button class="ghost" type="button" id="engRelerV"' + (S.busy ? " disabled" : "") + ">Reler com o leitor novo (" + stl + ")</button>" : "") +
+      (stl ? '<button class="ghost" type="button" id="engRelerV"' + (S.busy ? " disabled" : "") + ">Reler com o leitor/regras novas (" + stl + ")</button>" : "") +
       (S.busy ? '<button class="danger" type="button" id="engStop">Parar</button>' : "") +
       '<button class="ghost sm" type="button" id="engReload" title="buscar o banco de novo no Google">↻ banco</button>' +
       '<button class="ghost sm" type="button" id="engCfgBtn">⚙ Pasta e chave</button></div>' +
@@ -409,7 +438,7 @@
       h += '<tr class="r' + (on ? " on" : "") + '" data-k="' + esc(key) + '"><td class="site">' + esc(r.site) + (r.cur ? "" : ' <span class="pill">antiga</span>') + "</td><td>" + opPill(r.op) + "</td><td>" + esc(r.tec) +
         "</td><td>" + esc(r.reg) + (r.central ? ' <span class="muted">· ' + esc(r.central) + "</span>" : "") + '</td><td class="ip">' + (r.vlan ? esc(r.vlan) : '<span class="muted">—</span>') +
         '</td><td class="ip">' + ipm(r.infraIp, r.infraMask) + '</td><td class="ip">' + ipm(r.infraGw) + '</td><td class="ip">' + ipm(r.infraRede) + '</td><td class="ip">' + ipm(r.s1Ip, r.s1Mask) +
-        '</td><td class="ip">' + ipm(r.oamIp, r.oamMask) + '</td><td class="ip">' + ipm(r.secIp, r.secMask) + "</td><td>" + esc((r.eng || "").replace(/^ENG-SI-/, "")) + (r.eng ? " v" + esc(r.ver) : "") +
+        '</td><td class="ip">' + ipm(r.oamIp, r.oamMask) + '</td><td class="ip">' + ipm(r.secIp, r.secMask) + "</td><td>" + fileLink(r.fid, r.file, esc((r.eng || r.file || "").replace(/^ENG-SI-/, "")) + (r.eng ? " v" + esc(r.ver) : "")) +
         (r.others && r.cur ? ' <span class="muted" title="outras ENG-SI com este site">+' + r.others + "</span>" : "") + "</td><td>" + stPill(r.status) + "</td></tr>";
       if (on) h += '<tr><td class="det" colspan="13">' + detail(r) + "</td></tr>";
     });
@@ -420,7 +449,7 @@
     oamIp: "IP O&M", oamRede: "Rede O&M", oamMask: "Máscara O&M", secIp: "IP S1 Sec/Add", secRede: "Rede S1 Sec/Add", secMask: "Máscara S1 Sec/Add" };
   function detail(r) {
     var h = '<div style="font-weight:600;margin-bottom:2px">' + esc(r.site) + " · " + esc(r.op) + " " + esc(r.tec) + (r.vendor ? ' <span class="muted">· ' + esc(r.vendor) + "</span>" : "") + (r.oc ? ' <span class="muted">· OC ' + esc(r.oc) + "</span>" : "") + "</div>" +
-      '<div class="muted" style="font-size:12px">' + esc(r.file) + " · " + esc(r.origem) + (r.opHow ? " · operadora pelo " + esc(r.opHow) : "") + "</div><div class=\"eng-grid\">";
+      '<div class="muted" style="font-size:12px">' + fileLink(r.fid, r.file, esc(r.file)) + " · " + esc(r.origem) + (r.opHow ? " · operadora pelo " + esc(r.opHow) : "") + "</div><div class=\"eng-grid\">";
     C.FIELDS.forEach(function (f) { if (!r[f]) return; h += '<div class="eng-f"><span>' + LAB[f] + "</span><b>" + esc(r[f]) + "</b>" + (r.fx && r.fx[f] ? "<i>ajustado à mão</i>" : r.src && r.src[f] ? "<i>" + esc(r.src[f]) + "</i>" : "") + "</div>"; });
     h += "</div>";
     if (r.obs && r.obs.length) h += '<ul class="eng-obs">' + r.obs.map(function (o) { return "<li>" + esc(o) + "</li>"; }).join("") + "</ul>";
@@ -431,9 +460,97 @@
     }
     h += '<div class="eng-bar" style="margin:8px 0 0"><button class="ghost sm" type="button" data-copy="' + esc(r.k) + '">Copiar IPs</button>' +
       '<button class="ghost sm" type="button" data-rs4g="' + esc(r.site) + '">Usar no RS_4G (etapa 0)</button>' +
-      '<button class="ghost sm" type="button" data-fixopen="' + esc(r.k) + '">Corrigir valores</button></div>';
+      '<button class="ghost sm" type="button" data-fixopen="' + esc(r.k) + '">Corrigir valores</button>' +
+      '<button class="ghost sm" type="button" data-view="' + esc(r.k) + '">🔍 Mostrar a planilha e ensinar</button></div>';
     if (S.fixOpen === r.k) h += fixForm(r);
+    if (S.vw && S.vw.k === r.k) h += viewerHtml(r);
     return h;
+  }
+
+  // ---------------------------------------------------------------- planilha dentro da aba + "ensinar onde está"
+  function sheetShort(n) { return /autom/i.test(n) ? "AUTOMÁTICO" : String(n).trim(); }
+  function colName(c) { var s2 = ""; c++; while (c > 0) { var m = (c - 1) % 26; s2 = String.fromCharCode(65 + m) + s2; c = Math.floor((c - 1) / 26); } return s2; }
+  function openViewer(r) {
+    if (S.vw && S.vw.k === r.k) { S.vw = null; return render(); }
+    var id = driveId(r.fid, r.file);
+    if (!id) { say("Este arquivo veio do PC: abra-o no Excel. Para ensinar, ponha o arquivo na pasta ENG_SI do Drive e leia de novo.", "wa"); return render(); }
+    S.vw = { k: r.k, loading: true }; render();
+    Promise.resolve().then(function () { needCfg(); return gdFetch(GD + "/" + encodeURIComponent(id) + "?alt=media&supportsAllDrives=true&key=" + encodeURIComponent(S.cfg.key)); })
+      .then(function (res) { return res.arrayBuffer(); })
+      .then(function (ab) {
+        var data = new Uint8Array(ab), names = XLSX.read(data, { type: "array", bookSheets: true }).SheetNames || [], use = C.pickSheets(names);
+        var wb = XLSX.read(data, { type: "array", sheets: use });
+        var sheets = use.map(function (n) { return { name: n, rows: C.sheetRows(XLSX, wb.Sheets[n]) }; });
+        var first = Object.keys(r.src || {}).map(function (k) { return String(r.src[k]).split("!")[0]; })[0];
+        var si = Math.max(0, sheets.map(function (x) { return sheetShort(x.name); }).indexOf(first));
+        if (!first) { var pl = sheets.map(function (x) { return x.name; }).filter(function (n) { return !/autom/i.test(n); })[0]; if (pl) si = sheets.map(function (x) { return x.name; }).indexOf(pl); }
+        S.vw = { k: r.k, sheets: sheets, si: si, sel: null, fid: id };
+      })
+      .catch(function (er) { S.vw = null; say("Não deu para abrir a planilha: " + er.message, "er"); })
+      .then(render);
+  }
+  function genericLab(t) { return t.length <= 5 || /^(rede|network|mask|mascara|subnet mask|ip|gateway|gw|vip|dgw.*|address)$/.test(t); }
+  function labelsAt(rows, r, c) {
+    var out = { above: null, left: null }, k, v;
+    for (k = 1; k <= 6 && r - k >= 0; k++) { v = String((rows[r - k] || [])[c] || "").trim(); if (v && !C.isValueText(v)) { out.above = { lab: v, row: r - k }; break; } }
+    if (out.above && genericLab(C.norm(out.above.lab))) {
+      var ctx = [];
+      for (var up = 1; up <= 2; up++) { var rw = rows[out.above.row - up] || []; for (var cc = c; cc >= 0; cc--) { var t2 = String(rw[cc] || "").trim(); if (t2) { if (!C.isValueText(t2)) ctx.push(t2); break; } } }
+      out.above.ctx = ctx.reverse().join(" ");
+    }
+    for (k = 1; k <= 4 && c - k >= 0; k++) { v = String((rows[r] || [])[c - k] || "").trim(); if (v && !C.isValueText(v)) { out.left = { lab: v }; break; } if (v) break; }
+    return out;
+  }
+  function viewerHtml(r) {
+    var V = S.vw;
+    if (V.loading) return '<div class="eng-vw muted">Abrindo a planilha do Drive…</div>';
+    var sh = V.sheets[V.si] || { name: "", rows: [] }, rows = sh.rows, short = sheetShort(sh.name);
+    var srcCells = {}; Object.keys(r.src || {}).forEach(function (f) { var p = String(r.src[f]).split("!"); if (p[0] === short) srcCells[p[1]] = LAB[f] || f; });
+    var maxR = 0, maxC = 0;
+    rows.forEach(function (rw, i) { (rw || []).forEach(function (v, j) { if (String(v || "").trim()) { if (i > maxR) maxR = i; if (j > maxC) maxC = j; } }); });
+    maxR = Math.min(maxR, 199); maxC = Math.min(maxC, 45);
+    var h = '<div class="eng-vw"><div class="eng-bar" style="margin:0 0 6px"><b style="font-size:12.5px">Planilha:</b> ' + fileLink(V.fid, r.file, esc(r.file)) +
+      '<span class="muted" style="font-size:12px">· amarelo = onde o leitor achou os valores · clique na célula certa para ensinar</span>' +
+      '<button class="ghost sm" type="button" data-vclose="1">Fechar planilha</button></div><div class="tabs">' +
+      V.sheets.map(function (x, i) { return '<button class="ghost sm' + (i === V.si ? " on" : "") + '" type="button" data-vsh="' + i + '">' + esc(x.name) + "</button>"; }).join("") + '</div><div class="eng-grid2"><table><thead><tr><th></th>';
+    for (var c = 0; c <= maxC; c++) h += "<th>" + colName(c) + "</th>";
+    h += "</tr></thead><tbody>";
+    for (var i = 0; i <= maxR; i++) {
+      h += '<tr><td class="rn">' + (i + 1) + "</td>";
+      for (c = 0; c <= maxC; c++) {
+        var v = String((rows[i] || [])[c] || ""), ref = colName(c) + (i + 1), cls = (srcCells[ref] ? "src" : "") + (V.sel && V.sel.r === i && V.sel.c === c ? " sel" : "");
+        h += '<td data-rc="' + i + "," + c + '"' + (cls ? ' class="' + cls + '"' : "") + ' title="' + esc(ref + (srcCells[ref] ? " · " + srcCells[ref] : "") + (v ? " = " + v : "")) + '">' + esc(v.length > 26 ? v.slice(0, 25) + "…" : v) + "</td>";
+      }
+      h += "</tr>";
+    }
+    h += "</tbody></table></div>";
+    if (V.sel) h += teachForm(r, rows, short);
+    return h + "</div>";
+  }
+  function teachForm(r, rows, short) {
+    var sel = S.vw.sel, val = String((rows[sel.r] || [])[sel.c] || "").trim(), ref = short + "!" + colName(sel.c) + (sel.r + 1), L = labelsAt(rows, sel.r, sel.c);
+    var opDef = r.op === "TIM" || r.op === "VIVO" ? r.op : "VIVO";
+    var h = '<div class="eng-teach"><div><b>' + esc(ref) + "</b> = <span class=\"mono\">" + (val ? esc(val) : '<span class="muted">(vazia)</span>') + "</span></div>";
+    if (!val) return h + '<div class="muted">Escolha uma célula com o valor (IP, VLAN, máscara).</div></div>';
+    h += '<div class="eng-bar" style="margin:6px 0">Esta célula é: <select id="engTField">' + C.FIELDS.map(function (f) { return '<option value="' + f + '">' + esc(LAB[f]) + "</option>"; }).join("") + "</select>" +
+      ' da <select id="engTOp"><option' + (opDef === "TIM" ? " selected" : "") + '>TIM</option><option' + (opDef === "VIVO" ? " selected" : "") + ">VIVO</option></select></div>";
+    var opts = [];
+    if (L.above) opts.push(["col", L.above.lab, L.above.ctx || "", "rótulo em cima: “" + L.above.lab + "”" + (L.above.ctx ? " (dentro de “" + L.above.ctx + "”)" : "")]);
+    if (L.left) opts.push(["left", L.left.lab, "", "rótulo à esquerda: “" + L.left.lab + "”"]);
+    if (opts.length) h += '<div style="margin:4px 0 6px">Nos próximos arquivos, reconhecer pelo ' + opts.map(function (o, i) {
+      return '<label style="display:inline-flex;gap:4px;align-items:center;margin-right:10px"><input type="radio" name="engTKind" value="' + i + '"' + (i === 0 ? " checked" : "") + ">" + esc(o[3]) + "</label>"; }).join("") + "</div>";
+    else h += '<div class="muted" style="margin:4px 0 6px">Não há rótulo de texto em cima nem à esquerda desta célula: dá para usar só neste site.</div>';
+    S.vw.opts = opts; S.vw.val = val; S.vw.ref = ref;
+    h += '<div class="eng-bar" style="margin:0">' + (opts.length ? '<button class="primary sm" type="button" data-teach="' + esc(r.k) + '">Ensinar (vale para os próximos) e reler este arquivo</button>' : "") +
+      '<button class="ghost sm" type="button" data-vfix="' + esc(r.k) + '">Só usar este valor neste site</button></div></div>';
+    return h;
+  }
+  function normField(f, v) {
+    v = String(v || "").trim();
+    if (f === "vlan") return C.vlanVal(v);
+    if (/Mask$/.test(f)) return C.maskVal(v);
+    if (C.ipOk(v.split("/")[0].trim())) return v.split("/")[0].trim();
+    return null;
   }
   function fixForm(r) {
     var fs = ["vlan", "infraIp", "infraGw", "infraMask", "s1Ip", "s1Mask", "oamIp"];
@@ -442,20 +559,29 @@
       '<button class="ghost sm" type="button" data-fixclr="' + esc(r.k) + '">Desfazer ajustes</button></div></div>';
   }
 
+  function rulesList() {
+    var L = labelRules(); if (!L.length) return "";
+    return '<details style="margin-top:8px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Regras ensinadas (' + L.length + ")</summary><table class=\"eng-t\" style=\"margin-top:6px\"><tbody>" +
+      L.map(function (x) { var a = x.sig.split("|"), b = x.op.split("|");
+        return "<tr><td>" + (a[1] === "left" ? "rótulo à esquerda" : "rótulo em cima") + "</td><td class=\"mono\">“" + esc(a[2]) + "”" + (a[3] ? ' <span class="muted">em “' + esc(a.slice(3).join("|")) + "”</span>" : "") +
+          "</td><td>→ " + esc(LAB[b[0]] || b[0]) + " " + opPill(b[1]) + '</td><td><button class="ghost sm" type="button" data-unrule="' + esc(x.sig) + '">remover</button></td></tr>'; }).join("") + "</tbody></table></details>";
+  }
   function cardRevisao(V) {
     var rev = V.filter(function (r) { return r.cur && r.status === "Revisar"; });
     var h = '<section class="card"><h2><span class="n">3</span>Revisão' + (rev.length ? ' <span class="pill" style="background:#fff3dc;color:#8a5a00">' + rev.length + "</span>" : "") + "</h2>";
-    if (!rev.length) return h + '<p class="muted" style="margin:0">Nada para revisar.</p></section>';
+    if (!rev.length) return h + '<p class="muted" style="margin:0">Nada para revisar.</p>' + rulesList() + "</section>";
     h += '<p class="muted" style="margin:0 0 8px;font-size:12.5px">Itens que o leitor não teve certeza. Corrija o valor (fica salvo no banco para todos) ou ensine a operadora do bloco — os próximos arquivos com o mesmo bloco já vêm certos.</p>';
     rev.slice(0, S.showRev).forEach(function (r) {
-      h += '<div class="eng-rev"><div><b class="mono">' + esc(r.site) + "</b> " + opPill(r.op) + " " + esc(r.tec) + ' <span class="muted" style="font-size:12px">· ' + esc(r.eng) + " v" + esc(r.ver) + " · " + esc(r.origem) + "</span></div>" +
+      h += '<div class="eng-rev"><div><b class="mono">' + esc(r.site) + "</b> " + opPill(r.op) + " " + esc(r.tec) + ' <span class="muted" style="font-size:12px">· ' + fileLink(r.fid, r.file, esc(r.eng || r.file) + " v" + esc(r.ver)) + " · " + esc(r.origem) + "</span></div>" +
         '<ul class="eng-obs">' + r.obs.map(function (o) { return "<li>" + esc(o) + "</li>"; }).join("") + "</ul>";
       if (r.sig && (r.op === "?" || r.opHow === "padrão TIM" || r.opHow === "faixa de IP")) h += '<div class="eng-bar" style="margin:0 0 6px"><span class="muted" style="font-size:12px">Este tipo de bloco é da:</span>' +
         '<button class="ghost sm" type="button" data-rule="TIM" data-sig="' + esc(r.sig) + '" data-fid="' + esc(r.fid) + '">TIM</button><button class="ghost sm" type="button" data-rule="VIVO" data-sig="' + esc(r.sig) + '" data-fid="' + esc(r.fid) + '">VIVO</button></div>';
-      h += fixForm(r).replace('class="eng-rev"', 'class=""') + "</div>";
+      h += fixForm(r).replace('class="eng-rev"', 'class=""').replace('</div></div>', '<button class="ghost sm" type="button" data-view="' + esc(r.k) + '">🔍 Mostrar a planilha e ensinar</button></div></div>');
+      if (S.vw && S.vw.k === r.k && !S.open[r.k]) h += viewerHtml(r);
+      h += "</div>";
     });
     if (rev.length > S.showRev) h += '<button class="ghost sm" type="button" id="engMoreRev">mostrar mais (' + (rev.length - S.showRev) + ")</button>";
-    return h + "</section>";
+    return h + rulesList() + "</section>";
   }
 
   function cardArquivos(FR) {
@@ -475,7 +601,7 @@
       if (x.state === "novo" || x.state === "mudou") act = '<button class="primary sm" type="button" data-read="' + esc(x.fid) + '">Ler</button> <button class="ghost sm" type="button" data-ign="' + esc(x.fid) + '">Ignorar</button>';
       else if (x.state === "ignorado") act = '<button class="ghost sm" type="button" data-read="' + esc(x.fid) + '">Ler mesmo assim</button>';
       else if (x.drive) act = '<button class="ghost sm" type="button" data-read="' + esc(x.fid) + '">Reler</button>' + (x.state !== "duplicado" ? ' <button class="ghost sm" type="button" data-ign="' + esc(x.fid) + '">Ignorar</button>' : "");
-      h += "<tr><td style=\"white-space:normal;min-width:280px\">" + esc(x.name) + "</td><td>" + (x.src === "pc" ? "PC" : "Drive") + "</td><td>" + fdate(x.mod) + "</td><td>" + fPill(st) + "</td><td>" + esc(x.rows || "") +
+      h += "<tr><td style=\"white-space:normal;min-width:280px\">" + (x.drive ? fileLink(x.fid, x.name, esc(x.name)) : esc(x.name)) + "</td><td>" + (x.src === "pc" ? "PC" : "Drive") + "</td><td>" + fdate(x.mod) + "</td><td>" + fPill(st) + "</td><td>" + esc(x.rows || "") +
         "</td><td>" + (x.vivo ? "sim" : "") + '</td><td class="muted" style="white-space:normal;max-width:340px">' + esc(x.dupOf ? "igual a " + x.dupOf : x.note || "") + "</td><td>" + act + "</td></tr>";
     });
     return h + "</tbody></table></div></section>";
@@ -516,6 +642,39 @@
   function copyText(t) { if (navigator.clipboard) navigator.clipboard.writeText(t).catch(function () {}); }
   pane.addEventListener("click", function (e) {
     var t = e.target, x;
+    if (t.closest("a")) return;                                   // link do Drive abre normalmente
+    var td = t.closest("td[data-rc]");
+    if (td && S.vw && S.vw.sheets) { var rc = td.getAttribute("data-rc").split(","); S.vw.sel = { r: +rc[0], c: +rc[1] }; return render(); }
+    if ((x = t.getAttribute("data-view"))) { var rv = findRow(x); if (rv) openViewer(rv); return; }
+    if (t.getAttribute("data-vclose")) { S.vw = null; return render(); }
+    if ((x = t.getAttribute("data-vsh"))) { S.vw.si = +x; S.vw.sel = null; return render(); }
+    if ((x = t.getAttribute("data-unrule"))) {
+      var sg = x; gPost({ a: "eng_rule", sig: sg, op: "" }).then(function () { S.db.rules = S.db.rules.filter(function (q) { return q.sig !== sg; }); say("Regra removida. Use “Reler com o leitor/regras novas” para aplicar nos arquivos já lidos.", "ok"); }, function (er) { say("Não gravou: " + er.message, "er"); }).then(render);
+      return;
+    }
+    if ((x = t.getAttribute("data-vfix")) || (x = t.getAttribute("data-teach"))) {
+      var rr = findRow(x), fld = $("engTField").value, opSel = $("engTOp").value, nv = normField(fld, S.vw.val);
+      if (!rr) return;
+      if (!nv) { say("“" + S.vw.val + "” não serve como " + LAB[fld] + ".", "er"); return render(); }
+      if (t.hasAttribute("data-vfix")) {
+        say("Salvando…", "ok"); render();
+        saveFix(rr, fld, nv).then(function () { say(LAB[fld] + " de " + rr.site + " = " + nv + " (" + S.vw.ref + ") salvo no banco.", "ok"); window.dispatchEvent(new Event("engsi:db")); }, function (er) { say("Não gravou: " + er.message, "er"); }).then(render);
+        return;
+      }
+      var kEl = pane.querySelector("input[name=engTKind]:checked"), o = S.vw.opts[kEl ? +kEl.value : 0];
+      var sig = "lab|" + o[0] + "|" + C.norm(o[1]) + "|" + C.norm(o[2]), opv = fld + "|" + opSel, fidV = S.vw.fid;
+      say("Salvando a regra e relendo o arquivo…", "ok"); render();
+      gPost({ a: "eng_rule", sig: sig, op: opv }).then(function () {
+        S.db.rules = S.db.rules.filter(function (q) { return q.sig !== sig; }).concat([{ sig: sig, op: opv }]);
+        var f = (S.list || []).filter(function (q) { return q.id === fidV; })[0];
+        return (f ? Promise.resolve(f) : listDrive().then(function () { return (S.list || []).filter(function (q) { return q.id === fidV; })[0]; }))
+          .then(function (f2) { if (f2) return runQueue([f2], readDrive, "Relendo"); });
+      }).then(function () {
+        var n = S.db.files.filter(stale).length;
+        say("Regra salva: “" + o[1] + "” = " + LAB[fld] + " " + opSel + ". Este arquivo foi relido" + (n ? "; para aplicar nos outros já lidos clique em “Reler com o leitor/regras novas (" + n + ")”." : "."), "ok");
+      }, function (er) { say("Não gravou a regra: " + er.message, "er"); }).then(render);
+      return;
+    }
     if (t.id === "engNovos") return lerNovos();
     if (t.id === "engLista") { say("Consultando a pasta…", "ok"); render(); return listDrive().then(function (fs) { say(fs.length + " arquivo(s) na pasta ENG_SI.", "ok"); render(); }, function (er) { say("Não deu para ler a pasta: " + er.message, "er"); render(); }); }
     if (t.id === "engRelerV") return relerLeitorNovo();

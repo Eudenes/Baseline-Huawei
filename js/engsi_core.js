@@ -14,6 +14,14 @@ var ENGSI_CORE = (function () {
   "use strict";
   var VERSION = 1;                                   // sobe quando o leitor muda (a aba oferece "reler com o leitor novo")
   var SEED_PREFIX = { "10.195": "VIVO", "10.109": "VIVO" };
+  // regras ensinadas na aba ("esta célula é a VLAN VIVO"): rótulo da coluna (kind "col", valor embaixo)
+  // ou rótulo à esquerda (kind "left", valor ao lado). { kind, lab, ctx, field, op } — lab/ctx normalizados.
+  var LEARN = [];
+  function learned(h, ctx) {
+    var t = nt(h), c = nt(ctx);
+    for (var i = 0; i < LEARN.length; i++) { var L = LEARN[i]; if (L.kind === "col" && L.lab === t && (!L.ctx || !c || c.indexOf(L.ctx) >= 0)) return L; }
+    return null;
+  }
   var FIELDS = ["vlan", "infraIp", "infraGw", "infraRede", "infraMask", "s1Ip", "s1Rede", "s1Mask", "oamIp", "oamRede", "oamMask", "secIp", "secRede", "secMask"];
 
   function t0(v) { return v == null ? "" : String(v).replace(/ /g, " ").trim(); }
@@ -55,6 +63,7 @@ var ENGSI_CORE = (function () {
   function fieldOf(h, ctx) {
     var t = nt(h), c = nt(ctx);
     if (!t || t.length > 70 || /^[\d.\/\s]+$/.test(t)) return "";
+    var Lr = learned(h, ctx); if (Lr) return Lr.field;
     if (/reserva|uso fut/.test(t)) return "";
     if (/vlan/.test(t) || /^infra (tim|vivo)$/.test(t)) return "vlan";
     var kind = /mascara|mask|subnet|prefixo/.test(t) ? "Mask" : /(^|[^a-z])(rede|network)([^a-z]|$)/.test(t) ? "Rede" :
@@ -69,7 +78,11 @@ var ENGSI_CORE = (function () {
   }
   function isHeaderRow(row) {
     var n = 0, ipv = 0;
-    (row || []).forEach(function (c) { var s = t0(c); if (!s) return; if (fieldOf(s, "")) n++; if (/^\d{1,3}(\.\d{1,3}){3}/.test(s)) ipv++; });
+    (row || []).forEach(function (c) {
+      var s = t0(c); if (!s) return;
+      if (fieldOf(s, "") || /^(rede|network|mask|mascara|subnet mask|gateway|dgw.*|vlan.*)$/.test(nt(s))) n++;   // genéricos contam (o grupo acima diz de quê)
+      if (/^\d{1,3}(\.\d{1,3}){3}/.test(s)) ipv++;
+    });
     return n >= 3 && ipv === 0;
   }
   function is3G(row) { return (row || []).some(function (c) { return /^(nodeb|om_ip.*|tellabs|iub.*|ip_pathip.*)$/.test(nt(c).replace(/[^a-z_]/g, "")); }); }
@@ -152,9 +165,9 @@ var ENGSI_CORE = (function () {
       [H[c], up1raw[c], up2raw[c]].forEach(function (lab) { var mk = metaOf(nt(lab)); if (mk && meta[mk] == null) meta[mk] = c; });
       var f = fieldOf(H[c], ctx);
       if (!f) continue;
-      var op = opOf(H[c]) || opOf(ctx);
+      var Lc = learned(H[c], ctx), op = (Lc && Lc.op) || opOf(H[c]) || opOf(ctx);
       if (op) explicitOps++;
-      cols.push({ c: c, f: f, op: op, lab: (ctx ? ctx + " › " : "") + t0(H[c]), grp: ctx });
+      cols.push({ c: c, f: f, op: op, lab: (ctx ? ctx + " › " : "") + t0(H[c]), grp: ctx, learn: !!Lc });
     }
     if (cols.length < 3) return null;
     // coluna sem operadora: herda da vizinha à esquerda (mesmo grupo primeiro)
@@ -178,7 +191,7 @@ var ENGSI_CORE = (function () {
       cols.forEach(function (x) {
         var raw = t0(row[x.c]); if (isEmptyVal(raw)) return;
         var op = x.op || ruleOp || "?";
-        var R = byOp[op] || (byOp[op] = { f: {}, src: {}, obs: [], fix: [], opHow: x.op ? (x.inh ? "coluna vizinha" : "rótulo") : ruleOp ? "regra ensinada" : "" });
+        var R = byOp[op] || (byOp[op] = { f: {}, src: {}, obs: [], fix: [], opHow: x.learn ? "regra ensinada" : x.op ? (x.inh ? "coluna vizinha" : "rótulo") : ruleOp ? "regra ensinada" : "" });
         var cell = sh + "!" + colL(x.c) + (r + 1), key = x.f, val = null;
         if (key === "vlan") { val = vlanVal(raw); if (!val) R.obs.push("VLAN inválida em " + cell + " (" + raw + ")"); }
         else if (/Mask$/.test(key)) { val = maskVal(raw); if (!val) R.obs.push("máscara inválida em " + cell + " (" + raw + ")"); }
@@ -263,9 +276,40 @@ var ENGSI_CORE = (function () {
     return out;
   }
 
-  // sheets: [{ name, rows }] · opts: { prefix: { "10.195": "VIVO" }, rules: { assinatura: "VIVO" } }
+  function isValueText(s) { s = t0(s); return !s || /^[\d.\/\s]+$/.test(s) || isEmptyVal(s) || /^\d{1,3}(\.\d{1,3}){3}/.test(s); }
+  // valores ensinados fora de tabela (rótulo solto com o valor embaixo ou ao lado)
+  function scanLearned(short, rows, recs, fileName) {
+    if (!LEARN.length) return;
+    var used = {}; recs.forEach(function (r) { Object.keys(r.src).forEach(function (k) { used[r.src[k]] = 1; }); });
+    rows.forEach(function (row, r) {
+      (row || []).forEach(function (cell, c) {
+        var t = nt(cell); if (!t) return;
+        LEARN.forEach(function (L) {
+          if (L.lab !== t) return;
+          var vr = r, vc = c, raw = "";
+          for (var k = 1; k <= 4 && !raw; k++) { if (L.kind === "col") vr = r + k; else vc = c + k; raw = t0((rows[vr] || [])[vc]); if (raw && !isValueText(raw)) raw = ""; }
+          if (!raw || isEmptyVal(raw)) return;
+          var cellRef = short + "!" + colL(vc) + (vr + 1); if (used[cellRef]) return;
+          var val = L.field === "vlan" ? vlanVal(raw) : /Mask$/.test(L.field) ? maskVal(raw) : (ipVal(raw, []) || {}).v;
+          if (!val) return;
+          var same = recs.filter(function (x) { return x.op === L.op; }), sites = {};
+          (same.length ? same : recs).forEach(function (x) { sites[core(x.site)] = x.site; });
+          var ks = Object.keys(sites), site = ks.length === 1 ? sites[ks[0]] : "";
+          if (!site) { var m = /\b((?:SR|SN|4G|5G|4N)-[A-Z0-9]{4,8})\b/i.exec(fileName || ""); site = m ? m[1].toUpperCase() : ""; }
+          if (!site) return;
+          var f = {}, src = {}; f[L.field] = val; src[L.field] = cellRef; used[cellRef] = 1;
+          recs.push({ site: site, op: L.op, f: f, src: src, obs: [], fix: [], opHow: "regra ensinada", sheet: short, row: vr + 1, block: "regra ensinada: “" + t0(cell) + "”", sig: "",
+            oc: "", central: "", reg: "", vendor: "", tec: tecOf("", site), tecSet: false });
+        });
+      });
+    });
+  }
+
+  // sheets: [{ name, rows }] · opts: { prefix: { "10.195": "VIVO" }, rules: { assinatura: "VIVO" }, labels: [{ kind, lab, ctx, field, op }] }
   function parse(sheets, fileName, opts) {
     opts = opts || {};
+    LEARN = (opts.labels || []).map(function (L) { return { kind: L.kind === "left" ? "left" : "col", lab: nt(L.lab), ctx: nt(L.ctx || ""), field: L.field, op: L.op }; })
+      .filter(function (L) { return L.lab && FIELDS.indexOf(L.field) >= 0 && (L.op === "TIM" || L.op === "VIVO"); });
     var names = sheets.map(function (s) { return s.name; }), use = pickSheets(names), recs = [], blocks = [], notes = [];
     use.forEach(function (n) {
       var rows = (sheets.filter(function (s) { return s.name === n; })[0] || {}).rows || [];
@@ -275,6 +319,7 @@ var ENGSI_CORE = (function () {
         var b = readBlock(short, rows, h, opts, recs);
         if (b) blocks.push(b);
       }
+      scanLearned(short, rows, recs, fileName);
     });
     var fm = fileMeta(fileName);
     var out = merge(recs).map(function (m) {
@@ -304,7 +349,7 @@ var ENGSI_CORE = (function () {
     return parse(use.map(function (n) { return { name: n, rows: sheetRows(XLSX, wb.Sheets[n]) }; }), fileName, opts);
   }
 
-  var api = { VERSION: VERSION, FIELDS: FIELDS, parse: parse, parseWorkbook: parseWorkbook, fileMeta: fileMeta, core: core, opOf: opOf, fieldOf: fieldOf, ipOk: ipOk, maskVal: maskVal, vlanVal: vlanVal, netOf: netOf, pickSheets: pickSheets };
+  var api = { VERSION: VERSION, FIELDS: FIELDS, parse: parse, parseWorkbook: parseWorkbook, sheetRows: sheetRows, norm: nt, isValueText: isValueText, fileMeta: fileMeta, core: core, opOf: opOf, fieldOf: fieldOf, ipOk: ipOk, maskVal: maskVal, vlanVal: vlanVal, netOf: netOf, pickSheets: pickSheets };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   return api;
 })();
