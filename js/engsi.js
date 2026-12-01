@@ -132,7 +132,7 @@
     return { prefix: pf, rules: rules, labels: labels };
   }
   function labelRules() { return S.db.rules.filter(function (x) { return /^lab\|/.test(x.sig || "") && x.op; }); }
-  function curParser() { return C.VERSION + "." + labelRules().length; }      // muda quando o leitor ou as regras ensinadas mudam
+  function curParser() { var n = labelRules().length; return n ? C.VERSION + "." + n : String(C.VERSION); }      // muda quando o leitor ou as regras ensinadas mudam
 
   // ---------------------------------------------------------------- leitura de arquivos
   function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
