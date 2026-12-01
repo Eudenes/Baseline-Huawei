@@ -145,11 +145,15 @@ gravados em `js/pw_hw.js` (79 modelos). Liga/desliga em **1 · Padrão → Limit
   AAU5726 (1800+2100 e AWS+PCS), AAU5711/5711a e as AAU LTE TDD (5313, 5339, 5613, 5614, 5631, 5636, 5639, 5649, 5271, 5281, 5831).
   AAU5726: 1800 ≤ 200 W, 2100 ≤ 200 W, juntas ≤ 300 W; máx. 2 LTE por banda; 2100 até 2 UMTS + 2 LTE; LTE 5 MHz ≤ 60 W.
 
-**Tabela "Células LTE por porta"**: as células que dividem a mesma potência ficam agrupadas (mesmas portas da RRU,
-RRU multibanda inteira ou AAU Massive MIMO inteira). O cabeçalho do grupo mostra o modelo, as portas, a doc usada,
-uma barra empilhada (uma faixa por célula + 3G, linha preta = limite), a soma proposta × limite (% e sobra/excesso)
-e a soma **atual** (calculada do RS/PA atuais). No cabeçalho também fica o **+3G planejado** (portadoras UMTS que vão
-entrar — a potência LTE já sai recalculada) e o **Max Output Power** sugerido para o ULOCELL.
+Visual da tabela igual ao original (colunas RRU · LTE juntas · 3G · Auto · Usar). Na AAU Massive MIMO a coluna
+RRU mostra a potência total da portadora (Σ), "Auto" mostra o total da AAU (ex.: 300/300 W) e a coluna 3G vira o
+**nº de portadoras UMTS** da AAU (inclua as que vão entrar; os W vêm da doc). Na RRU, para adicionar UMTS, digite
+os W por canal do 3G novo na coluna "3G (W)".
+
+## Celular
+
+`js/mobile.js` ajusta todas as abas para telas até 820 px (cabeçalho compacto, abas com rolagem lateral,
+grades em uma coluna, tabelas largas rolando de lado, campos com 16 px). Não muda nada no computador.
 
 ## BKP, CFGFILE e SW (aba 2)
 
