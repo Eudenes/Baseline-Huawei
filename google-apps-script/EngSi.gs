@@ -128,3 +128,10 @@ function engPost_(d) {
   }
   return null;
 }
+
+// Rode UMA VEZ pelo editor (escolha "autorizarEngSi" na lista e clique em Executar):
+// faz o Google pedir a permissão do Drive que a aba 14 precisa.
+function autorizarEngSi() {
+  var pasta = engPasta_();
+  Logger.log('Acesso ao Drive liberado. Pasta: ' + pasta.getName() + ' — ' + pasta.getUrl());
+}
