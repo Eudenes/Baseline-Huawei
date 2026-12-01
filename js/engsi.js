@@ -140,7 +140,7 @@
   function regBy(fid) { return S.db.files.filter(function (x) { return String(x.fid) === String(fid); })[0]; }
   // o mesmo arquivo pode ganhar ID novo no Drive (subido de novo / outra pasta): reconhece por nome + tamanho
   function regFor(f) {
-    return regBy(f.id) || S.db.files.filter(function (x) { return x.src !== "pc" && x.state !== "erro" && x.name === f.name && String(x.size) === String(f.size); })[0];
+    return regBy(f.id) || S.db.files.filter(function (x) { return x.state !== "erro" && x.name === f.name && String(x.size) === String(f.size); })[0];   // inclui os carregados do PC
   }
   function putLocal(entry, rows) {
     S.db.files = S.db.files.filter(function (x) { return String(x.fid) !== String(entry.fid); }).concat([entry]);
@@ -346,9 +346,9 @@
   function fdate(v) { var n = +v; if (!n) return v ? esc(String(v).slice(0, 10)) : ""; var d = new Date(n); return ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2) + "/" + d.getFullYear(); }
   // ID atual do arquivo no Drive (o registro pode ter um ID antigo do mesmo arquivo) e link para abrir o original
   function driveId(fid, name) {
-    fid = String(fid || ""); if (!fid || /^pc:/.test(fid)) return "";
+    fid = String(fid || ""); if (!fid) return "";
     if (S.list) { if (S.list.some(function (f) { return f.id === fid; })) return fid; var f2 = S.list.filter(function (f) { return f.name === name; })[0]; if (f2) return f2.id; }
-    return fid;
+    return /^pc:/.test(fid) ? "" : fid;                                   // carregado do PC: só tem link se o mesmo arquivo estiver no Drive
   }
   function fileUrl(fid, name) { var id = driveId(fid, name); return id ? "https://docs.google.com/spreadsheets/d/" + encodeURIComponent(id) + "/edit" : ""; }
   function fileLink(fid, name, text) {
@@ -472,13 +472,13 @@
   function colName(c) { var s2 = ""; c++; while (c > 0) { var m = (c - 1) % 26; s2 = String.fromCharCode(65 + m) + s2; c = Math.floor((c - 1) / 26); } return s2; }
   function openViewer(r) {
     if (S.vw && S.vw.k === r.k) { S.vw = null; return render(); }
-    if (/^pc:/.test(String(r.fid || ""))) { S.vw = { k: r.k, err: "Este arquivo veio do PC: abra-o no Excel. Para ensinar, ponha o arquivo na pasta ENG_SI do Drive e leia de novo." }; return render(); }
     S.vw = { k: r.k, loading: true }; render();
     var id = "";
     function dl(fid) { return gdFetch(GD + "/" + encodeURIComponent(fid) + "?alt=media&supportsAllDrives=true&key=" + encodeURIComponent(S.cfg.key)); }
     Promise.resolve().then(function () { needCfg(); return S.list ? null : listDrive(); })
       .then(function () {
         id = driveId(r.fid, r.file);
+        if (!id) throw new Error("o arquivo “" + r.file + "” foi carregado do PC e não está na pasta ENG_SI do Drive — ponha-o na pasta e clique em Consultar a pasta");
         return dl(id).catch(function (e1) {                       // ID antigo: procura o arquivo pelo nome na pasta e tenta de novo
           return listDrive().then(function () {
             var f = (S.list || []).filter(function (q) { return q.name === r.file; })[0];
@@ -703,7 +703,7 @@
     if (t.id === "engClr") { S.f = { q: "", op: "", reg: "", tec: "", st: "", vivo: false, old: false }; return render(); }
     if (t.id === "engXls") return exportar();
     if (t.id === "engMoreRev") { S.showRev += 30; return render(); }
-    if ((x = t.getAttribute("data-read"))) { var e1 = regBy(x); if (e1 && e1.src === "pc") { say("Arquivo carregado do PC: escolha-o de novo em Carregar do PC.", "wa"); return render(); } return relerUm(x); }
+    if ((x = t.getAttribute("data-read"))) { var e1 = regBy(x); if (e1 && e1.src === "pc" && !driveId(x, e1.name)) { say("Arquivo carregado do PC e que não está na pasta do Drive: escolha-o de novo em Carregar do PC.", "wa"); return render(); } return relerUm(driveId(x, e1 ? e1.name : "") || x); }
     if ((x = t.getAttribute("data-ign"))) return marcar(x, "ignorado");
     if ((x = t.getAttribute("data-copy"))) {
       var r = findRow(x); if (!r) return;
