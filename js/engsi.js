@@ -463,7 +463,7 @@
       '<button class="ghost sm" type="button" data-fixopen="' + esc(r.k) + '">Corrigir valores</button>' +
       '<button class="ghost sm" type="button" data-view="' + esc(r.k) + '">🔍 Mostrar a planilha e ensinar</button></div>';
     if (S.fixOpen === r.k) h += fixForm(r);
-    if (S.vw && S.vw.k === r.k) h += viewerHtml(r);
+    if (S.vw && S.vw.k === r.k && S.vwWhere !== "rev") h += viewerHtml(r);
     return h;
   }
 
@@ -472,10 +472,21 @@
   function colName(c) { var s2 = ""; c++; while (c > 0) { var m = (c - 1) % 26; s2 = String.fromCharCode(65 + m) + s2; c = Math.floor((c - 1) / 26); } return s2; }
   function openViewer(r) {
     if (S.vw && S.vw.k === r.k) { S.vw = null; return render(); }
-    var id = driveId(r.fid, r.file);
-    if (!id) { say("Este arquivo veio do PC: abra-o no Excel. Para ensinar, ponha o arquivo na pasta ENG_SI do Drive e leia de novo.", "wa"); return render(); }
+    if (/^pc:/.test(String(r.fid || ""))) { S.vw = { k: r.k, err: "Este arquivo veio do PC: abra-o no Excel. Para ensinar, ponha o arquivo na pasta ENG_SI do Drive e leia de novo." }; return render(); }
     S.vw = { k: r.k, loading: true }; render();
-    Promise.resolve().then(function () { needCfg(); return gdFetch(GD + "/" + encodeURIComponent(id) + "?alt=media&supportsAllDrives=true&key=" + encodeURIComponent(S.cfg.key)); })
+    var id = "";
+    function dl(fid) { return gdFetch(GD + "/" + encodeURIComponent(fid) + "?alt=media&supportsAllDrives=true&key=" + encodeURIComponent(S.cfg.key)); }
+    Promise.resolve().then(function () { needCfg(); return S.list ? null : listDrive(); })
+      .then(function () {
+        id = driveId(r.fid, r.file);
+        return dl(id).catch(function (e1) {                       // ID antigo: procura o arquivo pelo nome na pasta e tenta de novo
+          return listDrive().then(function () {
+            var f = (S.list || []).filter(function (q) { return q.name === r.file; })[0];
+            if (!f || f.id === id) throw new Error(f ? e1.message : "o arquivo “" + r.file + "” não está mais na pasta ENG_SI do Drive");
+            id = f.id; return dl(id);
+          });
+        });
+      })
       .then(function (res) { return res.arrayBuffer(); })
       .then(function (ab) {
         var data = new Uint8Array(ab), names = XLSX.read(data, { type: "array", bookSheets: true }).SheetNames || [], use = C.pickSheets(names);
@@ -486,7 +497,7 @@
         if (!first) { var pl = sheets.map(function (x) { return x.name; }).filter(function (n) { return !/autom/i.test(n); })[0]; if (pl) si = sheets.map(function (x) { return x.name; }).indexOf(pl); }
         S.vw = { k: r.k, sheets: sheets, si: si, sel: null, fid: id };
       })
-      .catch(function (er) { S.vw = null; say("Não deu para abrir a planilha: " + er.message, "er"); })
+      .catch(function (er) { S.vw = { k: r.k, err: "Não deu para abrir a planilha: " + (er && er.message || er) }; })
       .then(render);
   }
   function genericLab(t) { return t.length <= 5 || /^(rede|network|mask|mascara|subnet mask|ip|gateway|gw|vip|dgw.*|address)$/.test(t); }
@@ -504,6 +515,7 @@
   function viewerHtml(r) {
     var V = S.vw;
     if (V.loading) return '<div class="eng-vw muted">Abrindo a planilha do Drive…</div>';
+    if (V.err) return '<div class="eng-vw"><div class="eng-msg er" style="margin:0">' + esc(V.err) + '</div><div class="eng-bar" style="margin:6px 0 0">' + fileLink(r.fid, r.file, "Abrir no Google Drive") + '<button class="ghost sm" type="button" data-vclose="1">Fechar</button></div></div>';
     var sh = V.sheets[V.si] || { name: "", rows: [] }, rows = sh.rows, short = sheetShort(sh.name);
     var srcCells = {}; Object.keys(r.src || {}).forEach(function (f) { var p = String(r.src[f]).split("!"); if (p[0] === short) srcCells[p[1]] = LAB[f] || f; });
     var maxR = 0, maxC = 0;
@@ -577,7 +589,7 @@
       if (r.sig && (r.op === "?" || r.opHow === "padrão TIM" || r.opHow === "faixa de IP")) h += '<div class="eng-bar" style="margin:0 0 6px"><span class="muted" style="font-size:12px">Este tipo de bloco é da:</span>' +
         '<button class="ghost sm" type="button" data-rule="TIM" data-sig="' + esc(r.sig) + '" data-fid="' + esc(r.fid) + '">TIM</button><button class="ghost sm" type="button" data-rule="VIVO" data-sig="' + esc(r.sig) + '" data-fid="' + esc(r.fid) + '">VIVO</button></div>';
       h += fixForm(r).replace('class="eng-rev"', 'class=""').replace('</div></div>', '<button class="ghost sm" type="button" data-view="' + esc(r.k) + '">🔍 Mostrar a planilha e ensinar</button></div></div>');
-      if (S.vw && S.vw.k === r.k && !S.open[r.k]) h += viewerHtml(r);
+      if (S.vw && S.vw.k === r.k && (S.vwWhere === "rev" || !S.open[r.k])) h += viewerHtml(r);
       h += "</div>";
     });
     if (rev.length > S.showRev) h += '<button class="ghost sm" type="button" id="engMoreRev">mostrar mais (' + (rev.length - S.showRev) + ")</button>";
@@ -645,7 +657,7 @@
     if (t.closest("a")) return;                                   // link do Drive abre normalmente
     var td = t.closest("td[data-rc]");
     if (td && S.vw && S.vw.sheets) { var rc = td.getAttribute("data-rc").split(","); S.vw.sel = { r: +rc[0], c: +rc[1] }; return render(); }
-    if ((x = t.getAttribute("data-view"))) { var rv = findRow(x); if (rv) openViewer(rv); return; }
+    if ((x = t.getAttribute("data-view"))) { var rv = findRow(x); S.vwWhere = t.closest("td.det") ? "det" : "rev"; if (rv) openViewer(rv); else { say("Linha não encontrada — clique em ↻ banco.", "wa"); render(); } return; }
     if (t.getAttribute("data-vclose")) { S.vw = null; return render(); }
     if ((x = t.getAttribute("data-vsh"))) { S.vw.si = +x; S.vw.sel = null; return render(); }
     if ((x = t.getAttribute("data-unrule"))) {
