@@ -150,6 +150,48 @@ RRU mostra a potência total da portadora (Σ), "Auto" mostra o total da AAU (ex
 **nº de portadoras UMTS** da AAU (inclua as que vão entrar; os W vêm da doc). Na RRU, para adicionar UMTS, digite
 os W por canal do 3G novo na coluna "3G (W)".
 
+## ENG-SI (aba 14) — banco de IPs TIM/VIVO
+
+> **Não existe aba 13.** A numeração pula do 12 para o 14 e o código bloqueia qualquer aba 13
+> (ela é retirada da tela com um aviso vermelho).
+
+A aba **14 · ENG-SI** junta os IPs de todas as ENG-SI num banco único, visto por todos os computadores
+(inclusive o da VPN, que não sincroniza o OneDrive) e pelo celular:
+
+```
+e-mail com ENG-SI ──Power Automate──► OneDrive (como hoje)
+                              └──────► Google Drive, pasta ENG_SI
+Baseline (aba 14) ──Apps Script (mesmo do histórico)──► lista/baixa só o que é novo
+                  └─ lê o .xlsx no navegador e grava na planilha (abas engsi, engsi_arquivos…)
+```
+
+- **Ler novos**: consulta a pasta e lê só arquivos novos ou alterados (registro por arquivo). Cópias com o
+  mesmo conteúdo (`20261112_…_ENG-SI…`, `(1)`) viram **Duplicado**; versão menor do mesmo nº vira **Versão antiga**.
+- **Carregar do PC**: plano B, escolhe os .xlsx à mão.
+- **Leitor** (`js/engsi_core.js`, sem DOM, testável no node): procura em *PROJETO LÓGICO AUTOMÁTICO* e
+  *PROJETO LÓGICO* toda linha de cabeçalho com rótulos de IP/VLAN/máscara (com os cabeçalhos de grupo acima).
+  Operadora pelo rótulo, pelo grupo ou pela coluna vizinha; bloco sem operadora (ex.: "MAE / IP INFO") pela
+  regra ensinada, pela faixa de IP (10.195.x/10.109.x = VIVO, mais faixas aprendidas do banco) ou pelo nome
+  (18NL…/7NL… = VIVO); sem pista nenhuma = TIM. IP sem pontos (`10109160222`) é refeito; IP × gateway × máscara
+  × rede são conferidos; AUTOMÁTICO + PROJETO LÓGICO do mesmo site são juntados (ex.: VLAN VIVO só no bloco MAE)
+  e divergência vira **Revisar**. Formato antigo 2G/3G (RAT/OMCH/CPUP) e blocos NodeB são ignorados.
+- **Sites e IPs**: filtros (operadora, regional, tecnologia, status, só VIVO, versões antigas), busca por
+  site/IP/VLAN/ENG-SI, detalhe com a célula de origem de cada valor, copiar, exportar .xlsx.
+- **Revisão**: corrigir valores (salvos no banco para todos, aba `engsi_ajustes`) ou ensinar a operadora de um
+  tipo de bloco (aba `engsi_regras`; o arquivo é relido na hora).
+- **RS_4G etapa 0 b)**: botão **Usar o banco ENG-SI (aba 14)**; ao escolher um site que está no banco os IPs
+  vêm sozinhos (uma ENG-SI do próprio site arrastada à mão tem prioridade).
+
+### Configuração (uma vez)
+
+1. **Apps Script** (planilha do histórico → Extensões › Apps Script): atualizar `Historico.gs`, criar o arquivo
+   `EngSi.gs` com o conteúdo de `google-apps-script/EngSi.gs` e publicar **Gerenciar implantações › editar ›
+   Nova versão** (o endereço `/exec` não muda). O Google pede autorização do Drive uma vez.
+2. **Google Drive**: a pasta `ENG_SI` é criada sozinha na 1ª consulta (ou crie com esse nome). Para a carga
+   inicial, arraste os .xlsx da pasta ENG_SI do OneDrive para ela.
+3. **Power Automate**: no fluxo que salva a ENG-SI do e-mail, acrescente a ação **Google Drive › Criar arquivo**
+   (pasta `/ENG_SI`, nome = nome do anexo, conteúdo = conteúdo do anexo).
+
 ## Celular
 
 `js/mobile.js` ajusta todas as abas para telas até 820 px (cabeçalho compacto, abas com rolagem lateral,

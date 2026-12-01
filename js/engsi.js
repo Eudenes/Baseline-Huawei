@@ -1,0 +1,531 @@
+/* engsi.js — aba 14 · ENG-SI do Baseline Huawei (A ABA 13 NÃO EXISTE: a numeração pula do 12 para o 14).
+   Banco único dos IPs das ENG-SI (TIM e VIVO), lido por todas as máquinas, inclusive a da VPN e o celular:
+   · as ENG-SI chegam na pasta "ENG_SI" do Google Drive (Power Automate: e-mail → OneDrive + Google Drive);
+   · o Apps Script (google-apps-script/EngSi.gs, mesmo endereço do histórico) lista e entrega os arquivos;
+   · esta aba lê no navegador SÓ o que é novo ou mudou (registro por arquivo + hash do conteúdo: cópias iguais
+     viram "duplicado"), extrai os IPs com o ENGSI_CORE (js/engsi_core.js) e grava no banco (planilha, aba engsi);
+   · plano B: "Carregar do PC" (arquivos escolhidos à mão).
+   Mostra os IPs com filtros, origem de cada valor (aba!célula), versões, revisão (corrigir valor, ensinar operadora)
+   e exporta .xlsx. Exporta window.ENGSI (usado pela etapa 0 do RS_4G). */
+(function () {
+  "use strict";
+  var TAB_NUM = 14;
+  // IMPEDITIVO: a aba 13 nunca pode existir.
+  if (TAB_NUM === 13) throw new Error("A aba 13 é proibida no Baseline — use 14.");
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var C = window.ENGSI_CORE, pane = $("pane-eng");
+  if (!pane) return;
+  if (!C) { pane.innerHTML = '<div class="card"><p class="muted">Leitor de ENG-SI (js/engsi_core.js) não carregado.</p></div>'; return; }
+  var URL = window.TB_HIST_URL || "", LS = "engsiCacheV1";
+  var S = { db: { rows: [], files: [], rules: [], fixes: [] }, loaded: false, loading: false, outdated: false, err: "", list: null, folder: null,
+    busy: false, stop: false, prog: "", msg: "", msgT: "ok", open: {}, f: { q: "", op: "", reg: "", tec: "", st: "", vivo: false, old: false }, af: { q: "", st: "" }, showRev: 30 };
+
+  // ---------------------------------------------------------------- estilo (mesmo padrão das outras abas)
+  var css = document.createElement("style");
+  css.textContent = [
+    "#pane-eng .eng-kpis{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 2px}",
+    "#pane-eng .eng-k{background:var(--c-alt);border:1px solid var(--c-border);border-radius:8px;padding:6px 12px;min-width:96px;cursor:default}",
+    "#pane-eng .eng-k b{display:block;font-size:19px;line-height:1.2}",
+    "#pane-eng .eng-k.hot{border-color:var(--c-accent)}#pane-eng .eng-k.hot b{color:var(--c-accent)}",
+    "#pane-eng .eng-k.warn{border-color:#d38a00}#pane-eng .eng-k.warn b{color:var(--c-warn)}",
+    "#pane-eng .eng-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}",
+    "#pane-eng .eng-bar input[type=search],#pane-eng .eng-bar select{border:1px solid var(--c-border);border-radius:6px;padding:6px 8px;font:13px var(--font);background:#fff}",
+    "#pane-eng .eng-bar input[type=search]{flex:1 1 220px;max-width:320px}",
+    "#pane-eng .eng-wrap{max-height:62vh;overflow:auto;border:1px solid var(--c-border);border-radius:8px}",
+    "#pane-eng table.eng-t{border-collapse:collapse;width:100%;font-size:12.5px}",
+    "#pane-eng .eng-t th{position:sticky;top:0;z-index:1;background:var(--c-alt);text-align:left;padding:6px 8px;font-size:11.5px;color:var(--c-muted);font-weight:600;white-space:nowrap;border-bottom:1px solid var(--c-border)}",
+    "#pane-eng .eng-t td{border-top:1px solid var(--c-border);padding:5px 8px;white-space:nowrap;vertical-align:top}",
+    "#pane-eng .eng-t tr.r{cursor:pointer}#pane-eng .eng-t tr.r:hover td{background:var(--c-alt)}#pane-eng .eng-t tr.on td{background:#fff1f1}",
+    "#pane-eng .eng-t .ip{font-family:var(--mono)}#pane-eng .eng-t .site{font-family:var(--mono);font-weight:700}",
+    "#pane-eng .eng-t td.det{background:#fbfcfe;white-space:normal;padding:10px 12px}",
+    "#pane-eng .pill.tim{background:#e6effc;color:#1f4e9a}#pane-eng .pill.vivo{background:#efe9fb;color:#5b2ca0}#pane-eng .pill.unk{background:#fff3dc;color:#8a5a00}",
+    "#pane-eng .pill.st-OK{background:var(--c-okbg);color:var(--c-ok)}#pane-eng .pill.st-Corrigido{background:#e6effc;color:#1f4e9a}",
+    "#pane-eng .pill.st-Revisar{background:#fff3dc;color:#8a5a00}#pane-eng .pill.st-Ajustado{background:#e8ecff;color:#2b3aa0}",
+    "#pane-eng .pill.f-lido{background:var(--c-okbg);color:var(--c-ok)}#pane-eng .pill.f-novo{background:#fde7e7;color:#a32020}",
+    "#pane-eng .pill.f-duplicado,#pane-eng .pill.f-ignorado,#pane-eng .pill.f-sem-ip{background:#eceef2;color:var(--c-muted)}",
+    "#pane-eng .pill.f-erro{background:#fde8e8;color:#a32020}#pane-eng .pill.f-antigo{background:#fff3dc;color:#8a5a00}",
+    "#pane-eng .eng-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 14px;margin:4px 0 8px}",
+    "#pane-eng .eng-f{font-size:12px}#pane-eng .eng-f span{display:block;color:var(--c-muted);font-size:11px}#pane-eng .eng-f b{font-family:var(--mono);font-weight:600}",
+    "#pane-eng .eng-f i{font-style:normal;color:var(--c-muted);font-size:10.5px;margin-left:4px}",
+    "#pane-eng .eng-obs{margin:4px 0;padding-left:18px;font-size:12px;color:var(--c-warn)}",
+    "#pane-eng .eng-rev{border:1px solid #f0d49a;background:#fffaf0;border-radius:8px;padding:9px 11px;margin-bottom:8px}",
+    "#pane-eng .eng-rev .ed{border:1px solid var(--c-border);border-radius:6px;padding:4px 6px;font:12px var(--mono);width:130px}",
+    "#pane-eng .eng-rev label{font-size:11px;color:var(--c-muted);display:inline-flex;flex-direction:column;gap:2px;margin:0 8px 6px 0}",
+    "#pane-eng .eng-msg{padding:7px 10px;border-radius:8px;margin:6px 0;font-size:12.5px}",
+    "#pane-eng .eng-msg.ok{background:var(--c-okbg);color:var(--c-ok)}#pane-eng .eng-msg.er{background:#fde8e8;color:#a32020}#pane-eng .eng-msg.wa{background:#fff3dc;color:#8a5a00}",
+    "#pane-eng .eng-steps{margin:6px 0 0 18px;padding:0;font-size:12.5px;line-height:1.7}",
+    "#pane-eng .eng-prog{height:6px;background:var(--c-alt);border-radius:4px;overflow:hidden;margin-top:6px}#pane-eng .eng-prog i{display:block;height:100%;background:var(--c-accent);width:0}"
+  ].join("\n");
+  document.head.appendChild(css);
+
+  // ---------------------------------------------------------------- Google (Apps Script do histórico)
+  function gGet(q) {
+    if (!URL) return Promise.reject(new Error("endereço do Apps Script não configurado"));
+    return fetch(URL + "?" + q + "&t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("Google " + r.status); return r.json(); })
+      .then(function (d) { if (!d || !d.ok) throw new Error((d && d.erro) || "resposta inválida do Google"); return d; });
+  }
+  function gPost(body) {
+    return fetch(URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) })
+      .then(function (r) { if (!r.ok) throw new Error("Google " + r.status); return r.json(); })
+      .then(function (d) { if (!d || !d.ok) throw new Error((d && d.erro) || "resposta inválida do Google"); return d; });
+  }
+  function saveCache() { try { localStorage.setItem(LS, JSON.stringify({ at: Date.now(), db: S.db })); } catch (e) {} }
+  function loadCache() { try { var c = JSON.parse(localStorage.getItem(LS) || "null"); if (c && c.db) { S.db = c.db; S.cacheAt = c.at; } } catch (e) {} }
+  function arr(v) { return Array.isArray(v) ? v : String(v || "").split(" | ").filter(Boolean); }
+  function normRow(r) {
+    r.obs = arr(r.obs); r.fix = arr(r.fix); r.rank = +r.rank || 0; r.ver = +r.ver || 0;
+    if (typeof r.src === "string") { try { r.src = JSON.parse(r.src || "{}"); } catch (e) { r.src = {}; } }
+    r.siteKey = C.core(r.site); return r;
+  }
+  function loadDb(silent) {
+    if (S.loading) return Promise.resolve();
+    S.loading = true; if (!silent) render();
+    return gGet("a=eng_db").then(function (d) {
+      if (!d.rows) { S.outdated = true; throw new Error("o Apps Script ainda não tem a parte ENG-SI"); }
+      S.outdated = false;
+      S.db = { rows: (d.rows || []).map(normRow), files: d.files || [], rules: d.rules || [], fixes: d.fixes || [] };
+      S.loaded = true; S.err = ""; saveCache();
+      window.dispatchEvent(new Event("engsi:db"));
+    }).catch(function (e) { S.err = e.message; }).then(function () { S.loading = false; render(); });
+  }
+
+  // ---------------------------------------------------------------- conhecimento: faixas de IP e regras
+  function learned() {
+    var cnt = {};
+    S.db.rows.forEach(function (r) {
+      if (r.opHow !== "rótulo" || (r.op !== "TIM" && r.op !== "VIVO")) return;
+      [r.s1Ip, r.infraIp].forEach(function (ip) { if (!ip) return; var p = ip.split(".").slice(0, 2).join("."); var o = cnt[p] || (cnt[p] = { TIM: 0, VIVO: 0 }); o[r.op]++; });
+    });
+    var pf = {};
+    Object.keys(cnt).forEach(function (p) { var o = cnt[p]; if (o.VIVO >= 3 && !o.TIM) pf[p] = "VIVO"; else if (o.TIM >= 3 && !o.VIVO) pf[p] = "TIM"; });
+    var rules = {}; S.db.rules.forEach(function (x) { if (x.sig && x.op) rules[x.sig] = x.op; });
+    return { prefix: pf, rules: rules };
+  }
+
+  // ---------------------------------------------------------------- leitura de arquivos
+  function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
+  function sha(u8) { return crypto && crypto.subtle ? crypto.subtle.digest("SHA-256", u8).then(hex) : Promise.resolve("t" + u8.length); }
+  function b64u8(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+  function regBy(fid) { return S.db.files.filter(function (x) { return String(x.fid) === String(fid); })[0]; }
+  function putLocal(entry, rows) {
+    S.db.files = S.db.files.filter(function (x) { return String(x.fid) !== String(entry.fid); }).concat([entry]);
+    if (rows) S.db.rows = S.db.rows.filter(function (x) { return String(x.fid) !== String(entry.fid); }).concat(rows.map(normRow));
+    saveCache();
+  }
+  // info: { fid, name, size, mod, src: "drive" | "pc" }
+  function processBytes(info, u8) {
+    return sha(u8).then(function (h) {
+      var base = { fid: info.fid, name: info.name, size: String(info.size || u8.length), mod: String(info.mod || ""), hash: h, src: info.src, parser: String(C.VERSION), at: new Date().toISOString() };
+      var fm = C.fileMeta(info.name); base.eng = fm.eng; base.ver = String(fm.ver);
+      var dup = S.db.files.filter(function (x) { return x.hash === h && String(x.fid) !== String(info.fid) && (x.state === "lido" || x.state === "sem-ip"); })[0];
+      if (dup) {
+        var e1 = Object.assign(base, { state: "duplicado", dupOf: dup.name, rows: "0", vivo: "", note: "conteúdo igual ao de " + dup.name });
+        return gPost({ a: "eng_put", file: e1, rows: [] }).then(function () { putLocal(e1, []); return e1; });
+      }
+      var res;
+      try { var L = learned(); res = C.parseWorkbook(window.XLSX, u8, info.name, L); }
+      catch (err) { var ee = Object.assign(base, { state: "erro", rows: "0", vivo: "", note: "não deu para ler: " + err.message }); return gPost({ a: "eng_put", file: ee, rows: [] }).then(function () { putLocal(ee, []); return ee; }); }
+      var rows = res.rows.map(function (r) {
+        var o = Object.assign({}, r); o.fid = info.fid; o.at = base.at; o.k = info.fid + "|" + r.siteKey + "|" + r.op + "|" + r.tec; delete o.siteKey; return o;
+      });
+      var e2 = Object.assign(base, { state: rows.length ? "lido" : "sem-ip", rows: String(rows.length), vivo: rows.some(function (r) { return r.op === "VIVO"; }) ? "sim" : "",
+        note: res.notes.join("; ") + (rows.length ? "" : (res.notes.length ? "" : "nenhum IP 4G/5G encontrado")) });
+      return gPost({ a: "eng_put", file: e2, rows: rows }).then(function () { putLocal(e2, rows); return e2; });
+    });
+  }
+  function readDrive(f) {
+    return gGet("a=eng_file&id=" + encodeURIComponent(f.id)).then(function (d) {
+      return processBytes({ fid: f.id, name: f.name, size: f.size, mod: f.mod, src: "drive" }, b64u8(d.b64));
+    });
+  }
+  function needs(f) {
+    var e = regBy(f.id);
+    if (!e) return true;
+    if (e.state === "ignorado") return false;
+    return String(e.mod) !== String(f.mod) || String(e.size) !== String(f.size);
+  }
+  function stale(e) { return (e.state === "lido" || e.state === "sem-ip") && (+e.parser || 0) < C.VERSION; }
+  function runQueue(items, fn, label) {
+    if (S.busy) return Promise.resolve();
+    S.busy = true; S.stop = false; var ok = 0, bad = 0, i = 0;
+    function next() {
+      if (S.stop || i >= items.length) return Promise.resolve();
+      var it = items[i++]; S.prog = label + " " + i + "/" + items.length + " · " + (it.name || ""); S.pct = Math.round(100 * (i - 1) / items.length); render();
+      return fn(it).then(function (e) { if (e && e.state === "erro") bad++; else ok++; }, function (err) { bad++; S.lastErr = (it.name || "") + ": " + err.message; }).then(next);
+    }
+    return next().then(function () {
+      S.busy = false; S.prog = ""; S.pct = 0;
+      say((S.stop ? "Parado. " : "") + ok + " arquivo(s) processado(s)" + (bad ? " · " + bad + " com erro" + (S.lastErr ? " (último: " + S.lastErr + ")" : "") : "") + ".", bad ? "wa" : "ok");
+      window.dispatchEvent(new Event("engsi:db")); render();
+    });
+  }
+  function listDrive() {
+    return gGet("a=eng_list").then(function (d) {
+      if (!d.files) { S.outdated = true; throw new Error("o Apps Script ainda não tem a parte ENG-SI"); }
+      S.list = d.files; S.folder = d.folder; S.listAt = Date.now(); return d.files;
+    });
+  }
+  function lerNovos() {
+    if (S.busy) return;
+    say("Consultando a pasta ENG_SI no Google Drive…", "ok"); render();
+    listDrive().then(function (files) {
+      // nome "limpo" primeiro: a cópia (data no início, "(1)"…) é que vira duplicado
+      var todo = files.filter(needs).sort(function (a, b) { return (C.fileMeta(a.name).copy ? 1 : 0) - (C.fileMeta(b.name).copy ? 1 : 0) || a.mod - b.mod; });
+      if (!todo.length) { say("Nada novo na pasta ENG_SI (" + files.length + " arquivo(s)).", "ok"); render(); return; }
+      return runQueue(todo, readDrive, "Lendo");
+    }).catch(function (e) { say("Não deu para ler a pasta: " + e.message, "er"); render(); });
+  }
+  function relerLeitorNovo() {
+    var ids = S.db.files.filter(function (e) { return stale(e) && e.src !== "pc"; }).map(function (e) { return e.fid; });
+    var files = (S.list || []).filter(function (f) { return ids.indexOf(f.id) >= 0; });
+    if (!files.length) { say("Nenhum arquivo do Drive para reler (arquivos carregados do PC: carregue de novo).", "wa"); render(); return; }
+    runQueue(files, readDrive, "Relendo");
+  }
+  function relerUm(fid) {
+    var f = (S.list || []).filter(function (x) { return x.id === fid; })[0];
+    if (!f) { say("Esse arquivo não está na pasta do Drive (foi carregado do PC?). Carregue de novo pelo botão Carregar do PC.", "wa"); render(); return; }
+    runQueue([f], readDrive, "Relendo");
+  }
+  function marcar(fid, state) {
+    var e = regBy(fid), f = (S.list || []).filter(function (x) { return x.id === fid; })[0];
+    var base = e ? Object.assign({}, e) : { fid: fid, name: f ? f.name : fid, size: f ? String(f.size) : "", mod: f ? String(f.mod) : "", src: "drive" };
+    base.state = state; base.note = state === "ignorado" ? "ignorado na aba ENG-SI" : base.note; base.at = new Date().toISOString();
+    gPost({ a: state === "ignorado" ? "eng_put" : "eng_file", file: base, rows: [] }).then(function () { putLocal(base, state === "ignorado" ? [] : null); render(); },
+      function (er) { say("Não gravou no Google: " + er.message, "er"); render(); });
+  }
+  function carregarPC(files) {
+    var list = Array.prototype.slice.call(files || []).filter(function (f) { return /\.(xlsx|xlsm)$/i.test(f.name); });
+    if (!list.length) { say("Escolha arquivos .xlsx da ENG-SI.", "wa"); render(); return; }
+    runQueue(list.map(function (f) { return { name: f.name, file: f }; }), function (it) {
+      return it.file.arrayBuffer().then(function (ab) { return processBytes({ fid: "pc:" + it.file.name, name: it.file.name, size: it.file.size, mod: it.file.lastModified, src: "pc" }, new Uint8Array(ab)); });
+    }, "Lendo do PC");
+  }
+
+  // ---------------------------------------------------------------- visão (vigente, ajustes, filtros)
+  function fixKey(r) { return r.siteKey + "|" + r.op + "|" + r.tec; }
+  function fixesFor(r) { var k = fixKey(r), o = {}; S.db.fixes.forEach(function (x) { if (x.key === k) o[x.field] = x.value; }); return o; }
+  function view() {
+    var best = {}, all = {};
+    S.db.rows.forEach(function (r) {
+      var k = fixKey(r); (all[k] = all[k] || []).push(r);
+      var b = best[k]; if (!b || r.rank > b.rank || (r.rank === b.rank && String(r.at) > String(b.at))) best[k] = r;
+    });
+    var out = [];
+    Object.keys(all).forEach(function (k) {
+      all[k].sort(function (a, b) { return b.rank - a.rank || String(b.at).localeCompare(String(a.at)); });
+      all[k].forEach(function (r) {
+        var v = Object.assign({}, r), fx = fixesFor(r), isBest = r === best[k];
+        v.cur = isBest; v.others = all[k].length - 1; v.fx = fx;
+        if (isBest && Object.keys(fx).length) {
+          Object.keys(fx).forEach(function (f) { if (f !== "status") v[f] = fx[f]; });
+          v.status = "Ajustado";
+        }
+        out.push(v);
+      });
+    });
+    return out;
+  }
+  function filt(rows) {
+    var f = S.f, q = f.q.trim().toUpperCase(), qk = C.core(q), vivoSites = {};
+    rows.forEach(function (r) { if (r.op === "VIVO") vivoSites[r.siteKey] = 1; });
+    return rows.filter(function (r) {
+      if (!f.old && !r.cur) return false;
+      if (f.op && r.op !== f.op) return false;
+      if (f.reg && r.reg !== f.reg) return false;
+      if (f.tec && r.tec !== f.tec) return false;
+      if (f.st && r.status !== f.st) return false;
+      if (f.vivo && !vivoSites[r.siteKey]) return false;
+      if (q) { var hay = [r.site, r.eng, r.file, r.vlan, r.infraIp, r.infraGw, r.s1Ip, r.oamIp, r.secIp, r.central, r.oc].join(" ").toUpperCase(); if (hay.indexOf(q) < 0 && r.siteKey.indexOf(qk) < 0) return false; }
+      return true;
+    }).sort(function (a, b) { return a.siteKey.localeCompare(b.siteKey) || a.tec.localeCompare(b.tec) || (a.op === "TIM" ? -1 : 1) - (b.op === "TIM" ? -1 : 1) || b.rank - a.rank; });
+  }
+
+  // ---------------------------------------------------------------- render
+  function say(m, t) { S.msg = m; S.msgT = t || "ok"; }
+  function opPill(op) { return '<span class="pill ' + (op === "TIM" ? "tim" : op === "VIVO" ? "vivo" : "unk") + '">' + esc(op === "?" ? "?" : op) + "</span>"; }
+  function stPill(s) { return '<span class="pill st-' + esc(s) + '">' + esc(s) + "</span>"; }
+  function fPill(s) { var lab = { lido: "Lido", novo: "Novo", duplicado: "Duplicado", ignorado: "Ignorado", erro: "Erro", "sem-ip": "Sem IP 4G/5G", antigo: "Versão antiga", mudou: "Mudou no Drive" }[s] || s; return '<span class="pill f-' + esc(s === "mudou" ? "novo" : s) + '">' + esc(lab) + "</span>"; }
+  function ipm(ip, m) { return ip ? esc(ip) + (m ? '<span class="muted">' + esc(m) + "</span>" : "") : '<span class="muted">—</span>'; }
+  function fdate(v) { var n = +v; if (!n) return v ? esc(String(v).slice(0, 10)) : ""; var d = new Date(n); return ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2) + "/" + d.getFullYear(); }
+  function hhmm(t) { var d = new Date(t); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
+  function uniq(a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }).sort(); }
+
+  function fileRows() {
+    var reg = {}, out = [];
+    S.db.files.forEach(function (e) { reg[e.fid] = e; });
+    (S.list || []).forEach(function (f) {
+      var e = reg[f.id];
+      if (!e) out.push({ fid: f.id, name: f.name, mod: f.mod, size: f.size, state: "novo", src: "drive", drive: true });
+      else { var x = Object.assign({}, e, { drive: true }); if (e.state !== "ignorado" && (String(e.mod) !== String(f.mod) || String(e.size) !== String(f.size))) x.state = "mudou"; out.push(x); }
+      delete reg[f.id];
+    });
+    Object.keys(reg).forEach(function (k) { out.push(Object.assign({}, reg[k], { drive: false })); });
+    // versão antiga: mesmo nº de ENG-SI com versão maior lida
+    var top = {}; out.forEach(function (x) { var m = C.fileMeta(x.name); if (m.eng && (x.state === "lido")) top[m.eng] = Math.max(top[m.eng] || 0, m.ver); });
+    out.forEach(function (x) { var m = C.fileMeta(x.name); if (x.state === "lido" && m.eng && m.ver < top[m.eng]) { x.old = true; } });
+    return out.sort(function (a, b) { return (+b.mod || 0) - (+a.mod || 0) || String(a.name).localeCompare(String(b.name)); });
+  }
+
+  function cardFonte(kp) {
+    var st = S.loading ? '<span class="gh-st busy">carregando banco…</span>' : S.err ? '<span class="gh-st err">' + esc(S.err) + "</span>" :
+      S.loaded ? '<span class="gh-st ok">banco ENG-SI conectado</span>' : '<span class="gh-st off">mostrando cópia salva neste navegador</span>';
+    var novos = kp.novos, stl = S.db.files.filter(stale).length;
+    var h = '<section class="card"><h2><span class="n">1</span>Arquivos ENG-SI · pasta ENG_SI do Google Drive</h2>' +
+      '<div class="gh-box">' + st + (S.folder ? '<span>Pasta: <a href="' + esc(S.folder.url) + '" target="_blank" rel="noopener">' + esc(S.folder.name) + "</a></span>" : "") +
+      (S.listAt ? '<span class="muted">pasta consultada às ' + hhmm(S.listAt) + "</span>" : "") + "</div>" +
+      '<div class="eng-bar">' +
+      '<button class="primary" type="button" id="engNovos"' + (S.busy ? " disabled" : "") + ">⟳ Ler novos" + (S.list ? " (" + novos + ")" : "") + "</button>" +
+      '<button class="ghost" type="button" id="engLista"' + (S.busy ? " disabled" : "") + ">Consultar a pasta</button>" +
+      '<label class="ghost" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;background:#e9ecf3;border-radius:6px;padding:7px 13px;font-weight:600">⬆ Carregar do PC<input type="file" id="engPc" accept=".xlsx,.xlsm" multiple hidden></label>' +
+      (stl ? '<button class="ghost" type="button" id="engRelerV"' + (S.busy ? " disabled" : "") + ">Reler com o leitor novo (" + stl + ")</button>" : "") +
+      (S.busy ? '<button class="danger" type="button" id="engStop">Parar</button>' : "") +
+      '<button class="ghost sm" type="button" id="engReload" title="buscar o banco de novo no Google">↻ banco</button></div>' +
+      (S.busy ? '<div class="muted" style="font-size:12.5px">' + esc(S.prog) + '</div><div class="eng-prog"><i style="width:' + (S.pct || 0) + '%"></i></div>' : "") +
+      (S.msg ? '<div class="eng-msg ' + S.msgT + '">' + esc(S.msg) + "</div>" : "") +
+      '<div class="eng-kpis">' +
+      k("Arquivos na pasta", S.list ? S.list.length : "—") + k("Lidos", kp.lidos) + k("Novos", S.list ? novos : "—", novos ? "hot" : "") + k("Duplicados", kp.dup) +
+      k("Versão antiga", kp.old) + k("Sem IP 4G/5G", kp.sem) + k("A revisar", kp.rev, kp.rev ? "warn" : "") + k("Sites com VIVO", kp.vivo) + "</div>";
+    if (S.outdated) h += setupHelp();
+    return h + "</section>";
+    function k(l, v, c) { return '<div class="eng-k ' + (c || "") + '">' + esc(l) + "<b>" + esc(v) + "</b></div>"; }
+  }
+  function setupHelp() {
+    return '<div class="eng-msg wa"><b>Falta atualizar o Apps Script do histórico (uma vez só)</b><ol class="eng-steps">' +
+      "<li>Abra a planilha do histórico → <b>Extensões › Apps Script</b>.</li>" +
+      "<li>No arquivo <b>Historico.gs</b>, cole o conteúdo novo de <span class=mono>google-apps-script/Historico.gs</span> do GitHub.</li>" +
+      "<li>Clique em <b>+ › Script</b>, dê o nome <b>EngSi</b> e cole <span class=mono>google-apps-script/EngSi.gs</span>.</li>" +
+      "<li><b>Implantar › Gerenciar implantações</b> → lápis → Versão: <b>Nova versão</b> → <b>Implantar</b> → autorize o acesso ao Google Drive.</li>" +
+      "<li>O endereço continua o mesmo. Volte aqui e clique em <b>↻ banco</b>.</li></ol></div>";
+  }
+
+  function cardIps(V, rows) {
+    var f = S.f, regs = uniq(V.map(function (r) { return r.reg; })), tecs = uniq(V.map(function (r) { return r.tec; }));
+    var sel = function (id, lab, opts, val) { return '<select id="' + id + '"><option value="">' + lab + "</option>" + opts.map(function (o) { return '<option' + (o === val ? " selected" : "") + ">" + esc(o) + "</option>"; }).join("") + "</select>"; };
+    var h = '<section class="card"><h2><span class="n">2</span>Sites e IPs</h2><div class="eng-bar">' +
+      '<input type="search" id="engQ" placeholder="Buscar site, IP, VLAN ou ENG-SI" value="' + esc(f.q) + '">' +
+      sel("engFOp", "Operadora: todas", ["TIM", "VIVO", "?"], f.op) + sel("engFReg", "Regional: todas", regs, f.reg) + sel("engFTec", "Tecnologia: todas", tecs, f.tec) +
+      sel("engFSt", "Status: todos", ["OK", "Corrigido", "Ajustado", "Revisar"], f.st) +
+      '<label class="muted" style="display:inline-flex;gap:5px;align-items:center"><input type="checkbox" id="engFVivo"' + (f.vivo ? " checked" : "") + "> só sites com VIVO</label>" +
+      '<label class="muted" style="display:inline-flex;gap:5px;align-items:center"><input type="checkbox" id="engFOld"' + (f.old ? " checked" : "") + "> versões antigas</label>" +
+      '<button class="ghost sm" type="button" id="engClr">limpar filtros</button><button class="ghost" type="button" id="engXls">⬇ Exportar .xlsx</button></div>';
+    if (!rows.length) return h + '<div class="empty-pane">' + (V.length ? "Nenhuma linha com esses filtros." : "O banco ainda está vazio — clique em <b>Ler novos</b>.") + "</div></section>";
+    var max = 600, show = rows.slice(0, max);
+    h += '<div class="eng-wrap"><table class="eng-t"><thead><tr><th>Site</th><th>Op.</th><th>Tec</th><th>Reg · central</th><th>VLAN</th><th>IP infra</th><th>Gateway</th><th>Rede infra</th><th>S1/X2</th><th>O&amp;M</th><th>S1 Sec/Add</th><th>ENG-SI</th><th>Status</th></tr></thead><tbody>';
+    show.forEach(function (r) {
+      var key = r.k || (r.fid + "|" + r.siteKey + "|" + r.op + "|" + r.tec), on = !!S.open[key];
+      h += '<tr class="r' + (on ? " on" : "") + '" data-k="' + esc(key) + '"><td class="site">' + esc(r.site) + (r.cur ? "" : ' <span class="pill">antiga</span>') + "</td><td>" + opPill(r.op) + "</td><td>" + esc(r.tec) +
+        "</td><td>" + esc(r.reg) + (r.central ? ' <span class="muted">· ' + esc(r.central) + "</span>" : "") + '</td><td class="ip">' + (r.vlan ? esc(r.vlan) : '<span class="muted">—</span>') +
+        '</td><td class="ip">' + ipm(r.infraIp, r.infraMask) + '</td><td class="ip">' + ipm(r.infraGw) + '</td><td class="ip">' + ipm(r.infraRede) + '</td><td class="ip">' + ipm(r.s1Ip, r.s1Mask) +
+        '</td><td class="ip">' + ipm(r.oamIp, r.oamMask) + '</td><td class="ip">' + ipm(r.secIp, r.secMask) + "</td><td>" + esc((r.eng || "").replace(/^ENG-SI-/, "")) + (r.eng ? " v" + esc(r.ver) : "") +
+        (r.others && r.cur ? ' <span class="muted" title="outras ENG-SI com este site">+' + r.others + "</span>" : "") + "</td><td>" + stPill(r.status) + "</td></tr>";
+      if (on) h += '<tr><td class="det" colspan="13">' + detail(r) + "</td></tr>";
+    });
+    h += "</tbody></table></div><div class=\"muted\" style=\"font-size:12px;margin-top:6px\">" + rows.length + " linha(s)" + (rows.length > max ? " · mostrando " + max + " (use a busca)" : "") + " · clique numa linha para ver de onde veio cada valor</div></section>";
+    return h;
+  }
+  var LAB = { vlan: "VLAN", infraIp: "IP infra", infraGw: "Gateway infra", infraRede: "Rede infra", infraMask: "Máscara infra", s1Ip: "IP S1/X2", s1Rede: "Rede S1/X2", s1Mask: "Máscara S1/X2",
+    oamIp: "IP O&M", oamRede: "Rede O&M", oamMask: "Máscara O&M", secIp: "IP S1 Sec/Add", secRede: "Rede S1 Sec/Add", secMask: "Máscara S1 Sec/Add" };
+  function detail(r) {
+    var h = '<div style="font-weight:600;margin-bottom:2px">' + esc(r.site) + " · " + esc(r.op) + " " + esc(r.tec) + (r.vendor ? ' <span class="muted">· ' + esc(r.vendor) + "</span>" : "") + (r.oc ? ' <span class="muted">· OC ' + esc(r.oc) + "</span>" : "") + "</div>" +
+      '<div class="muted" style="font-size:12px">' + esc(r.file) + " · " + esc(r.origem) + (r.opHow ? " · operadora pelo " + esc(r.opHow) : "") + "</div><div class=\"eng-grid\">";
+    C.FIELDS.forEach(function (f) { if (!r[f]) return; h += '<div class="eng-f"><span>' + LAB[f] + "</span><b>" + esc(r[f]) + "</b>" + (r.fx && r.fx[f] ? "<i>ajustado à mão</i>" : r.src && r.src[f] ? "<i>" + esc(r.src[f]) + "</i>" : "") + "</div>"; });
+    h += "</div>";
+    if (r.obs && r.obs.length) h += '<ul class="eng-obs">' + r.obs.map(function (o) { return "<li>" + esc(o) + "</li>"; }).join("") + "</ul>";
+    if (r.fix && r.fix.length) h += '<div class="muted" style="font-size:12px">IP sem pontos corrigido: ' + esc(r.fix.join(" · ")) + "</div>";
+    if (r.others) {
+      var k = fixKey(r), outros = S.db.rows.filter(function (x) { return fixKey(x) === k && x !== r && x.k !== r.k; });
+      h += '<div class="muted" style="font-size:12px;margin-top:4px">Também em: ' + outros.map(function (x) { return esc(x.eng + " v" + x.ver) + " (" + esc(x.infraIp || x.s1Ip) + ")"; }).join(" · ") + "</div>";
+    }
+    h += '<div class="eng-bar" style="margin:8px 0 0"><button class="ghost sm" type="button" data-copy="' + esc(r.k) + '">Copiar IPs</button>' +
+      '<button class="ghost sm" type="button" data-rs4g="' + esc(r.site) + '">Usar no RS_4G (etapa 0)</button>' +
+      '<button class="ghost sm" type="button" data-fixopen="' + esc(r.k) + '">Corrigir valores</button></div>';
+    if (S.fixOpen === r.k) h += fixForm(r);
+    return h;
+  }
+  function fixForm(r) {
+    var fs = ["vlan", "infraIp", "infraGw", "infraMask", "s1Ip", "s1Mask", "oamIp"];
+    return '<div class="eng-rev" data-form="' + esc(r.k) + '">' + fs.map(function (f) { return "<label>" + LAB[f] + '<input class="ed" data-f="' + f + '" value="' + esc(r[f] || "") + '"></label>'; }).join("") +
+      '<div class="eng-bar" style="margin:0"><button class="primary sm" type="button" data-fixsave="' + esc(r.k) + '">Salvar no banco</button><button class="ghost sm" type="button" data-fixok="' + esc(r.k) + '">Está certo assim (conferido)</button>' +
+      '<button class="ghost sm" type="button" data-fixclr="' + esc(r.k) + '">Desfazer ajustes</button></div></div>';
+  }
+
+  function cardRevisao(V) {
+    var rev = V.filter(function (r) { return r.cur && r.status === "Revisar"; });
+    var h = '<section class="card"><h2><span class="n">3</span>Revisão' + (rev.length ? ' <span class="pill" style="background:#fff3dc;color:#8a5a00">' + rev.length + "</span>" : "") + "</h2>";
+    if (!rev.length) return h + '<p class="muted" style="margin:0">Nada para revisar.</p></section>';
+    h += '<p class="muted" style="margin:0 0 8px;font-size:12.5px">Itens que o leitor não teve certeza. Corrija o valor (fica salvo no banco para todos) ou ensine a operadora do bloco — os próximos arquivos com o mesmo bloco já vêm certos.</p>';
+    rev.slice(0, S.showRev).forEach(function (r) {
+      h += '<div class="eng-rev"><div><b class="mono">' + esc(r.site) + "</b> " + opPill(r.op) + " " + esc(r.tec) + ' <span class="muted" style="font-size:12px">· ' + esc(r.eng) + " v" + esc(r.ver) + " · " + esc(r.origem) + "</span></div>" +
+        '<ul class="eng-obs">' + r.obs.map(function (o) { return "<li>" + esc(o) + "</li>"; }).join("") + "</ul>";
+      if (r.sig && (r.op === "?" || r.opHow === "padrão TIM" || r.opHow === "faixa de IP")) h += '<div class="eng-bar" style="margin:0 0 6px"><span class="muted" style="font-size:12px">Este tipo de bloco é da:</span>' +
+        '<button class="ghost sm" type="button" data-rule="TIM" data-sig="' + esc(r.sig) + '" data-fid="' + esc(r.fid) + '">TIM</button><button class="ghost sm" type="button" data-rule="VIVO" data-sig="' + esc(r.sig) + '" data-fid="' + esc(r.fid) + '">VIVO</button></div>';
+      h += fixForm(r).replace('class="eng-rev"', 'class=""') + "</div>";
+    });
+    if (rev.length > S.showRev) h += '<button class="ghost sm" type="button" id="engMoreRev">mostrar mais (' + (rev.length - S.showRev) + ")</button>";
+    return h + "</section>";
+  }
+
+  function cardArquivos(FR) {
+    var af = S.af, q = af.q.trim().toUpperCase();
+    var rows = FR.filter(function (x) {
+      var st = x.old ? "antigo" : x.state;
+      if (af.st && st !== af.st && !(af.st === "novo" && x.state === "mudou")) return false;
+      return !q || String(x.name).toUpperCase().indexOf(q) >= 0;
+    });
+    var h = '<section class="card"><h2><span class="n">4</span>Arquivos lidos</h2><div class="eng-bar"><input type="search" id="engAQ" placeholder="Buscar arquivo" value="' + esc(af.q) + '">' +
+      '<select id="engASt"><option value="">Estado: todos</option>' + [["novo", "Novo / mudou"], ["lido", "Lido"], ["antigo", "Versão antiga"], ["duplicado", "Duplicado"], ["sem-ip", "Sem IP 4G/5G"], ["ignorado", "Ignorado"], ["erro", "Erro"]]
+        .map(function (o) { return '<option value="' + o[0] + '"' + (af.st === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></div>";
+    if (!rows.length) return h + '<div class="empty-pane">' + (FR.length ? "Nenhum arquivo com esses filtros." : "Nenhum arquivo ainda — clique em <b>Consultar a pasta</b>.") + "</div></section>";
+    h += '<div class="eng-wrap" style="max-height:46vh"><table class="eng-t"><thead><tr><th>Arquivo</th><th>Origem</th><th>Modificado</th><th>Estado</th><th>Linhas</th><th>VIVO</th><th>Observação</th><th></th></tr></thead><tbody>';
+    rows.slice(0, 500).forEach(function (x) {
+      var st = x.old ? "antigo" : x.state, act = "";
+      if (x.state === "novo" || x.state === "mudou") act = '<button class="primary sm" type="button" data-read="' + esc(x.fid) + '">Ler</button> <button class="ghost sm" type="button" data-ign="' + esc(x.fid) + '">Ignorar</button>';
+      else if (x.state === "ignorado") act = '<button class="ghost sm" type="button" data-read="' + esc(x.fid) + '">Ler mesmo assim</button>';
+      else if (x.drive) act = '<button class="ghost sm" type="button" data-read="' + esc(x.fid) + '">Reler</button>' + (x.state !== "duplicado" ? ' <button class="ghost sm" type="button" data-ign="' + esc(x.fid) + '">Ignorar</button>' : "");
+      h += "<tr><td style=\"white-space:normal;min-width:280px\">" + esc(x.name) + "</td><td>" + (x.src === "pc" ? "PC" : "Drive") + "</td><td>" + fdate(x.mod) + "</td><td>" + fPill(st) + "</td><td>" + esc(x.rows || "") +
+        "</td><td>" + (x.vivo ? "sim" : "") + '</td><td class="muted" style="white-space:normal;max-width:340px">' + esc(x.dupOf ? "igual a " + x.dupOf : x.note || "") + "</td><td>" + act + "</td></tr>";
+    });
+    return h + "</tbody></table></div></section>";
+  }
+
+  function kpis(V, FR) {
+    var cur = V.filter(function (r) { return r.cur; }), vivo = {};
+    cur.forEach(function (r) { if (r.op === "VIVO") vivo[r.siteKey] = 1; });
+    return { lidos: S.db.files.filter(function (x) { return x.state === "lido"; }).length, dup: S.db.files.filter(function (x) { return x.state === "duplicado"; }).length,
+      sem: S.db.files.filter(function (x) { return x.state === "sem-ip"; }).length, old: FR.filter(function (x) { return x.old; }).length,
+      novos: FR.filter(function (x) { return x.state === "novo" || x.state === "mudou"; }).length, rev: cur.filter(function (r) { return r.status === "Revisar"; }).length, vivo: Object.keys(vivo).length };
+  }
+  function render() {
+    var keepScroll = pane.querySelector(".eng-wrap") ? pane.querySelector(".eng-wrap").scrollTop : 0;
+    var foc = document.activeElement && pane.contains(document.activeElement) ? document.activeElement.id : "", selS = foc && $(foc) && $(foc).selectionStart;
+    var V = view(), FR = fileRows(), kp = kpis(V, FR), rows = filt(V);
+    pane.innerHTML = cardFonte(kp) + cardIps(V, rows) + cardRevisao(V) + cardArquivos(FR);
+    var w = pane.querySelector(".eng-wrap"); if (w) w.scrollTop = keepScroll;
+    if (foc && $(foc)) { $(foc).focus(); try { if (selS != null) $(foc).setSelectionRange(selS, selS); } catch (e) {} }
+    var b = $("bdg-eng"); if (b) b.textContent = kp.novos ? kp.novos + " novo" + (kp.novos > 1 ? "s" : "") : kp.rev ? kp.rev + " rev." : "";
+  }
+
+  // ---------------------------------------------------------------- ações
+  function findRow(k) { return view().filter(function (r) { return r.k === k; })[0]; }
+  function saveFix(r, field, value) { return gPost({ a: "eng_fix", key: fixKey(r), field: field, value: value }).then(function () {
+    S.db.fixes = S.db.fixes.filter(function (x) { return !(x.key === fixKey(r) && x.field === field); });
+    if (value !== "" && value != null) S.db.fixes.push({ key: fixKey(r), field: field, value: String(value), at: new Date().toISOString() });
+    saveCache(); }); }
+  function validFix(f, v) {
+    if (!v) return true;
+    if (f === "vlan") return !!C.vlanVal(v);
+    if (/Mask$/.test(f)) return !!C.maskVal(v);
+    return C.ipOk(v);
+  }
+  function copyText(t) { if (navigator.clipboard) navigator.clipboard.writeText(t).catch(function () {}); }
+  pane.addEventListener("click", function (e) {
+    var t = e.target, x;
+    if (t.id === "engNovos") return lerNovos();
+    if (t.id === "engLista") { say("Consultando a pasta…", "ok"); render(); return listDrive().then(function (fs) { say(fs.length + " arquivo(s) na pasta ENG_SI.", "ok"); render(); }, function (er) { say("Não deu para ler a pasta: " + er.message, "er"); render(); }); }
+    if (t.id === "engRelerV") return relerLeitorNovo();
+    if (t.id === "engStop") { S.stop = true; S.prog = "parando depois do arquivo atual…"; render(); return; }
+    if (t.id === "engReload") return loadDb();
+    if (t.id === "engClr") { S.f = { q: "", op: "", reg: "", tec: "", st: "", vivo: false, old: false }; return render(); }
+    if (t.id === "engXls") return exportar();
+    if (t.id === "engMoreRev") { S.showRev += 30; return render(); }
+    if ((x = t.getAttribute("data-read"))) { var e1 = regBy(x); if (e1 && e1.src === "pc") { say("Arquivo carregado do PC: escolha-o de novo em Carregar do PC.", "wa"); return render(); } return relerUm(x); }
+    if ((x = t.getAttribute("data-ign"))) return marcar(x, "ignorado");
+    if ((x = t.getAttribute("data-copy"))) {
+      var r = findRow(x); if (!r) return;
+      copyText([r.site + " · " + r.op + " " + r.tec + " · " + r.eng + " v" + r.ver].concat(C.FIELDS.filter(function (f) { return r[f]; }).map(function (f) { return LAB[f] + ": " + r[f]; })).join("\n"));
+      say("IPs de " + r.site + " (" + r.op + ") copiados.", "ok"); return render();
+    }
+    if ((x = t.getAttribute("data-rs4g"))) return usarRs4g(x);
+    if ((x = t.getAttribute("data-fixopen"))) { S.fixOpen = S.fixOpen === x ? "" : x; return render(); }
+    if ((x = t.getAttribute("data-fixsave")) || (x = t.getAttribute("data-fixok")) || (x = t.getAttribute("data-fixclr"))) {
+      var row = findRow(x); if (!row) return;
+      var form = t.closest("[data-form]") || t.closest(".eng-rev"), jobs = [], bad = [];
+      if (t.hasAttribute("data-fixclr")) Object.keys(row.fx || {}).forEach(function (f) { jobs.push([f, ""]); });
+      else if (t.hasAttribute("data-fixok")) jobs.push(["status", "OK"]);
+      else form.querySelectorAll("input[data-f]").forEach(function (inp) {
+        var f = inp.getAttribute("data-f"), v = inp.value.trim(); if (f === "infraMask" || f === "s1Mask") v = C.maskVal(v) || v;
+        var orig = (S.db.rows.filter(function (q) { return q.k === row.k; })[0] || {})[f] || "";
+        if (v === (row[f] || "")) return;
+        if (!validFix(f, v)) { bad.push(LAB[f] + " (" + v + ")"); return; }
+        jobs.push([f, v === orig ? "" : v]);
+      });
+      if (bad.length) { say("Valor inválido: " + bad.join(", "), "er"); return render(); }
+      if (!jobs.length) { say("Nada mudou.", "wa"); return render(); }
+      say("Salvando no banco…", "ok"); render();
+      jobs.reduce(function (p, j) { return p.then(function () { return saveFix(row, j[0], j[1]); }); }, Promise.resolve())
+        .then(function () { S.fixOpen = ""; say("Ajuste de " + row.site + " (" + row.op + ") salvo no banco.", "ok"); window.dispatchEvent(new Event("engsi:db")); }, function (er) { say("Não gravou: " + er.message, "er"); }).then(render);
+      return;
+    }
+    if ((x = t.getAttribute("data-rule"))) {
+      var sig = t.getAttribute("data-sig"), fid = t.getAttribute("data-fid");
+      say("Salvando a regra e relendo o arquivo…", "ok"); render();
+      gPost({ a: "eng_rule", sig: sig, op: x }).then(function () {
+        S.db.rules = S.db.rules.filter(function (q) { return q.sig !== sig; }).concat([{ sig: sig, op: x }]);
+        var f = (S.list || []).filter(function (q) { return q.id === fid; })[0];
+        if (f) return runQueue([f], readDrive, "Relendo");
+        return listDrive().then(function () { var f2 = (S.list || []).filter(function (q) { return q.id === fid; })[0]; if (f2) return runQueue([f2], readDrive, "Relendo"); say("Regra salva. Este arquivo veio do PC: carregue de novo para aplicar.", "wa"); });
+      }).catch(function (er) { say("Não gravou a regra: " + er.message, "er"); }).then(render);
+      return;
+    }
+    var tr = t.closest("tr.r");
+    if (tr && !t.closest("button")) { var k = tr.getAttribute("data-k"); S.open[k] = !S.open[k]; render(); }
+  });
+  pane.addEventListener("input", function (e) {
+    var t = e.target;
+    if (t.id === "engQ") { S.f.q = t.value; render(); }
+    if (t.id === "engAQ") { S.af.q = t.value; render(); }
+  });
+  pane.addEventListener("change", function (e) {
+    var t = e.target, m = { engFOp: "op", engFReg: "reg", engFTec: "tec", engFSt: "st" };
+    if (m[t.id]) { S.f[m[t.id]] = t.value; render(); }
+    if (t.id === "engFVivo") { S.f.vivo = t.checked; render(); }
+    if (t.id === "engFOld") { S.f.old = t.checked; render(); }
+    if (t.id === "engASt") { S.af.st = t.value; render(); }
+    if (t.id === "engPc") { carregarPC(t.files); t.value = ""; }
+  });
+  function exportar() {
+    if (!window.XLSX) { say("A biblioteca de planilhas não carregou.", "er"); return render(); }
+    var rows = filt(view()).map(function (r) {
+      var o = { Site: r.site, Operadora: r.op, Tecnologia: r.tec, Regional: r.reg, Central: r.central, OC: r.oc, Vendor: r.vendor };
+      C.FIELDS.forEach(function (f) { o[LAB[f]] = r[f] || ""; });
+      o["ENG-SI"] = r.eng; o["Versão"] = r.ver; o.Status = r.status; o.Origem = r.origem; o["Observações"] = (r.obs || []).join(" | "); o.Arquivo = r.file; return o;
+    });
+    var ws = XLSX.utils.json_to_sheet(rows), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "ENG-SI");
+    var d = new Date(); XLSX.writeFile(wb, "ENG-SI_banco_" + d.getFullYear() + ("0" + (d.getMonth() + 1)).slice(-2) + ("0" + d.getDate()).slice(-2) + ".xlsx");
+  }
+  function usarRs4g(site) {
+    var tab = $("tab-rs4g"); if (!tab) return;
+    tab.click();
+    setTimeout(function () {
+      var inp = $("r4TxSite"), go = $("r4TxSiteGo");
+      if (inp && go) { inp.value = site; go.click(); }
+      if (window.RS4G && window.RS4G.useEngDb) window.RS4G.useEngDb();
+      var b = $("r4TxEngDb"); if (b) b.scrollIntoView({ block: "center" });
+    }, 80);
+  }
+
+  // ---------------------------------------------------------------- API para as outras abas
+  function rowsFor(site) {
+    var k = C.core(site); if (!k) return [];
+    return view().filter(function (r) { return r.cur && r.siteKey === k && (r.op === "TIM" || r.op === "VIVO"); });
+  }
+  window.ENGSI = {
+    tab: TAB_NUM,
+    find: rowsFor,
+    has: function (site) { return rowsFor(site).length > 0; },
+    // formato que a etapa 0 do RS_4G já entende (tabela com cabeçalho + coluna Operadora)
+    asEngBook: function (site) {
+      var R = rowsFor(site); if (!R.length) return null;
+      var H = ["Site ID", "Operadora", "Tecnologia", "VLAN", "IP de Infra do site", "Gateway de Infra do site", "Máscara de Infra", "IP Serviço S1&X2", "Máscara de Serviço", "IP O&M"];
+      var data = R.map(function (r) { return [r.site, r.op, r.tec, r.vlan, r.infraIp, r.infraGw, r.infraMask, r.s1Ip, r.s1Mask, r.oamIp]; });
+      return { file: "Banco ENG-SI (aba 14) · " + uniq(R.map(function (r) { return r.eng + " v" + r.ver; })).join(", "), at: Date.now(), fromDb: true,
+        sheets: [{ name: "Banco ENG-SI", rows: [H].concat(data) }] };
+    },
+    onShow: function () { if (!S.loaded && !S.loading) loadDb(); if (!S.list && !S.outdated && !S.busy) listDrive().then(render, function () {}); render(); },
+    _t: { state: S, view: view, processBytes: processBytes, learned: learned }
+  };
+
+  loadCache(); render();
+  if (URL) loadDb(true).then(function () { if (!S.outdated) return listDrive().then(render, function () {}); });
+})();

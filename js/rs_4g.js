@@ -1185,6 +1185,7 @@
     '<div class="row" style="font-size:12px;margin-top:0"><button class="ghost" type="button" id="r4TxGwDef" title="voltar à planilha embutida">voltar à planilha padrão</button></div></div>' +
     '<div class="r4-box"><h3>b) ENG-SI — IPs da VIVO</h3>' +
     '<label id="r4TxDrop" class="r4-drop"><input type="file" id="r4TxEngFile" accept=".xlsx,.xlsm,.xls,.xlsb,.csv" hidden><span class="big">⬇ Arraste a ENG-SI aqui</span><span class="muted" style="font-size:12px">ou clique para escolher o arquivo</span></label>' +
+    '<div class="row" style="margin:4px 0"><button class="ghost" type="button" id="r4TxEngDb" title="IPs já lidos de todas as ENG-SI (aba 14 · ENG-SI)">⇩ Usar o banco ENG-SI (aba 14)</button></div>' +
     '<div id="r4TxEngSt" class="muted" style="font-size:12px"></div>' +
     '<details style="margin:4px 0"><summary class="muted" style="cursor:pointer;font-size:12.5px">ou colar as linhas da ENG-SI (com o cabeçalho)</summary><textarea id="r4TxEngTxt" placeholder="Cole aqui (do Excel: cabeçalho + linha do site)"></textarea>' +
     '<div class="row"><button class="ghost" type="button" id="r4TxEngGo">Usar colado</button><button class="ghost" type="button" id="r4TxEngClr">Limpar colado</button></div></details>' +
@@ -1539,6 +1540,22 @@
     else render();
   }
   $("r4TxEngFile").addEventListener("change", function () { readFile(this, engLoaded, "r4TxEngSt"); });
+  // banco ENG-SI (aba 14): IPs já lidos de todas as ENG-SI. Arquivo arrastado aqui para o mesmo site tem prioridade.
+  function engFromDb(auto, quiet) {
+    if (!window.ENGSI || !S.site) { if (!auto) $("r4TxEngSt").innerHTML = chip("wa", S.site ? "banco ENG-SI não carregado (abra a aba 14)" : "escolha o site primeiro"); return false; }
+    var e = window.ENGSI.asEngBook(S.site);
+    if (!e) { if (!auto) $("r4TxEngSt").innerHTML = chip("wa", esc(S.site) + " não está no banco ENG-SI (aba 14)"); return false; }
+    ENG = e; idbSet("engsi", ENG).catch(function () {});
+    if (!quiet) render();
+    return true;
+  }
+  function engAuto(quiet) {
+    if (!S.site || !window.ENGSI) return false;
+    if (ENG && !ENG.fromDb && engCands(ENG.sheets, S.site).siteSeen) return false;      // ENG-SI do próprio site carregada à mão
+    return engFromDb(true, quiet);
+  }
+  $("r4TxEngDb").addEventListener("click", function () { engFromDb(false); });
+  window.addEventListener("engsi:db", function () { if (engAuto(true)) render(); });
   // arrastar arquivo: área → entrega ao <input type=file> e dispara o mesmo "change" do clique
   function dropArea(el, fn) {
     ["dragenter", "dragover"].forEach(function (t) { el.addEventListener(t, function (e) { e.preventDefault(); e.stopPropagation(); el.classList.add("over"); }); });
@@ -1674,6 +1691,7 @@
     $("r4TxEngTxt").value = txP().engTxt || "";
     $("r4SiteSt").innerHTML = "";
     drawList();
+    engAuto(true);
     render();
   }
   function saveRead() { if (S.site) lsSet(LS_READ + core(S.site), { t: S.readText, at: S.readAt }); }
@@ -1761,6 +1779,7 @@
         mncTim: mn.tim || "", mncVivo: mn.vivo || "", enb: int(most(P.map(function (r) { return r.enbId; }))), tac: int(most(P.filter(function (r) { return !isIotRow(r); }).map(function (r) { return r.tac; }))) };
     },
     pingParse: pingParse,
+    useEngDb: function () { return engFromDb(false); },
     _t: { parseMou: parseMou, readAll: readAll, model: function () { return model(); }, script: function () { return script(model()); }, state: S,
       tx: function () { return model().tx; }, txScript: function () { return txScript(model().tx); }, txPingScript: function () { var T = model().tx; return txPingOnlyOk(T) ? txPingScript(T) : ""; }, engCands: engCands, textRows: textRows, parseEngBook: parseEngBook, gwFind: gwFind, parseGwBook: parseGwBook,
       setEng: function (e) { ENG = e; render(); } }

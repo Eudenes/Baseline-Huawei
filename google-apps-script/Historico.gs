@@ -1,9 +1,8 @@
 /**
- * @OnlyCurrentDoc
- *
  * Histórico compartilhado — TELEBIT RAN Ferramenta Huawei
- * Este script fica DENTRO de uma planilha Google (Extensões > Apps Script)
- * e só tem acesso a essa planilha.
+ * Este script fica DENTRO de uma planilha Google (Extensões > Apps Script).
+ * O mesmo projeto tem o EngSi.gs (aba 14 · ENG-SI), que lê a pasta "ENG_SI" do Google Drive —
+ * por isso não há mais o @OnlyCurrentDoc (o Google pede autorização do Drive uma vez).
  *   Aba "sites":      uma linha por site (id · atualizado · resumo · conteúdo em pedaços)
  *   Aba "excluidos":  sites apagados (para sumirem de todos os computadores)
  * Publicar como: Implantar > Nova implantação > App da Web
@@ -64,6 +63,7 @@ function saida_(o) {
 function doGet(e) {
   try {
     var p = (e && e.parameter) || {};
+    if (/^eng_/.test(p.a || '')) return saida_(engGet_(p) || { ok: false, erro: 'ação ENG-SI desconhecida' });
     if (p.a === 'get') {
       var site = lerSite_(p.id);
       return saida_(site ? { ok: true, site: site } : { ok: false, erro: 'site não encontrado no histórico compartilhado' });
@@ -80,6 +80,7 @@ function doPost(e) {
   lock.waitLock(30000);
   try {
     var d = JSON.parse(e.postData.contents);
+    if (/^eng_/.test(d.a || '')) return saida_(engPost_(d) || { ok: false, erro: 'ação ENG-SI desconhecida' });
     if (d.a === 'put') {
       var s = d.site, sh = aba_(ABA), r = acha_(sh, s.id);
       var atual = r ? Number(sh.getRange(r, 2).getValue()) : 0;
