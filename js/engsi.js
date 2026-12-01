@@ -62,12 +62,21 @@
   document.head.appendChild(css);
 
   // ---------------------------------------------------------------- Google (Apps Script do histórico)
+  // tenta de novo quando a conexão falha ("Failed to fetch") ou o Google responde 429/5xx
+  function retry(fn, n) {
+    return fn().catch(function (e) {
+      var transient = e && (e.name === "TypeError" || /failed to fetch|networkerror|load failed|google (429|5\d\d)|drive (429|5\d\d)/i.test(e.message || ""));
+      if (!transient || !(n > 0)) throw e;
+      return new Promise(function (ok) { setTimeout(ok, n === 1 ? 6000 : 2500); }).then(function () { return retry(fn, n - 1); });
+    });
+  }
   function gGet(q) {
     if (!URL) return Promise.reject(new Error("endereço do Apps Script não configurado"));
     return fetch(URL + "?" + q + "&t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("Google " + r.status); return r.json(); })
       .then(function (d) { if (!d || !d.ok) throw new Error((d && d.erro) || "resposta inválida do Google"); return d; });
   }
-  function gPost(body) {
+  function gPost(body) { return retry(function () { return gPost1(body); }, 2); }
+  function gPost1(body) {
     return fetch(URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) })
       .then(function (r) { if (!r.ok) throw new Error("Google " + r.status); return r.json(); })
       .then(function (d) { if (!d || !d.ok) throw new Error((d && d.erro) || "resposta inválida do Google"); return d; });
@@ -111,6 +120,10 @@
   function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
   function sha(u8) { return crypto && crypto.subtle ? crypto.subtle.digest("SHA-256", u8).then(hex) : Promise.resolve("t" + u8.length); }
   function regBy(fid) { return S.db.files.filter(function (x) { return String(x.fid) === String(fid); })[0]; }
+  // o mesmo arquivo pode ganhar ID novo no Drive (subido de novo / outra pasta): reconhece por nome + tamanho
+  function regFor(f) {
+    return regBy(f.id) || S.db.files.filter(function (x) { return x.src !== "pc" && x.state !== "erro" && x.name === f.name && String(x.size) === String(f.size); })[0];
+  }
   function putLocal(entry, rows) {
     S.db.files = S.db.files.filter(function (x) { return String(x.fid) !== String(entry.fid); }).concat([entry]);
     if (rows) S.db.rows = S.db.rows.filter(function (x) { return String(x.fid) !== String(entry.fid); }).concat(rows.map(normRow));
@@ -122,6 +135,8 @@
       var base = { fid: info.fid, name: info.name, size: String(info.size || u8.length), mod: String(info.mod || ""), hash: h, src: info.src, parser: String(C.VERSION), at: new Date().toISOString() };
       var fm = C.fileMeta(info.name); base.eng = fm.eng; base.ver = String(fm.ver);
       var dup = S.db.files.filter(function (x) { return x.hash === h && String(x.fid) !== String(info.fid) && (x.state === "lido" || x.state === "sem-ip"); })[0];
+      var moved = dup && dup.name === info.name ? dup : null;           // mesmo arquivo com ID novo no Drive: relê e aposenta o registro antigo
+      if (moved) dup = null;
       if (dup) {
         var e1 = Object.assign(base, { state: "duplicado", dupOf: dup.name, rows: "0", vivo: "", note: "conteúdo igual ao de " + dup.name });
         return gPost({ a: "eng_put", file: e1, rows: [] }).then(function () { putLocal(e1, []); return e1; });
@@ -134,7 +149,11 @@
       });
       var e2 = Object.assign(base, { state: rows.length ? "lido" : "sem-ip", rows: String(rows.length), vivo: rows.some(function (r) { return r.op === "VIVO"; }) ? "sim" : "",
         note: res.notes.join("; ") + (rows.length ? "" : (res.notes.length ? "" : "nenhum IP 4G/5G encontrado")) });
-      return gPost({ a: "eng_put", file: e2, rows: rows }).then(function () { putLocal(e2, rows); return e2; });
+      return gPost({ a: "eng_put", file: e2, rows: rows }).then(function () { putLocal(e2, rows); }).then(function () {
+        if (!moved) return e2;
+        var old = Object.assign({}, moved, { state: "ignorado", note: "substituído pelo mesmo arquivo com ID novo no Drive", at: new Date().toISOString() });
+        return gPost({ a: "eng_put", file: old, rows: [] }).then(function () { putLocal(old, []); return e2; });
+      });
     });
   }
   // ---- Google Drive direto (pasta "qualquer pessoa com o link" + chave da API)
@@ -154,7 +173,9 @@
       return new Error("Google Drive " + r.status + (msg ? ": " + msg : ""));
     });
   }
-  function gdFetch(url) { return fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) return gdErr(r).then(function (e) { throw e; }); return r; }); }
+  function gdFetch(url) {
+    return retry(function () { return fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) return gdErr(r).then(function (e) { throw e; }); return r; }); }, 2);
+  }
   function needCfg() {
     var id = folderId(S.cfg.folder);
     if (!id || !S.cfg.key) { S.cfgOpen = true; throw new Error("falta configurar o link da pasta ENG_SI e a chave da API (botão ⚙ Pasta e chave)"); }
@@ -170,9 +191,10 @@
     }).then(function (ab) { return processBytes({ fid: f.id, name: f.name, size: f.size, mod: f.mod, src: "drive" }, new Uint8Array(ab)); });
   }
   function needs(f) {
-    var e = regBy(f.id);
+    var e = regFor(f);
     if (!e) return true;
     if (e.state === "ignorado") return false;
+    if (String(e.fid) !== String(f.id)) return false;              // mesmo nome e tamanho, só mudou o ID
     return String(e.mod) !== String(f.mod) || String(e.size) !== String(f.size);
   }
   function stale(e) { return (e.state === "lido" || e.state === "sem-ip") && (+e.parser || 0) < C.VERSION; }
@@ -242,6 +264,11 @@
     var e = regBy(fid), f = (S.list || []).filter(function (x) { return x.id === fid; })[0];
     var base = e ? Object.assign({}, e) : { fid: fid, name: f ? f.name : fid, size: f ? String(f.size) : "", mod: f ? String(f.mod) : "", src: "drive" };
     base.state = state; base.note = state === "ignorado" ? "ignorado na aba ENG-SI" : base.note; base.at = new Date().toISOString();
+    var old = f && regFor(f);
+    if (state === "ignorado" && old && String(old.fid) !== String(fid)) {   // registro antigo (ID anterior) do mesmo arquivo
+      var o2 = Object.assign({}, old, { state: "ignorado", note: "ignorado na aba ENG-SI", at: base.at });
+      gPost({ a: "eng_put", file: o2, rows: [] }).then(function () { putLocal(o2, []); render(); }, function () {});
+    }
     gPost({ a: state === "ignorado" ? "eng_put" : "eng_file", file: base, rows: [] }).then(function () { putLocal(base, state === "ignorado" ? [] : null); render(); },
       function (er) { say("Não gravou no Google: " + er.message, "er"); render(); });
   }
@@ -306,12 +333,17 @@
     var reg = {}, out = [];
     S.db.files.forEach(function (e) { reg[e.fid] = e; });
     (S.list || []).forEach(function (f) {
-      var e = reg[f.id];
+      var e = reg[f.id], same = !!e;
+      if (!e) { e = regFor(f); if (e && !reg[e.fid]) e = null; }                // nome + tamanho (ID novo)
       if (!e) out.push({ fid: f.id, name: f.name, mod: f.mod, size: f.size, state: "novo", src: "drive", drive: true });
-      else { var x = Object.assign({}, e, { drive: true }); if (e.state !== "ignorado" && (String(e.mod) !== String(f.mod) || String(e.size) !== String(f.size))) x.state = "mudou"; out.push(x); }
-      delete reg[f.id];
+      else {
+        var x = Object.assign({}, e, { drive: true, fid: f.id, oldFid: same ? "" : e.fid });
+        if (same && e.state !== "ignorado" && (String(e.mod) !== String(f.mod) || String(e.size) !== String(f.size))) x.state = "mudou";
+        out.push(x); delete reg[e.fid];
+      }
     });
-    Object.keys(reg).forEach(function (k) { out.push(Object.assign({}, reg[k], { drive: false })); });
+    if (!S.list) Object.keys(reg).forEach(function (k) { out.push(Object.assign({}, reg[k], { drive: false })); });
+    else Object.keys(reg).forEach(function (k) { if (reg[k].src === "pc") out.push(Object.assign({}, reg[k], { drive: false })); });
     // versão antiga: mesmo nº de ENG-SI com versão maior lida
     var top = {}; out.forEach(function (x) { var m = C.fileMeta(x.name); if (m.eng && (x.state === "lido")) top[m.eng] = Math.max(top[m.eng] || 0, m.ver); });
     out.forEach(function (x) { var m = C.fileMeta(x.name); if (x.state === "lido" && m.eng && m.ver < top[m.eng]) { x.old = true; } });
@@ -452,8 +484,9 @@
   function kpis(V, FR) {
     var cur = V.filter(function (r) { return r.cur; }), vivo = {};
     cur.forEach(function (r) { if (r.op === "VIVO") vivo[r.siteKey] = 1; });
-    return { lidos: S.db.files.filter(function (x) { return x.state === "lido"; }).length, dup: S.db.files.filter(function (x) { return x.state === "duplicado"; }).length,
-      sem: S.db.files.filter(function (x) { return x.state === "sem-ip"; }).length, old: FR.filter(function (x) { return x.old; }).length,
+    var F = S.list ? FR : S.db.files;
+    return { lidos: F.filter(function (x) { return x.state === "lido"; }).length, dup: F.filter(function (x) { return x.state === "duplicado"; }).length,
+      sem: F.filter(function (x) { return x.state === "sem-ip"; }).length, old: FR.filter(function (x) { return x.old; }).length,
       novos: FR.filter(function (x) { return x.state === "novo" || x.state === "mudou"; }).length, rev: cur.filter(function (r) { return r.status === "Revisar"; }).length, vivo: Object.keys(vivo).length };
   }
   function render() {
