@@ -1,0 +1,187 @@
+# CLAUDE.md — Baseline-Huawei (TELEBIT RAN · Ferramenta Huawei)
+
+Guia rápido do repositório para o Claude: o que é, onde fica cada coisa, regras fixas e
+como fazer ampliações sem quebrar o que já funciona. **Leia antes de mexer.** O README.md é o
+manual do usuário (regras de cada aba em detalhe); este arquivo é o mapa técnico.
+
+## 1. O que é
+
+Ferramenta web (página única, sem build) para engenharia RAN **Huawei** (BBU3900/5900, SRAN, LTE,
+UMTS, NR, NB-IoT) usada pela equipe RF da Telebit para TIM/VIVO. Lê respostas MML (`LST/DSP …`),
+monta tabelas, diagramas e **scripts MML** (ADD/MOD/RMV…) e, pelo helper local, executa direto no MAE.
+
+- Publicada no GitHub Pages: https://eudenes.github.io/Baseline-Huawei/ (branch `main`, raiz).
+  Push na `main` = publicado. Não há build, bundler, npm nem testes automatizados no repo.
+- Interface, comentários, mensagens de commit e README: **português do Brasil**.
+- Abre com `prompt` de senha fixa (`admin`) no topo do `index.html` — só uma barreira simbólica.
+- Dono: Eudenes Jr. (conta GitHub `Eudenes`).
+
+## 2. Arquivos
+
+| Arquivo | Linhas / tamanho | Papel |
+|---|---|---|
+| `index.html` | ~6.2k linhas · 2,3 MB | Página principal: CSS, HTML das abas antigas e vários `<script>` inline |
+| `mae_bridge.js` | 355 | Painel **Executar no MAE** (aba 1). Exporta `window.MAE` |
+| `mae_exec.js` | 589 | Botões **▶ Executar no site** ao lado dos campos de script (lista `FIELDS`) |
+| `js/rs_4g.js` | 1.8k | Aba 10 RS_4G (RAN Sharing 4G + etapa 0 TX VIVO). `window.RS4G` |
+| `js/ret_ald.js` | 857 | Caixa RET/AISG na aba 5 Conexão física. `window.RETALD` |
+| `js/sw_cfgfile.js` | 1.3k | Aba 2 BKP, CFGFILE e SW. `window.SW_TAB` (inclui `backupXml`, `collectLogs`) |
+| `js/kpi_mae.js` | 223 | Painel KPIs MAE (SFTP) no topo da aba 9 |
+| `js/pw_hw.js` | 258 | Tabela de limites de potência da doc Huawei (79 modelos). `window.PW_HW` |
+| `js/sran20.js` | 1.4k · 1,6 MB | Aba 11 New Site (template SRAN20, eRPD + ENG-SI). Núcleo `SRAN20Core` |
+| `js/sran_conv.js` | 745 · 265 KB | Aba 12 › 4G puro → SRAN. Núcleo `SRANCONV` |
+| `js/sran_3g.js` | 1k · 300 KB | Aba 12 › 3G puro + LTE → SRAN. Núcleo `SRAN3G` |
+| `js/sran_3g_model.js` | 1,5 MB | FullScript modelo SR-MFRP01 em base64 (`window.SRAN3G_MODEL_ZIP`) |
+| `js/engsi_core.js` | 355 | Leitor de ENG-SI sem DOM (`ENGSI_CORE`) |
+| `js/engsi.js` | 805 | Aba 14 ENG-SI (banco de IPs no Google). `window.ENGSI` |
+| `js/mobile.js` | 92 | CSS para telas ≤ 820 px (vale para todas as abas, inclusive novas) |
+| `tools/mml_helper_v2.py` | 1.4k | Helper local Python (HTTP 127.0.0.1:8765 → MAE TCP 31114). `VERSION = "3.4"` |
+| `tools/instalador_modelo.txt` + `gerar_instalador.py` | — | Geram `tools/Instalar_Helper_MML.bat` (**não edite o .bat à mão**) |
+| `google-apps-script/Historico.gs`, `EngSi.gs` | — | Apps Script da planilha (histórico compartilhado + banco ENG-SI) |
+| `index_old.html`, `index_V6_2.html`, `TELEBIT_RAN_Ferramenta_Huawei_v6_2.html` | — | Versões antigas. **Não mexer** (não são usadas) |
+
+### Blobs gigantes — não abrir nem imprimir inteiros
+Use `grep -n`, `cut -c1-200` ou `sed -n` com faixa. Nunca `cat` nestes:
+- `index.html` linha ~5827: `EMB_BULK` (BULKLOAD/CDD da Documentação lógica em base64, 1,7 MB numa linha).
+- `index.html` ~4606–4635: `<script id="rsSrc">` — a ferramenta RAN Sharing original em base64 (aba 9, num iframe).
+- `index.html` ~1000–1600: templates do Baseline (milhares de linhas `MOD …:LocalCELLiD=11,…`).
+- `js/sran20.js` (2 primeiras linhas), `js/sran_3g_model.js`, tabelas `LEARN`/`SCH` em `sran_conv.js`/`sran_3g.js`.
+
+## 3. Abas (número na tela · id · onde está o código)
+
+O id da aba é `tab-<id>` e o painel `pane-<id>`. **Os comentários `<!-- ABA n -->` no HTML têm
+números antigos e não batem com a tela** — vale o `<span class="tn">` do botão.
+
+| Nº | id | Nome | Código |
+|---|---|---|---|
+| 1 | `in` | Entrada & histórico | HTML inline + integração (script ~5388) + `mae_bridge.js` |
+| 2 | `sw` | BKP, CFGFILE e SW | `js/sw_cfgfile.js` (monta o painel vazio) |
+| 3 | `ca` | Inter-Freq & CA (+ vizinhança 4G↔3G e RNC) | inline ~1757 (`CA_TOOL`) e ~5911 (`IRAT_TOOL`) |
+| 4 | `pl` | Placas & Células + Dimensionamento BBP | inline ~2262 (`PL_TOOL`) |
+| 5 | `ph` | Conexão física (+ caixa RET) | inline (`PL_TOOL`, parte "CONEXÃO FÍSICA") + `js/ret_ald.js` |
+| 6 | `pw` | Potência (RS/PA/PB) | inline ~4639 (`PW_TOOL`) + `js/pw_hw.js` |
+| 7 | `bl` | Baseline (templates) | inline ~957–1626 + script ~4506 |
+| 8 | `doc` | Documentação lógica (BULKLOAD + CDD) | inline ~5824 (`TB_ED` = editor modal) |
+| 9 | `rs` | Relatórios de RanSharing | iframe com `rsSrc` (`RS_TAB`) + `js/kpi_mae.js` |
+| 10 | `rs4g` | RS_4G | `js/rs_4g.js` |
+| 11 | `s20` | New Site (planilha SRAN20) | `js/sran20.js` |
+| 12 | `s4g` | 3G/4G puro → SRAN | `js/sran_conv.js` + `js/sran_3g.js` |
+| 14 | `eng` | ENG-SI | `js/engsi_core.js` + `js/engsi.js` |
+
+**REGRA FIXA: não existe aba 13.** A numeração pula de 12 para 14. O código remove qualquer aba
+com número 13 e mostra um aviso vermelho (`engsi.js` também trava). Nova aba = **15**, 16, …
+
+## 4. Como os dados fluem
+
+1. **Rodada 1** (aba 1): o usuário cola (ou o MAE roda) os comandos de leitura → `runAll()` →
+   `process()` chama `CA_TOOL.run`, `PL_TOOL.run1`, `PW_TOOL.setText`, `RETALD.setText`.
+   A lista de comandos = `PL_TOOL.cmds` (`ROUND1_SECTIONS`) + `CA_CMDS` + extras de Potência/RET
+   (montada no script de integração, `ALL_CMDS`). **Para uma aba nova precisar de outro LST/DSP na
+   Rodada 1, acrescente o comando ali.**
+2. **Rodada 2**: gerada pelo `PL_TOOL` (`DSP BRDMFRINFO` por placa, `LST BASEBANDEQM:BASEBANDEQMID=…`,
+   `LST ULOCELL:MODE=LOCALCELL,…`).
+3. **Site carregado**: nome em `#neLbl` (as abas leem com `$("neLbl").textContent.split("·")[0].trim()`).
+4. **Parsers de resposta MML**: `PL_TOOL.parseTitled(text, "Título da tabela")` lê tabelas no formato
+   do MAE (horizontal). `ret_ald.js` também lê o formato vertical `Chave = valor` (1 resultado só).
+5. **Modelos prontos para outras abas**: `PL_TOOL.rsModel()`, `PL_TOOL.powerModel()`,
+   `PL_TOOL.exportData()`, `PL_TOOL.cellIds()`.
+6. **Histórico**: `localStorage` (`baselineHuawei.historico.v1`) + Google Apps Script (`HIST_URL`,
+   também em `window.TB_HIST_URL`). Guarda r1, r2 e as edições de CA, RRU, Potência e Baseline;
+   edições nos painéis `ca/ph/bl/pw` salvam sozinhas (`scheduleSave`). Uma aba nova que precise
+   sobreviver ao "Abrir" do histórico tem de entrar em `snapshot()` / `openLocal()`.
+7. Outros armazenamentos: `localStorage` por módulo (`rs4g.*`, `retald.v1.*`, `swCfgV2`, `engsiCacheV1`),
+   IndexedDB no RS_4G (planilha MOU, ENG-SI), planilha Google (abas `sites`, `engsi*`).
+
+## 5. Helper local e execução no MAE
+
+```
+Página (GitHub Pages) --HTTP--> helper 127.0.0.1:8765 --TCP 31114--> MAE 10.220.30.9 (só na VPN)
+```
+- `window.MAE.api(path, body)` chama o helper; `MAE.state()`, `MAE.loadSite(ne)`, `MAE.setBusy()`, `MAE.log()`.
+- Rotas principais: `/login`, `/ne`, `/run` (lote de comandos), `/job/start|status|stop|list|file`
+  (tarefas longas em segundo plano), `/file-server/*`, `/sftp/*`, `/secret/set|clear`, `/local/*`, `/pm/*`.
+  Tabela completa no README.
+- Pseudo-comandos: `#WAIT n`, `#UNTIL CMD | regex`; linhas `//` são ignoradas.
+  No `/job`: `#NODEINFO #COLLECT #FSPREP #FSFETCH #SAVE`.
+- Versão mínima exigida por recurso: painel 2.1, SFTP 2.2, jobs/BKP 3.4 (as abas avisam "helper antigo").
+- **Mudou o helper?** Suba `VERSION`, rode `python tools/gerar_instalador.py` e faça commit do
+  `.bat` gerado junto. O helper não pode ter linha começando com `'@`.
+- `ALLOWED_ORIGINS` do helper: `https://eudenes.github.io`, `null` (file://) e localhost.
+- Para um script novo ganhar **▶ Executar no site**, inclua o campo em `FIELDS` do `mae_exec.js`
+  (`id` do textarea/pre, `after` = id do botão Copiar, `name`; opções `guard`, `askOnFail`,
+  `retry`, `site`, `label`, `pingOnly`).
+
+## 6. Regras de segurança e de operação (não quebrar)
+
+- **Senhas**: nunca no código, repo, `localStorage`, log, TXT ou tela. Sempre exibir
+  `PWD="********"`. Senha padrão fica só no helper (`senha_padrao.dat`, DPAPI); a página manda o
+  marcador `__SENHA_SALVA__`. Login do MAE: senha só na memória do helper.
+- Comandos de alteração (`ADD/MOD/RMV/SET/ACT/DLD/RST/BLK/UBL/STR/STP`) pedem confirmação antes de rodar.
+- `ACT SOFTWARE` / `ACT CFGFILE` reiniciam o site: exigem digitar `ATIVAR <NE>`.
+- `DLD/SPL/ULD` (site usa FTP/SFTP) vêm precedidos de `SET FTPSCLT:ENCRYMODE=Plaintext;`.
+- `DLD SOFTWARE`, `ACT SOFTWARE`, `BKP CFGFILE` só terminam com **`Status = Success`**
+  (`Progress = 100%` sozinho fica 99%). Percentual só da linha `Progress = N%`.
+- Site **3G puro (WCDMA)**: o comando do site usa `IP="10.220.30.134"`, `USR="ftpuser"`; o lado do PC
+  continua em `10.220.30.9`.
+- Scripts com MOD de potência: primeiro as células que **baixam**, depois as que sobem.
+- Nada de dados de clientes/sites reais novos embutidos sem o usuário pedir (os modelos atuais são intencionais).
+
+## 7. Padrões de código
+
+- Cada módulo é um IIFE `(function(){ "use strict"; … })();` com `var $ = id => getElementById`
+  e `esc()` para HTML. Estilo ES5 (`var`, `function`), com `async/await` pontual. Siga o mesmo.
+- Abas novas: o HTML do painel é **montado pelo próprio JS** (`pane.innerHTML = …`), com o CSS injetado
+  num `<style>` prefixado por `#pane-<id>` e usando as variáveis do tema (`--c-bg`, `--c-surface`,
+  `--c-border`, `--c-text`, `--c-muted`, `--c-accent` #c7000b, `--c-ok`, `--c-warn`, `--mono`…).
+  Classes prontas: `.card`, `.muted`, `.primary`, `.ghost`, `.sm`, `.danger`, `.msg ok|warn`.
+- Módulo exporta uma API mínima em `window.X` (e `_t: {…}` para testes/depuração).
+- Lógica pesada **sem DOM** num núcleo separado que roda no node
+  (`if (typeof module !== "undefined" && module.exports) module.exports = …`), como
+  `sran_conv.js`, `sran_3g.js`, `engsi_core.js`, `sran20.js`.
+- Bibliotecas por CDN: SheetJS `xlsx@0.18.5` (`window.XLSX`) e JSZip `3.10.1` (`window.JSZip`).
+  `.gz` via `DecompressionStream` (Chrome/Edge). Tudo roda no navegador; arquivos não saem do PC.
+- Textos da interface curtos, diretos, em PT-BR, explicando o que o botão faz e o que vem a seguir.
+
+## 8. Checklist para criar uma aba nova (ex.: aba 15)
+
+1. Botão em `<nav class="app-tabs">`: `id="tab-xx"`, `aria-controls="pane-xx"`, `<span class="tn">15</span>`
+   e `<span class="bdg" id="bdg-xx">` (nunca 13).
+2. Painel vazio antes de `</main>`: `<div class="pane scB" id="pane-xx" role="tabpanel" aria-labelledby="tab-xx" hidden></div>`.
+3. Acrescentar `"xx"` no array `TABS` do script de integração (~linha 5394) e, se precisar,
+   um gancho em `show()` (`if (t === "xx" && window.XX) window.XX.onShow();`).
+4. `js/xx.js` (IIFE, monta o painel) e `<script src="js/xx.js"></script>` no fim do `index.html`
+   **depois** das dependências (`mae_bridge.js`, `sw_cfgfile.js`, `sran_conv.js` etc.).
+5. Lista do subtítulo no cabeçalho (`.app-title span`) e seção no README.md.
+6. Comandos de leitura extras → Rodada 1 (`ALL_CMDS`) ou botão "Ler do MAE" próprio.
+7. Scripts executáveis → `FIELDS` do `mae_exec.js`.
+
+## 9. Como conferir uma mudança (não há testes automatizados)
+
+```bash
+for f in js/*.js mae_*.js; do node --check "$f"; done          # sintaxe dos .js
+node -e "const h=require('fs').readFileSync('index.html','utf8');const re=/<script>([\s\S]*?)<\/script>/g;let m,i=0;while(m=re.exec(h)){i++;new Function(m[1])}console.log(i,'blocos ok')"
+node -e "require('./js/sran_conv.js');require('./js/sran_3g.js');require('./js/engsi_core.js');require('./js/sran20.js');console.log('núcleos ok')"
+python -m py_compile tools/mml_helper_v2.py
+```
+- Teste de núcleos com arquivos reais (backup, eRPD, ENG-SI) só se o usuário anexar — não há amostras no repo
+  (exceção: botão **Exemplo SR-CUEC51** da aba 1, texto embutido em `CA_TOOL.sample`).
+- Comandos contra o MAE só o usuário roda (precisa da VPN). Descreva o roteiro de teste no fim.
+
+## 10. Git
+
+- Branch padrão `main` (publica no Pages). Histórico recente: commits diretos na `main` e PRs de
+  branches `claude/*`. **Pergunte ao usuário** se vai direto na `main` ou por PR antes de enviar.
+- Mensagem de commit em PT-BR, no formato `Área: o que mudou` (ex.:
+  `Potência: considera o CRS Power Boosting no RS…`, `RET: remover RET (RMV RET) no bloco 1…`).
+- Clone raso: use `git fetch --depth=N` limitado; push com `-c push.negotiate=true`.
+- Sempre atualizar o README.md quando o comportamento de uma aba mudar.
+
+## 11. Contexto do negócio (para entender os pedidos)
+
+- Operadoras: **TIM** (cedente) e **VIVO**; RAN Sharing 4G TIM × VIVO (MOCN/MORAN), planilha MOU.
+- MAE = gerência Huawei (MML NBI). Huawei descontinuou no MAE a conversão 3G/4G puro → SRAN:
+  a aba 12 faz isso (4G puro: backup `ENBCFG.XML` → SRAN; 3G puro + LTE: FullScript a partir de modelo).
+- eRPD = planilha de RF das células; ENG-SI = planilha de IPs (aba PROJETO LÓGICO AUTOMÁTICO).
+- Nomes de site: `SR-XXXX01` (SRAN), prefixos `SN-`, `4G-`, `3G-`… Versões: RAN18 SPC220, RAN19 SPC260, RAN20 SPC270.
+- Pastas de trabalho: OneDrive da empresa (pasta 2026 › `<SITE>`), servidor de arquivos `10.220.30.9`
+  (`/ftproot/ronaldinho/BKP/`, `/ftproot/ROSA/Software/`).
