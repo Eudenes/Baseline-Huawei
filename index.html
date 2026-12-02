@@ -770,35 +770,37 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
   <div class="cawrap"><table class="ca" id="caMx"></table></div>
 </section>
 
-<section>
-  <h2><span class="n">5</span> Clonar / Redeclarar configuração</h2>
-  <p class="mute" style="margin:0 0 8px">Gera o script completo (EUTRANINTERNFREQ + CA) das células escolhidas — para um <b>site novo</b> (somente ADD) ou para <b>recriar neste site</b> (RMV de tudo + ADD).</p>
-  <div class="toolbar">
+<section id="irSec45">
+  <h2><span class="n">5</span> Vizinhança 4G → 5G — NRNFREQ <span class="mute" style="font-weight:400">(executar na <b>BTS</b> · células LTE × DL ARFCN NR)</span></h2>
+  <div id="ir45Info" class="mute" aria-live="polite" style="margin-bottom:6px"></div>
+  <div class="toolbar" id="ir45Add">
     <div class="grp">
-      <label class="f">Modo<select id="clMode"><option value="new">Site novo (somente ADD)</option><option value="re">Recriar neste site (RMV + ADD)</option></select></label>
-      <label class="f">Base<select id="clBase"><option value="fin">Estado final (com edições)</option><option value="imp">Como importado</option></select></label>
-      <label class="f">Carrier Aggregation<select id="clCa"><option value="1">Incluir (freq. das células marcadas)</option><option value="0">Não incluir</option></select></label>
-      <label class="f">Param. SCC existentes<select id="clSccP"><option value="1">Copiar SCCPRIORITY/A2/A4</option><option value="0">Só PCC/SCC EARFCN</option></select></label>
-      <label class="f">Offset LocalCellId<input type="number" id="clOff" value="0" style="width:70px"></label>
-      <button type="button" class="sec" id="clApplyOff">Aplicar</button>
+      <span class="mute" style="font-size:12.5px">Adicionar DL ARFCN NR (vizinho externo):</span>
+      <button type="button" class="sec" data-u45="634080">+ 634080</button>
     </div>
     <div class="grp">
-      <button type="button" class="sec" id="clAll">Todas</button>
-      <button type="button" class="sec" id="clNone">Nenhuma</button>
-      <span class="chips" id="clChips"></span>
+      <label class="f">Outro DL ARFCN NR<input type="number" id="ir45NewU" min="0" max="3279165" style="width:110px" placeholder="ex: 634080"></label>
+      <button type="button" id="ir45NewBtn">+ Coluna</button>
+      <span id="ir45NewInfo" class="mute" style="min-width:110px"></span>
     </div>
   </div>
-  <div class="grid2" style="grid-template-columns:1fr 1.2fr">
-    <div class="clist"><table id="clTbl"></table></div>
-    <div>
-      <div class="row" style="margin-bottom:6px">
-        <button type="button" id="clCopy">Copiar</button>
-        <button type="button" class="sec" id="clDl">Baixar .txt</button>
-        <span id="clStat" class="mute"></span>
-      </div>
-      <textarea id="clOut" rows="16" readonly></textarea>
-    </div>
+  <div class="legend" style="margin-bottom:8px">
+    <span class="lg"><i style="background:var(--keep);border-color:var(--keepb)"></i>Existente</span>
+    <span class="lg"><i style="background:var(--del);border-color:var(--delb)"></i>RMV</span>
+    <span class="lg"><i style="background:var(--add);border-color:var(--addb)"></i>ADD (ARFCN NR do site)</span>
+    <span class="lg"><i style="background:var(--man);border-color:var(--manb)"></i>ADD manual</span>
+    <span class="lg"><i style="background:var(--miss);border-color:var(--missb)"></i>Do site, não adicionada</span>
+    <span class="lg"><i class="ir-modlg"></i>MOD</span>
+    <span class="mute">· Valor = NRFREQRESELPRIORITY · <b>Clique</b>: alterna · <b>Duplo clique</b>/F2: editar prioridades e limiares · Coluna adicionada (MAN): já entra como ADD em todas as células LTE — clique para tirar · Parâmetros do ADD herdados do LST NRNFREQ do site (mesmo ARFCN → mesma célula → qualquer), ou o padrão do ADD de referência.</span>
   </div>
+  <div class="cawrap"><table class="ca" id="ir45Mx"></table></div>
+  <div class="row" style="margin:8px 0 6px">
+    <button type="button" id="ir45Copy">Copiar</button>
+    <button type="button" class="sec" id="ir45Dl">Baixar .txt</button>
+    <button type="button" class="sec" id="ir45Rst">Restaurar padrão</button>
+    <span id="ir45Stat" class="mute"></span>
+  </div>
+  <textarea id="ir45Out" rows="10" readonly></textarea>
 </section>
 <section id="irSec43">
   <h2><span class="n">6</span> Vizinhança 4G → 3G — UTRANNFREQ <span class="mute" style="font-weight:400">(executar na <b>BTS</b> · células LTE × UARFCN 3G · NB-IoT/NR fora)</span></h2>
@@ -836,24 +838,54 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
   <textarea id="ir43Out" rows="10" readonly></textarea>
 </section>
 
+<section>
+  <h2><span class="n">7</span> Clonar / Redeclarar configuração</h2>
+  <p class="mute" style="margin:0 0 8px">Gera o script completo (EUTRANINTERNFREQ + CA) das células escolhidas — para um <b>site novo</b> (somente ADD) ou para <b>recriar neste site</b> (RMV de tudo + ADD).</p>
+  <div class="toolbar">
+    <div class="grp">
+      <label class="f">Modo<select id="clMode"><option value="new">Site novo (somente ADD)</option><option value="re">Recriar neste site (RMV + ADD)</option></select></label>
+      <label class="f">Base<select id="clBase"><option value="fin">Estado final (com edições)</option><option value="imp">Como importado</option></select></label>
+      <label class="f">Carrier Aggregation<select id="clCa"><option value="1">Incluir (freq. das células marcadas)</option><option value="0">Não incluir</option></select></label>
+      <label class="f">Param. SCC existentes<select id="clSccP"><option value="1">Copiar SCCPRIORITY/A2/A4</option><option value="0">Só PCC/SCC EARFCN</option></select></label>
+      <label class="f">Offset LocalCellId<input type="number" id="clOff" value="0" style="width:70px"></label>
+      <button type="button" class="sec" id="clApplyOff">Aplicar</button>
+    </div>
+    <div class="grp">
+      <button type="button" class="sec" id="clAll">Todas</button>
+      <button type="button" class="sec" id="clNone">Nenhuma</button>
+      <span class="chips" id="clChips"></span>
+    </div>
+  </div>
+  <div class="grid2" style="grid-template-columns:1fr 1.2fr">
+    <div class="clist"><table id="clTbl"></table></div>
+    <div>
+      <div class="row" style="margin-bottom:6px">
+        <button type="button" id="clCopy">Copiar</button>
+        <button type="button" class="sec" id="clDl">Baixar .txt</button>
+        <span id="clStat" class="mute"></span>
+      </div>
+      <textarea id="clOut" rows="16" readonly></textarea>
+    </div>
+  </div>
+</section>
 <section id="irRncSec" class="ir-rnc">
-  <h2><span class="n">7</span> 3G — comandos na <b>RNC</b> <span class="ir-badge">NÃO EXECUTAR NA BTS</span></h2>
+  <h2><span class="n">8</span> 3G — comandos na <b>RNC</b> <span class="ir-badge">NÃO EXECUTAR NA BTS</span></h2>
   <p class="mute" style="margin:0 0 8px">Cell ID na RNC = Local Cell ID da NodeB. 3G↔3G: célula de referência por UARFCN = menor Cell ID; as vizinhas dela são replicadas nas demais células da mesma frequência e as células do site são relacionadas entre si (mesmo UARFCN → UINTRAFREQNCELL · diferente → UINTERFREQNCELL). Parâmetros copiados do existente; sem padrão → valores de exemplo.</p>
   <div class="grid2" style="grid-template-columns:1fr 1.3fr">
     <div>
-      <div class="ir-sub">7.1 Consulta — rodar na RNC</div>
+      <div class="ir-sub">8.1 Consulta — rodar na RNC</div>
       <div class="row" style="margin-bottom:6px"><button type="button" id="irQCopy">Copiar consulta</button><span id="irQStat" class="mute"></span></div>
       <textarea id="irQ" rows="9" readonly></textarea>
     </div>
     <div>
-      <div class="ir-sub">7.2 Cole aqui o retorno da RNC</div>
+      <div class="ir-sub">8.2 Cole aqui o retorno da RNC</div>
       <div class="row" style="margin-bottom:6px"><button type="button" class="primary" id="irGo">Processar retorno RNC</button><button type="button" class="sec" id="irClr">Limpar</button><span id="irPStat" class="mute"></span></div>
       <textarea id="irIn" rows="9" placeholder="Retorno de LST NODE / LST UCELLNFREQPRIOINFO / LST UINTRAFREQNCELL / LST UINTERFREQNCELL"></textarea>
     </div>
   </div>
   <div id="irWarn" aria-live="polite"></div>
 
-  <div class="ir-sub">7.3 Matriz 3G → 4G — Célula 3G × EARFCN (UCELLNFREQPRIOINFO · máx. <b>8</b> por célula)</div>
+  <div class="ir-sub">8.3 Matriz 3G → 4G — Célula 3G × EARFCN (UCELLNFREQPRIOINFO · máx. <b>8</b> por célula)</div>
   <div class="legend" style="margin-bottom:8px">
     <span class="lg"><i style="background:var(--keep);border-color:var(--keepb)"></i>Existente</span>
     <span class="lg"><i style="background:var(--del);border-color:var(--delb)"></i>RMV</span>
@@ -865,7 +897,7 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
   <div class="row" style="margin-bottom:6px"><button type="button" class="sec" id="ir34Rst">Restaurar automático</button><span id="ir34Stat" class="mute"></span></div>
   <div class="cawrap"><table class="ca" id="ir34Mx"></table></div>
 
-  <div class="ir-sub">7.4 Resumo 3G ↔ 3G por célula</div>
+  <div class="ir-sub">8.4 Resumo 3G ↔ 3G por célula</div>
   <div class="cawrap"><table class="ca" id="irSum"></table></div>
 
   <div class="ir-box">
@@ -4185,7 +4217,7 @@ window.CA_TOOL={
   window.PL_TOOL.cellCount = function () { return Object.keys(cells).length; };
   window.PL_TOOL.exportData = function () {
       return {
-        cells: sortedCells().map(function(c){ var b=bandInfo(c)||{}; return {tech:cellTech(c),localCellId:c.localCellId,cellName:c.cellName||"",band:b.num||"",freq:b.freq||"",dlArfcn:c.dlEarfcn||"",ulArfcn:c.ulUarfcn||"",ulBandwidth:c.ulBandwidth||"",dlBandwidth:c.dlBandwidth||"",pci:c.pci||"",prach:c.rsi||"",cellId:c.cellId||"",adminState:c.adminState||""}; }),
+        cells: sortedCells().map(function(c){ var b=bandInfo(c)||{}; return {tech:cellTech(c),localCellId:c.localCellId,cellName:c.cellName||"",band:b.num||"",freq:b.freq||"",dlArfcn:c.dlEarfcn||"",ulArfcn:c.ulUarfcn||"",ulBandwidth:c.ulBandwidth||"",dlBandwidth:c.dlBandwidth||"",pci:c.pci||"",prach:c.rsi||"",cellId:c.cellId||"",adminState:c.adminState||"",ssb:c.gscn||""}; }),
         boards: sortedBoards().map(function(b){ return {cab:b.cab,srn:b.srn,slot:b.slot,position:pos(b),module:b.mfrType||b.configType||"",partNumber:b.mfrType||"",serialNumber:b.serialNumber||"",description:b.description||""}; })
       };
     };
@@ -5409,7 +5441,7 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
       console.error("Baseline: aba 13 é proibida e foi removida.");
     }
   })();
-  var CA_CMDS = ["DSP CELL:;", "LST EUTRANINTERNFREQ:;", "LST UTRANNFREQ:;", "LST EUTRANINTERFREQNCELL:;", "LST EUTRANEXTERNALCELL:;", "LST PCCFREQCFG:;", "LST SCCFREQCFG:;", "LST ENODEBFUNCTION:;", "LST GNODEBFUNCTION:;", "LST CNOPERATORTA:;", "LST GNBTRACKINGAREA:;"];
+  var CA_CMDS = ["DSP CELL:;", "LST EUTRANINTERNFREQ:;", "LST UTRANNFREQ:;", "LST NRNFREQ:;", "LST EUTRANINTERFREQNCELL:;", "LST EUTRANEXTERNALCELL:;", "LST PCCFREQCFG:;", "LST SCCFREQCFG:;", "LST ENODEBFUNCTION:;", "LST GNODEBFUNCTION:;", "LST CNOPERATORTA:;", "LST GNBTRACKINGAREA:;"];
   var ALL_CMDS = (window.PL_TOOL.cmds || []).slice();
   CA_CMDS.concat(["LST PDSCHCFG:;", "LST CELLDLPCPDSCHPA:;", "LST RET:;", "DSP RET:;", "DSP RETSUBUNIT:;", "LST RETDEVICEDATA:;", "DSP RETDEVICEDATA:;", "LST RETPORT:;", "DSP RETPORT:;"]).forEach(function (c) { if (ALL_CMDS.indexOf(c) === -1) ALL_CMDS.push(c); });
   $("uniCmds").textContent = ALL_CMDS.join("\n");
@@ -5915,7 +5947,7 @@ window.TB_ED={open:function(o){close();var bg=document.createElement('div');bg.c
 var $=function(id){return document.getElementById(id);};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
 var LS='TB_IRAT_RNC_',LSE='TB_IRAT_ED_',MAX34=8;
-var E={a43:{},m43:{},a34:{},c43:{}};
+var E={a43:{},m43:{},a34:{},c43:{},a45:{},m45:{},c45:{}};
 function norm(t){return String(t||'').replace(/<br\s*\/?>/gi,'\n').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/\r/g,'');}
 function siteName(){return (window.CA_TOOL&&window.CA_TOOL.ne&&window.CA_TOOL.ne())||'';}
 function cells(){var d=window.PL_TOOL&&window.PL_TOOL.exportData?window.PL_TOOL.exportData():{cells:[]};return d.cells||[];}
@@ -5928,7 +5960,7 @@ function sections(t,fn){var sec='',arg='';norm(t).split('\n').forEach(function(l
 function cont(s){return String(s||'').replace(/::ON/gi,'-1').replace(/::OFF/gi,'-0');}
 function snd(v){return /^send$/i.test(v)?'TRUE':'FALSE';}
 function saveE(){try{var s=siteName();if(s)localStorage.setItem(LSE+s,JSON.stringify(E));}catch(e){}}
-function loadE(){E={a43:{},m43:{},a34:{},c43:{}};try{var s=siteName(),v=s&&localStorage.getItem(LSE+s);if(v){var o=JSON.parse(v);E.a43=o.a43||{};E.m43=o.m43||{};E.a34=o.a34||{};E.c43=o.c43||{};}}catch(e){}}
+function loadE(){E={a43:{},m43:{},a34:{},c43:{},a45:{},m45:{},c45:{}};try{var s=siteName(),v=s&&localStorage.getItem(LSE+s);if(v){var o=JSON.parse(v);E.a43=o.a43||{};E.m43=o.m43||{};E.a34=o.a34||{};E.c43=o.c43||{};E.a45=o.a45||{};E.m45=o.m45||{};E.c45=o.c45||{};}}catch(e){}}
 function delayClick(tbl,fn,dbl){tbl.addEventListener('click',function(e){var td=e.target.closest('td.x');if(!td||td.classList.contains('serv'))return;var sh=e.shiftKey;clearTimeout(tbl._t);tbl._t=setTimeout(function(){fn(td,sh);},260);});
   tbl.addEventListener('keydown',function(e){var td=e.target.closest('td.x');if(!td)return;if(e.key==='Enter'||e.key===' '){e.preventDefault();fn(td,e.shiftKey);}else if(e.key==='F2'&&dbl){e.preventDefault();dbl(td);}});
   if(dbl)tbl.addEventListener('dblclick',function(e){var td=e.target.closest('td.x');if(!td)return;clearTimeout(tbl._t);e.preventDefault();dbl(td);});}
@@ -5994,6 +6026,84 @@ function edit43(td){var lc=td.getAttribute('data-a'),u=td.getAttribute('data-b')
     onOk:function(v){E.m43[k]=v;if(e&&+e.prio===v.prio&&+e.qqual===v.qqual&&+e.qrx===v.qrx&&+e.thLow===v.thLow)delete E.m43[k];saveE();render43();focusCell($('ir43Mx'),lc,u);},
     onReset:E.m43[k]?function(){delete E.m43[k];saveE();render43();}:null});}
 
+/* ================= 4G → 5G (NRNFREQ) ================= */
+/* Lê "List Neighboring NR Frequency" (LST NRNFREQ) nos dois formatos do MAE: tabela (vários resultados) e
+   "Chave = valor" (1 resultado; o Aggregation Attribute continua nas linhas seguintes com a chave vazia). */
+var EX45={conn:'7',minRx:'-60',thHigh:'2',thLow:'2',prio:'7',sub:'0DOT_4',aggr:'ANR_INDICATION-1&SSB_INDEX_FROM_CELL_INDICATION-1&FREQ_MEAS_FLAG-1'},PK45=['conn','minRx','thHigh','thLow','prio','sub','aggr'];
+var NRF={lc:'Local cell ID',u:'Downlink ARFCN',conn:'Frequency Priority for Connected Mode',minRx:'Minimum RX Level(2dBm)',thHigh:'NR Frequency High Priority Reselection Thld(2dB)',thLow:'NR Frequency Low Priority Reselection Thld(2dB)',prio:'NR Frequency Reselection Priority',sub:'NR Frequency Reselection Sub-Priority',aggr:'Aggregation Attribute'};
+function aggrOn(v){var on=String(v||'').split('&').map(function(x){var m=x.trim().match(/^([A-Z0-9_]+)\s*[:\-]\s*(On|1)$/i);return m?m[1].toUpperCase()+'-1':'';}).filter(Boolean);return on.length?on.join('&'):'';}
+function parseNr(t){var L=norm(t).split('\n'),out=[],seen={};
+  function stop(x){return /^\(Number of results|^---\s+END|^To be continued|^%%|^RETCODE/i.test(x);}
+  function push(r){var o={};Object.keys(NRF).forEach(function(k){o[k]=String(r[NRF[k]]==null?'':r[NRF[k]]).trim();});
+    if(!/^\d+$/.test(o.lc)||!/^\d+$/.test(o.u))return;o.aggr=aggrOn(o.aggr)||EX45.aggr;var k=o.lc+'|'+o.u;if(seen[k])return;seen[k]=1;out.push(o);}
+  for(var i=0;i<L.length;i++){if(L[i].trim()!=='List Neighboring NR Frequency')continue;var j=i+1;
+    while(j<L.length&&!/^-{3,}$/.test(L[j].trim()))j++;j++;while(j<L.length&&!L[j].trim())j++;if(j>=L.length)break;
+    if(/\s=\s/.test(L[j])){var cur=null,first=null,last=null;
+      for(;j<L.length;j++){var tt=L[j].trim();if(!tt)continue;if(stop(tt))break;var m=L[j].match(/^\s*(.*?)\s*=\s*(.*)$/);if(!m)continue;var k=m[1].trim(),v=m[2].trim();
+        if(!k){if(cur&&last)cur[last]+='&'+v;continue;}if(first===null)first=k;if(k===first){if(cur)push(cur);cur={};}cur[k]=v;last=k;}
+      if(cur)push(cur);}
+    else{var h=L[j].trim().split(/\s{2,}/);j++;
+      for(;j<L.length;j++){var t2=L[j].trim();if(!t2)continue;if(stop(t2))break;var c=t2.split(/\s{2,}/);if(c.length<h.length-1)break;var r={};h.forEach(function(x,n){r[x]=c[n]==null?'':c[n];});push(r);}}
+    i=j-1;}
+  return out;}
+var M45={};
+/* ARFCN NR do site: SSB Frequency Position do LST NRDUCELL quando vem em ARFCN (≥ 600000), senão o DL NARFCN */
+function nrSite(){var o=[];cells().filter(function(c){return c.tech==='NR';}).forEach(function(c){var v=c.ssb&&+c.ssb>=600000?c.ssb:c.dlArfcn;if(v&&o.indexOf(String(v))<0)o.push(String(v));});return o;}
+function model45(){
+  var cl=cells(),lte=cl.filter(function(c){return c.tech==='LTE';}).sort(function(a,b){return num(a.localCellId,b.localCellId);});
+  var site=nrSite(),raw=$('uniIn')?$('uniIn').value:'',ex=parseNr(raw),exK={};ex.forEach(function(r){exK[r.lc+'|'+r.u]=r;});
+  var lteIds={};lte.forEach(function(c){lteIds[c.localCellId]=1;});
+  var man=Object.keys(E.c45||{}).filter(function(u){return site.indexOf(u)<0;});
+  var cols=uniq(site.concat(ex.filter(function(r){return lteIds[r.lc];}).map(function(r){return r.u;})).concat(man)).sort(num);
+  M45={lte:lte,site:site,ex:ex,exK:exK,cols:cols,man:man,has:/LST\s+NRNFREQ/i.test(raw)};
+}
+function isMan45(u){return (M45.man||[]).indexOf(String(u))>=0;}
+function st45(lc,u){var k=lc+'|'+u,a=E.a45[k];if(M45.exK[k])return a==='del'?'del':'keep';if(M45.site.indexOf(u)>=0)return a==='noadd'?'miss':'add';if(isMan45(u))return a==='noadd'?'none':'man';return a==='add'?'man':'none';}
+function base45(lc,u){var ex=M45.ex,same=ex.filter(function(r){return r.u===u;}),mine=ex.filter(function(r){return r.lc===String(lc);});
+  var kf=function(r){return PK45.map(function(k){return r[k];}).join();};
+  return (same.length&&mode(same,kf))||(mine.length&&mode(mine,kf))||(ex.length&&mode(ex,kf))||EX45;}
+var ED45=['prio','conn','minRx','thHigh','thLow'];
+function prm45(lc,u){var k=lc+'|'+u,b=M45.exK[k]||base45(lc,u),m=E.m45[k]||{},r={};PK45.forEach(function(x){r[x]=b[x];});ED45.forEach(function(x){if(m[x]!=null)r[x]=String(m[x]);});return r;}
+function mod45(lc,u){var k=lc+'|'+u,e=M45.exK[k];if(!e||!E.m45[k])return null;var p=prm45(lc,u);return ED45.some(function(x){return p[x]!==e[x];})?p:null;}
+function render45(){
+  model45();var L=M45.lte,C=M45.cols,info=[];
+  if(!L.length)info.push('Sem células LTE carregadas.');if(!M45.site.length)info.push('Sem células NR no site (LST NRDUCELL)'+(M45.man.length?'.':' — adicione os DL ARFCN NR vizinhos abaixo.'));
+  if(!M45.has)info.push('⚠ LST NRNFREQ:; não encontrado na rodada 1 — tudo tratado como ausente.');
+  $('ir45Info').textContent=info.join(' ')+(M45.ex.length?' Existentes lidos: '+M45.ex.length+'.':'');
+  if(!L.length||!C.length){$('ir45Mx').innerHTML='';$('ir45Out').value='// Nada a gerar.';$('ir45Stat').textContent='';return;}
+  var sb='<button type="button" class="sec" style="padding:1px 5px;font-size:11px" ';
+  var h='<thead><tr><th class="rh">Célula LTE</th><th>DL EARFCN</th>'+C.map(function(u){var s=M45.site.indexOf(u)>=0,mn=!s&&isMan45(u);return '<th><div class="mono" style="font-size:13px;font-weight:700">'+u+'</div>'+(s?'<span class="tag t-site">SITE</span>':(mn?'<span class="tag t-ext">MAN</span>':'<span class="tag t-ext">EXT</span>'))+
+    (mn?'<div style="margin-top:3px;white-space:nowrap">'+sb+'data-all45="'+u+'" title="ADD em todas as células LTE">todas</button> '+sb+'data-none45="'+u+'" title="Nenhum ADD nesta coluna">nenhuma</button> '+sb+'data-rm45="'+u+'" title="Tirar a coluna">✕</button></div>':'')+'</th>';}).join('')+'</tr></thead><tbody>';
+  var R=[],M=[],A=[];
+  L.forEach(function(c){var lc=String(c.localCellId);h+='<tr><th class="rh">'+esc(lc)+' · '+esc(c.cellName)+'</th><td class="mono">'+esc(c.dlArfcn)+'</td>';
+    C.forEach(function(u){var s=st45(lc,u),p=prm45(lc,u),e=M45.exK[lc+'|'+u],mm=s==='keep'&&mod45(lc,u),t,cls='x '+s+(mm?' modc':'');
+      var tt='Cell '+lc+' → NR '+u+'\nPrio '+p.prio+' · Conn '+p.conn+' · MINRXLEVEL '+p.minRx+' · High/Low '+p.thHigh+'/'+p.thLow+' · Sub '+p.sub+(e&&mm?'\n(original: Prio '+e.prio+' · Conn '+e.conn+' · '+e.minRx+' · '+e.thHigh+'/'+e.thLow+')':'')+'\nDuplo clique: editar';
+      if(s==='keep'||s==='del')t=p.prio+'<small>'+(mm?'MOD':p.minRx+'/'+p.thLow)+'</small>';else if(s==='add'||s==='man')t='P'+p.prio+'<small>ADD</small>';else if(s==='miss')t='falta';else t='+';
+      h+='<td class="'+cls+'" tabindex="0" data-a="'+lc+'" data-b="'+u+'" title="'+esc(tt)+'">'+t+'</td>';
+      if(s==='del')R.push('RMV NRNFREQ:LOCALCELLID='+lc+',DLARFCN='+u+';');
+      if(mm)M.push('MOD NRNFREQ:LOCALCELLID='+lc+',DLARFCN='+u+',CONNFREQPRIORITY='+mm.conn+',MINRXLEVEL='+mm.minRx+',NRFREQHIGHPRIRESELTHLD='+mm.thHigh+',NRFREQLOWPRIRESELTHLD='+mm.thLow+',NRFREQRESELPRIORITY='+mm.prio+';');
+      if(s==='add'||s==='man')A.push('ADD NRNFREQ:LOCALCELLID='+lc+',DLARFCN='+u+',ULARFCNCONFIGIND=NOT_CFG,CONNFREQPRIORITY='+p.conn+',MINRXLEVEL='+p.minRx+',NRFREQHIGHPRIRESELTHLD='+p.thHigh+',NRFREQLOWPRIRESELTHLD='+p.thLow+',NRFREQRESELPRIORITY='+p.prio+',AGGREGATIONATTRIBUTE='+p.aggr+',NRFREQRESELSUBPRIORITY='+p.sub+';');});
+    h+='</tr>';});
+  $('ir45Mx').innerHTML=h+'</tbody>';
+  var o=['// '+siteName()+' — 4G→5G NRNFREQ (BTS)'];
+  if(R.length){o.push('','// ----- RMV -----');o=o.concat(R);}
+  if(M.length){o.push('','// ----- MOD -----');o=o.concat(M);}
+  if(A.length){o.push('','// ----- ADD -----');o=o.concat(A);}
+  if(R.length+M.length+A.length)o.push('','LST NRNFREQ:;');else o.push('// Nada a alterar.');
+  $('ir45Out').value=o.join('\n');$('ir45Stat').textContent=R.length+' RMV · '+M.length+' MOD · '+A.length+' ADD';
+}
+function tog45(td){var lc=td.getAttribute('data-a'),u=td.getAttribute('data-b'),k=lc+'|'+u,s=st45(lc,u),mc=isMan45(u);
+  if(s==='keep')E.a45[k]='del';else if(s==='del')delete E.a45[k];else if(s==='add')E.a45[k]='noadd';else if(s==='miss')delete E.a45[k];else if(s==='man'){if(mc)E.a45[k]='noadd';else delete E.a45[k];}else{if(mc)delete E.a45[k];else E.a45[k]='add';}
+  saveE();render45();focusCell($('ir45Mx'),lc,u);}
+function edit45(td){var lc=td.getAttribute('data-a'),u=td.getAttribute('data-b'),k=lc+'|'+u,s=st45(lc,u);
+  if(s==='none'){if(isMan45(u))delete E.a45[k];else E.a45[k]='add';}else if(s==='miss'||s==='del'){delete E.a45[k];}
+  saveE();render45();var p=prm45(lc,u),e=M45.exK[k];
+  window.TB_ED.open({title:'NRNFREQ · LTE '+lc+' → NR '+u+(e?' (existente → MOD)':' (ADD)'),
+    note:e?('Atual: Prio '+e.prio+' · Conn '+e.conn+' · MINRXLEVEL '+e.minRx+' · High/Low '+e.thHigh+'/'+e.thLow):'Valores usados no ADD.',
+    fields:[{k:'prio',label:'NRFREQRESELPRIORITY',min:0,max:7,val:p.prio},{k:'conn',label:'CONNFREQPRIORITY',min:1,max:8,val:p.conn},{k:'minRx',label:'MINRXLEVEL (2dBm)',min:-70,max:-22,val:p.minRx},{k:'thHigh',label:'NRFREQHIGHPRIRESELTHLD (2dB)',min:0,max:31,val:p.thHigh},{k:'thLow',label:'NRFREQLOWPRIRESELTHLD (2dB)',min:0,max:31,val:p.thLow}],
+    onOk:function(v){E.m45[k]=v;if(e&&ED45.every(function(x){return +e[x]===+v[x];}))delete E.m45[k];saveE();render45();focusCell($('ir45Mx'),lc,u);},
+    onReset:E.m45[k]?function(){delete E.m45[k];saveE();render45();}:null});}
+
 /* ================= RNC ================= */
 var EX34={nprio:'7',thHigh:'3',thLow:'2',qrx:'-61',edet:'TRUE',supcn:'FALSE',rsrqsw:'FALSE',eqqsw:'FALSE',nprioc:'0',rxoff:'40',qoff:'20',rxstep:'10',qstep:'5',policy:'Both',slave:'D0',fach:'FALSE'};
 var EXIA={cio:'0',f1a:'AFFECT',f1b:'AFFECT',sib11:'TRUE',i1:'0',i2:'0',sib12:'FALSE',c1:'',c2:'',tpen:'D0',npf:'FALSE',np:'',dyn:'FALSE',cont:'BLACKLIST_FLAG-0&ANR_WHITELIST_FLAG-0'};
@@ -6050,7 +6160,7 @@ function prm34(id,e){var R=M34.R,mine=R.prio[id]||[],same=M34.allP.filter(functi
 
 function buildRnc(){
   var u=umts(),txt=$('irIn').value,warn=[],o34r=[],o34a=[],o33=[];
-  if(!u.length||!txt.trim()){$('irOut').value=u.length?'// Cole o retorno da RNC (7.2) e clique em Processar.':'';['irSum','ir34Mx','irWarn'].forEach(function(i){$(i).innerHTML='';});$('irStat').textContent='';$('ir34Stat').textContent='';$('irRncId').textContent='';return;}
+  if(!u.length||!txt.trim()){$('irOut').value=u.length?'// Cole o retorno da RNC (8.2) e clique em Processar.':'';['irSum','ir34Mx','irWarn'].forEach(function(i){$(i).innerHTML='';});$('irStat').textContent='';$('ir34Stat').textContent='';$('irRncId').textContent='';return;}
   var R=parseRnc(txt),rnc=R.node;if(!rnc)warn.push('RNC ID não identificado — rode LST NODE:;');
   $('irRncId').textContent=rnc?'(RNC ID '+rnc+')':'';
   var ids=u.map(function(c){return String(c.localCellId);});
@@ -6069,7 +6179,7 @@ function buildRnc(){
       h+='<td class="x '+s+'" tabindex="0" data-a="'+id+'" data-b="'+e+'" title="'+esc(tt)+'">'+t+(x.auto?'<span class="au">auto</span>':'')+'</td>';
       if(s==='del')rr.push('RMV UCELLNFREQPRIOINFO:CELLID='+id+',EARFCN='+e+';');
       if(s==='add'||s==='man'){var p=prm34(id,e);aa.push('ADD UCELLNFREQPRIOINFO:CELLID='+id+',EARFCN='+e+',NPRIORITY='+p.nprio+',THDTOHIGH='+p.thHigh+',THDTOLOW='+p.thLow+',EMEASBW='+M34.ear[e].mbw+',EQRXLEVMIN='+p.qrx+',EDETECTIND='+p.edet+',SUPCNOPGRPINDEX='+p.supcn+',BLACKLSTCELLNUMBER=D0,RSRQSWITCH='+p.rsrqsw+',EQQUALMINSWITCH='+p.eqqsw+',NPRIORITYCONNECT='+p.nprioc+',EQRXLEVMINOFFSET='+p.rxoff+',EQQUALMINOFFSET='+p.qoff+',EQRXLEVMINSTEP='+p.rxstep+',EQQUALMINSTEP='+p.qstep+',FREQUSEPOLICYIND='+p.policy+',SLAVEBANDINDICATOR='+p.slave+',FACHRSRPBASEDRESELSWITCH='+p.fach+';');}});
-    var ov=fin>MAX34;if(ov){nOver++;warn.push('Célula '+id+': final '+fin+' > '+MAX34+' EARFCN — marque RMV/remova ADD na matriz 7.3 (o ADD vai falhar).');}
+    var ov=fin>MAX34;if(ov){nOver++;warn.push('Célula '+id+': final '+fin+' > '+MAX34+' EARFCN — marque RMV/remova ADD na matriz 8.3 (o ADD vai falhar).');}
     h+='<td class="ir-cnt'+(ov?' over':'')+'">'+cur+' → '+fin+'/'+MAX34+'</td></tr>';
     if(rr.length||aa.length){o34r.push('// Cell '+id+' - '+(c.cellName||''));o34r=o34r.concat(rr);o34a=o34a.concat(aa);}
   });
@@ -6101,7 +6211,23 @@ function buildRnc(){
 function copy(id,st){var t=$(id).value;var ok=function(){if(st)$(st).textContent='Copiado ✓';};function fb(){$(id).select();document.execCommand('copy');ok();}if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(ok,fb);else fb();}
 function dl(id,name){var b=new Blob([$(id).value.replace(/\n/g,'\r\n')],{type:'text/plain'});var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);}
 function loadSaved(){var s=siteName();loadE();if(!s)return;try{$('irIn').value=localStorage.getItem(LS+s)||'';}catch(e){}}
-function refresh(){try{render43();buildQuery();buildRnc();}catch(e){console.error(e);}}
+function refresh(){try{render45();}catch(e){console.error(e);}try{render43();buildQuery();buildRnc();}catch(e){console.error(e);}}
+delayClick($('ir45Mx'),tog45,edit45);
+$('ir45Rst').addEventListener('click',function(){E.a45={};E.m45={};E.c45={};saveE();render45();});
+function addCol45(v){var info=$('ir45NewInfo'),u=parseInt(v,10);
+  if(isNaN(u)||u<0||u>3279165){info.innerHTML='<span style="color:#b42318">DL ARFCN NR inválido (0–3279165)</span>';return;}
+  u=String(u);model45();
+  if(M45.site.indexOf(u)>=0||isMan45(u)){info.innerHTML='<span style="color:#b42318">ARFCN '+u+' já está na matriz</span>';return;}
+  E.c45[u]=1;Object.keys(E.a45).forEach(function(k){if(k.split('|')[1]===u&&E.a45[k]==='noadd')delete E.a45[k];});
+  saveE();render45();info.textContent='ARFCN '+u+' adicionado ✓ (ADD nas células LTE que ainda não têm)';$('ir45NewU').value='';}
+$('ir45Add').addEventListener('click',function(e){var b=e.target.closest('[data-u45]');if(b)addCol45(b.getAttribute('data-u45'));});
+$('ir45NewBtn').addEventListener('click',function(){addCol45($('ir45NewU').value);});
+$('ir45NewU').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();addCol45($('ir45NewU').value);}});
+$('ir45Mx').addEventListener('click',function(e){var b=e.target.closest('[data-rm45],[data-all45],[data-none45]');if(!b)return;e.stopPropagation();
+  var u=b.getAttribute('data-rm45')||b.getAttribute('data-all45')||b.getAttribute('data-none45');
+  if(b.hasAttribute('data-rm45')){delete E.c45[u];Object.keys(E.a45).forEach(function(k){if(k.split('|')[1]===u&&!M45.exK[k])delete E.a45[k];});$('ir45NewInfo').textContent='';}
+  else M45.lte.forEach(function(c){var k=c.localCellId+'|'+u;if(M45.exK[k])return;if(b.hasAttribute('data-all45'))delete E.a45[k];else E.a45[k]='noadd';});
+  saveE();render45();},true);
 delayClick($('ir43Mx'),tog43,edit43);
 delayClick($('ir34Mx'),tog34,null);
 $('ir43Rst').addEventListener('click',function(){E.a43={};E.m43={};E.c43={};saveE();render43();});
@@ -6124,6 +6250,8 @@ $('ir34Rst').addEventListener('click',function(){E.a34={};saveE();buildRnc();});
 $('irGo').addEventListener('click',function(){try{var s=siteName();if(s)localStorage.setItem(LS+s,$('irIn').value);}catch(e){}buildRnc();$('irPStat').textContent='Processado ✓';});
 $('irClr').addEventListener('click',function(){$('irIn').value='';try{localStorage.removeItem(LS+siteName());}catch(e){}buildRnc();$('irPStat').textContent='';});
 $('irSel').addEventListener('change',buildRnc);
+$('ir45Copy').addEventListener('click',function(){copy('ir45Out','ir45Stat');});
+$('ir45Dl').addEventListener('click',function(){dl('ir45Out',(siteName()||'site')+'_4G_5G_NRNFREQ_BTS.txt');});
 $('ir43Copy').addEventListener('click',function(){copy('ir43Out','ir43Stat');});
 $('ir43Dl').addEventListener('click',function(){dl('ir43Out',(siteName()||'site')+'_4G_3G_UTRANNFREQ_BTS.txt');});
 $('irQCopy').addEventListener('click',function(){copy('irQ','irQStat');});
@@ -6133,7 +6261,7 @@ var lastSite=null;
 function later(){setTimeout(function(){var s=siteName();if(s!==lastSite){lastSite=s;loadSaved();}refresh();},120);}
 ['uniGo','uniSample','btn2','tab-ca','uniReset'].forEach(function(id){var b=$(id);if(b)b.addEventListener('click',later);});
 var ht=$('histTbl');if(ht)ht.addEventListener('click',later);
-window.IRAT_TOOL={refresh:refresh,parseRnc:parseRnc,parseUtran:parseUtran};
+window.IRAT_TOOL={refresh:refresh,parseRnc:parseRnc,parseUtran:parseUtran,parseNr:parseNr};
 later();
 })();
 </script>

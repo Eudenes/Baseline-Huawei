@@ -13,7 +13,8 @@
   // campo do script · botão ao lado do qual entra o "Executar" · nome na tela · opções
   var FIELDS = [
     { id: "out",      after: "btnCopyOut", name: "Inter-Freq · 3 Script" },
-    { id: "clOut",    after: "clCopy",     name: "Inter-Freq · 5 Clonar / Redeclarar" },
+    { id: "ir45Out",  after: "ir45Copy",   name: "Inter-Freq · 5 NRNFREQ 4G→5G (BTS)" },
+    { id: "clOut",    after: "clCopy",     name: "Inter-Freq · 7 Clonar / Redeclarar" },
     { id: "ir43Out",  after: "ir43Copy",   name: "Inter-Freq · 6 UTRANNFREQ (BTS)" },
     { id: "modCmds",  after: "copyMod",    name: "Conexão física · comandos" },
     { id: "retCmds",  after: "retCopy",    name: "Conexão física · RET", guard: "ret", askOnFail: true },

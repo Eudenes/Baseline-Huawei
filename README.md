@@ -71,6 +71,29 @@ python mml_helper_v2.py --mae 10.220.30.9:31114   # outro MAE
 python mml_helper_v2.py --port 8765               # outra porta local
 ```
 
+## Inter-Freq & CA (aba 3) — blocos
+
+1 Matriz Célula × DL EARFCN · 2 Parâmetros dos ADD · 3 Script · 4 Carrier Aggregation ·
+**5 Vizinhança 4G → 5G (NRNFREQ)** · 6 Vizinhança 4G → 3G (UTRANNFREQ) · 7 Clonar / Redeclarar · 8 Comandos na RNC.
+
+### 5 · Vizinhança 4G → 5G — NRNFREQ (executar na BTS)
+
+- Entrada: `LST NRNFREQ:;` faz parte da Rodada 1. Lê a resposta em tabela e também no formato
+  `Chave = valor` (1 resultado, ex.: `LST NRNFREQ:LOCALCELLID=9;`), inclusive o *Aggregation Attribute*
+  que continua nas linhas de baixo.
+- Matriz células LTE × DL ARFCN NR. Colunas: ARFCN das células NR do próprio site (LST NRDUCELL —
+  *SSB Frequency Position* quando vem em ARFCN, senão o DL NARFCN), os ARFCN já declarados e os
+  adicionados à mão (**+ 634080** ou outro valor). Coluna adicionada à mão = ADD em todas as células LTE
+  que ainda não têm (botões todas / nenhuma / ✕ no cabeçalho).
+- Clique: existente ↔ RMV, ADD ↔ sem ADD. Duplo clique / F2: NRFREQRESELPRIORITY, CONNFREQPRIORITY,
+  MINRXLEVEL, limiares High/Low (no existente vira MOD).
+- O ADD herda os parâmetros do LST NRNFREQ do site (mesmo ARFCN → mesma célula → qualquer); sem nada lido,
+  usa o padrão: `ULARFCNCONFIGIND=NOT_CFG, CONNFREQPRIORITY=7, MINRXLEVEL=-60, NRFREQHIGHPRIRESELTHLD=2,
+  NRFREQLOWPRIRESELTHLD=2, NRFREQRESELPRIORITY=7, AGGREGATIONATTRIBUTE=ANR_INDICATION-1&SSB_INDEX_FROM_CELL_INDICATION-1&FREQ_MEAS_FLAG-1,
+  NRFREQRESELSUBPRIORITY=0DOT_4`. O *Aggregation Attribute* leva as chaves que estão **On** no site.
+- Script na ordem RMV → MOD → ADD → `LST NRNFREQ:;`, com **▶ Executar no site**. Edições ficam salvas por site
+  neste navegador (junto com as do bloco 6).
+
 ## RET (aba Conexão física)
 
 Caixa **RET — antenas AISG** no fim da aba (`js/ret_ald.js`). Lê respostas em tabela (horizontal) ou `Chave = valor`
