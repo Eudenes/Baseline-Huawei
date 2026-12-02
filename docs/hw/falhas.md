@@ -5,10 +5,9 @@ Resumo em PT-BR tirado da pasta **Material técnico** (manuais Huawei V100R016C1
 ou mudar parâmetro, confira no manual original. Este arquivo é um mapa, não substitui a
 documentação.
 
-> Lacunas: o **3900 & 5900 Series Base Station Maintenance Guide (16)** entrou só até a pág. ~69
-> (de ~900). Faltam os capítulos de troca de placas da BBU, RFU, ventiladores, PMU/PSU etc.
-> Também não há na pasta a lista de **alarmes (ALM-xxxx)** nem a *BBU Hardware Description*
-> (LEDs de UMPT/UBBP/LBBP/UPEU). Ver `README.md`.
+> Troca de peças de gabinete (energia, ventilação, monitoração, baterias, RFU): `troca-componentes.md`.
+> Lacunas: não há na pasta a lista de **alarmes (ALM-xxxx)** nem os guias de **BBU** (LEDs de
+> UMPT/UBBP/LBBP/UPEU e troca de placas). Ver `README.md`.
 
 ---
 
@@ -116,7 +115,7 @@ Conferência pós-energização que aparece em todos os guias de gabinete (APM30
 |---|---|
 | BBU · **UPEU** | RUN **aceso fixo** |
 | BBU · **FAN** | STATE piscando lento |
-| BBU · demais placas | RUN piscando (lento ou rápido) e **CPRI não vermelho fixo** |
+| BBU · demais placas | RUN piscando (lento ou rápido) e **CPRI não vermelho fixo**. Depois de troca de peça de energia o guia 3900/5900 usa: RUN piscando lento, ALM apagado, ACT aceso |
 | PMU (APM30H, BTS3900, TP48600A, OMB…) | RUN piscando, ALM apagado |
 | PSU (retificador) | Power verde fixo, Fault apagado |
 | Ventiladores (FAN01x/02x) | RUN piscando, ALM apagado |

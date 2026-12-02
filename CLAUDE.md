@@ -43,8 +43,8 @@ monta tabelas, diagramas e **scripts MML** (ADD/MOD/RMV…) e, pelo helper local
 ### Base de hardware Huawei (`docs/hw/`)
 Resumo dos manuais Huawei da pasta "Material técnico" (Drive TELEBIT): `falhas.md` (LEDs, troubleshooting,
 troca de módulo/SFP com MML), `modulos-rf.md` (bandas, potência, CPRI das RRU/AAU/LampSite) e
-`gabinetes-energia.md`. **Leia antes de mexer em lógica de hardware, potência, CPRI ou diagnóstico de falha.**
-Lacunas (manual de manutenção 3900/5900 incompleto, sem lista de alarmes) estão em `docs/hw/README.md`.
+`gabinetes-energia.md` e `troca-componentes.md` (impacto/tempo de troca de peças de gabinete). **Leia antes de mexer em lógica de hardware, potência, CPRI ou diagnóstico de falha.**
+Lacunas (sem lista de alarmes nem guias de BBU) estão em `docs/hw/README.md`.
 
 ### Blobs gigantes — não abrir nem imprimir inteiros
 Use `grep -n`, `cut -c1-200` ou `sed -n` com faixa. Nunca `cat` nestes:

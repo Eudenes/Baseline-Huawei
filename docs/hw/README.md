@@ -9,6 +9,7 @@ técnicos, não o texto dos manuais.
 |---|---|
 | `falhas.md` | LEDs de RRU/AAU/RHUB/pRRU, estado normal após energizar, troubleshooting de alimentação, ligar/desligar, troca de módulo e SFP com os comandos MML, RET, manutenção preventiva, checklist de campo |
 | `modulos-rf.md` | Bandas, RAT, TX/RX, potência máxima, CPRI/eCPRI, alimentação e peso das RRU/AAU; LampSite (pRRU/RHUB) |
+| `troca-componentes.md` | Guia 3900/5900 completo: impacto, hot-swap e tempo de troca de cada peça de gabinete (energia, DCDU, fusível, bateria, ventilação, CMU, surto, ELU, RFU), LEDs pós-troca, baterias de lítio, desligamento |
 | `gabinetes-energia.md` | O que é cada gabinete/fonte/bateria, ordem de energização, baterias de lítio, manutenção do gabinete |
 
 Relação com o código: a potência por portadora usada pela aba 6 está em `js/pw_hw.js` (mesma
@@ -34,14 +35,14 @@ documentação). Os comandos de diagnóstico citados (`DSP BRDMFRINFO`, `DSP SFP
 
 ## Lacunas conhecidas
 
-1. **3900 & 5900 Series Base Station Maintenance Guide (16)**: o arquivo passa de 10 MB e só veio até a
-   pág. ~69 (preparação, manutenção preventiva, início de ligar/desligar). Faltam os capítulos de
-   **troca de componentes** (placas da BBU, RFU, PMU/PSU, ventiladores, TEC, CMU, fusíveis etc.).
+1. ~~3900 & 5900 Maintenance Guide incompleto~~ — texto completo enviado em 02/12/2026 e resumido em
+   `troca-componentes.md`. Esse guia **não cobre placas da BBU** (manda para o *BBU Hardware Maintenance
+   Guide*).
 2. **IBBS&BBC… Lithium Batteries (03)**: mesmo limite; veio até a pág. ~74.
-3. Não existem na pasta: lista de **alarmes (ALM-xxxx)** e **BBU Hardware Description** (LEDs de
-   UMPT/UBBP/LBBP/UPEU/USCU). Os guias de gabinete mandam consultar esse documento.
+3. Não existem na pasta: lista de **alarmes (ALM-xxxx)**, **BBU Hardware Description** (LEDs de
+   UMPT/UBBP/LBBP/UPEU/USCU) e **BBU Hardware Maintenance Guide** (troca de placas).
 4. A tabela de `modulos-rf.md` foi montada por script e revisada por amostragem: confira no manual
    antes de decisão crítica.
 
-Para completar: baixar os dois PDFs grandes do Drive e anexar no chat, ou incluir na pasta a
-*BBU Hardware Description* e a *Alarm Reference* da versão em uso (RAN18–RAN20).
+Para completar: anexar o PDF de lítio (IBBS&BBC) e incluir na pasta a *BBU Hardware Description*, o
+*BBU Hardware Maintenance Guide* e a *Alarm Reference* da versão em uso (RAN18–RAN20).
