@@ -40,6 +40,12 @@ monta tabelas, diagramas e **scripts MML** (ADD/MOD/RMV…) e, pelo helper local
 | `google-apps-script/Historico.gs`, `EngSi.gs` | — | Apps Script da planilha (histórico compartilhado + banco ENG-SI) |
 | `index_old.html`, `index_V6_2.html`, `TELEBIT_RAN_Ferramenta_Huawei_v6_2.html` | — | Versões antigas. **Não mexer** (não são usadas) |
 
+### Base de hardware Huawei (`docs/hw/`)
+Resumo dos manuais Huawei da pasta "Material técnico" (Drive TELEBIT): `falhas.md` (LEDs, troubleshooting,
+troca de módulo/SFP com MML), `modulos-rf.md` (bandas, potência, CPRI das RRU/AAU/LampSite) e
+`gabinetes-energia.md`. **Leia antes de mexer em lógica de hardware, potência, CPRI ou diagnóstico de falha.**
+Lacunas (manual de manutenção 3900/5900 incompleto, sem lista de alarmes) estão em `docs/hw/README.md`.
+
 ### Blobs gigantes — não abrir nem imprimir inteiros
 Use `grep -n`, `cut -c1-200` ou `sed -n` com faixa. Nunca `cat` nestes:
 - `index.html` linha ~5827: `EMB_BULK` (BULKLOAD/CDD da Documentação lógica em base64, 1,7 MB numa linha).
