@@ -255,44 +255,6 @@ Baseline (aba 14) ──API do Google Drive + chave──► lista/baixa só o q
 4. **Power Automate**: no fluxo que salva a ENG-SI do e-mail, acrescente **Google Drive › Criar arquivo**
    (pasta `/ENG_SI`, nome = nome do anexo, conteúdo = conteúdo do anexo).
 
-## Agente (aba 15) — pedidos pelo portal, sem digitar comando
-
-A equipe **não digita comando MML**: abre o **portal** (`portal.html`,
-https://eudenes.github.io/Baseline-Huawei/portal.html — funciona no celular), escolhe o **site** e uma
-**palavra** (ex.: `PING`) e recebe só o **resumo em português**. Quem executa é a aba **15 · Agente**,
-aberta num PC com VPN e helper logado no MAE.
-
-```
-portal.html ──(site + palavra)──► planilha Google (aba agente_fila)
-                                        ▲            │
-                                 resumo │            ▼ pega o pedido a cada 15 s
-                                        └── aba 15 · Agente ──/run──► helper ──► MAE
-```
-
-- **Tradução palavra → comandos**: tabela da aba 15 (planilha, aba `agente_palavras`). Só **LST/DSP**, um por
-  linha terminando em `;` — a trava existe na aba, no núcleo (`js/agente_core.js`) e no Apps Script.
-  Linha com `?` na frente é **opcional**: se o site não tiver aquela tecnologia e o comando falhar, some do resumo.
-- **PING padrão** (botão "Criar a palavra PING padrão"): `?DSP GLOCELL`, `?DSP ULOCELL`, `?DSP CELL`, `?DSP NRCELL`,
-  `LST ALMAF` → "4G: 5/6 células no ar · fora: …" e "Alarmes ativos: 2 (1 crítico, 1 maior) · nomes".
-- **Resumo**: células (2G/3G/4G/5G no ar e quais estão fora), alarmes ativos (por gravidade + nomes), placas/RRU/CPRI
-  (OK / com problema); nos demais comandos, o nº de resultados. **O MML bruto não é gravado em lugar nenhum.**
-- **Log**: todos os pedidos (quando, site, palavra, quem, situação, tempo, agente, resumo) na aba 15 e os últimos
-  20 no portal. Pedido igual (mesmo site + palavra) ainda na fila não duplica. Pedido preso em "executando"
-  por 10 min vira erro.
-- **Chave do agente** (aba 15 › "Chave do agente e código do portal"): sem ela, qualquer um com o endereço do
-  Apps Script edita as palavras. Com ela, só quem tem a chave liga o agente e edita a tradução.
-  **Código do portal** (opcional): se preenchido, o portal pede o código.
-- **Lista de sites**: o agente envia a lista de NEs do MAE para o portal (autocompletar e aviso de nome errado).
-- Deixe a aba 15 **visível**: em segundo plano o navegador pode atrasar a checagem para 1 vez por minuto.
-  Enquanto o agente roda um pedido, o painel Executar no MAE fica ocupado por alguns segundos.
-
-### Configuração (uma vez)
-1. Na planilha do Histórico: Extensões › Apps Script › novo arquivo **`Agente.gs`** com o conteúdo de
-   `google-apps-script/Agente.gs`, e atualize o **`Historico.gs`** (rotas `ag_*`).
-2. Implantar › Gerenciar implantações › editar › **Nova versão** (o endereço `/exec` continua o mesmo).
-3. Aba 15: defina a **chave do agente** e clique em **Criar a palavra PING padrão**.
-4. No PC com VPN: helper aberto, login no MAE, aba 15 › **▶ Ligar agente**.
-
 ## Celular
 
 `js/mobile.js` ajusta todas as abas para telas até 820 px (cabeçalho compacto, abas com rolagem lateral,
