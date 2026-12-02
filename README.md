@@ -165,6 +165,15 @@ o eNodeB não soma elas na checagem, mas a conta já reserva a potência delas. 
 **Destaque ao clicar:** clicar numa linha pinta a célula (laranja forte) e todas as células LTE que dividem as mesmas
 portas/PA com ela (laranja claro) — na AAU Massive MIMO, todas as células da AAU. Clicar de novo tira o destaque.
 
+## Dimensionamento BBP — Massive MIMO e avisos
+
+- Células **32T32R / 64T64R** contam como **portadoras** (AAU × EARFCN) nas colunas 32x32 / 64x64 da planilha,
+  e não como células LTE comuns. Sector split (várias células na mesma AAU e EARFCN) = 1 portadora.
+  Ex.: SR-JECE51, UBBPg3 com 24 células 32T32R (3 AAU5726 × 2 portadoras) → **6/6 portadoras**.
+- Avisos (⚠ em Observações): células acima de 4T4R (8T8R), LTE FDD + TDD no mesmo grupo, Massive MIMO junto com
+  células comuns, NR FDD pela coluna NR (TDD), e modo LM das placas "somente BW10M" (LBBPd2/UBBPd4) com LTE > 10 MHz —
+  inclusive na sugestão de ampliação.
+
 ## ENG-SI (aba 14) — banco de IPs TIM/VIVO
 
 > **Não existe aba 13.** A numeração pula do 12 para o 14 e o código bloqueia qualquer aba 13

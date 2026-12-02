@@ -403,6 +403,7 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
 .scA section{border-radius:10px}
 .scA h2{font-weight:600}
 /* dimensionamento BBP */
+.bbp-warn{color:#b45309;font-weight:600}
 .scB .bbp-chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .scB button.bbp-chip{cursor:pointer;font:13px var(--font);color:var(--c-muted)}
 .scB button.bbp-chip.on{outline:2px solid var(--c-accent)}
@@ -4309,17 +4310,54 @@ window.CA_TOOL={
       return { boards: bs, bbIds: bbIds, cells: cl };
     });
   }
+  // nº de antenas TX da célula (32T32R → 32); null se não informado
+  function bbpTx(c) { var m = /(\d+)\s*T/i.exec(String(c.txrx || "")); return m ? +m[1] : null; }
+  function bbpBwMHz(c) { var s = String(c.dlBandwidth || "").toUpperCase(), m = /N(6|15|25|50|75|100)\b/.exec(s); if (m) return { 6: 1.4, 15: 3, 25: 5, 50: 10, 75: 15, 100: 20 }[m[1]]; m = /(\d+(?:\.\d+)?)/.exec(s); return m ? +m[1] : null; }
+  function bbpIsTdd(c) { var b = bandInfo(c); return !!(b && TDD_BANDS.indexOf(String(b.num)) !== -1); }
   function bbpAnalyze(g) {
-    var specs = g.boards.map(bbpSpecFor), used = {}, r = { g: g, specs: specs, used: used, avail: {}, expand: [], notes: [] };
-    g.cells.forEach(function (c) { var t = cellTech(c); t = t === "NB-IoT" ? "NB" : t; used[t] = (used[t] || 0) + 1; });
+    var specs = g.boards.map(bbpSpecFor), used = {}, r = { g: g, specs: specs, used: used, avail: {}, expand: [], notes: [], warn: [] };
+    // Massive MIMO (32T/64T): a planilha conta PORTADORAS por AAU (colunas 32x32 / 64x64), não células.
+    // Células em sector split (mesma AAU + mesmo EARFCN) são 1 portadora.
+    var mm = { 32: {}, 64: {} }, mmCells = { 32: 0, 64: 0 }, big = [];
+    g.cells.forEach(function (c) {
+      var t = cellTech(c); t = t === "NB-IoT" ? "NB" : t;
+      var tx = t === "LTE" ? bbpTx(c) : null;
+      if (tx && tx >= 16) {
+        var k = tx >= 64 ? 64 : 32, key = (c.sectorEqms && c.sectorEqms.length ? c.sectorEqms.join("+") : "cel" + c.localCellId) + "#" + (c.dlEarfcn || "?");
+        mm[k][key] = (mm[k][key] || 0) + 1; mmCells[k]++;
+        return;
+      }
+      if (tx && tx > 4) big.push(c);
+      used[t] = (used[t] || 0) + 1;
+    });
+    r.mm = {}; r.mmCells = mmCells;
+    [32, 64].forEach(function (k) { var n = Object.keys(mm[k]).length; if (n) r.mm[k] = n; });
     var set = BBP_TECHS.filter(function (t) { return used[t]; });
-    var lteCells = g.cells.filter(function (c) { return cellTech(c) === "LTE"; });
-    r.lteTdd = lteCells.length > 0 && lteCells.every(function (c) { var b = bandInfo(c); return b && TDD_BANDS.indexOf(String(b.num)) !== -1; });
+    var lteCells = g.cells.filter(function (c) { return cellTech(c) === "LTE" && !((bbpTx(c) || 0) >= 16); });
+    var nTdd = lteCells.filter(bbpIsTdd).length;
+    r.lteTdd = lteCells.length > 0 && nTdd === lteCells.length;
+    if (nTdd && nTdd < lteCells.length) r.warn.push("LTE FDD e TDD no mesmo grupo (" + (lteCells.length - nTdd) + " FDD + " + nTdd + " TDD): a planilha não tem esse modo — usei a coluna LTE FDD para todas; confira");
+    if (big.length) r.warn.push(big.length + " célula(s) acima de 4T4R (" + uniq(big.map(function (c) { return c.txrx; })).join(", ") + ": " + big.map(function (c) { return c.localCellId; }).join(", ") + ") — a planilha vale até 4T4R; elas consomem mais baseband do que 1 célula");
+    if (used.NR && g.cells.some(function (c) { return cellTech(c) === "NR" && !bbpIsTdd(c); })) r.notes.push("NR FDD avaliado pela coluna NR (TDD) da planilha");
     r.set = set;
     specs.forEach(function (sp) { if (sp && sp.note && r.notes.indexOf(sp.note) === -1) r.notes.push(sp.note); });
     if (!g.boards.some(function (b) { return b.mfrType; })) { r.status = "nodata"; return r; }
     if (specs.every(function (s) { return !s; })) { r.status = "unmapped"; return r; }
     if (specs.some(function (s) { return !s; })) r.notes.push("Placa sem modelo na planilha: " + g.boards.filter(function (b, i) { return !specs[i]; }).map(function (b) { return b.mfrType || pos(b); }).join(", "));
+    var mmOver = false, mmFull = false, mmBad = false;
+    Object.keys(r.mm).forEach(function (k) {
+      var col = +k === 64 ? BI.M64 : BI.M32, cap = 0, part = false;
+      specs.forEach(function (sp) { var v = sp ? bbpNum(sp.v[col]) : null; if (v === null) part = true; else cap += v; });
+      r.mmCap = r.mmCap || {}; r.mmCap[k] = cap;
+      if (!cap) { mmBad = true; r.warn.push("Massive MIMO " + k + "T" + k + "R: a planilha não prevê esse modo para " + specs.map(function (s) { return s ? s.name : "?"; }).join(" + ")); return; }
+      if (part) r.notes.push("Nem todas as placas do grupo suportam Massive MIMO " + k + "T" + k + "R");
+      if (r.mm[k] > cap) mmOver = true; else if (r.mm[k] === cap) mmFull = true;
+    });
+    if (Object.keys(r.mm).length && set.length) r.warn.push("Massive MIMO e células comuns no mesmo grupo: a planilha não tem esse modo misto — avaliei separado; confira");
+    if (!set.length && Object.keys(r.mm).length) {
+      r.status = mmBad ? "unsupported" : (mmOver ? "over" : (mmFull ? "full" : "expand"));
+      return r;
+    }
     if (!set.length) {
       r.status = "free";
       BBP_TECHS.forEach(function (t) { var l = bbpSumLimits(specs, [t], false); if (l) r.expand.push({ t: t, n: l.lim[t], mode: l.mode }); });
@@ -4337,9 +4375,18 @@ window.CA_TOOL={
       var ns = set.concat([t]), l = bbpSumLimits(specs, ns, r.lteTdd);
       if (!l) return;
       var ok = set.every(function (u) { return used[u] <= l.lim[u]; });
-      r.expand.push({ t: t, n: l.lim[t], mode: l.mode, ok: ok, lim: l.lim });
+      // LBBPd2 / UBBPd4: no modo LM só célula de até 10 MHz
+      var bw10 = l.mode === "LM" && specs.some(function (sp) { return sp && /BW10M/i.test(sp.note || ""); }) &&
+        g.cells.some(function (c) { return cellTech(c) === "LTE" && (bbpBwMHz(c) || 0) > 10; });
+      r.expand.push({ t: t, n: l.lim[t], mode: l.mode, ok: ok && !bw10, lim: l.lim, bw10: bw10 });
     });
-    r.status = over ? "over" : (full ? "full" : "expand");
+    if (mmBad) r.status = "unsupported";
+    else r.status = over || mmOver ? "over" : (full && (!Object.keys(r.mm).length || mmFull) ? "full" : "expand");
+    // LBBPd2 / UBBPd4: "Em modo LM somente cell com BW10M"
+    if (r.cap && r.cap.mode === "LM" && specs.some(function (sp) { return sp && /BW10M/i.test(sp.note || ""); })) {
+      var wide = g.cells.filter(function (c) { return cellTech(c) === "LTE" && (bbpBwMHz(c) || 0) > 10; });
+      if (wide.length) { r.warn.push("Modo LM nesta placa só aceita célula de até 10 MHz — acima: " + wide.map(function (c) { return c.localCellId + " (" + c.dlBandwidth + ")"; }).join(", ")); if (r.status !== "over") r.status = "unsupported"; }
+    }
     return r;
   }
   var BBP_STATUS = {
@@ -4357,9 +4404,10 @@ window.CA_TOOL={
     var E = html ? escapeHtml : function (s) { return s; }, out = [];
     if (r.status === "free") return r.expand.map(function (e) { return BBP_TLBL[e.t] + " até " + e.n; }).join(html ? " · " : " | ") + (r.expand.length ? (html ? '<br><span class="muted">' : " (") + "ou modos mistos conforme planilha" + (html ? "</span>" : ")") : "");
     r.set.forEach(function (t) { if (r.avail[t] > 0) out.push("+" + r.avail[t] + " " + BBP_TLBL[t]); });
+    Object.keys(r.mm || {}).forEach(function (k) { var cp = (r.mmCap || {})[k]; if (cp > r.mm[k]) out.push("+" + (cp - r.mm[k]) + " portadora(s) Massive MIMO " + k + "T" + k + "R"); });
     r.expand.forEach(function (e) {
       var lim = r.set.map(function (u) { return BBP_TLBL[u] + " ≤ " + e.lim[u]; }).join(", ");
-      out.push((e.ok ? "" : "⚠ ") + "+ até " + e.n + " " + BBP_TLBL[e.t] + " (modo " + e.mode + (lim ? "; " + lim : "") + (e.ok ? "" : " — exige reduzir") + ")");
+      out.push((e.ok ? "" : "⚠ ") + "+ até " + e.n + " " + BBP_TLBL[e.t] + " (modo " + e.mode + (lim ? "; " + lim : "") + (e.bw10 ? " — exige LTE de até 10 MHz" : (e.ok ? "" : " — exige reduzir")) + ")");
     });
     return out.length ? out.map(E).join(html ? "<br>" : " | ") : "—";
   }
@@ -4378,16 +4426,18 @@ window.CA_TOOL={
     vis.forEach(function (r) {
       var g = r.g, st = BBP_STATUS[r.status];
       var models = g.boards.map(function (b, i) { var sp = r.specs[i]; return escapeHtml(b.mfrType || b.configType || "?") + (sp && bbpNorm(sp.name) !== bbpNorm(b.mfrType) ? ' <span class="muted">(' + escapeHtml(sp.name) + ")</span>" : ""); }).join('<span class="sep">+</span>');
-      var usedTxt = BBP_TECHS.filter(function (t) { return r.used[t]; }).map(function (t) { return r.used[t] + " " + BBP_TLBL[t]; }).join(" + ") || '<span class="muted">nenhuma</span>';
+      var usedTxt = BBP_TECHS.filter(function (t) { return r.used[t]; }).map(function (t) { return r.used[t] + " " + BBP_TLBL[t]; })
+        .concat(Object.keys(r.mm).map(function (k) { return r.mmCells[k] + " LTE " + k + "T" + k + "R <span class=\"muted\">(" + r.mm[k] + " portadora" + (r.mm[k] > 1 ? "s" : "") + " AAU × EARFCN)</span>"; })).join(" + ") || '<span class="muted">nenhuma</span>';
       var bars = "";
       if (r.cap) bars = r.set.map(function (t) { return '<div class="bbp-line"><span class="bbp-k">' + BBP_TLBL[t] + '</span>' + bbpBar(r.used[t], r.cap.lim[t]) + '<span class="mono">' + r.used[t] + "/" + r.cap.lim[t] + "</span></div>"; }).join("");
-      else if (r.status === "free") bars = '<span class="muted">0% — sem células</span>';
-      else bars = '<span class="muted">—</span>';
+      Object.keys(r.mm).forEach(function (k) { var cp = (r.mmCap || {})[k]; if (cp) bars += '<div class="bbp-line"><span class="bbp-k">' + k + "T" + k + "R</span>" + bbpBar(r.mm[k], cp) + '<span class="mono">' + r.mm[k] + "/" + cp + "</span></div>"; });
+      if (!bars && r.status === "free") bars = '<span class="muted">0% — sem células</span>';
+      else if (!bars) bars = '<span class="muted">—</span>';
       var bb = g.bbIds.map(function (id) { return '<span class="bb-badge" style="--bbc:' + (bbColor(id) || "#667085") + '">' + escapeHtml(id) + "</span>"; }).join(" ") || '<span class="muted">—</span>';
       h.push("<tr><td>" + g.boards.map(pos).map(escapeHtml).join('<span class="sep">+</span>') + "</td><td>" + models + "</td><td>" + bb + "</td><td>" + usedTxt +
-        "</td><td>" + (r.cap ? escapeHtml(r.cap.mode) : (r.set.length ? escapeHtml(r.set.map(function (t) { return BBP_TLBL[t]; }).join("+")) : "—")) +
+        "</td><td>" + (escapeHtml([r.cap ? r.cap.mode : (r.set.length ? r.set.map(function (t) { return BBP_TLBL[t]; }).join("+") : "")].concat(Object.keys(r.mm).map(function (k) { return "Massive MIMO " + k + "T" + k + "R"; })).filter(Boolean).join(" + ")) || "—") +
         "</td><td>" + bars + "</td><td>" + bbpExpandTxt(r, true) +
-        '</td><td><span class="bbp-st" style="color:' + st[1] + ";background:" + st[2] + '">' + st[0] + "</span></td><td>" + (r.notes.map(escapeHtml).join("<br>") || '<span class="muted">—</span>') + "</td></tr>");
+        '</td><td><span class="bbp-st" style="color:' + st[1] + ";background:" + st[2] + '">' + st[0] + "</span></td><td>" + (r.warn.map(function (w) { return '<span class="bbp-warn">⚠ ' + escapeHtml(w) + "</span>"; }).concat(r.notes.map(escapeHtml)).join("<br>") || '<span class="muted">—</span>') + "</td></tr>");
     });
     h.push("</tbody></table></div>");
     wrap.innerHTML = h.join("");
@@ -4408,7 +4458,7 @@ window.CA_TOOL={
   });
   $("bbpExport").addEventListener("click", function () {
     var rows = bbpRowsData(); if (!rows.length) return;
-    var hd = ["Posição", "Modelo", "Modelo (planilha)", "Baseband", "LTE", "NB-IoT", "UMTS", "NR", "Modo", "Cap. LTE", "Cap. NB-IoT", "Cap. UMTS", "Cap. NR", "Disponível / ampliação", "Status", "Observações"];
+    var hd = ["Posição", "Modelo", "Modelo (planilha)", "Baseband", "LTE", "NB-IoT", "UMTS", "NR", "Modo", "Cap. LTE", "Cap. NB-IoT", "Cap. UMTS", "Cap. NR", "Disponível / ampliação", "Status", "Massive MIMO", "Observações"];
     var L = [hd.join(SEP)];
     rows.forEach(function (r) {
       var lim = r.cap ? r.cap.lim : {};
@@ -4416,7 +4466,7 @@ window.CA_TOOL={
         r.specs.map(function (s) { return s ? s.name : "?"; }).join(" + "), r.g.bbIds.join(" | "),
         r.used.LTE || 0, r.used.NB || 0, r.used.UMTS || 0, r.used.NR || 0, r.cap ? r.cap.mode : "",
         lim.LTE === undefined ? "" : lim.LTE, lim.NB === undefined ? "" : lim.NB, lim.UMTS === undefined ? "" : lim.UMTS, lim.NR === undefined ? "" : lim.NR,
-        bbpExpandTxt(r, false), BBP_STATUS[r.status][0], r.notes.join(" | ")].map(csvEscape).join(SEP));
+        bbpExpandTxt(r, false), BBP_STATUS[r.status][0], Object.keys(r.mm).map(function (k) { return k + "T" + k + "R: " + r.mm[k] + "/" + ((r.mmCap || {})[k] || "?") + " portadoras (" + r.mmCells[k] + " células)"; }).join(" | "), r.warn.concat(r.notes).join(" | ")].map(csvEscape).join(SEP));
     });
     var blob = new Blob(["\uFEFF" + L.join("\r\n")], { type: "text/csv;charset=utf-8" }), a = document.createElement("a");
     a.href = URL.createObjectURL(blob); a.download = "dimensionamento-bbp.csv"; document.body.appendChild(a); a.click(); a.remove();
