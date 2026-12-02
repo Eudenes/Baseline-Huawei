@@ -2684,11 +2684,14 @@ window.CA_TOOL={
     return out;
   }
   var TYPE_LABEL = { "ULDL": "Combined UL and DL", "UL": "UL", "DL": "DL" };
+  // UMTS UL Demodulation Mode por Baseband Equipment (2 = 2 canais/2R, 4 = 4 canais/4R) — rodada 2
+  var bbDemod = {};
   $("btn2").addEventListener("click", function () {
     if (!round1Done) return;
     var blocks = splitBlocksByCommand($("in2").value);
     var mfr = 0, bbPos = [], ignored = 0, ulPw = 0;
     Object.keys(boards).forEach(function (k) { boards[k].basebandList = []; });
+    bbDemod = {};
     blocks.forEach(function (block) {
       var cmd = extractCommand(block);
       if (!cmd) return; // cabeçalho antes do 1º comando
@@ -2702,6 +2705,8 @@ window.CA_TOOL={
         b.dateManufacture = f["Date of Manufacture"]; b.vendor = f["Vendor"]; b.issueNumber = f["Issue Number"];
         mfr++;
       } else if ((m = cmd.match(/LST BASEBANDEQM:BASEBANDEQMID=(\d+)(?:,BASEBANDEQMTYPE=(\w+))?/i))) {
+        var dm = /(\d)\s*-?\s*Channels?\s+Demodulation/i.exec(String(parseFieldValueBlock(block)["UMTS UL Demodulation Mode"] || ""));
+        if (dm) bbDemod[m[1]] = Math.max(bbDemod[m[1]] || 0, +dm[1]);
         var positions = basebandPositions(block, m[1], TYPE_LABEL[(m[2] || "").toUpperCase()] || "");
         if (!positions.length) { ignored++; return; }
         positions.forEach(function (p) {
@@ -4245,6 +4250,11 @@ window.CA_TOOL={
   // índice das colunas de capacidade (v[])
   var BI = { NB: 0, LTE: 1, MIMO: 2, TDD: 3, UMTS: 4, GSM: 5, LM: 6, UM: 7, UL: 8, GL: 9, GU: 10, ULM: 11, GUL: 12, LN: 13, LMN: 14, NR: 15, M32: 16, M64: 17 };
   var BBP_TECHS = ["LTE", "NB", "UMTS", "NR"];
+  // UMTS: nº máx. de células 4R por placa (BBU Technical Specifications V100R016C10_09, tabelas 1-28 a 1-31).
+  // Mistura 2R + 4R: (2R + 2 × 4R) ≤ nº de células 2R; nas placas UBBPd2/d4/d5/e2: (2R + 4R) ≤ 6.
+  var BBP_UMTS4R = { ubbpd1: 3, ubbpd2: 6, ubbpd3: 3, ubbpd4: 6, ubbpd5: 6, ubbpd6: 6, ubbpe1: 3, ubbpe2: 6, ubbpe3: 6, ubbpe4: 6, ubbpe5: 6, ubbpe6: 6,
+    ubbpg1: 6, ubbpg1a: 6, ubbpg2: 6, ubbpg2a: 6, ubbpg3: 6, ubbpg3b: 6, wbbpd2: 3, wbbpf4: 6, wbbpf5: 3 };
+  var BBP_UMTS_SUM1 = { ubbpd2: 1, ubbpd4: 1, ubbpd5: 1, ubbpe2: 1 };
   var BBP_TLBL = { LTE: "LTE", NB: "NB-IoT", UMTS: "UMTS", NR: "NR", GSM: "GSM" };
   var BBP_COMBO = { "LTE+NB": "LM", "NB+UMTS": "UM", "LTE+UMTS": "UL", "LTE+NB+UMTS": "ULM", "LTE+NR": "LN", "LTE+NB+NR": "LMN" };
   var TDD_BANDS = ["33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "48"];
@@ -4328,8 +4338,21 @@ window.CA_TOOL={
         return;
       }
       if (tx && tx > 4) big.push(c);
+      if (t === "UMTS" && c.basebandIds.some(function (id) { return (bbDemod[id] || 0) >= 4; })) { r.u4 = (r.u4 || 0) + 1; return; }
+      if (t === "UMTS") r.u2 = (r.u2 || 0) + 1;
       used[t] = (used[t] || 0) + 1;
     });
+    // UMTS 4R (demodulação de 4 canais, típico de AAU/RRU 4T4R): conta 2× (ou 1× nas UBBPd2/d4/d5/e2)
+    if (r.u4) {
+      var sum1 = specs.every(function (sp) { return sp && BBP_UMTS_SUM1[bbpNorm(sp.name)]; });
+      r.u4w = sum1 ? 1 : 2;
+      used.UMTS = (used.UMTS || 0) + r.u4 * r.u4w;
+      var l4 = 0, l4ok = true; specs.forEach(function (sp) { var v = sp ? BBP_UMTS4R[bbpNorm(sp.name)] : undefined; if (v === undefined) l4ok = false; else l4 += v; });
+      r.u4cap = l4ok ? l4 : null;
+      var b4 = g.bbIds.filter(function (id) { return (bbDemod[id] || 0) >= 4; });
+      r.notes.push("UMTS 4R = célula em baseband com demodulação de 4 canais (BB " + b4.join(", ") + "); pela doc conta " + (r.u4w === 2 ? "2×" : "1× (limite 2R + 4R ≤ 6)") + " no limite de 2R");
+      if (r.u4cap != null && r.u4 > r.u4cap) r.warn.push("UMTS 4R: " + r.u4 + " células, a placa aceita no máximo " + r.u4cap);
+    }
     r.mm = {}; r.mmCells = mmCells;
     [32, 64].forEach(function (k) { var n = Object.keys(mm[k]).length; if (n) r.mm[k] = n; });
     var set = BBP_TECHS.filter(function (t) { return used[t]; });
@@ -4353,6 +4376,7 @@ window.CA_TOOL={
       if (part) r.notes.push("Nem todas as placas do grupo suportam Massive MIMO " + k + "T" + k + "R");
       if (r.mm[k] > cap) mmOver = true; else if (r.mm[k] === cap) mmFull = true;
     });
+    if (r.u4 && set.length > 1) r.notes.push("UMTS 4R em modo misto: apliquei o mesmo peso (2×) do modo UMTS puro — a doc só detalha o UMTS puro");
     if (Object.keys(r.mm).length && set.length) r.warn.push("Massive MIMO e células comuns no mesmo grupo: a planilha não tem esse modo misto — avaliei separado; confira");
     if (!set.length && Object.keys(r.mm).length) {
       r.status = mmBad ? "unsupported" : (mmOver ? "over" : (mmFull ? "full" : "expand"));
@@ -4380,6 +4404,7 @@ window.CA_TOOL={
         g.cells.some(function (c) { return cellTech(c) === "LTE" && (bbpBwMHz(c) || 0) > 10; });
       r.expand.push({ t: t, n: l.lim[t], mode: l.mode, ok: ok && !bw10, lim: l.lim, bw10: bw10 });
     });
+    if (r.u4cap != null && r.u4 > r.u4cap) over = true;
     if (mmBad) r.status = "unsupported";
     else r.status = over || mmOver ? "over" : (full && (!Object.keys(r.mm).length || mmFull) ? "full" : "expand");
     // LBBPd2 / UBBPd4: "Em modo LM somente cell com BW10M"
@@ -4426,7 +4451,9 @@ window.CA_TOOL={
     vis.forEach(function (r) {
       var g = r.g, st = BBP_STATUS[r.status];
       var models = g.boards.map(function (b, i) { var sp = r.specs[i]; return escapeHtml(b.mfrType || b.configType || "?") + (sp && bbpNorm(sp.name) !== bbpNorm(b.mfrType) ? ' <span class="muted">(' + escapeHtml(sp.name) + ")</span>" : ""); }).join('<span class="sep">+</span>');
-      var usedTxt = BBP_TECHS.filter(function (t) { return r.used[t]; }).map(function (t) { return r.used[t] + " " + BBP_TLBL[t]; })
+      var usedTxt = BBP_TECHS.filter(function (t) { return r.used[t]; }).map(function (t) {
+          if (t === "UMTS" && r.u4) return ((r.u2 || 0) + r.u4) + " UMTS <span class=\"muted\">(" + (r.u2 || 0) + "×2R + " + r.u4 + "×4R" + (r.u4w === 2 ? " = " + r.used.UMTS + " equiv. 2R" : "") + ")</span>";
+          return r.used[t] + " " + BBP_TLBL[t]; })
         .concat(Object.keys(r.mm).map(function (k) { return r.mmCells[k] + " LTE " + k + "T" + k + "R <span class=\"muted\">(" + r.mm[k] + " portadora" + (r.mm[k] > 1 ? "s" : "") + " AAU × EARFCN)</span>"; })).join(" + ") || '<span class="muted">nenhuma</span>';
       var bars = "";
       if (r.cap) bars = r.set.map(function (t) { return '<div class="bbp-line"><span class="bbp-k">' + BBP_TLBL[t] + '</span>' + bbpBar(r.used[t], r.cap.lim[t]) + '<span class="mono">' + r.used[t] + "/" + r.cap.lim[t] + "</span></div>"; }).join("");

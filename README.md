@@ -173,6 +173,10 @@ portas/PA com ela (laranja claro) — na AAU Massive MIMO, todas as células da 
 - Avisos (⚠ em Observações): células acima de 4T4R (8T8R), LTE FDD + TDD no mesmo grupo, Massive MIMO junto com
   células comuns, NR FDD pela coluna NR (TDD), e modo LM das placas "somente BW10M" (LBBPd2/UBBPd4) com LTE > 10 MHz —
   inclusive na sugestão de ampliação.
+- **UMTS 2R × 4R:** célula UMTS em Baseband Equipment com *UMTS UL Demodulation Mode = 4 canais* (LST BASEBANDEQM da
+  rodada 2; típico de AAU / RRU 4T4R) é 4R e conta **2×** no limite de células 2R da placa (regra 2R + 2 × 4R ≤ limite;
+  UBBPd2/d4/d5/e2: 2R + 4R ≤ 6), além do limite de células 4R (BBU Technical Specifications, tabelas 1-28 a 1-31).
+  Ex.: SR-JECE51, UBBPg2 slot 2: 6 × 2R (RRU3936) + 6 × 4R (AAU5726) = 18 de 12 → Excedida.
 
 ## ENG-SI (aba 14) — banco de IPs TIM/VIVO
 
