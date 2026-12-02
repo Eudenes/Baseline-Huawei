@@ -81,9 +81,10 @@ python mml_helper_v2.py --port 8765               # outra porta local
 - Entrada: `LST NRNFREQ:;` faz parte da Rodada 1. Lê a resposta em tabela e também no formato
   `Chave = valor` (1 resultado, ex.: `LST NRNFREQ:LOCALCELLID=9;`), inclusive o *Aggregation Attribute*
   que continua nas linhas de baixo.
-- Matriz células LTE × DL ARFCN NR. Colunas: ARFCN das células NR do próprio site (LST NRDUCELL —
-  *SSB Frequency Position* quando vem em ARFCN, senão o DL NARFCN), os ARFCN já declarados e os
-  adicionados à mão (**+ 634080** ou outro valor). Coluna adicionada à mão = ADD em todas as células LTE
+- Matriz células LTE × DL ARFCN NR. O DLARFCN do NRNFREQ é **sempre 634080**, qualquer que seja o ARFCN
+  das células NR (ex.: 363333): site com células NR (LST NRDUCELL) → coluna 634080 obrigatória (SITE);
+  sem NR no site → entra pelo botão **+ 634080**. Também aparecem os ARFCN já declarados no site e
+  outros adicionados à mão. Coluna adicionada à mão = ADD em todas as células LTE
   que ainda não têm (botões todas / nenhuma / ✕ no cabeçalho).
 - Clique: existente ↔ RMV, ADD ↔ sem ADD. Duplo clique / F2: NRFREQRESELPRIORITY, CONNFREQPRIORITY,
   MINRXLEVEL, limiares High/Low (no existente vira MOD).

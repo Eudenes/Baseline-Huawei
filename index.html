@@ -4217,7 +4217,7 @@ window.CA_TOOL={
   window.PL_TOOL.cellCount = function () { return Object.keys(cells).length; };
   window.PL_TOOL.exportData = function () {
       return {
-        cells: sortedCells().map(function(c){ var b=bandInfo(c)||{}; return {tech:cellTech(c),localCellId:c.localCellId,cellName:c.cellName||"",band:b.num||"",freq:b.freq||"",dlArfcn:c.dlEarfcn||"",ulArfcn:c.ulUarfcn||"",ulBandwidth:c.ulBandwidth||"",dlBandwidth:c.dlBandwidth||"",pci:c.pci||"",prach:c.rsi||"",cellId:c.cellId||"",adminState:c.adminState||"",ssb:c.gscn||""}; }),
+        cells: sortedCells().map(function(c){ var b=bandInfo(c)||{}; return {tech:cellTech(c),localCellId:c.localCellId,cellName:c.cellName||"",band:b.num||"",freq:b.freq||"",dlArfcn:c.dlEarfcn||"",ulArfcn:c.ulUarfcn||"",ulBandwidth:c.ulBandwidth||"",dlBandwidth:c.dlBandwidth||"",pci:c.pci||"",prach:c.rsi||"",cellId:c.cellId||"",adminState:c.adminState||""}; }),
         boards: sortedBoards().map(function(b){ return {cab:b.cab,srn:b.srn,slot:b.slot,position:pos(b),module:b.mfrType||b.configType||"",partNumber:b.mfrType||"",serialNumber:b.serialNumber||"",description:b.description||""}; })
       };
     };
@@ -6047,8 +6047,10 @@ function parseNr(t){var L=norm(t).split('\n'),out=[],seen={};
     i=j-1;}
   return out;}
 var M45={};
-/* ARFCN NR do site: SSB Frequency Position do LST NRDUCELL quando vem em ARFCN (≥ 600000), senão o DL NARFCN */
-function nrSite(){var o=[];cells().filter(function(c){return c.tech==='NR';}).forEach(function(c){var v=c.ssb&&+c.ssb>=600000?c.ssb:c.dlArfcn;if(v&&o.indexOf(String(v))<0)o.push(String(v));});return o;}
+/* DLARFCN do NRNFREQ é sempre 634080 (regra da operação), seja qual for o ARFCN das células NR do site (ex.: 363333).
+   Site com células NR (LST NRDUCELL) → coluna 634080 obrigatória (SITE); sem NR → entra pelo botão + 634080. */
+var NR_DLARFCN='634080';
+function nrSite(){return cells().some(function(c){return c.tech==='NR';})?[NR_DLARFCN]:[];}
 function model45(){
   var cl=cells(),lte=cl.filter(function(c){return c.tech==='LTE';}).sort(function(a,b){return num(a.localCellId,b.localCellId);});
   var site=nrSite(),raw=$('uniIn')?$('uniIn').value:'',ex=parseNr(raw),exK={};ex.forEach(function(r){exK[r.lc+'|'+r.u]=r;});

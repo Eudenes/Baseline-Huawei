@@ -56,7 +56,7 @@ números antigos e não batem com a tela** — vale o `<span class="tn">` do bot
 |---|---|---|---|
 | 1 | `in` | Entrada & histórico | HTML inline + integração (script ~5388) + `mae_bridge.js` |
 | 2 | `sw` | BKP, CFGFILE e SW | `js/sw_cfgfile.js` (monta o painel vazio) |
-| 3 | `ca` | Inter-Freq & CA · blocos 1–4 CA, 5 NRNFREQ 4G→5G, 6 UTRANNFREQ 4G→3G, 7 Clonar, 8 RNC | inline ~1757 (`CA_TOOL`: blocos 1–4 e 7) e ~5943 (`IRAT_TOOL`: 5, 6 e 8; edições em `localStorage` `TB_IRAT_ED_<site>`) |
+| 3 | `ca` | Inter-Freq & CA · blocos 1–4 CA, 5 NRNFREQ 4G→5G, 6 UTRANNFREQ 4G→3G, 7 Clonar, 8 RNC (NRNFREQ: DLARFCN sempre 634080) | inline ~1757 (`CA_TOOL`: blocos 1–4 e 7) e ~5943 (`IRAT_TOOL`: 5, 6 e 8; edições em `localStorage` `TB_IRAT_ED_<site>`) |
 | 4 | `pl` | Placas & Células + Dimensionamento BBP | inline ~2262 (`PL_TOOL`) |
 | 5 | `ph` | Conexão física (+ caixa RET) | inline (`PL_TOOL`, parte "CONEXÃO FÍSICA") + `js/ret_ald.js` |
 | 6 | `pw` | Potência (RS/PA/PB) | inline ~4639 (`PW_TOOL`) + `js/pw_hw.js` |
@@ -170,7 +170,7 @@ python -m py_compile tools/mml_helper_v2.py
 ## 10. Git
 
 - Branch padrão `main` (publica no Pages). Histórico recente: commits diretos na `main` e PRs de
-  branches `claude/*`. **Pergunte ao usuário** se vai direto na `main` ou por PR antes de enviar.
+  branches `claude/*`. O usuário tem pedido **direto na `main`**; na dúvida (mudança grande ou arriscada), pergunte.
 - Mensagem de commit em PT-BR, no formato `Área: o que mudou` (ex.:
   `Potência: considera o CRS Power Boosting no RS…`, `RET: remover RET (RMV RET) no bloco 1…`).
 - Clone raso: use `git fetch --depth=N` limitado; push com `-c push.negotiate=true`.
