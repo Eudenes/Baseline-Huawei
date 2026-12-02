@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TELEBIT RAN · Portal de pedidos</title>
+<!-- Portal de pedidos ao Agente (aba 15 da Baseline). Só grava site + palavra na fila da planilha
+     (Agente.gs). Quem executa é a aba 15 aberta num PC com VPN + helper; a resposta é só o resumo. -->
+<style>
+:root{--bg:#f2f4f8;--sf:#fff;--alt:#f7f8fb;--bd:#dfe3eb;--tx:#1d2433;--mu:#667085;--ac:#c7000b;--ok:#16613a;--okbg:#e3f6ea;--wa:#8a5a00;--wabg:#fff3dc;--font:"Segoe UI",Roboto,Arial,sans-serif;--mono:Consolas,"Cascadia Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px var(--font)}
+header{background:#1d2433;color:#fff;padding:12px 16px}
+header h1{margin:0;font-size:17px;font-weight:600}header span{color:#cfd5e2;font-size:12px}
+main{max-width:720px;margin:0 auto;padding:12px}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:12px;color:var(--mu);margin:8px 0 3px}
+input{width:100%;border:1px solid var(--bd);border-radius:8px;padding:10px;font:15px var(--font);background:#fff}
+input.site{font-family:var(--mono);text-transform:uppercase}
+.pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:4px}
+.pal button{border:1px solid var(--bd);background:var(--alt);border-radius:10px;padding:10px;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.pal button b{display:block;font:700 15px var(--mono)}.pal button span{font-size:11.5px;color:var(--mu)}
+.pal button.on{border-color:var(--ac);background:#fff1f1}.pal button.on b{color:var(--ac)}
+.go{margin-top:12px;width:100%;border:0;border-radius:10px;padding:12px;background:var(--ac);color:#fff;font:600 15px var(--font);cursor:pointer}
+.go:disabled{opacity:.5;cursor:default}
+.msg{padding:9px 11px;border-radius:8px;margin:8px 0;font-size:13px}
+.msg.ok{background:var(--okbg);color:var(--ok)}.msg.er{background:#fde8e8;color:#a32020}.msg.wa{background:var(--wabg);color:var(--wa)}
+.ag{font-size:12px;margin-top:6px}.ag i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:#b42318}.ag.on i{background:#16a34a}
+pre.res{white-space:pre-wrap;font:13.5px/1.5 var(--font);margin:6px 0 0;background:var(--alt);border:1px solid var(--bd);border-radius:8px;padding:10px}
+.hist{list-style:none;margin:0;padding:0}.hist li{border-top:1px solid var(--bd);padding:8px 0;font-size:13px}
+.hist li:first-child{border-top:0}.hist .h{display:flex;gap:8px;flex-wrap:wrap;align-items:center;color:var(--mu);font-size:12px}
+.hist .h b{color:var(--tx);font-family:var(--mono)}
+.pill{font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:9px;background:#eceef2;color:var(--mu)}
+.pill.ok{background:var(--okbg);color:var(--ok)}.pill.erro{background:#fde8e8;color:#a32020}.pill.pendente{background:var(--wabg);color:var(--wa)}.pill.executando{background:#e6effc;color:#1f4e9a}
+.hist pre{white-space:pre-wrap;margin:4px 0 0;font:12.5px var(--font)}
+.muted{color:var(--mu)}
+</style>
+</head>
+<body>
+<header><h1>TELEBIT RAN · Portal de pedidos</h1><span>Escolha o site e a palavra — o agente roda no MAE e devolve o resumo.</span></header>
+<main>
+  <div class="card">
+    <div id="agente" class="ag">verificando agente…</div>
+    <label for="quem">Seu nome</label>
+    <input id="quem" maxlength="40" autocomplete="name">
+    <div id="codBox" hidden><label for="codigo">Código do portal</label><input id="codigo" type="password" autocomplete="off"></div>
+    <label for="site">Site (nome no MAE)</label>
+    <input id="site" class="site" list="nes" placeholder="ex.: SR-ABCD01" autocomplete="off" spellcheck="false">
+    <datalist id="nes"></datalist>
+    <label>Palavra</label>
+    <div class="pal" id="pal"><span class="muted">carregando…</span></div>
+    <button class="go" id="go" disabled>Enviar pedido</button>
+    <div id="msg"></div>
+    <div id="res"></div>
+  </div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center"><b>Últimos pedidos</b><button id="atu" style="border:1px solid var(--bd);background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer">↻</button></div>
+    <ul class="hist" id="hist"><li class="muted">carregando…</li></ul>
+  </div>
+</main>
+<script>
+(function () {
+  "use strict";
+  // mesmo Apps Script do Histórico (index.html · HIST_URL)
+  var URL = "https://script.google.com/macros/s/AKfycbx0jKll4isi6nkpzdCFqo_V6MJHdGoEo5m5OBopWzjzb4DE0uzXIj-ESWhJEy7zV7a4/exec";
+  var LS = "portalAgenteV1";
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var SITE_RE = /^[A-Za-z0-9_.\-]{2,64}$/;
+  var mem = (function () { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; } })();
+  var S = { palavra: null, nes: [], acompanhando: null, timer: null };
+
+  function guarda() { try { localStorage.setItem(LS, JSON.stringify(mem)); } catch (e) {} }
+  function gget(q) {
+    return fetch(URL + "?" + q + "&t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("Google " + r.status); return r.json(); })
+      .then(function (j) { if (!j.ok) throw new Error(j.erro || "erro no Google"); return j; });
+  }
+  function gpost(b) {
+    return fetch(URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(b) })
+      .then(function (r) { if (!r.ok) throw new Error("Google " + r.status); return r.json(); })
+      .then(function (j) { if (!j.ok) throw new Error(j.erro || "erro no Google"); return j; });
+  }
+  function msg(t, tipo) { $("msg").innerHTML = t ? '<div class="msg ' + (tipo || "ok") + '">' + esc(t) + "</div>" : ""; }
+  function quando(ms) { return ms ? new Date(ms).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : ""; }
+  function pode() {
+    $("go").disabled = !(S.palavra && SITE_RE.test($("site").value.trim()) && $("quem").value.trim()) || !!S.acompanhando;
+  }
+
+  function agente() {
+    gget("a=ag_info").then(function (j) {
+      $("codBox").hidden = !j.temCodigo;
+      var on = j.ultimoAgente && Date.now() - j.ultimoAgente < 3 * 60 * 1000;
+      $("agente").className = "ag" + (on ? " on" : "");
+      $("agente").innerHTML = "<i></i>" + (on ? "Agente online (" + esc(j.agente) + ")" : "Agente offline — o pedido fica na fila até a aba 15 ser ligada num PC com VPN");
+    }, function (e) { $("agente").textContent = "Sem contato com a planilha: " + e.message; });
+  }
+  function palavras() {
+    gget("a=ag_palavras").then(function (j) {
+      var l = j.palavras || [];
+      $("pal").innerHTML = l.length ? l.map(function (p) { return '<button type="button" data-p="' + esc(p.palavra) + '"><b>' + esc(p.palavra) + "</b><span>" + esc(p.descricao || "") + "</span></button>"; }).join("")
+        : '<span class="muted">Nenhuma palavra cadastrada (aba 15 da Baseline).</span>';
+      if (l.length === 1) escolhe(l[0].palavra);
+    }, function (e) { $("pal").innerHTML = '<span class="muted">' + esc(e.message) + "</span>"; });
+  }
+  function escolhe(p) {
+    S.palavra = p;
+    [].forEach.call($("pal").querySelectorAll("button"), function (b) { b.classList.toggle("on", b.dataset.p === p); });
+    pode();
+  }
+  function nes() {
+    gget("a=ag_nes").then(function (j) {
+      S.nes = j.nes || [];
+      $("nes").innerHTML = S.nes.slice(0, 20000).map(function (n) { return '<option value="' + esc(n) + '">'; }).join("");
+    }, function () {});
+  }
+  function historico() {
+    gget("a=ag_fila&n=20").then(function (j) {
+      var f = j.fila || [];
+      $("hist").innerHTML = f.length ? f.map(function (x) {
+        return '<li><div class="h"><b>' + esc(x.site) + "</b><b>" + esc(x.palavra) + '</b><span class="pill ' + esc(x.status) + '">' + esc(x.status) + "</span>" + esc(x.quem) + " · " + esc(quando(x.criado)) + "</div>" +
+          (x.resumo || x.erro ? "<pre>" + esc(x.resumo || "") + (x.erro ? (x.resumo ? "\n" : "") + "⚠ " + esc(x.erro) : "") + "</pre>" : "") + "</li>";
+      }).join("") : '<li class="muted">Nenhum pedido ainda.</li>';
+    }, function (e) { $("hist").innerHTML = '<li class="muted">' + esc(e.message) + "</li>"; });
+  }
+
+  function acompanhar(id, t0) {
+    clearTimeout(S.timer);
+    gget("a=ag_status&id=" + encodeURIComponent(id)).then(function (j) {
+      var p = j.pedido, fim = p.status === "ok" || p.status === "erro";
+      var head = "<b>" + esc(p.site) + " · " + esc(p.palavra) + "</b> — ";
+      if (p.status === "pendente") $("res").innerHTML = '<div class="msg wa">' + head + "na fila" + (j.naFrente ? " (" + j.naFrente + " na frente)" : "") + "…</div>";
+      else if (p.status === "executando") $("res").innerHTML = '<div class="msg wa">' + head + "executando no MAE…</div>";
+      else $("res").innerHTML = '<div class="msg ' + (p.status === "ok" ? "ok" : "er") + '">' + head + (p.status === "ok" ? "pronto" : "com erro") + "</div>" +
+        (p.resumo ? '<pre class="res">' + esc(p.resumo) + "</pre>" : "") + (p.erro ? '<div class="msg er">' + esc(p.erro) + "</div>" : "");
+      if (fim) { S.acompanhando = null; pode(); historico(); return; }
+      if (Date.now() - t0 > 10 * 60 * 1000) { S.acompanhando = null; pode(); msg("Ainda sem resposta. O pedido continua na fila; veja em Últimos pedidos.", "wa"); return; }
+      S.timer = setTimeout(function () { acompanhar(id, t0); }, 4000);
+    }, function () { S.timer = setTimeout(function () { acompanhar(id, t0); }, 8000); });
+  }
+
+  $("quem").value = mem.quem || "";
+  $("codigo").value = mem.codigo || "";
+  $("pal").addEventListener("click", function (e) { var b = e.target.closest("button[data-p]"); if (b) escolhe(b.dataset.p); });
+  ["quem", "site"].forEach(function (id) { $(id).addEventListener("input", pode); });
+  $("site").addEventListener("change", function () { $("site").value = $("site").value.trim().toUpperCase(); pode(); });
+  $("atu").addEventListener("click", function () { historico(); agente(); });
+  $("go").addEventListener("click", function () {
+    var site = $("site").value.trim().toUpperCase();
+    if (S.nes.length && S.nes.indexOf(site) < 0 && !confirm(site + " não está na lista de sites do MAE. Enviar mesmo assim?")) return;
+    mem.quem = $("quem").value.trim(); mem.codigo = $("codigo").value; guarda();
+    S.acompanhando = true; pode(); msg(""); $("res").innerHTML = "";
+    gpost({ a: "ag_pedir", site: site, palavra: S.palavra, quem: mem.quem, codigo: mem.codigo }).then(function (j) {
+      if (j.repetido) msg("Já existia um pedido igual na fila; acompanhando esse.", "wa");
+      S.acompanhando = j.id; acompanhar(j.id, Date.now());
+    }, function (e) { S.acompanhando = null; pode(); msg(e.message, "er"); });
+  });
+
+  agente(); palavras(); nes(); historico();
+  setInterval(agente, 60000);
+})();
+</script>
+</body>
+</html>

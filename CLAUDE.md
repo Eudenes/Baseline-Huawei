@@ -34,10 +34,13 @@ monta tabelas, diagramas e **scripts MML** (ADD/MOD/RMV…) e, pelo helper local
 | `js/sran_3g_model.js` | 1,5 MB | FullScript modelo SR-MFRP01 em base64 (`window.SRAN3G_MODEL_ZIP`) |
 | `js/engsi_core.js` | 355 | Leitor de ENG-SI sem DOM (`ENGSI_CORE`) |
 | `js/engsi.js` | 805 | Aba 14 ENG-SI (banco de IPs no Google). `window.ENGSI` |
+| `js/agente_core.js` | 220 | Núcleo sem DOM do Agente: valida LST/DSP, lê MML, traduz em resumo PT (`AGENTE_CORE`) |
+| `js/agente.js` | 310 | Aba 15 Agente (fila do portal → helper → resumo). `window.AGENTE` |
+| `portal.html` | — | Portal de pedidos (site + palavra) da aba 15; página própria, sem a senha `admin` |
 | `js/mobile.js` | 92 | CSS para telas ≤ 820 px (vale para todas as abas, inclusive novas) |
 | `tools/mml_helper_v2.py` | 1.4k | Helper local Python (HTTP 127.0.0.1:8765 → MAE TCP 31114). `VERSION = "3.4"` |
 | `tools/instalador_modelo.txt` + `gerar_instalador.py` | — | Geram `tools/Instalar_Helper_MML.bat` (**não edite o .bat à mão**) |
-| `google-apps-script/Historico.gs`, `EngSi.gs` | — | Apps Script da planilha (histórico compartilhado + banco ENG-SI) |
+| `google-apps-script/Historico.gs`, `EngSi.gs`, `Agente.gs` | — | Apps Script da planilha (histórico compartilhado + banco ENG-SI + fila do Agente, rotas `ag_*`) |
 | `index_old.html`, `index_V6_2.html`, `TELEBIT_RAN_Ferramenta_Huawei_v6_2.html` | — | Versões antigas. **Não mexer** (não são usadas) |
 
 ### Base de hardware Huawei (`docs/hw/`)
@@ -73,9 +76,10 @@ números antigos e não batem com a tela** — vale o `<span class="tn">` do bot
 | 11 | `s20` | New Site (planilha SRAN20) | `js/sran20.js` |
 | 12 | `s4g` | 3G/4G puro → SRAN | `js/sran_conv.js` + `js/sran_3g.js` |
 | 14 | `eng` | ENG-SI | `js/engsi_core.js` + `js/engsi.js` |
+| 15 | `ag` | Agente (pedidos do `portal.html`) | `js/agente_core.js` + `js/agente.js` + `google-apps-script/Agente.gs` |
 
 **REGRA FIXA: não existe aba 13.** A numeração pula de 12 para 14. O código remove qualquer aba
-com número 13 e mostra um aviso vermelho (`engsi.js` também trava). Nova aba = **15**, 16, …
+com número 13 e mostra um aviso vermelho (`engsi.js` também trava). Nova aba = **16**, 17, …
 
 ## 4. Como os dados fluem
 
@@ -148,7 +152,7 @@ Página (GitHub Pages) --HTTP--> helper 127.0.0.1:8765 --TCP 31114--> MAE 10.220
   `.gz` via `DecompressionStream` (Chrome/Edge). Tudo roda no navegador; arquivos não saem do PC.
 - Textos da interface curtos, diretos, em PT-BR, explicando o que o botão faz e o que vem a seguir.
 
-## 8. Checklist para criar uma aba nova (ex.: aba 15)
+## 8. Checklist para criar uma aba nova (ex.: aba 16)
 
 1. Botão em `<nav class="app-tabs">`: `id="tab-xx"`, `aria-controls="pane-xx"`, `<span class="tn">15</span>`
    e `<span class="bdg" id="bdg-xx">` (nunca 13).
@@ -166,7 +170,7 @@ Página (GitHub Pages) --HTTP--> helper 127.0.0.1:8765 --TCP 31114--> MAE 10.220
 ```bash
 for f in js/*.js mae_*.js; do node --check "$f"; done          # sintaxe dos .js
 node -e "const h=require('fs').readFileSync('index.html','utf8');const re=/<script>([\s\S]*?)<\/script>/g;let m,i=0;while(m=re.exec(h)){i++;new Function(m[1])}console.log(i,'blocos ok')"
-node -e "require('./js/sran_conv.js');require('./js/sran_3g.js');require('./js/engsi_core.js');require('./js/sran20.js');console.log('núcleos ok')"
+node -e "require('./js/sran_conv.js');require('./js/sran_3g.js');require('./js/engsi_core.js');require('./js/sran20.js');require('./js/agente_core.js');console.log('núcleos ok')"
 python -m py_compile tools/mml_helper_v2.py
 ```
 - Teste de núcleos com arquivos reais (backup, eRPD, ENG-SI) só se o usuário anexar — não há amostras no repo

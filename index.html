@@ -592,7 +592,7 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
 <header class="app-head">
   <div class="app-top">
     <img class="app-logo" src="https://i.imgur.com/S6EvitM.png" alt="RF Team by Telebit" onerror="this.style.display='none'">
-    <div class="app-title"><h1>TELEBIT RAN - Ferramenta Huawei</h1><span>Inter-Freq &amp; CA · Placas &amp; Células · Dimensionamento BBP · Conexão física · Baseline · Potência · Relatórios de RanSharing · BKP, CFGFILE e SW · RS_4G · New Site · 3G/4G puro → SRAN · ENG-SI</span></div>
+    <div class="app-title"><h1>TELEBIT RAN - Ferramenta Huawei</h1><span>Inter-Freq &amp; CA · Placas &amp; Células · Dimensionamento BBP · Conexão física · Baseline · Potência · Relatórios de RanSharing · BKP, CFGFILE e SW · RS_4G · New Site · 3G/4G puro → SRAN · ENG-SI · Agente</span></div>
     <div class="app-ne"><label for="histQuick" class="muted" style="color:#cfd5e2">Site:</label><select id="histQuick" aria-label="Abrir site do histórico"><option value="">— histórico —</option></select><span id="neLbl"></span></div>
   </div>
   <nav class="app-tabs" role="tablist" aria-label="Ferramentas">
@@ -610,6 +610,7 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
     <button type="button" class="app-tab" role="tab" id="tab-s4g" aria-controls="pane-s4g" aria-selected="false"><span class="tn">12</span>3G/4G puro → SRAN<span class="bdg" id="bdg-s4g"></span></button>
     <!-- NÃO EXISTE ABA 13: a numeração pula do 12 para o 14 (regra fixa; o código bloqueia qualquer aba 13). -->
     <button type="button" class="app-tab" role="tab" id="tab-eng" aria-controls="pane-eng" aria-selected="false"><span class="tn">14</span>ENG-SI<span class="bdg" id="bdg-eng"></span></button>
+    <button type="button" class="app-tab" role="tab" id="tab-ag" aria-controls="pane-ag" aria-selected="false"><span class="tn">15</span>Agente<span class="bdg" id="bdg-ag"></span></button>
   </nav>
 </header>
 
@@ -1769,6 +1770,8 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
 
 <!-- ================= ABA 14 — ENG-SI: banco de IPs TIM/VIVO (conteúdo montado por js/engsi.js) — não existe aba 13 ================= -->
 <div class="pane scB" id="pane-eng" role="tabpanel" aria-labelledby="tab-eng" hidden></div>
+<!-- ================= ABA 15 — Agente: pedidos do portal.html → MAE → resumo (conteúdo montado por js/agente.js) ================= -->
+<div class="pane scB" id="pane-ag" role="tabpanel" aria-labelledby="tab-ag" hidden></div>
 
 </main>
 
@@ -5423,7 +5426,7 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
-  var TABS = ["in", "sw", "ca", "pl", "ph", "pw", "bl", "doc", "rs", "rs4g", "s20", "s4g", "eng"];
+  var TABS = ["in", "sw", "ca", "pl", "ph", "pw", "bl", "doc", "rs", "rs4g", "s20", "s4g", "eng", "ag"];
   // IMPEDITIVO — a aba de número 13 NUNCA pode existir (a numeração pula do 12 para o 14).
   // Se alguém criar uma aba com o número 13, ela é retirada da tela e aparece um aviso vermelho.
   (function () {
@@ -5459,6 +5462,7 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
     if (t === "rs" && window.RS_TAB) { window.RS_TAB.load(); window.scrollTo(0, 0); }
     if (t === "rs4g" && window.RS4G) window.RS4G.onShow();
     if (t === "eng" && window.ENGSI) window.ENGSI.onShow();
+    if (t === "ag" && window.AGENTE) window.AGENTE.onShow();
     var tip = $("tip"); if (tip) tip.style.display = "none";
   }
   TABS.forEach(function (t, i) {
@@ -6345,5 +6349,7 @@ PAIRS.forEach(function(p){var src=$(p[0]),dst=$(p[1]);if(!src||!dst)return;
 <script src="js/sran_3g.js"></script>
 <script src="js/engsi_core.js"></script>
 <script src="js/engsi.js"></script>
+<script src="js/agente_core.js"></script>
+<script src="js/agente.js"></script>
 </body>
 </html>
