@@ -4375,7 +4375,10 @@ window.CA_TOOL={
       var ns = set.concat([t]), l = bbpSumLimits(specs, ns, r.lteTdd);
       if (!l) return;
       var ok = set.every(function (u) { return used[u] <= l.lim[u]; });
-      r.expand.push({ t: t, n: l.lim[t], mode: l.mode, ok: ok, lim: l.lim });
+      // LBBPd2 / UBBPd4: no modo LM só célula de até 10 MHz
+      var bw10 = l.mode === "LM" && specs.some(function (sp) { return sp && /BW10M/i.test(sp.note || ""); }) &&
+        g.cells.some(function (c) { return cellTech(c) === "LTE" && (bbpBwMHz(c) || 0) > 10; });
+      r.expand.push({ t: t, n: l.lim[t], mode: l.mode, ok: ok && !bw10, lim: l.lim, bw10: bw10 });
     });
     if (mmBad) r.status = "unsupported";
     else r.status = over || mmOver ? "over" : (full && (!Object.keys(r.mm).length || mmFull) ? "full" : "expand");
@@ -4404,7 +4407,7 @@ window.CA_TOOL={
     Object.keys(r.mm || {}).forEach(function (k) { var cp = (r.mmCap || {})[k]; if (cp > r.mm[k]) out.push("+" + (cp - r.mm[k]) + " portadora(s) Massive MIMO " + k + "T" + k + "R"); });
     r.expand.forEach(function (e) {
       var lim = r.set.map(function (u) { return BBP_TLBL[u] + " ≤ " + e.lim[u]; }).join(", ");
-      out.push((e.ok ? "" : "⚠ ") + "+ até " + e.n + " " + BBP_TLBL[e.t] + " (modo " + e.mode + (lim ? "; " + lim : "") + (e.ok ? "" : " — exige reduzir") + ")");
+      out.push((e.ok ? "" : "⚠ ") + "+ até " + e.n + " " + BBP_TLBL[e.t] + " (modo " + e.mode + (lim ? "; " + lim : "") + (e.bw10 ? " — exige LTE de até 10 MHz" : (e.ok ? "" : " — exige reduzir")) + ")");
     });
     return out.length ? out.map(E).join(html ? "<br>" : " | ") : "—";
   }
