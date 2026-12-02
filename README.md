@@ -150,6 +150,14 @@ RRU mostra a potência total da portadora (Σ), "Auto" mostra o total da AAU (ex
 **nº de portadoras UMTS** da AAU (inclua as que vão entrar; os W vêm da doc). Na RRU, para adicionar UMTS, digite
 os W por canal do 3G novo na coluna "3G (W)".
 
+**RS na AAU Massive MIMO:** a potência da célula (coluna "Usar"/"Auto") é o total da célula; o RS é **por porta**,
+então a conta divide pelo nº de portas CRS (32T32R/8T8R → 4) e arredonda o RS **para baixo**. Ex.: AAU5726 2100,
+150 W ÷ 4 células (sector split) = 37,5 W/célula ÷ 4 portas = 9,375 W/porta → 15 MHz, PA −3, PB 1 → **RS 13,1 dBm (131)**.
+Sem isso o eNodeB recusa o `MOD PDSCHCFG` com *1977761760 · Failed to check the power parameter configurations of the cell*.
+
+**Destaque ao clicar:** clicar numa linha pinta a célula (laranja forte) e todas as células LTE que dividem as mesmas
+portas/PA com ela (laranja claro) — na AAU Massive MIMO, todas as células da AAU. Clicar de novo tira o destaque.
+
 ## ENG-SI (aba 14) — banco de IPs TIM/VIVO
 
 > **Não existe aba 13.** A numeração pula do 12 para o 14 e o código bloqueia qualquer aba 13

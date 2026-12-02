@@ -452,7 +452,10 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
 .scP table.pw td{padding:5px 8px;border-top:1px solid var(--c-border);white-space:nowrap;vertical-align:middle}
 .scP table.pw tr.r{cursor:pointer}
 .scP table.pw tr.r:hover td{background:#f5f7fb}
-.scP table.pw tr.sel td{background:#fff4e5!important}
+.scP table.pw tr.sel td{background:#ffe2b8!important}
+.scP table.pw tr.sel td.st{box-shadow:inset 3px 0 0 #E07B2B}
+.scP table.pw tr.sib td{background:#fff4e5!important}
+.scP table.pw tr.sib td.st{box-shadow:inset 3px 0 0 #f3b77a}
 .scP table.pw .ck{width:28px;text-align:center}
 .scP table.pw input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:#c7000b}
 .scP table.pw td.st{border-left:5px solid #9aa3b5}
@@ -4599,9 +4602,10 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
   }
 
   // ===== conta da planilha (aba gui) =====
-  function calc(P, bw, ports, PA, PB) {
+  // P = potência POR PORTA (W). down = arredonda o RS para baixo (nunca passa da potência)
+  function calc(P, bw, ports, PA, PB, down) {
     var nrb = RB[String(bw)], r = { nrb: nrb, P: P, bw: bw, ports: ports, pa: PA, pb: PB };
-    r.rs = xround(10 * Math.log10(P * 1000 / (nrb * 12 * Math.pow(10, PA / 10))), 1);   // B11
+    r.rs = (down ? xrounddown : xround)(10 * Math.log10(P * 1000 / (nrb * 12 * Math.pow(10, PA / 10))), 1);   // B11
     r.rsMml = Math.round(r.rs * 10);
     r.rho = xrounddown(Math.pow(10, PA / 10), 5);                                           // B15 PA/PRS
     r.pbr = PB_RATIO[ports][PB];                                                             // B16 PB/PA
@@ -4978,7 +4982,11 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
       r.pb = e.pb != null && e.pb !== "" ? +e.pb : g.pb;
       r.block = block;
       if (!block) {
-        r.k = calc(r.W, r.bw, r.ports, r.pa, r.pb);
+        // AAU Massive MIMO: r.W é a potência TOTAL da célula → divide pelas portas CRS (o RS é por porta).
+        // Arredonda para baixo: o eNodeB recusa (1977761760 "Failed to check the power parameter configurations") se passar
+        r.Pport = r.mm ? r.W / r.ports : r.W;
+        r.k = calc(r.Pport, r.bw, r.ports, r.pa, r.pb, r.mm);
+        if (r.mm) flags.push(["i", "RS por porta: " + fmt(xround(r.W, 2)) + " W ÷ " + r.ports + " portas CRS = " + fmt(xround(r.Pport, 3)) + " W/porta"]);
         r.chg = r.cur.rsMml !== r.k.rsMml || r.cur.pb !== r.pb || r.cur.pa !== r.pa;
       }
       if (r.cur.rsMml == null) { flags.push(["w", "sem valor atual (PDSCHCFG)"]); warn = true; }
@@ -5073,15 +5081,30 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
     var el = $("pwMsg"); el.textContent = m.join("\n"); el.className = "pw-msg" + (m.length ? " warn" : "");
   }
   function wTxt(w) { return w == null || !isFinite(w) ? "—" : (Math.abs(w) < 1 && w !== 0 ? fmt(xround(w * 1000, 1)) + " mW" : fmt(xround(w, 2))); }
+  // ids das células LTE que dividem as mesmas portas/PA com a célula selecionada
+  function sibs(R) {
+    var o = {}; if (!sel || !R) return o;
+    var r = R.rows.filter(function (x) { return x.id === sel; })[0];
+    (r && r.share ? r.share : []).forEach(function (c) { if (c.id !== sel) o[c.id] = 1; });
+    return o;
+  }
+  function paintSel() {
+    var sb = sibs(last);
+    [].forEach.call($("pwTbl").querySelectorAll("tr.r"), function (x) {
+      var id = x.getAttribute("data-id");
+      x.classList.toggle("sel", id === sel); x.classList.toggle("sib", !!sb[id]);
+    });
+  }
   function table(R) {
     var h = '<table class="pw"><thead><tr><th rowspan="2" class="ck"><input type="checkbox" id="pwAll" title="Marcar/desmarcar todas"></th><th rowspan="2">Célula</th><th rowspan="2">Banda</th><th rowspan="2">BW</th><th rowspan="2">Portas</th><th rowspan="2">RRU</th>' +
       '<th class="grp" colspan="5">Potência por canal (W)</th><th class="grp" colspan="4">Atual</th><th class="grp" colspan="5">Proposto</th><th rowspan="2">Observações</th></tr><tr>' +
       '<th>RRU</th><th>LTE juntas</th><th>3G (W)</th><th>Auto</th><th>Usar</th><th>RS</th><th>PA</th><th>PB</th><th title="Importar o PA/PB atuais para o Proposto">PA/PB</th><th>RS</th><th>PA</th><th>PB</th><th>RSmml</th><th>Uso</th></tr></thead><tbody>';
+    var sb = sibs(R);
     R.rows.forEach(function (r) {
       var u = r.rruU, k = r.k;
       var rru = u ? esc((u.model || u.type || "RRU") + " · " + u.cab + "/" + u.srn + "/" + u.slot) : '<span class="muted">—</span>';
       var newCell = function (v, old, txt) { var ch = old != null && old !== v; return '<td class="new' + (ch ? " chg" : "") + '">' + (ch ? '<span class="was">' + esc(txt(old)) + "</span>" : "") + esc(txt(v)) + "</td>"; };
-      h += '<tr class="r ' + r.status + (sel === r.id ? " sel" : "") + '" data-id="' + esc(r.id) + '">' +
+      h += '<tr class="r ' + r.status + (sel === r.id ? " sel" : "") + (sb[r.id] ? " sib" : "") + '" data-id="' + esc(r.id) + '">' +
         '<td class="ck"><input type="checkbox" data-ck="' + esc(r.id) + '"' + (r.block ? " disabled" : (ed.off[r.id] ? "" : " checked")) + '></td>' +
         '<td class="st"><b class="mono">' + esc(r.id) + '</b> <span class="muted">' + esc(r.name) + "</span></td>" +
         "<td>" + esc(r.band ? r.band + (r.freq ? " · " + r.freq : "") : "—") + "</td><td>" + (r.bw ? r.bw + " MHz" : "—") + "</td><td>" + esc(r.txrx || r.ports + "T") + "</td>" +
@@ -5193,9 +5216,9 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
       if (ck) { if (t.checked) delete ed.off[ck]; else ed.off[ck] = true; setTimeout(changed, 0); return; }
       if (t.closest("input,select")) return;
       var tr = t.closest("tr.r"); if (!tr) return;
-      sel = tr.getAttribute("data-id");
-      [].forEach.call($("pwTbl").querySelectorAll("tr.sel"), function (x) { x.classList.remove("sel"); });
-      tr.classList.add("sel");
+      var tid = tr.getAttribute("data-id");
+      sel = sel === tid ? null : tid;   // clicar de novo na mesma linha tira o destaque
+      paintSel();
     });
     $("pwImpAll").addEventListener("click", function () {
       if (!last) return;
