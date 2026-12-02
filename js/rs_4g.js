@@ -1217,10 +1217,10 @@
     '<div id="r4Plan"></div></section>' +
     '</div>' +
     '<section class="card"><h2><span class="n">3</span>Leitura RS do site</h2>' +
-    '<p class="muted" style="margin:0 0 6px">O botão <b>Ler do MAE</b> primeiro carrega o site completo na aba <b>Entrada</b> (Rodada 1 + Rodada 2: células, setores e RRUs) e depois roda os comandos ao lado, que completam o que o RS precisa. Também dá para colar a resposta.</p>' +
+    '<p class="muted" style="margin:0 0 6px">O botão <b>Ler do MAE</b> roda só os comandos ao lado e usa os dados que já estão na aba <b>Entrada</b> (células, setores e RRUs) — não roda a Entrada de novo. Se a Entrada estiver com outro site ou vazia, carregue o site lá antes. Também dá para colar a resposta.</p>' +
     '<div class="r4-two"><div class="cmd-block"><pre id="r4Cmds"></pre><button class="copy-btn" type="button" id="r4CmdsCopy">Copiar</button></div>' +
     '<div><textarea id="r4Read" class="r4-dropta" placeholder="Cole aqui as respostas dos comandos ao lado, arraste o .txt do log (ou use Ler do MAE)"></textarea>' +
-    '<div class="row"><button class="primary" type="button" id="r4ReadMae">▶ Ler do MAE (Entrada + RS)</button><button class="ghost" type="button" id="r4ReadGo">Processar colado</button>' +
+    '<div class="row"><button class="primary" type="button" id="r4ReadMae">▶ Ler do MAE (comandos RS)</button><button class="ghost" type="button" id="r4ReadGo">Processar colado</button>' +
     '<button class="ghost" type="button" id="r4ReadClr">Limpar</button><span id="r4ReadSt" class="muted" style="font-size:12.5px"></span></div></div></div>' +
     '<div id="r4ReadSum"></div></section>' +
     '<section class="card"><h2><span class="n">4</span>Conferência site × planilha</h2><div id="r4Chk"></div></section>' +
@@ -1720,16 +1720,10 @@
     if (!s.online || !s.logged) { st.textContent = "Conecte no MAE (aba Entrada → Executar no MAE)."; return; }
     if (s.busy) { st.textContent = "O painel do MAE está ocupado — tente em instantes."; return; }
     btn.disabled = true;
-    var entMsg = "";
-    // 1) carrega o site completo na aba Entrada (Rodada 1 + Rodada 2), como o "Confirmar" do painel do MAE
-    if (window.MAE.loadSite) {
-      st.textContent = "carregando " + ne + " na aba Entrada (Rodada 1 + Rodada 2)…";
-      var le = await window.MAE.loadSite(ne, true).catch(function (e) { return { ok: false, error: e.message }; });
-      entMsg = le && le.ok ? "Entrada carregada · " : "⚠ Entrada: " + ((le && le.error) || "falhou") + " · ";
-      if (le && le.ne) ne = le.ne;
-      for (var w = 0; window.MAE.state().busy && w < 40; w++) await new Promise(function (r) { setTimeout(r, 250); });
-    }
-    // 2) comandos extras do RS
+    // 1) não roda a Entrada de novo: usa os dados que já estão nela (células, setores, RRUs)
+    var ent = loadedSite(), entMsg = ent && core(ent) === core(ne) ? "dados da Entrada (" + ent + ") importados · "
+      : "⚠ a Entrada está " + (ent ? "com " + ent : "vazia") + " — carregue " + ne + " na Entrada para ter células/RRUs · ";
+    // 2) só os comandos do RS (bloco 3)
     st.textContent = entMsg + "lendo " + ne + " (" + READ_CMDS.length + " comandos RS)…";
     window.MAE.setBusy(true, "a leitura RS (aba RS_4G)");
     try {
