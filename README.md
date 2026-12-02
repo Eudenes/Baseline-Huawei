@@ -155,6 +155,13 @@ então a conta divide pelo nº de portas CRS (32T32R/8T8R → 4) e arredonda o R
 150 W ÷ 4 células (sector split) = 37,5 W/célula ÷ 4 portas = 9,375 W/porta → 15 MHz, PA −3, PB 1 → **RS 13,1 dBm (131)**.
 Sem isso o eNodeB recusa o `MOD PDSCHCFG` com *1977761760 · Failed to check the power parameter configurations of the cell*.
 
+**CRS Power Boosting:** a aba lê o `CRS Power Boosting Amplitude` do `LST PDSCHCFG`. Com boost (ex.: 3 dB nas
+AAU Massive MIMO) o CRS sai acima do RS e o eNodeB soma isso: o RS é calculado pelo símbolo com CRS boostado
+(37,5 W/célula, 4 portas, PA −3, PB 1, boost 3 dB → **RS 11,9 dBm (119)**; 8 células = 297 W ≤ 300 W).
+Sem isso: *1973485797 · The cell power exceeds the RRU capability*. Células fora do ar (DSP CELL) ganham aviso:
+o eNodeB não soma elas na checagem, mas a conta já reserva a potência delas. O script põe primeiro as células que
+**baixam** a potência e depois as que sobem, para não passar do limite no meio da execução.
+
 **Destaque ao clicar:** clicar numa linha pinta a célula (laranja forte) e todas as células LTE que dividem as mesmas
 portas/PA com ela (laranja claro) — na AAU Massive MIMO, todas as células da AAU. Clicar de novo tira o destaque.
 

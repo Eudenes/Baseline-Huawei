@@ -4603,16 +4603,23 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
 
   // ===== conta da planilha (aba gui) =====
   // P = potência POR PORTA (W). down = arredonda o RS para baixo (nunca passa da potência)
-  function calc(P, bw, ports, PA, PB, down) {
-    var nrb = RB[String(bw)], r = { nrb: nrb, P: P, bw: bw, ports: ports, pa: PA, pb: PB };
+  // boost = CRS Power Boosting Amplitude (dB, LST PDSCHCFG): o CRS sai boost dB acima do RS e o eNodeB soma isso
+  function calc(P, bw, ports, PA, PB, down, boost) {
+    var nrb = RB[String(bw)], r = { nrb: nrb, P: P, bw: bw, ports: ports, pa: PA, pb: PB, boost: boost || 0 };
     r.rs = (down ? xrounddown : xround)(10 * Math.log10(P * 1000 / (nrb * 12 * Math.pow(10, PA / 10))), 1);   // B11
+    if (r.boost > 0) {
+      // com boost o pior símbolo é o que tem CRS: RS = P / (NRB × soma do símbolo com CRS boostado)
+      var gb = grid(ports, xrounddown(Math.pow(10, PA / 10), 5), PB_RATIO[ports][PB], r.boost), eb = 0, fb = 0;
+      gb.forEach(function (row) { eb += row[0].v; fb += row[1].v; });
+      r.rs = xrounddown(Math.min(r.rs, 10 * Math.log10(P * 1000 * 100 / (nrb * Math.max(eb, fb)))), 1);
+    }
     r.rsMml = Math.round(r.rs * 10);
     r.rho = xrounddown(Math.pow(10, PA / 10), 5);                                           // B15 PA/PRS
     r.pbr = PB_RATIO[ports][PB];                                                             // B16 PB/PA
     r.rsMw = Math.pow(10, r.rs / 10);                                                        // B14
     r.eaMw = r.rsMw * Math.pow(10, PA / 10);                                                 // B17
     r.ebMw = r.eaMw * r.pbr;                                                                 // B18
-    r.grid = grid(ports, r.rho, r.pbr);
+    r.grid = grid(ports, r.rho, r.pbr, r.boost);
     r.e19 = r.grid.reduce(function (s, row) { return s + row[0].v; }, 0);
     r.f19 = r.grid.reduce(function (s, row) { return s + row[1].v; }, 0);
     r.util = xround(Math.min(r.e19, r.f19) / Math.max(r.e19, r.f19), 2);                     // B22
@@ -4622,14 +4629,14 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
     return r;
   }
   // E7:K18 — 12 subportadoras × 7 símbolos (RS = 100), fiel à planilha
-  function grid(ports, rho, pbr) {
-    var g = [];
+  function grid(ports, rho, pbr, boost) {
+    var g = [], RSV = 100 * Math.pow(10, (boost || 0) / 10);
     for (var sc = 1; sc <= 12; sc++) {
       var row = [];
       for (var sy = 1; sy <= 7; sy++) {
         var v, t;
         if (sy === 1 || sy === 5) {
-          if (sc === 6 || sc === 12) { v = 100; t = "rs"; }
+          if (sc === 6 || sc === 12) { v = RSV; t = "rs"; }
           else if (sc === 3 || sc === 9) { if (ports === 1) { v = 100 * pbr * rho; t = "b"; } else { v = 0; t = "mute"; } }
           else { v = 100 * rho * pbr; t = "b"; }
         } else if (sy === 2 || sy === 6) {
@@ -4642,9 +4649,9 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
     return g;
   }
   // potência por canal (W) que um estado RS/PA/PB realmente usa (pior símbolo)
-  function usedW(rsDbm, PA, PB, ports, nrb) {
+  function usedW(rsDbm, PA, PB, ports, nrb, boost) {
     if (rsDbm == null || PA == null || PB == null || !PB_RATIO[ports]) return null;
-    var g = grid(ports, xrounddown(Math.pow(10, PA / 10), 5), PB_RATIO[ports][PB]);
+    var g = grid(ports, xrounddown(Math.pow(10, PA / 10), 5), PB_RATIO[ports][PB], boost);
     var e = 0, f = 0; g.forEach(function (row) { e += row[0].v; f += row[1].v; });
     return Math.pow(10, rsDbm / 10) * nrb * Math.max(e, f) / 100 / 1000;
   }
@@ -4659,6 +4666,13 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
       var o = out[id] || (out[id] = {});
       var rs = num(col(r, "Reference signal power(0.1dBm)")); o.rs = rs == null ? null : rs / 10; o.rsMml = rs;
       o.pb = num(col(r, "PB"));
+      o.boost = num(col(r, "CRS Power Boosting Amplitude")) || 0;
+    });
+    var dc = P.parseTitled(t, "Display dynamic parameters of cells");
+    (dc ? dc.rows : []).forEach(function (r) {
+      var id = col(r, "Local Cell ID"); if (id == null || id === "") return;
+      var o = out[id] || (out[id] = {});
+      o.state = String(col(r, "Cell instance state") || ""); o.why = String(col(r, "Reason for latest state change") || "");
     });
     var b = P.parseTitled(t, "List Pa parameters for PDSCH power control");
     (b ? b.rows : []).forEach(function (r) {
@@ -4985,11 +4999,14 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
         // AAU Massive MIMO: r.W é a potência TOTAL da célula → divide pelas portas CRS (o RS é por porta).
         // Arredonda para baixo: o eNodeB recusa (1977761760 "Failed to check the power parameter configurations") se passar
         r.Pport = r.mm ? r.W / r.ports : r.W;
-        r.k = calc(r.Pport, r.bw, r.ports, r.pa, r.pb, r.mm);
+        r.boost = r.cur.boost || 0;
+        r.k = calc(r.Pport, r.bw, r.ports, r.pa, r.pb, r.mm || r.boost > 0, r.boost);
+        if (r.boost > 0) flags.push(["w", "CRS Power Boosting " + fmt(r.boost) + " dB: o CRS sai " + fmt(r.boost) + " dB acima do RS — RS calculado com o boost"]);
         if (r.mm) flags.push(["i", "RS por porta: " + fmt(xround(r.W, 2)) + " W ÷ " + r.ports + " portas CRS = " + fmt(xround(r.Pport, 3)) + " W/porta"]);
         r.chg = r.cur.rsMml !== r.k.rsMml || r.cur.pb !== r.pb || r.cur.pa !== r.pa;
       }
       if (r.cur.rsMml == null) { flags.push(["w", "sem valor atual (PDSCHCFG)"]); warn = true; }
+      if (r.cur.state && !/normal/i.test(r.cur.state)) { flags.push(["w", "célula fora do ar (" + r.cur.state + (r.cur.why ? ": " + r.cur.why : "") + ") — o eNodeB não soma ela na checagem; a conta já reserva a potência dela"]); warn = true; }
       r.status = block ? "block" : (warn ? "warn" : (r.chg ? "ok" : "same"));
       return r;
     });
@@ -5033,17 +5050,34 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
   function ordered(r, to, from) {
     var p = cmdPair(r.id, to.rsMml, to.pb, to.pa), nrb = RB[String(r.bw)];
     if (from.rsMml == null || from.pa == null || from.pb == null) return p;
-    var a = usedW(to.rsMml / 10, from.pa, to.pb, r.ports, nrb), b = usedW(from.rsMml / 10, to.pa, from.pb, r.ports, nrb);
+    var a = usedW(to.rsMml / 10, from.pa, to.pb, r.ports, nrb, r.boost), b = usedW(from.rsMml / 10, to.pa, from.pb, r.ports, nrb, r.boost);
     return (a != null && b != null && b < a) ? [p[1], p[0]] : p;
+  }
+  function dW(r, to, from) {
+    var nrb = RB[String(r.bw)];
+    var a = usedW(to.rsMml / 10, to.pa, to.pb, r.ports, nrb, r.boost), b = usedW(from.rsMml / 10, from.pa, from.pb, r.ports, nrb, r.boost);
+    return a != null && b != null ? a - b : 0;
   }
   function scripts(R) {
     var ap = [], rb = [], n = 0;
-    R.rows.forEach(function (r) {
+    // primeiro as células que BAIXAM a potência, depois as que sobem: nunca passa do limite da RRU/AAU no meio do script
+    var rows = R.rows.map(function (r, i) {
+      var to = { rsMml: r.k ? r.k.rsMml : null, pb: r.pb, pa: r.pa }, from = { rsMml: r.cur.rsMml, pb: r.cur.pb, pa: r.cur.pa };
+      return { r: r, i: i, d: r.k ? dW(r, to, from) : 0 };
+    });
+    var ordAp = rows.slice().sort(function (x, y) { return ((x.d > 0) - (y.d > 0)) || (x.i - y.i); }).map(function (x) { return x.r; });
+    var ordRb = rows.slice().sort(function (x, y) { return ((x.d < 0) - (y.d < 0)) || (x.i - y.i); }).map(function (x) { return x.r; });
+    ordAp.forEach(function (r) {
+      if (r.block || !r.k) return;
+      if (ed.g.onlyChg && !r.chg) return;
+      if (ed.off[r.id]) return;
+      ap = ap.concat(ordered(r, { rsMml: r.k.rsMml, pb: r.pb, pa: r.pa }, { rsMml: r.cur.rsMml, pb: r.cur.pb, pa: r.cur.pa })); n++;
+    });
+    ordRb.forEach(function (r) {
       if (r.block || !r.k) return;
       if (ed.g.onlyChg && !r.chg) return;
       if (ed.off[r.id]) return;
       var to = { rsMml: r.k.rsMml, pb: r.pb, pa: r.pa }, from = { rsMml: r.cur.rsMml, pb: r.cur.pb, pa: r.cur.pa };
-      ap = ap.concat(ordered(r, to, from)); n++;
       if (from.rsMml != null && from.pb != null && from.pa != null && PA_ENUM[paKey(from.pa)]) rb = rb.concat(ordered(r, from, to));
     });
     return { ap: ap.join("\n"), rb: rb.join("\n"), n: n };
