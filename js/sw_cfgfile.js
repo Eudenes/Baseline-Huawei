@@ -167,7 +167,7 @@
       '<span id="wcSt" class="sw-chip c-no">tipo do site: —</span>' +
       '<span class="sw-note" style="margin:0">Site com Product Type <b>WCDMA</b> (sem LTE): o comando ULD/DLD vai com este IP e usuário (mesma senha e DIR). Do lado deste PC (conferir pasta, renomear, upload) nada muda. O tipo é lido com <span class="mono">LST NODE</span> antes de cada ULD/DLD.</span>' +
     '</div>' +
-    '<div class="sw-warn" id="swOld" hidden>⚠ O helper deste PC é antigo e não tem as funções desta aba. <a id="swInst" download="Instalar_Helper_MML.bat" href="tools/Instalar_Helper_MML.bat"><b>Baixar o instalador atualizado</b></a>, abrir o arquivo e aguardar o “PRONTO”.</div>' +
+    '<div class="sw-warn" id="swOld" hidden>⚠ O helper deste PC é antigo e não tem as funções desta aba. <a id="swInst" download="Instalar_Helper_MML.bat" href="tools/Instalar_Helper_MML.bat?v=3.5"><b>Baixar o instalador atualizado</b></a>, abrir o arquivo e aguardar o “PRONTO”.</div>' +
     '<div id="swJobs"></div>' +
     '<nav class="sw-sub" role="tablist">' +
       '<button type="button" role="tab" id="swT-sw" aria-selected="true">Software</button>' +
@@ -1137,10 +1137,10 @@
   $("bkPick").addEventListener("click", guard(async function () {
     ready();
     var s = window.MAE.state();
-    if (s.version != null && s.version < 3.5) { $("bkDestOut").innerHTML = '<div class="sw-warn">“Escolher pasta” precisa do helper v3.5 (este PC tem v' + esc(s.version) + '). <a download="Instalar_Helper_MML.bat" href="tools/Instalar_Helper_MML.bat"><b>⬇ Atualizar helper</b></a>, abra o arquivo baixado, espere o “PRONTO” e clique de novo — ou digite o caminho no campo.</div>'; return; }
+    if (s.version != null && s.version < 3.5) { $("bkDestOut").innerHTML = '<div class="sw-warn">“Escolher pasta” precisa do helper v3.5 (este PC tem v' + esc(s.version) + '). <a download="Instalar_Helper_MML.bat" href="tools/Instalar_Helper_MML.bat?v=3.5"><b>⬇ Atualizar helper</b></a>, abra o arquivo baixado, espere o “PRONTO” e clique de novo — ou digite o caminho no campo.</div>'; return; }
     $("bkDestOut").innerHTML = '<p class="sw-note">Janela “Procurar pasta” aberta neste PC (pode estar atrás do navegador) — escolha a pasta e clique OK.</p>';
     var r = await call("/local/pick", { start: $("bkDest").value.trim() });
-    if (r.status === 404) { $("bkDestOut").innerHTML = '<div class="sw-warn">Este helper não tem a janela de pasta. <a download="Instalar_Helper_MML.bat" href="tools/Instalar_Helper_MML.bat"><b>⬇ Atualizar helper</b></a> e tente de novo.</div>'; return; }
+    if (r.status === 404) { $("bkDestOut").innerHTML = '<div class="sw-warn">Este helper não tem a janela de pasta. <a download="Instalar_Helper_MML.bat" href="tools/Instalar_Helper_MML.bat?v=3.5"><b>⬇ Atualizar helper</b></a> e tente de novo.</div>'; return; }
     if (r.status !== 200) throw new Error(errMsg(r));
     if (!r.j.ok) { $("bkDestOut").innerHTML = '<p class="sw-note">Nenhuma pasta escolhida.</p>'; return; }
     $("bkDest").value = r.j.path; save(); bkPrev(); $("bkTest").click();

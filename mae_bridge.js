@@ -122,6 +122,7 @@
     var dot = $("maeDot");
     dot.className = online ? (logged ? "on" : "") : "off";
     $("maeSt").textContent = !online ? "helper offline" : logged ? "conectado como " + (userTxt || $("maeUser").value || "") : "helper OK · não conectado";
+    if (online && helperVersion !== null) $("maeSt").textContent += " · helper v" + helperVersion + (helperVersion < CFG.latest ? " (nova: v" + CFG.latest + ")" : "");
     $("maeHelp").hidden = online;
     $("maeLogin").disabled = !online || busy;
     $("maeLogout").disabled = !online || !logged || busy;
@@ -317,7 +318,7 @@
   $("maeOnly1").addEventListener("click", function () { go(false); });
   $("maeStop").addEventListener("click", function () { abort = true; log("Parando após o bloco atual…", "er"); });
   $("maeExport").addEventListener("click", exportLog);
-  $("maeInstall").href = $("maeInstall2").href = CFG.installer;
+  $("maeInstall").href = $("maeInstall2").href = CFG.installer + "?v=" + CFG.latest;   // ?v= evita baixar o instalador antigo do cache
   $("maeStart").addEventListener("click", function () {
     log("Iniciando o helper…", "in");
     location.href = "mmlhelper://start";
