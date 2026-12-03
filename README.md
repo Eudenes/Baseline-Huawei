@@ -95,24 +95,30 @@ python mml_helper_v2.py --port 8765               # outra porta local
 - Script na ordem RMV → MOD → ADD → `LST NRNFREQ:;`, com **▶ Executar no site**. Edições ficam salvas por site
   neste navegador (junto com as do bloco 6).
 
-## Troca de porta de antena (aba Conexão física)
+## Conexões de antena (aba Conexão física)
 
-No diagrama, passe o mouse numa porta do **SECTOR** e clique no plugue: a ponta segue o mouse até você clicar
-na nova porta de antena da RRU (verde = pode; pode ser outra RRU). Os **SECTOREQMs** desse SECTOR que usavam a porta
-antiga vão juntos. No card do **Sector Equipment** o plugue troca só a porta do SECTOREQM, e só aceita portas do
-**mesmo SECTOR** (um SECTOREQM nunca importa de dois SECTORs; um SECTOR pode alimentar vários SECTOREQMs).
-Esc cancela; cada troca aparece em "Troca de porta de antena" com **desfazer** e entra no histórico (`__ants`).
+Cada ligação RRU → SECTOR → SECTOREQM é tratada como um objeto no diagrama (passe o mouse na porta):
+- **Tomadinha** (desconectar): a ponta segue o mouse até você clicar num destino verde. Na porta do SECTOR troca a porta de RRU;
+  na porta da RRU move a porta inteira (todos os SECTORs que usam aquela porta vão junto); na porta do SECTOREQM troca por outra porta
+  do mesmo SECTOR. Com a ponta solta, **Del** ou o botão **🗑 Remover** apagam a ligação (no SECTOR, sai também dos SECTOREQMs dele).
+- **+** (conectar): porta livre da RRU → clique no “+ porta” do SECTOR; “+ porta” do SECTOR → clique numa porta da RRU (pode ser outra RRU);
+  porta do SECTOR (lado direito) → clique no “+ porta” do SECTOREQM; “+ porta” do SECTOREQM → clique numa porta do mesmo SECTOR.
+- O **SECTOREQM** só aceita portas do **seu SECTOR** (nunca de dois SECTORs), quantas quiser; um SECTOR alimenta vários SECTOREQMs.
+- Esc cancela. As edições aparecem em "Conexões de antena" (mover / nova / remover, com **desfazer**) e entram no histórico (`__ants`).
+  Mover e depois mover de novo junta numa edição só; criar e depois remover some.
 
-Script gerado (entra no campo de comandos da aba, com **▶ Executar no site**, que pergunta se continua quando um comando falha):
-1. `DEA CELL` das células LTE/NB-IoT dos SECTOREQMs afetados (`DEA NRDUCELL` no NR; 3G sai como comentário para desativar no RNC);
+Script gerado (campo de comandos da aba, **▶ Executar no site** pergunta se continua quando um comando falha):
+1. `DEA CELL` das células LTE/NB-IoT dos **SECTOREQMs alterados** (`DEA NRDUCELL` no NR; 3G sai como comentário para desativar no RNC).
+   Mexer só no SECTOR sem tocar SECTOREQM (ex.: só acrescentar porta no SECTOR) não derruba célula;
 2. `MOD SECTOR …OPMODE=ADD` das portas novas que estão livres;
-3. `MOD SECTOREQM …OPMODE=DELETE` das portas antigas e `…OPMODE=ADD` (com `ANTTYPE1` = modo atual, RXTX_MODE/RX_MODE) das que já estão no SECTOR;
-4. `MOD SECTOR …OPMODE=DELETE` das portas antigas;
+3. `MOD SECTOREQM …OPMODE=DELETE` das portas que saem e `…OPMODE=ADD` (`ANTTYPE1` = modo atual; porta nova = RXTX_MODE) das que já estão no SECTOR;
+4. `MOD SECTOR …OPMODE=DELETE` das portas que saem;
 5. `MOD SECTOR …OPMODE=ADD` das portas que estavam presas em outro SECTOR da mesma troca (ex.: AB/CD → AC/BD) e o `MOD SECTOREQM ADD` delas;
 6. `ACT` das mesmas células.
 
-Avisa quando a porta nova continua em outro SECTOR, quando um SECTOR/SECTOREQM fica sem porta entre o DELETE e o ADD,
-e quando o SECTOREQM não é ANTENNAPORT. Precisa de DSP SECTOR e LST SECTOREQM (com a tabela de antenas) na rodada 1.
+Avisos: porta nova que continua em outro SECTOR, SECTOR/SECTOREQM sem porta (no fim ou entre DELETE e ADD), porta nova do SECTOR
+sem nenhum SECTOREQM, SECTOREQM que não é ANTENNAPORT, SECTOREQM alterado sem célula encontrada. Precisa de DSP SECTOR e
+LST SECTOREQM (com a tabela de antenas) na rodada 1.
 
 ## RET (aba Conexão física)
 
@@ -336,6 +342,7 @@ Rotas novas do helper:
 | `POST /job/start {ne, title, steps:[{cmd,label,long,need,maxsec,quiet,…}], pctRe, doneRe, failRe}` | inicia a tarefa; `need: "success"` exige `Status = Success`, `"auto"` só se houver relatório de progresso; passos especiais `#WAIT` `#UNTIL` `#NODEINFO` `#COLLECT` `#FSPREP` `#FSFETCH` `#SAVE` |
 | `GET /job/file?id=&name=` | baixa um arquivo gerado pela tarefa (TXT dos logs / XML do backup) |
 | `POST /local/check {path}` · `POST /local/find {name}` | confere a pasta local (OneDrive) / procura a pasta 2026 dentro do OneDrive do PC |
+| `POST /local/pick {start}` (v3.5) | abre a janela do Windows "Procurar pasta" neste PC e devolve o caminho escolhido (`{ok, path}`; cancelou = `ok:false`) |
 | `GET /job/status?id=&full=1` · `GET /job/list` · `POST /job/stop {id}` | andamento (com percentual) e parada |
 | `POST /file-server/test {host,protocol,port,user,pwd,dir,probe}` | testa conexão/login; `probe` tenta também FTP 21 e SFTP 22 |
 | `POST /file-server/list {…,dir}` | lista o diretório |
@@ -353,7 +360,7 @@ Rotas novas do helper:
 6. **Gerar comando** → confira → **Executar na BBU** (deixe o ACT desmarcado) → confira o **RETCODE**.
 7. **Software**: confira a tabela do LST SOFTWARE, escolha cada perfil e confira o comando. Aplique um
    download **sem** ACT automático e veja que ele só fica 100% no `Status = Success`; só depois use o ACT.
-8. **BKP**: **Procurar a pasta 2026 no OneDrive** → **Testar pasta** → **Fazer backup** → confira
+8. **BKP**: **📁 Escolher pasta…** (janela do Windows, helper v3.5) ou **Procurar a pasta 2026 no OneDrive** → **Testar pasta** → **Fazer backup** → confira
    `<SITE>_LOGS_….txt` e `<SITE>_CFGDATA.XML` na subpasta do site e o arquivo renomeado no servidor.
 
 

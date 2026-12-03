@@ -153,7 +153,7 @@ $code = @'
 # v3.3 = /secret/set e /secret/clear: senha padrao guardada neste PC (DPAPI no Windows)
 # v3.4 = aba "BKP, CFGFILE e SW": comandos longos (DLD/ACT/BKP) so terminam com "Status = Success";
 #        passos especiais de backup (#NODEINFO, #COLLECT, #FSPREP, #FSFETCH, #SAVE), /job/file,
-#        /local/check e /local/find (pasta do OneDrive sincronizada neste PC)
+#        /local/check e /local/find (pasta do OneDrive sincronizada neste PC), /local/pick (janela "Procurar pasta")
 import argparse, base64, datetime as dt, gzip, io, json, os, re, socket, stat, sys, threading, time
 from urllib.parse import urlparse, parse_qs
 import xml.etree.ElementTree as ET
@@ -163,7 +163,7 @@ MAE_IP, MAE_PORT = os.environ.get("MAE_IP", "10.220.30.9"), int(os.environ.get("
 EOL = b"\r\n"
 LOCAL_PORT = 8765
 END = "---    END"
-VERSION = "3.4"
+VERSION = "3.5"
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOG_FILE = os.path.join(HERE, "helper.log")
 PM_ROOT = "/opt/oss/server/var/fileint/pmneexport"
@@ -1114,6 +1114,31 @@ def local_dir(path):
     return p
 
 
+def local_pick(b):
+    """Abre a janela nativa "Procurar pasta" do Windows neste PC e devolve o caminho escolhido."""
+    import subprocess
+    start = str(b.get("start") or "").strip().strip('"')
+    if os.name != "nt":
+        raise ApiError(400, "not_windows", "janela de pasta so no Windows")
+    ps = (
+        "Add-Type -AssemblyName System.Windows.Forms;"
+        "$o=New-Object System.Windows.Forms.Form;$o.TopMost=$true;$o.ShowInTaskbar=$false;$o.StartPosition='CenterScreen';$o.Size=New-Object System.Drawing.Size(1,1);$o.Show();$o.Activate();$o.Hide();"
+        "$d=New-Object System.Windows.Forms.FolderBrowserDialog;$d.Description='Escolha a pasta (Baseline-Huawei)';$d.ShowNewFolderButton=$true;"
+        "$s=$env:BH_START;if($s -and (Test-Path -LiteralPath $s)){$d.SelectedPath=$s};"
+        "if($d.ShowDialog($o) -eq 'OK'){[Console]::OutputEncoding=[Text.Encoding]::UTF8;[Console]::Out.Write($d.SelectedPath)};$o.Dispose()"
+    )
+    env = dict(os.environ); env["BH_START"] = start
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-Command", ps],
+                           capture_output=True, timeout=600, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except subprocess.TimeoutExpired:
+        raise ApiError(408, "timeout", "a janela ficou aberta tempo demais")
+    path = (r.stdout or b"").decode("utf-8", "replace").strip()
+    if not path:
+        return {"ok": False, "canceled": True, "path": ""}
+    return {"ok": True, "path": path}
+
+
 def local_check(b):
     p = local_dir(b.get("path"))
     probe = os.path.join(p, ".teste_baseline_%d" % os.getpid())
@@ -1490,6 +1515,7 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/secret/set": return self._json(secret_save(body.get("pwd")))
             if p == "/local/check": return self._json(local_check(body))
             if p == "/local/find": return self._json(local_find(body))
+            if p == "/local/pick": return self._json(local_pick(body))
             if p == "/secret/clear": return self._json(secret_clear())
             if p == "/file-server/test": return self._json(fs_test(body))
             if p == "/file-server/list": return self._json(fs_list(body))

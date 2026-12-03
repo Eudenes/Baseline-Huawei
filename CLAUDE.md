@@ -35,7 +35,7 @@ monta tabelas, diagramas e **scripts MML** (ADD/MOD/RMV…) e, pelo helper local
 | `js/engsi_core.js` | 355 | Leitor de ENG-SI sem DOM (`ENGSI_CORE`) |
 | `js/engsi.js` | 805 | Aba 14 ENG-SI (banco de IPs no Google). `window.ENGSI` |
 | `js/mobile.js` | 92 | CSS para telas ≤ 820 px (vale para todas as abas, inclusive novas) |
-| `tools/mml_helper_v2.py` | 1.4k | Helper local Python (HTTP 127.0.0.1:8765 → MAE TCP 31114). `VERSION = "3.4"` |
+| `tools/mml_helper_v2.py` | 1.4k | Helper local Python (HTTP 127.0.0.1:8765 → MAE TCP 31114). `VERSION = "3.5"` |
 | `tools/instalador_modelo.txt` + `gerar_instalador.py` | — | Geram `tools/Instalar_Helper_MML.bat` (**não edite o .bat à mão**) |
 | `google-apps-script/Historico.gs`, `EngSi.gs` | — | Apps Script da planilha (histórico compartilhado + banco ENG-SI) |
 | `index_old.html`, `index_V6_2.html`, `TELEBIT_RAN_Ferramenta_Huawei_v6_2.html` | — | Versões antigas. **Não mexer** (não são usadas) |
@@ -109,7 +109,7 @@ Página (GitHub Pages) --HTTP--> helper 127.0.0.1:8765 --TCP 31114--> MAE 10.220
   Tabela completa no README.
 - Pseudo-comandos: `#WAIT n`, `#UNTIL CMD | regex`; linhas `//` são ignoradas.
   No `/job`: `#NODEINFO #COLLECT #FSPREP #FSFETCH #SAVE`.
-- Versão mínima exigida por recurso: painel 2.1, SFTP 2.2, jobs/BKP 3.4 (as abas avisam "helper antigo").
+- Versão mínima exigida por recurso: painel 2.1, SFTP 2.2, jobs/BKP 3.4, janela "Escolher pasta" 3.5 (as abas avisam "helper antigo").
 - **Mudou o helper?** Suba `VERSION`, rode `python tools/gerar_instalador.py` e faça commit do
   `.bat` gerado junto. O helper não pode ter linha começando com `'@`.
 - `ALLOWED_ORIGINS` do helper: `https://eudenes.github.io`, `null` (file://) e localhost.

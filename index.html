@@ -361,6 +361,13 @@ button.ghost:hover{ border-color: var(--accent); color: var(--accent); }
 .scB #physStage.antwiring, .scB #physStage.antwiring *{ cursor: crosshair; }
 .scB path.lk.awire{ stroke: #E07B2B; stroke-width: 2.4; stroke-dasharray: 6 4; fill: none; }
 .scB .cho-k.ant{ background: #1F4E9A; }
+.scB .cho-k.ant.add{ background: #2F7D52; }
+.scB .cho-k.ant.del{ background: #C0392B; }
+.scB .pport.apt2{ padding-right: 58px !important; }
+.scB .pport.sadd{ font-style: italic; }
+.scB .pport.sadd .pbtn{ display: inline-flex; opacity: .55; }
+.scB .pport.sadd:hover .pbtn{ opacity: 1; }
+.scB #physStage.antwiring .pport.sadd:not(.adrop){ opacity: .3; }
 .scB path.lk.loose{ stroke-dasharray: none; }
 .scB path.lk.loose.new{ stroke: #2F7D52; }
 .scB svg.psvg g.plug rect{ fill: #E07B2B; }
@@ -971,12 +978,13 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
 <!-- ================= ABA 4 — CONEXÃO FÍSICA ================= -->
 <div class="pane scB" id="pane-ph" role="tabpanel" aria-labelledby="tab-ph" hidden>
   <section class="phys" id="physSec">
-    <h2>Conexão física — Placa → RRU/AAU → Sector → Sector Equipment → Célula</h2>
-    <p class="instr">Laranja = fibra (LST RRUCHAIN); RRU com RRU Position &gt; 0 aparece recuada logo abaixo e ligada na saída de cascata da RRU anterior da mesma chain — <strong>clique numa linha laranja</strong> para destacar a RRU Chain inteira. Portas de antena livres aparecem tracejadas (nº de portas pelo 4T4R/2T2R do DSP BRDMFRINFO). <strong>Trocar porta de antena:</strong> passe o mouse numa porta do SECTOR (ou do Sector Equipment) e clique no plugue → clique na nova porta de antena da RRU (ou, no Sector Eq., na porta do mesmo SECTOR); o script sai com DEA/MOD SECTOR/MOD SECTOREQM/ACT. Azul tracejado = porta de antena RRU → SECTOR (DSP SECTOR). Verde = porta do SECTOR → porta do Sector Equipment (LST SECTOREQM). Cinza = Sector Equipment → célula (LTE/NB-IoT via LST EUCELLSECTOREQM/EUPRBSECTOREQM, UMTS via LST ULOCELLSECTOREQM, NR via NRDUCELLCOVERAGE). Chips no Sector Equipment = portas efetivamente usadas (LST SECTOREQM). <strong>Clique</strong> num item para destacar a cascata; <strong>arraste</strong> para mover; <strong>roda</strong> rola para baixo/cima, <strong>Shift+roda</strong> para os lados, <strong>Ctrl+roda</strong> zoom. Edite o <strong>RRU Name</strong> para gerar o MOD RRU. <strong>RRU Chain:</strong> o nº (RCN) aparece ao lado da fibra; passe o mouse numa porta da placa — <strong>tomada com X</strong> desconecta a ponta da chain (ela fica tracejada seguindo o mouse até você clicar numa porta livre, Esc cancela → MOD RRUCHAIN) e <strong>+</strong> numa porta livre cria uma chain nova (ADD RRUCHAIN). Chain sem RRU aparece com a tomadinha solta (a RRU se associa quando for criada). Porta de placa não liga em outra placa; RRU tem 2 portas (entrada e cascata).</p>
+    <h2>Conexão física — Placa → RRU/AAU → Sector → SECTOREQM → Célula</h2>
+    <p class="instr">Laranja = fibra (LST RRUCHAIN); RRU com RRU Position &gt; 0 aparece recuada logo abaixo e ligada na saída de cascata da RRU anterior da mesma chain — <strong>clique numa linha laranja</strong> para destacar a RRU Chain inteira. Portas de antena livres aparecem tracejadas (nº de portas pelo 4T4R/2T2R do DSP BRDMFRINFO). <strong>Conexões de antena (cada ligação é um objeto):</strong> passe o mouse numa porta — <b>tomadinha</b> desconecta a ponta e liga em outro lugar (Del ou 🗑 remove a ligação), <b>+</b> cria uma ligação nova (porta livre da RRU, “+ porta” do SECTOR, porta do SECTOR → SECTOREQM, “+ porta” do SECTOREQM). O SECTOREQM só liga em portas do seu SECTOR, quantas quiser. O script sai com DEA das células dos SECTOREQMs alterados → MOD SECTOR / MOD SECTOREQM → ACT. Azul tracejado = porta de antena RRU → SECTOR (DSP SECTOR). Verde = porta do SECTOR → porta do Sector Equipment (LST SECTOREQM). Cinza = Sector Equipment → célula (LTE/NB-IoT via LST EUCELLSECTOREQM/EUPRBSECTOREQM, UMTS via LST ULOCELLSECTOREQM, NR via NRDUCELLCOVERAGE). Chips no Sector Equipment = portas efetivamente usadas (LST SECTOREQM). <strong>Clique</strong> num item para destacar a cascata; <strong>arraste</strong> para mover; <strong>roda</strong> rola para baixo/cima, <strong>Shift+roda</strong> para os lados, <strong>Ctrl+roda</strong> zoom. Edite o <strong>RRU Name</strong> para gerar o MOD RRU. <strong>RRU Chain:</strong> o nº (RCN) aparece ao lado da fibra; passe o mouse numa porta da placa — <strong>tomada com X</strong> desconecta a ponta da chain (ela fica tracejada seguindo o mouse até você clicar numa porta livre, Esc cancela → MOD RRUCHAIN) e <strong>+</strong> numa porta livre cria uma chain nova (ADD RRUCHAIN). Chain sem RRU aparece com a tomadinha solta (a RRU se associa quando for criada). Porta de placa não liga em outra placa; RRU tem 2 portas (entrada e cascata).</p>
     <div class="navbar">
       <button class="ghost" type="button" id="zoomOut" title="Diminuir">−</button><span id="zoomPct">100%</span><button class="ghost" type="button" id="zoomIn" title="Aumentar">+</button>
       <button class="ghost" type="button" id="zoom100">100%</button><button class="ghost" type="button" id="zoomWidth">Ajustar largura</button>
       <button class="ghost" type="button" id="zoomFit">Ver tudo</button><button class="ghost" type="button" id="zoomFull">Tela cheia</button>
+      <button class="danger sm" type="button" id="antRemove" hidden>🗑 Remover esta conexão</button>
       <span id="physSelInfo"></span>
     </div>
     <div id="physWrap"><div id="physStage"></div></div>
@@ -3415,7 +3423,7 @@ window.CA_TOOL={
   var phys = null, physDirty = true, rruEdits = {}, nrCells = {}, pModel = null, physSel = null;
   // edições de RRU Chain: [{ id, type: "mod"|"add", no, cab, srn, slot, port }] · rewire = chain sendo reconectada (ponta seguindo o mouse)
   var chainOps = [], chainOpSeq = 0, rewire = null;
-  // troca de porta de antena: [{ id, kind: "sec"|"eq", sec|eq, from: {k,ch}, to: {k,ch} }] · antWire = porta sendo reconectada
+  // conexões de antena (RRU→SECTOR→SECTOREQM): antOps = edições (mover/nova/remover) · antWire = ligação sendo editada
   var antOps = [], antOpSeq = 0, antWire = null;
   var view = { s: 1, x: 0, y: 0 };
   var NR_BAND_FREQ = { "1": "2100", "2": "1900", "3": "1800", "5": "850", "7": "2600", "8": "900", "20": "800", "28": "700", "38": "2600 TDD",
@@ -3649,12 +3657,15 @@ window.CA_TOOL={
     return { cmds: out, cyc: cyc };
   }
   function chainPosTxt(c) { return "CN" + c.cab + "/SRN" + c.srn + "/SLOT" + c.slot + " porta " + c.port; }
-  // ================= TROCA DE PORTA DE ANTENA (SECTOR / SECTOREQM) =================
+  // ================= CONEXÕES DE ANTENA (RRU → SECTOR → SECTOREQM) =================
   // SECTOR importa as portas de antena da RRU; SECTOREQM importa as portas do seu SECTOR (um SECTOREQM nunca usa dois SECTORs;
-  // um SECTOR pode alimentar vários SECTOREQMs). Trocar a porta do SECTOR leva junto os SECTOREQMs que usavam a porta antiga.
+  // um SECTOR pode alimentar vários SECTOREQMs). Cada ligação é um "objeto": pode ser movida (plugue), criada (+) ou removida.
+  // antOps: { id, kind: "sec"|"eq", act: "move"|"add"|"del", sec|eq, from:{k,ch}, to:{k,ch} } (sem act = move: histórico antigo)
   function antKey(a) { return a.k + "|" + a.ch; }
   function antHas(list, a) { return list.some(function (x) { return x.k === a.k && x.ch === a.ch; }); }
-  function physPost() { // diff, portas sem SECEQ e portas usadas por RRU, a partir do estado efetivo
+  function antIdx(list, a) { for (var i = 0; i < list.length; i++) if (list[i].k === a.k && list[i].ch === a.ch) return i; return -1; }
+  function eqsOfSector(sec) { return Object.keys(phys.secEqs).filter(function (id) { return String(phys.secEqs[id].sector) === String(sec); }); }
+  function physPost() { // diff, portas sem SECTOREQM e portas usadas por RRU, a partir do estado efetivo
     Object.keys(phys.rrus).forEach(function (k) { phys.rrus[k].ports = []; });
     function addPort(k, ch) { var u = phys.rrus[k]; if (u && ch && u.ports.indexOf(ch) === -1) u.ports.push(ch); }
     Object.keys(phys.sectors).forEach(function (id) { phys.sectors[id].ants.forEach(function (a) { addPort(a.k, a.ch); }); });
@@ -3664,7 +3675,7 @@ window.CA_TOOL={
       e.diff = s ? e.ants.filter(function (a) { return !antHas(s.ants, a); }) : [];
     });
     Object.keys(phys.sectors).forEach(function (id) {
-      var s = phys.sectors[id], es = Object.keys(phys.secEqs).map(function (x) { return phys.secEqs[x]; }).filter(function (e) { return String(e.sector) === String(id); });
+      var s = phys.sectors[id], es = eqsOfSector(id).map(function (x) { return phys.secEqs[x]; });
       s.unused = es.length ? s.ants.filter(function (a) { return !es.some(function (e) { return antHas(e.ants, a); }); }) : [];
     });
     Object.keys(phys.rrus).forEach(function (k) { phys.rrus[k].ports.sort(); });
@@ -3675,27 +3686,42 @@ window.CA_TOOL={
     Object.keys(phys.secEqs).forEach(function (id) { phys.secEqs[id].ants = (phys.orig.eq[id] || []).map(function (a) { return { k: a.k, ch: a.ch, mode: a.mode }; }); });
     antOps.forEach(function (op) {
       op.bad = "";
+      var act = op.act || "move";
       if (op.kind === "sec") {
         var s = phys.sectors[op.sec];
         if (!s) { op.bad = "SECTOR " + op.sec + " não existe neste site"; return; }
-        var i = -1; s.ants.forEach(function (a, j) { if (a.k === op.from.k && a.ch === op.from.ch) i = j; });
-        if (i < 0) { op.bad = "a porta " + op.from.ch + " não está no SECTOR " + op.sec; return; }
-        if (antHas(s.ants, op.to)) { op.bad = "a porta " + op.to.ch + " já está no SECTOR " + op.sec; return; }
-        if (!phys.rrus[op.to.k]) { op.bad = "RRU de destino não existe"; return; }
+        if (act !== "add") {
+          var i = antIdx(s.ants, op.from);
+          if (i < 0) { op.bad = "a porta " + op.from.ch + " não está no SECTOR " + op.sec; return; }
+        }
+        if (act !== "del") {
+          if (antHas(s.ants, op.to)) { op.bad = "a porta " + op.to.ch + " já está no SECTOR " + op.sec; return; }
+          if (!phys.rrus[op.to.k]) { op.bad = "RRU de destino não existe"; return; }
+        }
+        if (act === "add") { s.ants.push({ k: op.to.k, ch: op.to.ch }); return; }
+        if (act === "del") {
+          s.ants.splice(i, 1);
+          eqsOfSector(op.sec).forEach(function (id) { var e = phys.secEqs[id], j = antIdx(e.ants, op.from); if (j >= 0) e.ants.splice(j, 1); });
+          return;
+        }
         s.ants[i] = { k: op.to.k, ch: op.to.ch };
-        Object.keys(phys.secEqs).forEach(function (id) {
-          var e = phys.secEqs[id]; if (String(e.sector) !== String(op.sec) || antHas(e.ants, op.to)) return;
+        eqsOfSector(op.sec).forEach(function (id) {
+          var e = phys.secEqs[id]; if (antHas(e.ants, op.to)) return;
           e.ants.forEach(function (a) { if (a.k === op.from.k && a.ch === op.from.ch) { a.k = op.to.k; a.ch = op.to.ch; } });
         });
       } else {
         var e = phys.secEqs[op.eq], sc = e && phys.sectors[e.sector];
         if (!e) { op.bad = "SECTOREQM " + op.eq + " não existe neste site"; return; }
         if (!sc) { op.bad = "SECTOR " + e.sector + " do SECTOREQM " + op.eq + " não foi lido (DSP SECTOR)"; return; }
-        var ia = -1; e.ants.forEach(function (a, j) { if (a.k === op.from.k && a.ch === op.from.ch) ia = j; });
-        if (ia < 0) { op.bad = "a porta " + op.from.ch + " não está no SECTOREQM " + op.eq; return; }
-        if (!antHas(sc.ants, op.to)) { op.bad = "a porta " + op.to.ch + " não é do SECTOR " + e.sector + " (o SECTOREQM só usa portas do seu SECTOR)"; return; }
-        if (antHas(e.ants, op.to)) { op.bad = "a porta " + op.to.ch + " já está no SECTOREQM " + op.eq; return; }
-        e.ants[ia] = { k: op.to.k, ch: op.to.ch, mode: e.ants[ia].mode };
+        var ia = -1;
+        if (act !== "add") { ia = antIdx(e.ants, op.from); if (ia < 0) { op.bad = "a porta " + op.from.ch + " não está no SECTOREQM " + op.eq; return; } }
+        if (act !== "del") {
+          if (!antHas(sc.ants, op.to)) { op.bad = "a porta " + op.to.ch + " não é do SECTOR " + e.sector + " (o SECTOREQM só usa portas do seu SECTOR)"; return; }
+          if (antHas(e.ants, op.to)) { op.bad = "a porta " + op.to.ch + " já está no SECTOREQM " + op.eq; return; }
+        }
+        if (act === "add") e.ants.push({ k: op.to.k, ch: op.to.ch });
+        else if (act === "del") e.ants.splice(ia, 1);
+        else e.ants[ia] = { k: op.to.k, ch: op.to.ch, mode: e.ants[ia].mode };
       }
     });
     physPost();
@@ -3703,7 +3729,8 @@ window.CA_TOOL={
   function antPortTxt(a) { var u = phys && phys.rrus[a.k]; return a.ch + " (" + (u ? (rruEdits[a.k] || u.name || ("SRN" + u.srn)) : a.k) + ")"; }
   function antParts(a) { var p = String(a.k).split("_"); return "ANT1CN=" + (p[0] === "" || p[0] === undefined ? "0" : p[0]) + ",ANT1SRN=" + p[1] + ",ANT1SN=" + p[2] + ",ANT1N=" + a.ch; }
   function antType(m) { m = String(m || "").toUpperCase(); return /TX/.test(m) ? "RXTX_MODE" : (/RX/.test(m) ? "RX_MODE" : "RXTX_MODE"); }
-  // script na ordem que o MAE aceita: libera a porta antes de ocupar (mesma ordem dos scripts validados em campo)
+  // script na ordem que o MAE aceita: libera a porta antes de ocupar (mesma ordem dos scripts validados em campo).
+  // DEA/ACT só das células dos SECTOREQMs alterados (mexer só no SECTOR, sem tocar SECTOREQM, não derruba célula).
   function antCmds() {
     var out = { cmds: [], warn: [] };
     if (!phys || !phys.orig || !antOps.length) return out;
@@ -3711,30 +3738,33 @@ window.CA_TOOL={
     Object.keys(phys.sectors).forEach(function (id) {
       var o = phys.orig.sec[id] || [], n = phys.sectors[id].ants;
       var rm = o.filter(function (a) { return !antHas(n, a); }), ad = n.filter(function (a) { return !antHas(o, a); });
-      if (rm.length || ad.length) { secCh[id] = { rm: rm, ad: ad, orig: o }; rm.forEach(function (a) { releasing[antKey(a)] = 1; }); }
+      if (rm.length || ad.length) { secCh[id] = { rm: rm, ad: ad, orig: o, now: n }; rm.forEach(function (a) { releasing[antKey(a)] = 1; }); }
     });
     Object.keys(phys.secEqs).forEach(function (id) {
-      var o = phys.orig.eq[id] || [], n = phys.secEqs[id].ants;
+      var o = phys.orig.eq[id] || [], n = phys.secEqs[id].ants, eq = phys.secEqs[id];
       var rm = o.filter(function (a) { return !antHas(n, a); }), ad = n.filter(function (a) { return !antHas(o, a); });
-      if (rm.length || ad.length) eqCh[id] = { rm: rm, ad: ad, orig: o };
-      if (phys.secEqs[id].cfg && !/ANTENNAPORT/i.test(phys.secEqs[id].cfg) && (rm.length || ad.length)) out.warn.push("SECTOREQM " + id + " está em " + phys.secEqs[id].cfg + " (não ANTENNAPORT): confira antes de rodar.");
-      if (phys.secEqs[id].fromSector && (rm.length || ad.length)) out.warn.push("SECTOREQM " + id + ": sem a tabela de antenas do LST SECTOREQM, usei as portas do SECTOR e modo RXTX_MODE.");
+      if (!rm.length && !ad.length) return;
+      eqCh[id] = { rm: rm, ad: ad, orig: o, now: n };
+      if (eq.cfg && !/ANTENNAPORT/i.test(eq.cfg)) out.warn.push("SECTOREQM " + id + " está em " + eq.cfg + " (não ANTENNAPORT): confira antes de rodar.");
+      if (eq.fromSector) out.warn.push("SECTOREQM " + id + ": sem a tabela de antenas do LST SECTOREQM, usei as portas do SECTOR e modo RXTX_MODE.");
     });
-    var secIds = Object.keys(secCh), eqIds = Object.keys(eqCh);
+    var secIds = Object.keys(secCh).sort(function (a, b) { return +a - +b; }), eqIds = Object.keys(eqCh).sort(function (a, b) { return +a - +b; });
     if (!secIds.length && !eqIds.length) return out;
-    // porta nova que ainda está em outro SECTOR (fora desta troca)
     secIds.forEach(function (id) {
       secCh[id].ad.forEach(function (a) {
         if (releasing[antKey(a)]) return;
         Object.keys(phys.sectors).forEach(function (o) { if (o !== id && antHas(phys.sectors[o].ants, a)) out.warn.push("A porta " + antPortTxt(a) + " fica no SECTOR " + id + " e também no SECTOR " + o + "."); });
       });
-      if (secCh[id].rm.length >= secCh[id].orig.length && secCh[id].ad.some(function (a) { return releasing[antKey(a)]; })) out.warn.push("SECTOR " + id + " fica sem nenhuma porta entre o DELETE e o ADD (o MAE pode recusar): troque uma porta por vez ou passe por uma porta livre.");
+      if (!secCh[id].now.length) out.warn.push("SECTOR " + id + " fica sem nenhuma porta de antena.");
+      else if (secCh[id].rm.length >= secCh[id].orig.length && secCh[id].ad.some(function (a) { return releasing[antKey(a)]; })) out.warn.push("SECTOR " + id + " fica sem nenhuma porta entre o DELETE e o ADD (o MAE pode recusar): troque uma porta por vez ou passe por uma porta livre.");
+      if (secCh[id].ad.length && eqsOfSector(id).length && secCh[id].ad.some(function (a) { return !eqsOfSector(id).some(function (e) { return antHas(phys.secEqs[e].ants, a); }); }))
+        out.warn.push("SECTOR " + id + ": porta nova sem nenhum SECTOREQM (ligue no SECTOREQM pelo + se a célula deve usar).");
     });
-    eqIds.forEach(function (id) { if (eqCh[id].rm.length >= eqCh[id].orig.length) out.warn.push("SECTOREQM " + id + " fica sem nenhuma porta entre o DELETE e o ADD (o MAE pode recusar)."); });
-    // células afetadas: as dos SECTOREQMs alterados e as dos SECTOREQMs dos SECTORs alterados
-    var eqAff = {};
-    eqIds.forEach(function (id) { eqAff[id] = 1; });
-    Object.keys(phys.secEqs).forEach(function (id) { if (secCh[phys.secEqs[id].sector]) eqAff[id] = 1; });
+    eqIds.forEach(function (id) {
+      if (!eqCh[id].now.length) out.warn.push("SECTOREQM " + id + " fica sem nenhuma porta (o MAE recusa): deixe ao menos uma.");
+      else if (eqCh[id].rm.length >= eqCh[id].orig.length) out.warn.push("SECTOREQM " + id + " fica sem nenhuma porta entre o DELETE e o ADD (o MAE pode recusar).");
+    });
+    var eqAff = {}; eqIds.forEach(function (id) { eqAff[id] = 1; });
     var cl = sortedCells().filter(function (c) { return (c.sectorEqms || []).some(function (s) { return eqAff[String(s)]; }); });
     var dea = [], act = [];
     cl.forEach(function (c) {
@@ -3743,17 +3773,16 @@ window.CA_TOOL={
       else if (t === "UMTS") { dea.push("// 3G: ULOCELL " + c.localCellId + " usa SECTOREQM " + c.sectorEqms.join("/") + " — desative a célula no RNC (DEA UCELL) antes"); act.push("// 3G: reative a célula da ULOCELL " + c.localCellId + " no RNC (ACT UCELL)"); }
       else { dea.push("DEA CELL:LOCALCELLID=" + c.localCellId + ";"); act.push("ACT CELL:LOCALCELLID=" + c.localCellId + ";"); }
     });
-    if (!cl.length) out.warn.push("Nenhuma célula encontrada nos SECTOREQMs alterados (confira LST CELL / EUCELLSECTOREQM na rodada 1).");
-    function sid(id) { return id; }
-    var addFirst = [], addLate = [], eqDel = [], eqAddEarly = [], eqAddLate = [], secDel = [], secAddedFirst = {}, secAddedLate = {};
-    secIds.sort(function (a, b) { return +a - +b; }).forEach(function (id) {
+    if (eqIds.length && !cl.length) out.warn.push("Nenhuma célula encontrada nos SECTOREQMs alterados (" + eqIds.join(", ") + "): confira LST CELL / EUCELLSECTOREQM / ULOCELLSECTOREQM na rodada 1 antes de rodar.");
+    var addFirst = [], addLate = [], eqDel = [], eqAddEarly = [], eqAddLate = [], secDel = [], secAddedLate = {};
+    secIds.forEach(function (id) {
       secCh[id].ad.forEach(function (a) {
-        var c = "MOD SECTOR:SECTORID=" + sid(id) + ",OPMODE=ADD,ANTNUM=1," + antParts(a) + ";";
-        if (releasing[antKey(a)]) { addLate.push(c); secAddedLate[id + "#" + antKey(a)] = 1; } else { addFirst.push(c); secAddedFirst[id + "#" + antKey(a)] = 1; }
+        var c = "MOD SECTOR:SECTORID=" + id + ",OPMODE=ADD,ANTNUM=1," + antParts(a) + ";";
+        if (releasing[antKey(a)]) { addLate.push(c); secAddedLate[id + "#" + antKey(a)] = 1; } else addFirst.push(c);
       });
-      secCh[id].rm.forEach(function (a) { secDel.push("MOD SECTOR:SECTORID=" + sid(id) + ",OPMODE=DELETE,ANTNUM=1," + antParts(a) + ";"); });
+      secCh[id].rm.forEach(function (a) { secDel.push("MOD SECTOR:SECTORID=" + id + ",OPMODE=DELETE,ANTNUM=1," + antParts(a) + ";"); });
     });
-    eqIds.sort(function (a, b) { return +a - +b; }).forEach(function (id) {
+    eqIds.forEach(function (id) {
       var sec = String(phys.secEqs[id].sector);
       eqCh[id].rm.forEach(function (a) { eqDel.push("MOD SECTOREQM:SECTOREQMID=" + id + ",ANTCFGMODE=ANTENNAPORT,OPMODE=DELETE,ANTNUM=1," + antParts(a) + ";"); });
       eqCh[id].ad.forEach(function (a) {
@@ -3761,88 +3790,138 @@ window.CA_TOOL={
         if (secAddedLate[sec + "#" + antKey(a)]) eqAddLate.push(c); else eqAddEarly.push(c);
       });
     });
-    var cmds = [];
-    cmds.push("// Troca de porta de antena: " + antOps.filter(function (o) { return !o.bad; }).map(antOpTxt).join(" · "));
-    cmds = cmds.concat(dea);
-    if (dea.length) cmds.push("");
-    cmds = cmds.concat(addFirst);
-    if (addFirst.length) cmds.push("");
-    cmds = cmds.concat(eqDel, eqAddEarly);
-    if (eqDel.length || eqAddEarly.length) cmds.push("");
-    cmds = cmds.concat(secDel);
-    if (secDel.length) cmds.push("");
-    cmds = cmds.concat(addLate);
-    if (addLate.length) cmds.push("");
-    cmds = cmds.concat(eqAddLate);
-    if (eqAddLate.length) cmds.push("");
-    cmds = cmds.concat(act);
+    var cmds = ["// Conexões de antena: " + antOps.filter(function (o) { return !o.bad; }).map(antOpTxt).join(" · ")];
+    [dea, addFirst, eqDel.concat(eqAddEarly), secDel, addLate, eqAddLate, act].forEach(function (g) { if (g.length) { cmds = cmds.concat(g); cmds.push(""); } });
+    while (cmds.length && cmds[cmds.length - 1] === "") cmds.pop();
     out.cmds = cmds;
     return out;
   }
   function antOpTxt(o) {
-    return (o.kind === "sec" ? "SECTOR " + o.sec : "SECTOREQM " + o.eq) + ": " + antPortTxt(o.from) + " → " + antPortTxt(o.to);
+    var who = o.kind === "sec" ? "SECTOR " + o.sec : "SECTOREQM " + o.eq, act = o.act || "move";
+    if (act === "add") return who + ": + " + antPortTxt(o.to);
+    if (act === "del") return who + ": − " + antPortTxt(o.from);
+    return who + ": " + antPortTxt(o.from) + " → " + antPortTxt(o.to);
   }
+  function opTarget(o) { return o.kind + ":" + (o.kind === "sec" ? o.sec : o.eq); }
   function addAntOp(op) {
-    // a mesma porta movida de novo: junta com a edição anterior (A→B e depois B→C vira A→C)
-    var prev = antOps.filter(function (o) { return o.kind === op.kind && String(o.kind === "sec" ? o.sec : o.eq) === String(op.kind === "sec" ? op.sec : op.eq) && o.to.k === op.from.k && o.to.ch === op.from.ch; })[0];
+    op.act = op.act || "move";
+    var tg = opTarget(op), same = function (a, b) { return a && b && a.k === b.k && a.ch === b.ch; };
+    // a ligação criada/movida nesta mesma edição é ajustada em vez de empilhar (A→B e depois B→C vira A→C; + e depois − some)
+    var prev = op.act !== "add" ? antOps.filter(function (o) { return opTarget(o) === tg && (o.act || "move") !== "del" && same(o.to, op.from); })[0] : null;
     if (prev) {
-      prev.to = op.to;
-      if (prev.to.k === prev.from.k && prev.to.ch === prev.from.ch) antOps.splice(antOps.indexOf(prev), 1);
-    } else { op.id = ++antOpSeq; antOps.push(op); }
-    applyAntOps();
+      if (op.act === "del") { if ((prev.act || "move") === "add") antOps.splice(antOps.indexOf(prev), 1); else { prev.act = "del"; delete prev.to; } }
+      else { prev.to = op.to; if ((prev.act || "move") === "move" && same(prev.to, prev.from)) antOps.splice(antOps.indexOf(prev), 1); }
+    } else {
+      var undel = op.act === "add" ? antOps.filter(function (o) { return opTarget(o) === tg && o.act === "del" && same(o.from, op.to); })[0] : null;
+      if (undel) antOps.splice(antOps.indexOf(undel), 1);
+      else { op.id = ++antOpSeq; antOps.push(op); }
+    }
   }
   function renderAntOps() {
     var box = $("antOpsBox"); if (!box) return;
     if (!antOps.length) { box.innerHTML = ""; return; }
-    var E = escapeHtml;
-    box.innerHTML = '<div class="cho-h">Troca de porta de antena</div>' + antOps.map(function (o) {
-      return '<div class="cho-r"><span class="cho-k ant">porta</span> ' + E(antOpTxt(o)) + (o.bad ? ' <span class="tag-warn">ignorada: ' + E(o.bad) + "</span>" : "") +
+    var E = escapeHtml, K = { move: "mover", add: "nova", del: "remover" };
+    box.innerHTML = '<div class="cho-h">Conexões de antena (SECTOR / SECTOREQM)</div>' + antOps.map(function (o) {
+      var a = o.act || "move";
+      return '<div class="cho-r"><span class="cho-k ant ' + a + '">' + K[a] + "</span> " + E(antOpTxt(o)) + (o.bad ? ' <span class="tag-warn">ignorada: ' + E(o.bad) + "</span>" : "") +
         ' <button class="ghost sm" type="button" data-antundo="' + o.id + '">desfazer</button></div>';
     }).join("");
   }
-  // reconexão de porta: a ponta segue o mouse até clicar numa porta válida
-  function startAntWire(kind, id, from, ev) {
-    antWire = { kind: kind, id: String(id), from: from, mouse: ev ? { x: ev.clientX, y: ev.clientY } : null };
-    var st = $("physStage"); st.classList.add("antwiring");
-    var srcN = (kind === "sec" ? "sa:" : "ei:") + id + "|" + antKey(from);
+  // ---- ligação sendo editada: a ponta solta segue o mouse até clicar num destino verde ----
+  // modos: secmove (porta do SECTOR → outra porta de RRU) · rrumove (porta da RRU → outra porta: leva todos os SECTORs dela)
+  //        secadd (+ do SECTOR → porta de RRU) · rruadd (+ da RRU → SECTOR) · eqmove · eqadd (+ do SECTOREQM → porta do SECTOR) · soadd (+ da porta do SECTOR → SECTOREQM)
+  var AW_SRC = { secmove: "sa", rrumove: "ra", secadd: "sadd", rruadd: "ra", eqmove: "ei", eqadd: "eadd", soadd: "so" };
+  function awSrcN(w) {
+    if (w.mode === "secadd") return "sadd:" + w.sec;
+    if (w.mode === "eqadd") return "eadd:" + w.eq;
+    if (w.mode === "rrumove" || w.mode === "rruadd") return "ra:" + antKey(w.port);
+    if (w.mode === "soadd") return "so:" + w.sec + "|" + antKey(w.port);
+    if (w.mode === "secmove") return "sa:" + w.sec + "|" + antKey(w.port);
+    return "ei:" + w.eq + "|" + antKey(w.port);
+  }
+  function sectorsWith(p) { return Object.keys(phys.sectors).filter(function (id) { return antHas(phys.sectors[id].ants, p); }); }
+  function awTargetOk(w, n) {
+    var m;
+    if (w.mode === "secmove" || w.mode === "secadd") { m = /^ra:(.*)\|(R\d[A-H])$/.exec(n); return !!m && !antHas(phys.sectors[w.sec].ants, { k: m[1], ch: m[2] }); }
+    if (w.mode === "rrumove") { m = /^ra:(.*)\|(R\d[A-H])$/.exec(n); return !!m && !(m[1] === w.port.k && m[2] === w.port.ch) && sectorsWith(w.port).every(function (s) { return !antHas(phys.sectors[s].ants, { k: m[1], ch: m[2] }); }); }
+    if (w.mode === "rruadd") { m = /^sadd:(.*)$/.exec(n); return !!m && !!phys.sectors[m[1]] && !antHas(phys.sectors[m[1]].ants, w.port); }
+    if (w.mode === "eqmove" || w.mode === "eqadd") { var e = phys.secEqs[w.eq]; m = /^so:([^|]*)\|(.*)\|([^|]*)$/.exec(n); return !!m && String(m[1]) === String(e.sector) && !antHas(e.ants, { k: m[2], ch: m[3] }); }
+    if (w.mode === "soadd") { m = /^eadd:(.*)$/.exec(n); var e2 = m && phys.secEqs[m[1]]; return !!e2 && String(e2.sector) === String(w.sec) && !antHas(e2.ants, w.port); }
+    return false;
+  }
+  function awCanRemove(w) { return w.mode === "secmove" || w.mode === "rrumove" || w.mode === "eqmove"; }
+  function awInfo(w) {
+    var p = w.port ? antPortTxt(w.port) : "";
+    switch (w.mode) {
+      case "secmove": return "SECTOR " + w.sec + " · " + p + ": clique na nova porta de antena da RRU (verde)";
+      case "rrumove": return "Porta " + p + " (SECTOR " + sectorsWith(w.port).join(", ") + "): clique na nova porta de RRU (verde) — os SECTORs e SECTOREQMs dela vão juntos";
+      case "secadd": return "SECTOR " + w.sec + ": clique na porta de antena da RRU que vai entrar no SECTOR (verde)";
+      case "rruadd": return "Porta " + p + ": clique no “+ porta” do SECTOR que vai receber esta porta (verde)";
+      case "eqmove": return "SECTOREQM " + w.eq + " · " + p + ": clique na nova porta do SECTOR " + phys.secEqs[w.eq].sector + " (verde)";
+      case "eqadd": return "SECTOREQM " + w.eq + ": clique na porta do SECTOR " + phys.secEqs[w.eq].sector + " que vai entrar (verde)";
+      case "soadd": return "SECTOR " + w.sec + " · " + p + ": clique no “+ porta” do SECTOREQM que vai receber (verde)";
+    }
+    return "";
+  }
+  function startAntWire(w, ev) {
+    antWire = w; w.mouse = ev ? { x: ev.clientX, y: ev.clientY } : null;
+    var st = $("physStage"), src = awSrcN(w), any = false; st.classList.add("antwiring");
     st.querySelectorAll("[data-n]").forEach(function (el) {
-      var n = el.getAttribute("data-n"), ok = false;
-      el.classList.toggle("asrc", n === srcN);
-      if (kind === "sec") {
-        var m = /^ra:(.*)\|(R\d[A-H])$/.exec(n);
-        ok = !!m && !antHas(phys.sectors[id].ants, { k: m[1], ch: m[2] });
-      } else {
-        var e = phys.secEqs[id], m2 = /^so:([^|]*)\|(.*)\|([^|]*)$/.exec(n);
-        ok = !!m2 && String(m2[1]) === String(e.sector) && !antHas(e.ants, { k: m2[2], ch: m2[3] });
-      }
-      el.classList.toggle("adrop", ok);
+      var n = el.getAttribute("data-n"), ok = awTargetOk(w, n);
+      el.classList.toggle("asrc", n === src); el.classList.toggle("adrop", ok); if (ok) any = true;
     });
-    $("physSelInfo").textContent = (kind === "sec" ? "SECTOR " + id + " · porta " + antPortTxt(from) + ": clique na nova porta de antena da RRU (verde)"
-      : "SECTOREQM " + id + " · porta " + antPortTxt(from) + ": clique na porta do SECTOR " + phys.secEqs[id].sector + " (verde)") + " · Esc ou clique fora para cancelar.";
+    $("antRemove").hidden = !awCanRemove(w);
+    $("antRemove").textContent = w.mode === "rrumove" ? "🗑 Remover esta porta dos SECTORs" : "🗑 Remover esta conexão";
+    $("physSelInfo").textContent = (any ? awInfo(w) : "Nenhum destino possível para esta ligação") + " · Esc cancela" + (awCanRemove(w) ? " · Del remove" : "") + ".";
     drawAntWire();
   }
-  function endAntWire(target) {
-    if (!antWire) return;
-    var w = antWire, el = target && target.closest && target.closest(".pport.adrop");
+  function stopAntWire() {
     antWire = null;
     var st = $("physStage"); st.classList.remove("antwiring");
     st.querySelectorAll(".adrop, .asrc").forEach(function (x) { x.classList.remove("adrop"); x.classList.remove("asrc"); });
     var lay = document.getElementById("awLayer"); if (lay) lay.innerHTML = "";
+    $("antRemove").hidden = true;
+  }
+  function antCommit() { applyAntOps(); renderPhys(true); renderConsolidated(); }
+  function removeAntWire() {
+    var w = antWire; if (!w || !awCanRemove(w)) return;
+    stopAntWire();
+    if (w.mode === "secmove") addAntOp({ kind: "sec", act: "del", sec: w.sec, from: w.port });
+    else if (w.mode === "eqmove") addAntOp({ kind: "eq", act: "del", eq: w.eq, from: w.port });
+    else sectorsWith(w.port).forEach(function (s) { addAntOp({ kind: "sec", act: "del", sec: s, from: w.port }); });
+    antCommit();
+  }
+  function endAntWire(target) {
+    if (!antWire) return;
+    var w = antWire, el = target && target.closest && target.closest(".pport.adrop");
+    stopAntWire();
     if (!el) { applySel(); return; }
-    var n = el.getAttribute("data-n"), to;
-    if (w.kind === "sec") { var m = /^ra:(.*)\|(R\d[A-H])$/.exec(n); to = { k: m[1], ch: m[2] }; addAntOp({ kind: "sec", sec: w.id, from: w.from, to: to }); }
-    else { var m2 = /^so:([^|]*)\|(.*)\|([^|]*)$/.exec(n); to = { k: m2[2], ch: m2[3] }; addAntOp({ kind: "eq", eq: w.id, from: w.from, to: to }); }
-    renderPhys(true); renderConsolidated();
+    var n = el.getAttribute("data-n"), m;
+    if (w.mode === "secmove" || w.mode === "secadd" || w.mode === "rrumove") {
+      m = /^ra:(.*)\|(R\d[A-H])$/.exec(n); var to = { k: m[1], ch: m[2] };
+      if (w.mode === "secmove") addAntOp({ kind: "sec", act: "move", sec: w.sec, from: w.port, to: to });
+      else if (w.mode === "secadd") addAntOp({ kind: "sec", act: "add", sec: w.sec, to: to });
+      else sectorsWith(w.port).forEach(function (s) { addAntOp({ kind: "sec", act: "move", sec: s, from: w.port, to: to }); });
+    } else if (w.mode === "rruadd") { addAntOp({ kind: "sec", act: "add", sec: n.slice(5), to: w.port }); }
+    else if (w.mode === "soadd") { addAntOp({ kind: "eq", act: "add", eq: n.slice(5), to: w.port }); }
+    else { m = /^so:([^|]*)\|(.*)\|([^|]*)$/.exec(n); var t2 = { k: m[2], ch: m[3] }; addAntOp({ kind: "eq", act: w.mode === "eqadd" ? "add" : "move", eq: w.eq, from: w.port, to: t2 }); }
+    antCommit();
   }
   function drawAntWire() {
     var layer = document.getElementById("awLayer"); if (!layer) return;
     if (!antWire || !antWire.mouse) { layer.innerHTML = ""; return; }
     var st = $("physStage"), sr = st.getBoundingClientRect(), s = view.s, m = stagePt(antWire.mouse.x, antWire.mouse.y);
-    var src = st.querySelector('[data-n="' + cssEsc((antWire.kind === "sec" ? "sa:" : "ei:") + antWire.id + "|" + antKey(antWire.from)) + '"]');
+    var src = st.querySelector('[data-n="' + cssEsc(awSrcN(antWire)) + '"]');
     if (!src) { layer.innerHTML = ""; return; }
-    var r = src.getBoundingClientRect(), x2 = (r.left - sr.left) / s, y2 = (r.top + r.height / 2 - sr.top) / s, dx = Math.max(30, Math.abs(x2 - m.x) / 2);
-    layer.innerHTML = '<path class="lk awire" d="M' + m.x + "," + m.y + " C" + (m.x + dx) + "," + m.y + " " + (x2 - dx) + "," + y2 + " " + x2 + "," + y2 + '"/>' + plugSvg(m.x, m.y, "live");
+    var r = src.getBoundingClientRect(), right = src.classList.contains("r");
+    var x2 = ((right ? r.right : r.left) - sr.left) / s, y2 = (r.top + r.height / 2 - sr.top) / s, dx = Math.max(30, Math.abs(x2 - m.x) / 2);
+    var c1 = m.x + (m.x < x2 ? dx : -dx), c2 = x2 + (right ? dx : -dx);
+    layer.innerHTML = '<path class="lk awire" d="M' + m.x + "," + m.y + " C" + c1 + "," + m.y + " " + c2 + "," + y2 + " " + x2 + "," + y2 + '"/>' + plugSvg(m.x, m.y, "live");
   }
+  function antBtn(act, attrs, title, add) {
+    return '<span class="pbtn ' + (add ? "add" : "unplug") + '" data-act="' + act + '" ' + attrs + ' title="' + escapeHtml(title) + '">' + (add ? "+" : UNPLUG_SVG) + "</span>";
+  }
+  function antAttrs(o) { return Object.keys(o).map(function (k) { return "data-" + k + '="' + escapeHtml(o[k]) + '"'; }).join(" "); }
   function buildModel() {
     var M = { nodes: {}, edges: [], fwd: {}, bwd: {} };
     function node(id, o) { o.id = id; M.nodes[id] = o; M.fwd[id] = []; M.bwd[id] = []; return o; }
@@ -4032,7 +4111,11 @@ window.CA_TOOL={
       else h.push('<div class="pport l free" data-n="ro:' + E(u.k) + '">out · cascata <span class="pt">livre</span></div>');
       rruAllPorts(u).forEach(function (p) {
         var used = u.ports.indexOf(p) >= 0;
-        h.push('<div class="pport r ant' + (used ? "" : " free") + '" data-n="ra:' + E(u.k + "|" + p) + '">' + E(p) + (used ? "" : ' <span class="pt">livre</span>') + "</div>");
+        var canR = /^R\d[A-H]$/.test(p), secsP = used ? sectorsWith({ k: u.k, ch: p }) : [];
+        h.push('<div class="pport r ant' + (used ? "" : " free") + (canR ? " apt" + (used && secsP.length ? " apt2" : "") : "") + '" data-n="ra:' + E(u.k + "|" + p) + '">' + E(p) + (used ? (secsP.length ? ' <span class="pt">→ S' + E(secsP.join(",")) + "</span>" : "") : ' <span class="pt">livre</span>') +
+          (canR ? (used && secsP.length ? antBtn("rrumove", antAttrs({ k: u.k, ch: p }), "Desconectar esta porta da RRU e ligar em outra porta (leva o(s) SECTOR(s) " + secsP.join(", ") + " junto) · Del remove") +
+            antBtn("rruadd", antAttrs({ k: u.k, ch: p }) + ' style="right:30px"', "Ligar esta porta em mais um SECTOR", true)
+            : antBtn("rruadd", antAttrs({ k: u.k, ch: p }), "Ligar esta porta livre num SECTOR (MOD SECTOR OPMODE=ADD)", true)) : "") + "</div>");
       });
       h.push("</div>");
     });
@@ -4046,26 +4129,29 @@ window.CA_TOOL={
       s.ants.forEach(function (a) {
         var u = phys.rrus[a.k], pk = a.k + "|" + a.ch;
         var eqs = pModel.edges.filter(function (x) { return x.pa === "so:" + s.id + "|" + pk; }).map(function (x) { return M.nodes[x.b].e.id; });
-        var mvS = !antHas((phys.orig && phys.orig.sec[s.id]) || s.ants, a), canS = /^R\d[A-H]$/.test(a.ch);
+        var mvS = !antHas((phys.orig && phys.orig.sec[s.id]) || s.ants, a), canS = /^R\d[A-H]$/.test(a.ch), canEq = canS && eqsOfSector(s.id).length > 0;
         h.push('<div class="prow"><div class="pport l ant' + (canS ? " apt" : "") + (mvS ? " antmv" : "") + '" data-n="sa:' + E(s.id + "|" + pk) + '"' + (mvS ? ' title="porta trocada (nova)"' : "") + '>' + E(a.ch) + ' <span class="pt">' + E(u ? (rruEdits[a.k] || u.name) : a.k) + "</span>" +
-          (canS ? '<span class="pbtn unplug" data-act="antsec" data-id="' + E(s.id) + '" data-k="' + E(a.k) + '" data-ch="' + E(a.ch) + '" title="Trocar esta porta do SECTOR ' + E(s.id) + ' (MOD SECTOR / MOD SECTOREQM)">' + UNPLUG_SVG + "</span>" : "") + "</div>" +
-          '<div class="pport r ' + (eqs.length ? "out" : "free") + '" data-n="so:' + E(s.id + "|" + pk) + '">' + (eqs.length ? "→ " + E(eqs.join(", ")) : "—") + "</div></div>");
+          (canS ? antBtn("secmove", antAttrs({ sec: s.id, k: a.k, ch: a.ch }), "Desconectar esta porta do SECTOR " + s.id + " e ligar em outra porta de RRU · Del remove") : "") + "</div>" +
+          '<div class="pport r ' + (eqs.length ? "out" : "free") + (canEq ? " apt" : "") + '" data-n="so:' + E(s.id + "|" + pk) + '">' + (eqs.length ? "→ " + E(eqs.join(", ")) : "—") +
+          (canEq && eqsOfSector(s.id).some(function (x) { return !antHas(phys.secEqs[x].ants, a); }) ? antBtn("soadd", antAttrs({ sec: s.id, k: a.k, ch: a.ch }), "Ligar esta porta do SECTOR em um SECTOREQM", true) : "") + "</div></div>");
       });
-      if (s.unused && s.unused.length) h.push('<div class="tag-warn pc-s">⚠ Sem Sector Eq.: ' + E(s.unused.map(function (a) { return a.ch; }).join(", ")) + "</div>");
+      h.push('<div class="prow"><div class="pport l ant free sadd apt" data-n="sadd:' + E(s.id) + '">+ porta <span class="pt">da RRU</span>' + antBtn("secadd", antAttrs({ sec: s.id }), "Ligar mais uma porta de RRU neste SECTOR", true) + "</div></div>");
+      if (s.unused && s.unused.length) h.push('<div class="tag-warn pc-s">⚠ Sem SECTOREQM: ' + E(s.unused.map(function (a) { return a.ch; }).join(", ")) + "</div>");
       h.push("</div>");
     });
     h.push("</div>");
-    col0("Sector Equipment", M.order.E.length);
+    col0("SECTOREQM", M.order.E.length);
     M.order.E.forEach(function (id) {
       var e = M.nodes[id].e;
-      h.push('<div class="pcard" data-node="' + E(id) + '"><div class="pc-t">SECEQ ' + E(e.id) + ' <span class="pt">Sector ' + E(e.sector) + " · " + E(e.cfg || "") + (e.beam ? " · " + E(e.beam) : "") + "</span></div>");
+      h.push('<div class="pcard" data-node="' + E(id) + '"><div class="pc-t">SECTOREQM ' + E(e.id) + ' <span class="pt">Sector ' + E(e.sector) + " · " + E(e.cfg || "") + (e.beam ? " · " + E(e.beam) : "") + "</span></div>");
       if (!e.ants.length) h.push('<div class="pport l" data-n="ei:' + E(e.id) + '|*">Sector ' + E(e.sector) + "</div>");
       e.ants.forEach(function (a) {
         var u = phys.rrus[a.k], md = /^RX$/i.test(a.mode || "") ? "RX" : (a.mode ? "RX/TX" : "");
         var mvE = !antHas((phys.orig && phys.orig.eq[e.id]) || e.ants, a), canE = /^R\d[A-H]$/.test(a.ch) && !!phys.sectors[e.sector];
         h.push('<div class="pport l ant' + (canE ? " apt" : "") + (mvE ? " antmv" : "") + '" data-n="ei:' + E(e.id + "|" + a.k + "|" + a.ch) + '" title="' + E(u ? (rruEdits[a.k] || u.name) : a.k) + (mvE ? " · porta trocada (nova)" : "") + '">' + E(a.ch) + ' <span class="pt">' + E(u ? (rruEdits[a.k] || u.name) : a.k) + (md ? " · " + md : "") + "</span>" +
-          (canE ? '<span class="pbtn unplug" data-act="anteq" data-id="' + E(e.id) + '" data-k="' + E(a.k) + '" data-ch="' + E(a.ch) + '" title="Trocar esta porta do SECTOREQM ' + E(e.id) + ' por outra porta do SECTOR ' + E(e.sector) + '">' + UNPLUG_SVG + "</span>" : "") + "</div>");
+          (canE ? antBtn("eqmove", antAttrs({ eq: e.id, k: a.k, ch: a.ch }), "Desconectar esta porta do SECTOREQM " + e.id + " e ligar em outra porta do SECTOR " + e.sector + " · Del remove") : "") + "</div>");
       });
+      if (phys.sectors[e.sector] && (!e.cfg || /ANTENNAPORT/i.test(e.cfg))) h.push('<div class="pport l ant free sadd apt" data-n="eadd:' + E(e.id) + '">+ porta <span class="pt">do SECTOR ' + E(e.sector) + "</span>" + antBtn("eqadd", antAttrs({ eq: e.id }), "Ligar mais uma porta do SECTOR " + e.sector + " neste SECTOREQM", true) + "</div>");
       if (e.diff && e.diff.length) h.push('<div class="tag-warn pc-s">⚠ Fora do SECTOR ' + E(e.sector) + ": " + E(e.diff.map(function (a) { return a.ch; }).join(", ")) + "</div>");
       if (e.fromSector) h.push('<div class="pc-s muted">(portas do DSP SECTOR)</div>');
       h.push('<div class="pport r" data-n="eo:' + E(e.id) + '">células</div></div>');
@@ -4074,7 +4160,7 @@ window.CA_TOOL={
     col0("Células", M.order.C.length);
     M.order.C.forEach(function (id) {
       var c = M.nodes[id].c, t = cellTech(c);
-      h.push('<div class="pcard" data-node="' + E(id) + '"><div class="pport l" data-n="ci:' + E(c.k) + '">SECEQ ' + E(c.sectorEqms.join(", ")) + "</div>" +
+      h.push('<div class="pcard" data-node="' + E(id) + '"><div class="pport l" data-n="ci:' + E(c.k) + '">SECTOREQM ' + E(c.sectorEqms.join(", ")) + "</div>" +
         '<div class="pc-t">' + E(c.cellName || ("Cell " + c.localCellId)) + ' <span class="tag ' + (t === "NB-IoT" ? "tag-nb" : (t === "NR" ? "tag-nr" : (t === "UMTS" ? "tag-umts" : ""))) + '">' + E(t) + "</span></div>" +
         '<div class="pc-s">LCID ' + E(c.localCellId) + (bandText(c) ? " · Banda " + E(bandText(c)) : "") + (c.dlEarfcn ? " · " + (t === "NR" ? "NARFCN " : (t === "UMTS" ? "UARFCN " : "EARFCN ")) + E(c.dlEarfcn) : "") + (t === "UMTS" && c.maxPower && c.maxPower !== "65535" ? " · Pmax " + E(c.maxPower) : "") + (c.pci ? " · PCI " + E(c.pci) : "") + "</div></div>");
     });
@@ -4204,7 +4290,7 @@ window.CA_TOOL={
     if (n.t === "B") { var bd = boards[key(n.cab, n.srn, n.slot)] || {}; return (bd.mfrType || "Placa") + " CN" + n.cab + "/SRN" + n.srn + "/SLOT" + n.slot; }
     if (n.t === "R") return (rruModel(n.u) || n.u.type) + " " + n.u.name;
     if (n.t === "S") return "SECTOR " + n.s.id;
-    if (n.t === "E") return "SECEQ " + n.e.id;
+    if (n.t === "E") return "SECTOREQM " + n.e.id;
     return (n.c.cellName || "Cell " + n.c.localCellId);
   }
   function applySel() {
@@ -4223,7 +4309,7 @@ window.CA_TOOL={
     if (!set) { $("physSelInfo").textContent = "Clique num item para destacar a cascata."; return; }
     var cnt = { B: 0, R: 0, S: 0, E: 0, C: 0 };
     Object.keys(set).forEach(function (id) { var n = pModel.nodes[id]; if (n) cnt[n.t]++; });
-    $("physSelInfo").textContent = "Selecionado: " + nodeLabel(physSel) + " → " + cnt.B + " placa(s), " + cnt.R + " RRU(s), " + cnt.S + " sector(s), " + cnt.E + " sector eq., " + cnt.C + " célula(s). Clique no fundo ou Esc para limpar.";
+    $("physSelInfo").textContent = "Selecionado: " + nodeLabel(physSel) + " → " + cnt.B + " placa(s), " + cnt.R + " RRU(s), " + cnt.S + " sector(s), " + cnt.E + " SECTOREQM, " + cnt.C + " célula(s). Clique no fundo ou Esc para limpar.";
   }
   function handlePhysClick(target) {
     if (!pModel) return;
@@ -4307,8 +4393,9 @@ window.CA_TOOL={
       setTimeout(fitAll, 120);
     });
     document.addEventListener("keydown", function (e) {
+      if (antWire && (e.key === "Delete" || e.key === "Backspace") && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || "")) { e.preventDefault(); removeAntWire(); return; }
       if (e.key !== "Escape") return;
-      if (antWire) { endAntWire(null); return; }
+      if (antWire) { stopAntWire(); applySel(); return; }
       if (rewire) { endRewire(null); return; }
       if (physSel) { physSel = null; applySel(); }
     });
@@ -4316,9 +4403,14 @@ window.CA_TOOL={
       var b = e.target.closest(".pbtn"); if (!b || !phys) return;
       e.stopPropagation();
       if (rewire) { endRewire(b); return; }
-      if (antWire) { endAntWire(null); return; }
+      if (antWire) { if (b.closest(".adrop")) endAntWire(b); else { stopAntWire(); applySel(); } return; }
       var act = b.getAttribute("data-act");
-      if (act === "antsec" || act === "anteq") { if (physSel) { physSel = null; applySel(); } startAntWire(act === "antsec" ? "sec" : "eq", b.getAttribute("data-id"), { k: b.getAttribute("data-k"), ch: b.getAttribute("data-ch") }, e); return; }
+      if (AW_SRC[act]) {
+        if (physSel) { physSel = null; applySel(); }
+        var d = b.dataset, w = { mode: act };
+        if (d.sec !== undefined) w.sec = d.sec; if (d.eq !== undefined) w.eq = d.eq; if (d.k !== undefined) w.port = { k: d.k, ch: d.ch };
+        startAntWire(w, e); return;
+      }
       var p = parseBp((b.closest("[data-n]") || {}).getAttribute ? b.closest("[data-n]").getAttribute("data-n") : "");
       if (b.getAttribute("data-act") === "add" && p) { addChain(p.cab, p.srn, p.slot, p.port); renderPhys(true); }
       else if (b.getAttribute("data-act") === "unplug") startRewire(b.getAttribute("data-ch"), e);
@@ -4334,6 +4426,7 @@ window.CA_TOOL={
       var op = chainOps.filter(function (o) { return o.id === +inp.getAttribute("data-id"); })[0];
       if (op) { op.no = inp.value.trim(); renderPhys(true); }
     });
+    $("antRemove").addEventListener("click", removeAntWire);
     $("antOpsBox").addEventListener("click", function (e) {
       var u = e.target.closest("[data-antundo]"); if (!u) return;
       var id = +u.getAttribute("data-antundo");

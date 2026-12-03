@@ -296,7 +296,7 @@
         '<p class="instr">Os arquivos vão para <b>&lt;pasta&gt;\\&lt;nome do site&gt;\\</b> e o OneDrive deste PC sobe para a pasta da empresa. ' +
           'Uma vez em cada PC: abra a <a href="' + ONEDRIVE_2026 + '" target="_blank" rel="noopener">pasta 2026</a> no navegador → <b>Adicionar atalho a Meus arquivos</b>; ela aparece no Explorador dentro do OneDrive da empresa.</p>' +
         '<div class="sw-f">' + fld("Pasta local (ex.: C:\\Users\\voce\\OneDrive - TELEBIT\\2026)", "bkDest", 'type="text" class="mono"', "wf") + '</div>' +
-        '<div class="row"><button class="ghost" type="button" id="bkFind">Procurar a pasta 2026 no OneDrive</button><button class="ghost" type="button" id="bkTest">Testar pasta</button></div>' +
+        '<div class="row"><button class="primary" type="button" id="bkPick" title="Abre a janela do Windows para escolher a pasta neste PC">📁 Escolher pasta…</button><button class="ghost" type="button" id="bkFind">Procurar a pasta 2026 no OneDrive</button><button class="ghost" type="button" id="bkTest">Testar pasta</button></div>' +
         '<div id="bkDestOut"></div>' +
         '<p class="sw-note">Pasta vazia: no fim os arquivos são baixados pelo navegador (aí é só arrastar para o OneDrive).</p>' +
       '</section>' +
@@ -1132,6 +1132,18 @@
     var r = await call("/local/check", { path: p });
     $("bkDestOut").innerHTML = r.status === 200 && r.j.ok ? '<p class="sw-note">' + chip("c-ok", "OK") + ' ' + esc(r.j.path) + ' — ' + esc(r.j.message) + '</p>'
       : '<div class="sw-warn">✖ ' + esc(errMsg(r)) + '</div>';
+  }));
+  // janela nativa "Procurar pasta" (o navegador não entrega o caminho da pasta; quem abre a janela é o helper, v3.5+)
+  $("bkPick").addEventListener("click", guard(async function () {
+    ready();
+    var s = window.MAE.state();
+    if (s.version != null && s.version < 3.5) throw new Error("Escolher pasta precisa do helper v3.5 (este PC tem v" + s.version + "). Atualize pelo aviso no topo desta aba ou digite o caminho.");
+    $("bkDestOut").innerHTML = '<p class="sw-note">Janela “Procurar pasta” aberta neste PC (pode estar atrás do navegador) — escolha a pasta e clique OK.</p>';
+    var r = await call("/local/pick", { start: $("bkDest").value.trim() });
+    if (r.status === 404) throw new Error("Este helper não tem a janela de pasta. Atualize o helper (v3.5).");
+    if (r.status !== 200) throw new Error(errMsg(r));
+    if (!r.j.ok) { $("bkDestOut").innerHTML = '<p class="sw-note">Nenhuma pasta escolhida.</p>'; return; }
+    $("bkDest").value = r.j.path; save(); bkPrev(); $("bkTest").click();
   }));
   $("bkFind").addEventListener("click", guard(async function () {
     ready(); $("bkDestOut").innerHTML = '<p class="sw-note">Procurando a pasta 2026 no OneDrive deste PC…</p>';
