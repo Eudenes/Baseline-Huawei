@@ -16,7 +16,7 @@
     { id: "ir45Out",  after: "ir45Copy",   name: "Inter-Freq · 5 NRNFREQ 4G→5G (BTS)" },
     { id: "clOut",    after: "clCopy",     name: "Inter-Freq · 7 Clonar / Redeclarar" },
     { id: "ir43Out",  after: "ir43Copy",   name: "Inter-Freq · 6 UTRANNFREQ (BTS)" },
-    { id: "modCmds",  after: "copyMod",    name: "Conexão física · comandos" },
+    { id: "modCmds",  after: "copyMod",    name: "Conexão física · comandos", askOnFail: true },
     { id: "retCmds",  after: "retCopy",    name: "Conexão física · RET", guard: "ret", askOnFail: true },
     { id: "retPortCmds", after: "retPortCopy", name: "Conexão física · porta RET", askOnFail: true },
     { id: "retRmvCmds", after: "retRmvCopy", name: "Conexão física · remover RET", askOnFail: true, label: "▶ Remover no site" },

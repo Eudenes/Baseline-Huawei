@@ -95,6 +95,25 @@ python mml_helper_v2.py --port 8765               # outra porta local
 - Script na ordem RMV → MOD → ADD → `LST NRNFREQ:;`, com **▶ Executar no site**. Edições ficam salvas por site
   neste navegador (junto com as do bloco 6).
 
+## Troca de porta de antena (aba Conexão física)
+
+No diagrama, passe o mouse numa porta do **SECTOR** e clique no plugue: a ponta segue o mouse até você clicar
+na nova porta de antena da RRU (verde = pode; pode ser outra RRU). Os **SECTOREQMs** desse SECTOR que usavam a porta
+antiga vão juntos. No card do **Sector Equipment** o plugue troca só a porta do SECTOREQM, e só aceita portas do
+**mesmo SECTOR** (um SECTOREQM nunca importa de dois SECTORs; um SECTOR pode alimentar vários SECTOREQMs).
+Esc cancela; cada troca aparece em "Troca de porta de antena" com **desfazer** e entra no histórico (`__ants`).
+
+Script gerado (entra no campo de comandos da aba, com **▶ Executar no site**, que pergunta se continua quando um comando falha):
+1. `DEA CELL` das células LTE/NB-IoT dos SECTOREQMs afetados (`DEA NRDUCELL` no NR; 3G sai como comentário para desativar no RNC);
+2. `MOD SECTOR …OPMODE=ADD` das portas novas que estão livres;
+3. `MOD SECTOREQM …OPMODE=DELETE` das portas antigas e `…OPMODE=ADD` (com `ANTTYPE1` = modo atual, RXTX_MODE/RX_MODE) das que já estão no SECTOR;
+4. `MOD SECTOR …OPMODE=DELETE` das portas antigas;
+5. `MOD SECTOR …OPMODE=ADD` das portas que estavam presas em outro SECTOR da mesma troca (ex.: AB/CD → AC/BD) e o `MOD SECTOREQM ADD` delas;
+6. `ACT` das mesmas células.
+
+Avisa quando a porta nova continua em outro SECTOR, quando um SECTOR/SECTOREQM fica sem porta entre o DELETE e o ADD,
+e quando o SECTOREQM não é ANTENNAPORT. Precisa de DSP SECTOR e LST SECTOREQM (com a tabela de antenas) na rodada 1.
+
 ## RET (aba Conexão física)
 
 Caixa **RET — antenas AISG** no fim da aba (`js/ret_ald.js`). Lê respostas em tabela (horizontal) ou `Chave = valor`
