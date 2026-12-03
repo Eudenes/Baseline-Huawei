@@ -41,6 +41,26 @@ body{font-family:var(--font);background:var(--c-bg);color:var(--c-text);font-siz
 .app-tab .tn{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--c-accent);color:#fff;font-size:11px}
 .app-tab .bdg{font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:9px;background:var(--c-okbg);color:var(--c-ok)}
 .app-tab .bdg:empty{display:none}
+/* ===== Abas na lateral esquerda (telas > 820 px; no celular continuam na horizontal — js/mobile.js) ===== */
+#sideToggle{display:none}
+@media (min-width:821px){
+  body{--side-w:226px}
+  body.side-mini{--side-w:56px}
+  .app-top{max-width:none;margin:0}
+  .app-tabs{position:fixed;left:0;top:var(--head-h,64px);bottom:0;width:var(--side-w);flex-direction:column;gap:2px;padding:10px 0 0;margin:0;max-width:none;
+    overflow-x:hidden;overflow-y:auto;background:linear-gradient(180deg,#1d2433,#2b1a20);box-shadow:2px 0 8px rgba(0,0,0,.18);z-index:59;scrollbar-width:thin;transition:width .15s}
+  .app-tab{flex:0 0 auto;border-radius:0 8px 8px 0;margin-right:8px;padding:9px 10px 9px 12px;white-space:normal;text-align:left;line-height:1.25;justify-content:flex-start}
+  .app-tab[aria-selected="true"]{box-shadow:inset 4px 0 0 var(--c-accent)}
+  .app-tab .tn{flex:0 0 20px}
+  .app-tab .tl{flex:1 1 auto;min-width:0}
+  .app-tab .bdg{flex:0 0 auto}
+  #sideToggle{display:flex;align-items:center;justify-content:center;gap:6px;position:sticky;bottom:0;margin-top:auto;padding:9px 0;border:0;border-top:1px solid rgba(255,255,255,.12);
+    background:#1d2433;color:#cfd5e2;font:600 12px var(--font);cursor:pointer;width:100%}
+  #sideToggle:hover{color:#fff;background:#2a303f}
+  body.side-mini .app-tab{justify-content:center;margin-right:6px;padding:9px 0}
+  body.side-mini .app-tab .tl, body.side-mini .app-tab .bdg, body.side-mini #sideToggle .stl{display:none}
+  body main.app, body .app-foot{margin-left:var(--side-w);margin-right:0;max-width:none;transition:margin-left .15s}
+}
 main.app{padding:14px 16px 20px;max-width:1800px;margin:0 auto}
 .pane[hidden]{display:none!important}
 .empty-pane{background:var(--c-surface);border:1px dashed var(--c-border);border-radius:10px;padding:28px;text-align:center;color:var(--c-muted);font-size:14px}
@@ -362,6 +382,10 @@ button.ghost:hover{ border-color: var(--accent); color: var(--accent); }
 .scB path.lk.awire{ stroke: #E07B2B; stroke-width: 2.4; stroke-dasharray: 6 4; fill: none; }
 .scB .cho-k.ant{ background: #1F4E9A; }
 .scB .cho-k.ant.add{ background: #2F7D52; }
+.scB .aundo{ display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; margin-right: 5px; border-radius: 50%; background: #C0392B; color: #fff; font-size: 10px; font-weight: 700; line-height: 1; cursor: pointer; vertical-align: -2px; box-shadow: 0 0 0 1px #fff; }
+.scB .aundo:hover{ background: #8E1F14; transform: scale(1.15); }
+.scB .pport.aghost{ background: #F3D4D0; color: #8E1F14; text-decoration: line-through; text-decoration-color: rgba(142,31,20,.5); }
+.scB .pport.aghost .aundo{ text-decoration: none; }
 .scB .cho-k.ant.del{ background: #C0392B; }
 .scB .pport.apt2{ padding-right: 58px !important; }
 .scB .pport.sadd{ font-style: italic; }
@@ -628,8 +652,37 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
     <button type="button" class="app-tab" role="tab" id="tab-s4g" aria-controls="pane-s4g" aria-selected="false"><span class="tn">12</span>3G/4G puro → SRAN<span class="bdg" id="bdg-s4g"></span></button>
     <!-- NÃO EXISTE ABA 13: a numeração pula do 12 para o 14 (regra fixa; o código bloqueia qualquer aba 13). -->
     <button type="button" class="app-tab" role="tab" id="tab-eng" aria-controls="pane-eng" aria-selected="false"><span class="tn">14</span>ENG-SI<span class="bdg" id="bdg-eng"></span></button>
+    <button type="button" id="sideToggle" title="Recolher / expandir as abas"><span class="sti">«</span><span class="stl">Recolher abas</span></button>
   </nav>
 </header>
+<script>
+/* Abas na lateral: põe o nome de cada aba num <span class="tl"> (some no modo recolhido, vira dica ao passar o mouse),
+   acompanha a altura do cabeçalho (--head-h) e lembra recolhido/expandido neste navegador. */
+(function () {
+  "use strict";
+  var head = document.querySelector(".app-head"), nav = document.querySelector(".app-tabs"), KEY = "baselineHuawei.sideMini";
+  [].slice.call(nav.querySelectorAll(".app-tab")).forEach(function (b) {
+    var txt = "";
+    [].slice.call(b.childNodes).forEach(function (n) {
+      if (n.nodeType === 3 && n.textContent.trim()) { var s = document.createElement("span"); s.className = "tl"; s.textContent = n.textContent; b.replaceChild(s, n); txt += n.textContent; }
+    });
+    if (txt && !b.title) b.title = txt.trim();
+  });
+  function sync() { document.body.style.setProperty("--head-h", head.offsetHeight + "px"); }
+  function setMini(on) {
+    document.body.classList.toggle("side-mini", on);
+    var t = document.getElementById("sideToggle");
+    t.querySelector(".sti").textContent = on ? "»" : "«";
+    try { localStorage.setItem(KEY, on ? "1" : "0"); } catch (e) {}
+    setTimeout(function () { window.dispatchEvent(new Event("resize")); }, 200);   // diagramas (Conexão física etc.) se ajustam
+  }
+  var mini = false; try { mini = localStorage.getItem(KEY) === "1"; } catch (e) {}
+  setMini(mini);
+  document.getElementById("sideToggle").addEventListener("click", function () { setMini(!document.body.classList.contains("side-mini")); });
+  sync(); window.addEventListener("resize", sync);
+  if (window.ResizeObserver) new ResizeObserver(sync).observe(head);
+})();
+</script>
 
 <main class="app">
 
@@ -3918,6 +3971,20 @@ window.CA_TOOL={
     var c1 = m.x + (m.x < x2 ? dx : -dx), c2 = x2 + (right ? dx : -dx);
     layer.innerHTML = '<path class="lk awire" d="M' + m.x + "," + m.y + " C" + c1 + "," + m.y + " " + c2 + "," + y2 + " " + x2 + "," + y2 + '"/>' + plugSvg(m.x, m.y, "live");
   }
+  // ✕ de desfazer direto no item alterado: acha a edição que criou/moveu/removeu aquela porta
+  function samePort(a, b) { return !!a && !!b && a.k === b.k && a.ch === b.ch; }
+  function antOpForSec(sec, a, del) {
+    return antOps.filter(function (o) { return o.kind === "sec" && String(o.sec) === String(sec) && (del ? o.act === "del" && samePort(o.from, a) : (o.act || "move") !== "del" && samePort(o.to, a)); }).pop() || null;
+  }
+  function antOpForEq(eq, a, del) {
+    var e = phys.secEqs[eq];
+    var o = antOps.filter(function (x) { return x.kind === "eq" && String(x.eq) === String(eq) && (del ? x.act === "del" && samePort(x.from, a) : (x.act || "move") !== "del" && samePort(x.to, a)); }).pop();
+    if (o) return o;
+    if (!e) return null;
+    return del ? antOpForSec(e.sector, a, true) : antOps.filter(function (x) { return x.kind === "sec" && String(x.sec) === String(e.sector) && (x.act || "move") === "move" && samePort(x.to, a); }).pop() || null;
+  }
+  function undoX(op) { return op ? '<span class="aundo" data-antundo="' + op.id + '" title="Desfazer: ' + escapeHtml(antOpTxt(op)) + '">✕</span>' : ""; }
+  function undoAntOp(id) { antOps = antOps.filter(function (o) { return o.id !== id; }); antCommit(); }
   function antBtn(act, attrs, title, add) {
     return '<span class="pbtn ' + (add ? "add" : "unplug") + '" data-act="' + act + '" ' + attrs + ' title="' + escapeHtml(title) + '">' + (add ? "+" : UNPLUG_SVG) + "</span>";
   }
@@ -4130,12 +4197,18 @@ window.CA_TOOL={
         var u = phys.rrus[a.k], pk = a.k + "|" + a.ch;
         var eqs = pModel.edges.filter(function (x) { return x.pa === "so:" + s.id + "|" + pk; }).map(function (x) { return M.nodes[x.b].e.id; });
         var mvS = !antHas((phys.orig && phys.orig.sec[s.id]) || s.ants, a), canS = /^R\d[A-H]$/.test(a.ch), canEq = canS && eqsOfSector(s.id).length > 0;
-        h.push('<div class="prow"><div class="pport l ant' + (canS ? " apt" : "") + (mvS ? " antmv" : "") + '" data-n="sa:' + E(s.id + "|" + pk) + '"' + (mvS ? ' title="porta trocada (nova)"' : "") + '>' + E(a.ch) + ' <span class="pt">' + E(u ? (rruEdits[a.k] || u.name) : a.k) + "</span>" +
+        h.push('<div class="prow"><div class="pport l ant' + (canS ? " apt" : "") + (mvS ? " antmv" : "") + '" data-n="sa:' + E(s.id + "|" + pk) + '"' + (mvS ? ' title="porta trocada (nova)"' : "") + '>' + (mvS ? undoX(antOpForSec(s.id, a)) : "") + E(a.ch) + ' <span class="pt">' + E(u ? (rruEdits[a.k] || u.name) : a.k) + "</span>" +
           (canS ? antBtn("secmove", antAttrs({ sec: s.id, k: a.k, ch: a.ch }), "Desconectar esta porta do SECTOR " + s.id + " e ligar em outra porta de RRU · Del remove") : "") + "</div>" +
           '<div class="pport r ' + (eqs.length ? "out" : "free") + (canEq ? " apt" : "") + '" data-n="so:' + E(s.id + "|" + pk) + '">' + (eqs.length ? "→ " + E(eqs.join(", ")) : "—") +
           (canEq && eqsOfSector(s.id).some(function (x) { return !antHas(phys.secEqs[x].ants, a); }) ? antBtn("soadd", antAttrs({ sec: s.id, k: a.k, ch: a.ch }), "Ligar esta porta do SECTOR em um SECTOREQM", true) : "") + "</div></div>");
       });
       h.push('<div class="prow"><div class="pport l ant free sadd apt" data-n="sadd:' + E(s.id) + '">+ porta <span class="pt">da RRU</span>' + antBtn("secadd", antAttrs({ sec: s.id }), "Ligar mais uma porta de RRU neste SECTOR", true) + "</div></div>");
+      ((phys.orig && phys.orig.sec[s.id]) || []).forEach(function (a) {
+        if (antHas(s.ants, a)) return;
+        var op = antOpForSec(s.id, a, true); if (!op) return;
+        var u = phys.rrus[a.k];
+        h.push('<div class="prow"><div class="pport l ant aghost" title="porta removida do SECTOR (clique no ✕ para desfazer)">' + undoX(op) + E(a.ch) + ' <span class="pt">' + E(u ? (rruEdits[a.k] || u.name) : a.k) + " · removida</span></div></div>");
+      });
       if (s.unused && s.unused.length) h.push('<div class="tag-warn pc-s">⚠ Sem SECTOREQM: ' + E(s.unused.map(function (a) { return a.ch; }).join(", ")) + "</div>");
       h.push("</div>");
     });
@@ -4148,10 +4221,16 @@ window.CA_TOOL={
       e.ants.forEach(function (a) {
         var u = phys.rrus[a.k], md = /^RX$/i.test(a.mode || "") ? "RX" : (a.mode ? "RX/TX" : "");
         var mvE = !antHas((phys.orig && phys.orig.eq[e.id]) || e.ants, a), canE = /^R\d[A-H]$/.test(a.ch) && !!phys.sectors[e.sector];
-        h.push('<div class="pport l ant' + (canE ? " apt" : "") + (mvE ? " antmv" : "") + '" data-n="ei:' + E(e.id + "|" + a.k + "|" + a.ch) + '" title="' + E(u ? (rruEdits[a.k] || u.name) : a.k) + (mvE ? " · porta trocada (nova)" : "") + '">' + E(a.ch) + ' <span class="pt">' + E(u ? (rruEdits[a.k] || u.name) : a.k) + (md ? " · " + md : "") + "</span>" +
+        h.push('<div class="pport l ant' + (canE ? " apt" : "") + (mvE ? " antmv" : "") + '" data-n="ei:' + E(e.id + "|" + a.k + "|" + a.ch) + '" title="' + E(u ? (rruEdits[a.k] || u.name) : a.k) + (mvE ? " · porta trocada (nova)" : "") + '">' + (mvE ? undoX(antOpForEq(e.id, a)) : "") + E(a.ch) + ' <span class="pt">' + E(u ? (rruEdits[a.k] || u.name) : a.k) + (md ? " · " + md : "") + "</span>" +
           (canE ? antBtn("eqmove", antAttrs({ eq: e.id, k: a.k, ch: a.ch }), "Desconectar esta porta do SECTOREQM " + e.id + " e ligar em outra porta do SECTOR " + e.sector + " · Del remove") : "") + "</div>");
       });
       if (phys.sectors[e.sector] && (!e.cfg || /ANTENNAPORT/i.test(e.cfg))) h.push('<div class="pport l ant free sadd apt" data-n="eadd:' + E(e.id) + '">+ porta <span class="pt">do SECTOR ' + E(e.sector) + "</span>" + antBtn("eqadd", antAttrs({ eq: e.id }), "Ligar mais uma porta do SECTOR " + e.sector + " neste SECTOREQM", true) + "</div>");
+      ((phys.orig && phys.orig.eq[e.id]) || []).forEach(function (a) {
+        if (antHas(e.ants, a)) return;
+        var op = antOpForEq(e.id, a, true); if (!op) return;
+        var u = phys.rrus[a.k];
+        h.push('<div class="pport l ant aghost" title="porta removida do SECTOREQM (clique no ✕ para desfazer)">' + undoX(op) + E(a.ch) + ' <span class="pt">' + E(u ? (rruEdits[a.k] || u.name) : a.k) + " · removida</span></div>");
+      });
       if (e.diff && e.diff.length) h.push('<div class="tag-warn pc-s">⚠ Fora do SECTOR ' + E(e.sector) + ": " + E(e.diff.map(function (a) { return a.ch; }).join(", ")) + "</div>");
       if (e.fromSector) h.push('<div class="pc-s muted">(portas do DSP SECTOR)</div>');
       h.push('<div class="pport r" data-n="eo:' + E(e.id) + '">células</div></div>');
@@ -4350,7 +4429,7 @@ window.CA_TOOL={
   function setupNav() {
     var w = $("physWrap"), drag = null;
     w.addEventListener("mousedown", function (e) {
-      if (e.button !== 0 || e.target.closest("input,button,textarea,select,.pbtn")) return;
+      if (e.button !== 0 || e.target.closest("input,button,textarea,select,.pbtn,.aundo")) return;
       drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false };
       w.classList.add("grabbing"); e.preventDefault();
     });
@@ -4400,6 +4479,8 @@ window.CA_TOOL={
       if (physSel) { physSel = null; applySel(); }
     });
     $("physStage").addEventListener("click", function (e) {
+      var ux = e.target.closest(".aundo");
+      if (ux && phys) { e.stopPropagation(); if (antWire) stopAntWire(); undoAntOp(+ux.getAttribute("data-antundo")); return; }
       var b = e.target.closest(".pbtn"); if (!b || !phys) return;
       e.stopPropagation();
       if (rewire) { endRewire(b); return; }

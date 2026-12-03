@@ -104,7 +104,8 @@ Cada ligação RRU → SECTOR → SECTOREQM é tratada como um objeto no diagram
 - **+** (conectar): porta livre da RRU → clique no “+ porta” do SECTOR; “+ porta” do SECTOR → clique numa porta da RRU (pode ser outra RRU);
   porta do SECTOR (lado direito) → clique no “+ porta” do SECTOREQM; “+ porta” do SECTOREQM → clique numa porta do mesmo SECTOR.
 - O **SECTOREQM** só aceita portas do **seu SECTOR** (nunca de dois SECTORs), quantas quiser; um SECTOR alimenta vários SECTOREQMs.
-- Esc cancela. As edições aparecem em "Conexões de antena" (mover / nova / remover, com **desfazer**) e entram no histórico (`__ants`).
+- Esc cancela. Cada porta alterada ganha um **✕ vermelho** no próprio item (porta nova/movida no SECTOR ou no SECTOREQM; porta removida
+  fica riscada no card) para desfazer ali mesmo. A lista "Conexões de antena" embaixo também tem **desfazer**; tudo entra no histórico (`__ants`).
   Mover e depois mover de novo junta numa edição só; criar e depois remover some.
 
 Script gerado (campo de comandos da aba, **▶ Executar no site** pergunta se continua quando um comando falha):
@@ -279,6 +280,11 @@ Baseline (aba 14) ──API do Google Drive + chave──► lista/baixa só o q
    Atenção: quem tiver o link da pasta consegue abrir as ENG-SI.
 4. **Power Automate**: no fluxo que salva a ENG-SI do e-mail, acrescente **Google Drive › Criar arquivo**
    (pasta `/ENG_SI`, nome = nome do anexo, conteúdo = conteúdo do anexo).
+
+## Abas na lateral
+
+No computador as abas ficam numa barra fixa colada na esquerda da tela (nome + número + selo de status). O botão
+**« Recolher abas** no pé da barra deixa só os números (passe o mouse para ver o nome); a escolha fica salva neste navegador.
 
 ## Celular
 

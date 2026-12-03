@@ -55,7 +55,8 @@ Use `grep -n`, `cut -c1-200` ou `sed -n` com faixa. Nunca `cat` nestes:
 
 ## 3. Abas (número na tela · id · onde está o código)
 
-O id da aba é `tab-<id>` e o painel `pane-<id>`. **Os comentários `<!-- ABA n -->` no HTML têm
+O id da aba é `tab-<id>` e o painel `pane-<id>`. Em telas > 820 px as abas ficam numa **barra lateral fixa à esquerda**
+(CSS logo após `.app-tab`, script logo após `</header>`: põe o nome em `<span class="tl">`, `--head-h`, botão `#sideToggle` recolhe — `localStorage` `baselineHuawei.sideMini`); no celular continuam na horizontal (`js/mobile.js`). **Os comentários `<!-- ABA n -->` no HTML têm
 números antigos e não batem com a tela** — vale o `<span class="tn">` do botão.
 
 | Nº | id | Nome | Código |
