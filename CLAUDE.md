@@ -110,7 +110,7 @@ Página (GitHub Pages) --HTTP--> helper 127.0.0.1:8765 --TCP 31114--> MAE 10.220
 - Pseudo-comandos: `#WAIT n`, `#UNTIL CMD | regex`; linhas `//` são ignoradas.
   No `/job`: `#NODEINFO #COLLECT #FSPREP #FSFETCH #SAVE`.
 - Versão mínima exigida por recurso: painel 2.1, SFTP 2.2, jobs/BKP 3.4, janela "Escolher pasta" 3.5 (as abas avisam "helper antigo").
-- **Mudou o helper?** Suba `VERSION`, rode `python tools/gerar_instalador.py` e faça commit do
+- **Mudou o helper?** Suba `VERSION` (e `CFG.latest` no `mae_bridge.js`, que mostra o aviso "⬇ Atualizar helper" na aba 1), rode `python tools/gerar_instalador.py` e faça commit do
   `.bat` gerado junto. O helper não pode ter linha começando com `'@`.
 - `ALLOWED_ORIGINS` do helper: `https://eudenes.github.io`, `null` (file://) e localhost.
 - Para um script novo ganhar **▶ Executar no site**, inclua o campo em `FIELDS` do `mae_exec.js`

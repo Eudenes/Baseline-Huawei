@@ -26,7 +26,7 @@ Baseline (GitHub Pages) --HTTP--> helper no PC (127.0.0.1:8765) --TCP 31114--> M
    - Cria o link `mmlhelper://` usado pelo botão **Iniciar helper** da página (caso ele seja fechado).
 3. Pronto: nos próximos acessos o painel já abre com *helper OK*.
 
-Para atualizar, rode o instalador de novo (a página avisa quando o helper do PC está antigo).
+Para atualizar: quando o helper do PC é mais velho que o publicado (`CFG.latest` no `mae_bridge.js`), a aba **Entrada** mostra o aviso com o link **⬇ Atualizar helper** — baixe, abra e espere o “PRONTO” (o instalador para o helper antigo e liga o novo).
 Para remover: `Instalar_Helper_MML.bat remover`.
 
 > `Instalar_Helper_MML.bat` é gerado a partir de `tools/instalador_modelo.txt` +

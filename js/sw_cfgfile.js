@@ -1137,10 +1137,10 @@
   $("bkPick").addEventListener("click", guard(async function () {
     ready();
     var s = window.MAE.state();
-    if (s.version != null && s.version < 3.5) throw new Error("Escolher pasta precisa do helper v3.5 (este PC tem v" + s.version + "). Atualize pelo aviso no topo desta aba ou digite o caminho.");
+    if (s.version != null && s.version < 3.5) { $("bkDestOut").innerHTML = '<div class="sw-warn">“Escolher pasta” precisa do helper v3.5 (este PC tem v' + esc(s.version) + '). <a download="Instalar_Helper_MML.bat" href="tools/Instalar_Helper_MML.bat"><b>⬇ Atualizar helper</b></a>, abra o arquivo baixado, espere o “PRONTO” e clique de novo — ou digite o caminho no campo.</div>'; return; }
     $("bkDestOut").innerHTML = '<p class="sw-note">Janela “Procurar pasta” aberta neste PC (pode estar atrás do navegador) — escolha a pasta e clique OK.</p>';
     var r = await call("/local/pick", { start: $("bkDest").value.trim() });
-    if (r.status === 404) throw new Error("Este helper não tem a janela de pasta. Atualize o helper (v3.5).");
+    if (r.status === 404) { $("bkDestOut").innerHTML = '<div class="sw-warn">Este helper não tem a janela de pasta. <a download="Instalar_Helper_MML.bat" href="tools/Instalar_Helper_MML.bat"><b>⬇ Atualizar helper</b></a> e tente de novo.</div>'; return; }
     if (r.status !== 200) throw new Error(errMsg(r));
     if (!r.j.ok) { $("bkDestOut").innerHTML = '<p class="sw-note">Nenhuma pasta escolhida.</p>'; return; }
     $("bkDest").value = r.j.path; save(); bkPrev(); $("bkTest").click();

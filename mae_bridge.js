@@ -13,6 +13,7 @@
     neTypes: /BTS3900|BTS5900|DBS|NODEB|GNODEB/i,
     poll: 10000,
     minVersion: 2.1,                           // helper mais antigo = lento (espera 1,5 s por comando)
+    latest: 3.5,                               // versão do helper publicada em tools/ (suba junto com VERSION do mml_helper_v2.py)
     installer: "tools/Instalar_Helper_MML.bat"
   };
   var WRITE_RE = /^\s*(ADD|MOD|RMV|SET|ACT|DLD|RST|BLK|UBL|STR|STP)\s/i;
@@ -73,7 +74,7 @@
       '<a class="ghost mae-btn" id="maeInstall" download="Instalar_Helper_MML.bat">Instalar neste PC (1ª vez)</a>' +
     '</div><p class="mae-note">Helper offline. <b>Primeira vez neste computador?</b> Clique em <b>Instalar neste PC</b>, abra o arquivo baixado e aguarde o “PRONTO”: depois disso ele liga sozinho com o Windows. ' +
     'Se já instalou, clique em <b>Iniciar helper</b> (o navegador pergunta se pode abrir — marque “sempre permitir”). O resto do Baseline funciona normalmente sem ele.</p></div>' +
-    '<p class="mae-note" id="maeOld" hidden>⚠ O helper deste PC é de uma versão antiga e mais lenta. Clique em <a id="maeInstall2" download="Instalar_Helper_MML.bat">Atualizar helper</a> e abra o arquivo baixado.</p>' +
+    '<p class="mae-note" id="maeOld" hidden><span id="maeOldTxt">⚠ Há uma versão nova do helper.</span> <a id="maeInstall2" download="Instalar_Helper_MML.bat">⬇ Atualizar helper</a> → abra o arquivo baixado e aguarde o “PRONTO” (ele para o helper antigo, instala o novo e liga de novo sozinho).</p>' +
     '<div id="maeLog" aria-live="polite"></div>';
   var pane = $("pane-in");
   pane.insertBefore(box, pane.firstChild);
@@ -114,7 +115,10 @@
 
   var helperVersion = null;
   function refresh(userTxt) {
-    $("maeOld").hidden = !online || helperVersion === null || helperVersion >= CFG.minVersion;
+    var old = online && helperVersion !== null && helperVersion < CFG.latest;
+    $("maeOld").hidden = !old;
+    if (old) $("maeOldTxt").textContent = helperVersion < CFG.minVersion ? "⚠ O helper deste PC (v" + helperVersion + ") é antigo e mais lento."
+      : "⚠ Há um helper novo (v" + CFG.latest + "; este PC tem v" + helperVersion + ") com funções novas (ex.: janela “Escolher pasta” no BKP).";
     var dot = $("maeDot");
     dot.className = online ? (logged ? "on" : "") : "off";
     $("maeSt").textContent = !online ? "helper offline" : logged ? "conectado como " + (userTxt || $("maeUser").value || "") : "helper OK · não conectado";
@@ -341,7 +345,8 @@
   // ---------- usado por mae_exec.js (botões "Executar no site" das outras abas) ----------
   window.MAE = {
     api: api,
-    state: function () { return { online: online, logged: logged, busy: busy, user: $("maeUser").value, version: helperVersion }; },
+    state: function () { return { online: online, logged: logged, busy: busy, user: $("maeUser").value, version: helperVersion, latest: CFG.latest }; },
+    installer: CFG.installer,
     neList: function () { return neList; },
     setBusy: function (v, who) { busy = !!v; busyWho = busy ? String(who || "") : ""; refresh(); },
     // carrega o site na aba Entrada (Rodada 1 + Rodada 2) — usado pela aba RS_4G
