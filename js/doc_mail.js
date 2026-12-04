@@ -1,10 +1,10 @@
 /* Aba 9 · Documentação lógica › 5 · E-mail de resposta (licença / log / CDD + BULKLOAD / tráfego / alarme)
    Monta a resposta padrão do e-mail de REUSO / TECH LINE já com os prints e os anexos:
-   - prints: CHK DATA2LIC (licença), DSP CELLUECNT (tráfego) e a tela de alarmes (LST ALMAF, mesmos filtros da aba 2),
-     lidos no MAE pelo helper ou do TXT de logs; desenhados em imagem (PNG) no estilo da tela do MAE;
-   - anexos: BULKLOAD e CDD gerados no card 4 e o TXT de Logs (capturados sozinhos) ou escolhidos do PC;
-   - saída: (a) copiar o corpo (texto + prints) para colar na resposta do Outlook e anexar os arquivos baixados;
-            (b) baixar um .eml pronto (Para, Cc, Assunto, prints e anexos) que abre no Outlook como rascunho.
+   - prints: licença (CHK DATA2LIC, por enquanto no estilo da tela do MAE); células com tráfego e alarmes no estilo da
+     aba 2 · Status do site, com a logo da Telebit (núcleo SITE_STATUS_CORE.build, mesmos filtros de alarme da aba 2).
+     Lidos no MAE pelo helper ou do TXT de logs; desenhados em PNG;
+   - anexos: BULKLOAD, CDD e TXT de Logs do card 4 (capturados sozinhos) ou escolhidos do PC;
+   - saída: copiar o corpo (texto + prints) e colar na resposta do Outlook; “Baixar anexos” baixa os 3 arquivos.
    Regionais/destinatários em REGIONAIS. window.DOC_MAIL (setFile, setLogs) é chamado pelo script do card 4. */
 (function () {
   "use strict";
@@ -63,33 +63,31 @@
     '<p class="muted">Resposta padrão do e-mail de REUSO / TECH LINE: licença, log, CDD + BULKLOAD, tráfego e alarme, com os prints e as pessoas da regional já marcadas. ' +
     'Gere o card 4 antes (os arquivos entram aqui sozinhos), leia os prints e use um dos botões no fim.</p>' +
     '<div class="dm-row"><div class="f"><label for="dmReg">Regional</label><select id="dmReg"></select></div>' +
-    '<div class="f"><label for="dmHi">Saudação</label><select id="dmHi"><option>Bom dia</option><option>Boa tarde</option><option>Boa noite</option></select></div>' +
-    '<div class="f w"><label for="dmSubj">Assunto do e-mail recebido (só para o .eml)</label><input id="dmSubj" placeholder="REUSO-ULC_SR-PRS476 / PRQIG_0065 / OC:1390143 - 1800MHz - TECH LINE - REQ-00000450"></div></div>' +
+    '<div class="f"><label for="dmHi">Saudação</label><select id="dmHi"><option>Bom dia</option><option>Boa tarde</option><option>Boa noite</option></select></div></div>' +
     '<div class="dm-rcp" id="dmRcp"></div>' +
     '<div class="dm-act"><button class="ghost sm" type="button" id="dmCpTo">Copiar Para</button><button class="ghost sm" type="button" id="dmCpCc">Copiar Cc</button></div>' +
     '<h3 style="margin:14px 0 4px;font-size:14px">Prints</h3>' +
     '<div class="dm-act"><button class="primary" type="button" id="dmRead">📷 Ler prints no MAE</button><button class="ghost" type="button" id="dmFromLog">Ler do TXT de logs</button></div>' +
-    '<p class="muted" style="font-size:12.5px;margin:4px 0">Roda <span class="mono">CHK DATA2LIC:;</span>, <span class="mono">DSP CELLUECNT:;</span> e <span class="mono">LST ALMAF:;</span> no site (só leitura). ' +
-    'Sem MAE: “Ler do TXT de logs” usa o TXT anexado (tráfego e alarmes) e a licença pode ser colada na caixa.</p>' +
+    '<p class="muted" style="font-size:12.5px;margin:4px 0">Roda no site (só leitura) o <span class="mono">CHK DATA2LIC:;</span> e os comandos da aba 2 (células, usuários e alarmes). ' +
+    'Células e alarmes saem no visual da nossa plataforma, com a logo da Telebit; a licença sai no visual do MAE. ' +
+    'Sem MAE: “Ler do TXT de logs” usa o TXT anexado (células e alarmes) e a licença pode ser colada na caixa.</p>' +
     '<div id="dmMsg" class="doc-status" aria-live="polite"></div>' +
-    '<div class="dm-shots">' + shotBox("lic", "Licença · CHK DATA2LIC") + shotBox("ue", "Tráfego · DSP CELLUECNT") + shotBox("alm", "Alarmes · LST ALMAF") + '</div>' +
+    '<div class="dm-shots">' + shotBox("lic", "Licença · CHK DATA2LIC") + shotBox("ue", "Células e tráfego") + shotBox("alm", "Alarmes ativos") + '</div>' +
     '<label for="dmAlm" style="font-size:12.5px">Comentário do alarme (vai logo abaixo do print)</label><textarea id="dmAlm" class="alm" placeholder="Ex.: GPS. Necessário troca de USCU."></textarea>' +
     '<h3 style="margin:14px 0 4px;font-size:14px">Anexos</h3><div class="dm-att" id="dmAtt"></div>' +
     '<label class="ghost sm" style="display:inline-block;cursor:pointer;font-size:12.5px">+ Adicionar arquivo do PC <input type="file" id="dmAdd" multiple hidden></label>' +
     '<h3 style="margin:14px 0 4px;font-size:14px">Prévia (dá para editar o texto aqui antes de copiar)</h3>' +
     '<div class="dm-prev" id="dmPrev" contenteditable="true"></div>' +
     '<div class="dm-act"><button class="primary" type="button" id="dmCopy">📋 Copiar e-mail (texto + prints)</button>' +
-    '<button class="primary" type="button" id="dmEml">✉ Baixar e-mail pronto (.eml com anexos)</button>' +
-    '<button class="ghost" type="button" id="dmDlAtt">⬇ Baixar anexos</button><button class="ghost" type="button" id="dmRedo">↺ Refazer texto</button></div>' +
+    '<button class="primary" type="button" id="dmDlAtt">⬇ Baixar anexos (CDD, BULKLOAD e Logs)</button><button class="ghost" type="button" id="dmRedo">↺ Refazer texto</button></div>' +
     '<div id="dmOut" class="doc-status" aria-live="polite"></div>' +
-    '<p class="muted" style="font-size:12.5px;margin:6px 0 0"><b>Copiar</b>: no Outlook, abra <i>Responder a todos</i> e cole (Ctrl+V). A área de transferência do navegador não leva arquivos: ' +
-    'arraste os anexos (botão “Baixar anexos”). <b>.eml</b>: dê duplo clique no arquivo baixado; o Outlook abre um rascunho com Para, Cc, assunto “RES: …”, prints e anexos — confira e envie. ' +
-    'O .eml é uma mensagem nova (sem o histórico do e-mail anterior abaixo); o Outlook agrupa pela conversa do assunto.</p>';
+    '<p class="muted" style="font-size:12.5px;margin:6px 0 0">No Outlook, abra o e-mail recebido → <i>Responder a todos</i> → Ctrl+V. ' +
+    'O navegador não copia arquivos junto: baixe os 3 anexos e arraste para a resposta.</p>';
 
   function shotBox(k, t) {
     return '<div class="dm-shot" data-k="' + k + '"><h4>' + t + '<button class="ghost sm" type="button" data-cpimg="' + k + '" title="Copia só esta imagem">Copiar imagem</button></h4>' +
       '<div class="im" id="dmIm-' + k + '"><div class="e">sem print</div></div>' +
-      '<details><summary>Colar a resposta manualmente</summary><textarea data-raw="' + k + '" placeholder="Cole aqui a resposta do MML"></textarea></details></div>';
+      '<details><summary>Colar a resposta manualmente</summary><textarea data-raw="' + k + '" placeholder="' + (k === "lic" ? "Cole a resposta do CHK DATA2LIC:;" : k === "ue" ? "Cole DSP CELL:; + DSP CELLUECNT:;" : "Cole o LST ALMAF:;") + '"></textarea></details></div>';
   }
 
   Object.keys(REGIONAIS).forEach(function (k) { var o = document.createElement("option"); o.value = k; o.textContent = REGIONAIS[k].nome; $("dmReg").appendChild(o); });
@@ -131,43 +129,132 @@
     lines.forEach(function (l, i) { g.fillText(l, pad + 6, head + pad + i * lh); });
     return t;
   }
-  var SEVC = { critical: ["#e3000f", "#fff", "Critical"], major: ["#f58b00", "#000", "Major"], minor: ["#ffc107", "#000", "Minor"], warning: ["#3fa9f5", "#000", "Warning"] };
-  function alarmShot(ne, list) {
-    var cols = [["Severidade", 90], ["Alarm ID", 70], ["Nome", 0], ["Site", 0], ["Ocorrência", 0], ["Localização", 0]];
-    var rows = list.map(function (a) {
-      var loc = String(a.loc || "").replace(/\s+/g, " "); if (loc.length > 70) loc = loc.slice(0, 68) + "…";
-      return [a.sev, a.id, a.name, ne, a.time || "", loc];
-    });
-    var t = canvas(10, 10), g = t.g; g.font = SANS;
-    cols.forEach(function (c, i) {
-      if (c[1]) return; var w = g.measureText(c[0]).width;
-      rows.forEach(function (r) { w = Math.max(w, g.measureText(String(r[i])).width); }); c[1] = Math.ceil(w) + 20;
-    });
-    var W = cols.reduce(function (s, c) { return s + c[1]; }, 0) + 2, rh = 24, head = 34, top = 30;
-    var H = top + head + Math.max(1, rows.length) * rh + 2;
-    t = canvas(W, H); g = t.g; g.textBaseline = "middle";
-    g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
-    g.fillStyle = "#2b2f36"; g.fillRect(0, 0, W, top); g.fillStyle = "#fff"; g.font = '600 ' + SANS;
-    g.fillText("Current Alarms - [" + ne + "]", 10, top / 2);
-    var cnt = { critical: 0, major: 0, minor: 0, warning: 0 }; list.forEach(function (a) { cnt[a.sev] = (cnt[a.sev] || 0) + 1; });
-    var bx = W - 8; ["warning", "minor", "major", "critical"].forEach(function (k) {
-      bx -= 44; g.fillStyle = SEVC[k][0]; g.fillRect(bx, 6, 40, 18); g.fillStyle = SEVC[k][1]; g.font = SANS;
-      g.textAlign = "center"; g.fillText(String(cnt[k]), bx + 20, 15); g.textAlign = "left";
-    });
-    g.fillStyle = "#f2f3f5"; g.fillRect(1, top, W - 2, head); g.fillStyle = "#333"; g.font = '600 ' + SANS;
-    var x = 1; cols.forEach(function (c) { g.fillText(c[0], x + 10, top + head / 2); x += c[1]; });
-    g.font = SANS;
-    if (!rows.length) { g.fillStyle = "#1a7f37"; g.fillText("Sem alarmes ativos", 12, top + head + rh / 2); }
-    rows.forEach(function (r, ri) {
-      var y = top + head + ri * rh; x = 1;
-      g.strokeStyle = "#e5e6e8"; g.beginPath(); g.moveTo(1, y + rh - 0.5); g.lineTo(W - 1, y + rh - 0.5); g.stroke();
-      cols.forEach(function (c, ci) {
-        if (ci === 0) { var s = SEVC[r[0]] || SEVC.warning; g.fillStyle = s[0]; g.fillRect(x + 3, y + 3, c[1] - 6, rh - 6); g.fillStyle = s[1]; g.textAlign = "center"; g.fillText(s[2], x + c[1] / 2, y + rh / 2); g.textAlign = "left"; }
-        else { g.fillStyle = ci === 2 ? "#1f6fd1" : "#222"; g.fillText(String(r[ci]), x + 10, y + rh / 2); }
-        x += c[1];
+  // ---------- visual da plataforma (aba 2 · Status do site) com a logo da Telebit
+  var LOGO = new Image(), LOGO_OK = new Promise(function (ok) { LOGO.onload = LOGO.onerror = function () { ok(); }; });
+  LOGO.src = "data:image/jpeg;base64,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";
+  var FONT = '"Segoe UI", Inter, Arial, sans-serif', FMONO = 'Consolas, "Courier New", monospace';
+  var K = { line: "#e6e9ef", muted: "#667085", txt: "#1d2433", ok: "#0f9d58", okbg: "#e6f6ee", okfg: "#0b6b3c", wr: "#e08a00", wrbg: "#fff4de", wrfg: "#8a4b00",
+    dn: "#d92d20", dnbg: "#fdeceb", dnfg: "#a8160c", na: "#98a2b3", nabg: "#f1f3f6", accent: "#c7000b" };
+  var SEV = { critical: ["#e5484d", "#fff", "Critical"], major: ["#f97316", "#1d2433", "Major"], minor: ["#facc15", "#1d2433", "Minor"], warning: ["#60a5fa", "#fff", "Warning"] };
+  var TECH = { LTE: ["4G", "#3F5FBF"], UMTS: ["3G", "#B03A6F"], NR: ["5G", "#1C7C72"] };
+  function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  function chip(g, x, y, txt, bg, fg, font, padX, h) {
+    g.font = font; var w = Math.ceil(g.measureText(txt).width) + padX * 2;
+    g.fillStyle = bg; rr(g, x, y, w, h, 5); g.fill(); g.fillStyle = fg; g.textBaseline = "middle"; g.fillText(txt, x + padX, y + h / 2 + 0.5); return w;
+  }
+  function fit(g, s, w) { s = String(s == null ? "" : s); if (g.measureText(s).width <= w) return s; while (s.length > 1 && g.measureText(s + "…").width > w) s = s.slice(0, -1); return s + "…"; }
+  function when() { var d = new Date(), p = function (n) { return (n < 10 ? "0" : "") + n; }; return p(d.getDate()) + "/" + p(d.getMonth() + 1) + "/" + d.getFullYear() + " " + p(d.getHours()) + ":" + p(d.getMinutes()); }
+  // cabeçalho: logo à esquerda, título + site, e à direita o bloco que cada print quiser (usuários / severidades)
+  var HEAD = 64;
+  function frame(w, h, title, ne, right) {
+    var t = canvas(w, h), g = t.g;
+    rr(g, 0, 0, w, h, 10); g.clip();
+    g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
+    g.fillStyle = K.accent; g.fillRect(0, 0, w, 4);
+    if (LOGO.naturalWidth) { var lh = 38, lw = LOGO.naturalWidth * lh / LOGO.naturalHeight; g.drawImage(LOGO, 16, 14, lw, lh); var tx = 16 + lw + 18; }
+    else tx = 16;
+    g.strokeStyle = K.line; g.beginPath(); g.moveTo(tx - 9.5, 16); g.lineTo(tx - 9.5, HEAD - 10); g.stroke();
+    g.textBaseline = "alphabetic"; g.fillStyle = K.txt; g.font = "700 15px " + FONT; g.fillText(title, tx, 33);
+    g.fillStyle = K.muted; g.font = "12px " + FONT; g.fillText(ne + " · " + when(), tx, 51);
+    g.strokeStyle = K.line; g.beginPath(); g.moveTo(0, HEAD + 0.5); g.lineTo(w, HEAD + 0.5); g.stroke();
+    if (right) right(g, w);
+    g.strokeStyle = K.line; g.lineWidth = 1; rr(g, 0.5, 0.5, w - 1, h - 1, 10); g.stroke();
+    return t;
+  }
+  function led(g, x, y, l) { g.fillStyle = l === "ok" ? K.ok : l === "warn" ? K.wr : l === "down" ? K.dn : K.na; g.beginPath(); g.arc(x, y, 4.5, 0, Math.PI * 2); g.fill(); }
+  function pillC(l) { return l === "ok" ? [K.okbg, K.okfg] : l === "warn" ? [K.wrbg, K.wrfg] : l === "down" ? [K.dnbg, K.dnfg] : [K.nabg, "#475467"]; }
+
+  // células com usuários (DSP CELLUECNT / DSP NRCELLUENUMBER), como no quadro “Células” da aba 2
+  function cellsShot(ne, m) {
+    var techs = ["LTE", "UMTS", "NR"].filter(function (k) { return m.cells[k].length; });
+    var all = [].concat.apply([], techs.map(function (k) { return m.cells[k]; }));
+    var tot = all.reduce(function (a, c) { return a + (c.ue || 0); }, 0), hasUe = all.some(function (c) { return c.ue != null; });
+    var rh = 30, subH = 34, thH = 26, pad = 16, W = 640;
+    var t0 = canvas(10, 10), g0 = t0.g; g0.font = "13px " + FONT;
+    var nameW = Math.max(140, Math.ceil(Math.max.apply(null, all.map(function (c) { return g0.measureText(c.name || "—").width; }).concat([0]))) + 16);
+    var stW = Math.max(120, Math.ceil(Math.max.apply(null, all.map(function (c) { g0.font = "600 12px " + FONT; return g0.measureText(c.state || "—").width; }).concat([0]))) + 30);
+    var cols = [["", 22], ["ID", 52], ["Name", nameW], ["Estado", stW], ["Usuários", 78], ["CA", 54]];
+    W = Math.max(W, pad * 2 + cols.reduce(function (s, c) { return s + c[1]; }, 0));
+    var H = HEAD + 12 + techs.reduce(function (s, k) { return s + subH + thH + m.cells[k].length * rh + 8; }, 0) + (techs.length ? 8 : 50);
+    var t = frame(W, H, "Células e tráfego", ne, function (g, w) {
+      if (!hasUe) return;
+      var num = tot.toLocaleString("pt-BR"); g.font = "800 24px " + FONT; var nw = g.measureText(num).width;
+      g.textBaseline = "alphabetic"; g.fillStyle = K.txt; g.textAlign = "right"; g.fillText(num, w - 18, 38);
+      g.fillStyle = K.muted; g.font = "11.5px " + FONT; g.fillText("usuários agora", w - 18, 53);
+      var px = w - 18 - nw - 22; g.fillStyle = "#3F5FBF";                                  // ícone de pessoa
+      g.beginPath(); g.arc(px + 8, 21, 5, 0, Math.PI * 2); g.fill(); g.beginPath(); g.arc(px + 8, 38, 10, Math.PI, 0); g.fill();
+      g.textAlign = "left";
+    }), g = t.g, y = HEAD + 12;
+    if (!techs.length) { g.fillStyle = K.muted; g.font = "13px " + FONT; g.textBaseline = "middle"; g.fillText("Nenhuma célula lida.", pad, y + 20); return t; }
+    techs.forEach(function (k) {
+      var list = m.cells[k], okN = list.filter(function (c) { return c.level === "ok"; }).length, x = pad;
+      var sub = list.reduce(function (a, c) { return a + (c.ue || 0); }, 0), hasCa = k === "LTE" && list.some(function (c) { return c.ca != null; });
+      x += chip(g, x, y + 7, TECH[k][0], TECH[k][1], "#fff", "800 11px " + FONT, 7, 20) + 8;
+      x += chip(g, x, y + 7, okN + "/" + list.length + " OK", K.nabg, "#475467", "700 11.5px " + FONT, 8, 20) + 8;
+      if (list.some(function (c) { return c.ue != null; })) chip(g, x, y + 7, sub.toLocaleString("pt-BR") + " usuários", K.nabg, "#475467", "700 11.5px " + FONT, 8, 20);
+      y += subH;
+      x = pad; g.font = "600 11px " + FONT; g.fillStyle = K.muted; g.textBaseline = "middle";
+      cols.forEach(function (c, i) { if (i === 5 && !hasCa) return; var r = i >= 4; if (r) { g.textAlign = "right"; g.fillText(c[0], x + c[1] - 8, y + thH / 2); g.textAlign = "left"; } else g.fillText(c[0], x + 8, y + thH / 2); x += c[1]; });
+      g.strokeStyle = K.line; g.beginPath(); g.moveTo(pad, y + thH - 0.5); g.lineTo(W - pad, y + thH - 0.5); g.stroke(); y += thH;
+      list.forEach(function (c) {
+        if (c.level === "down" || c.level === "warn") { g.fillStyle = c.level === "down" ? "#fff7f6" : "#fffbf2"; g.fillRect(pad, y, W - pad * 2, rh); }
+        x = pad; led(g, x + 11, y + rh / 2, c.level); x += cols[0][1];
+        g.fillStyle = K.txt; g.font = "13px " + FMONO; g.fillText(String(c.id), x + 8, y + rh / 2); x += cols[1][1];
+        g.font = "13px " + FONT; g.fillText(fit(g, c.name || "—", cols[2][1] - 12), x + 8, y + rh / 2); x += cols[2][1];
+        var pc = pillC(c.level); chip(g, x + 8, y + 6, fit(g, c.state || "—", cols[3][1] - 30), pc[0], pc[1], "600 12px " + FONT, 8, rh - 12); x += cols[3][1];
+        g.textAlign = "right"; g.textBaseline = "middle";
+        [[c.ue, 4], [c.ca, 5]].forEach(function (v) {
+          if (v[1] === 5 && !hasCa) return;
+          var z = !v[0]; g.font = (z ? "400 " : "700 ") + "13px " + FMONO; g.fillStyle = z ? "#b0b6c0" : K.txt;
+          g.fillText(v[0] == null ? "—" : String(v[0]), x + cols[v[1]][1] - 8, y + rh / 2); x += cols[v[1]][1];
+        });
+        g.textAlign = "left";
+        g.strokeStyle = "#f0f2f5"; g.beginPath(); g.moveTo(pad, y + rh - 0.5); g.lineTo(W - pad, y + rh - 0.5); g.stroke();
+        y += rh;
       });
+      y += 8;
     });
-    g.strokeStyle = "#000"; g.lineWidth = 2; g.strokeRect(1, 1, W - 2, H - 2);
+    return t;
+  }
+  function flatKv(l) { return (l || []).map(function (p) { return (p.k ? p.k + "=" : "") + p.v; }).join(", "); }
+  // alarmes ativos, como na tabela da aba 2 (mesmos filtros)
+  function alarmShot(ne, list) {
+    var rh = 28, thH = 30, pad = 16;
+    var cols = [["Severity", 86], ["ID", 66], ["Alarm name", 0], ["Alarm raised time", 150], ["Location info", 0]];
+    var t0 = canvas(10, 10), g0 = t0.g; g0.font = "600 12.5px " + FONT;
+    cols[2][1] = Math.min(330, Math.max(160, Math.ceil(Math.max.apply(null, list.map(function (a) { return g0.measureText(a.name).width; }).concat([0]))) + 18));
+    g0.font = "12px " + FMONO;
+    cols[4][1] = Math.min(520, Math.max(220, Math.ceil(Math.max.apply(null, list.map(function (a) { return g0.measureText(flatKv(a.locKv)).width; }).concat([0]))) + 18));
+    var W = Math.max(720, pad * 2 + cols.reduce(function (s, c) { return s + c[1]; }, 0));
+    var H = HEAD + 14 + (list.length ? thH + list.length * rh : 54) + 16;
+    var cnt = { critical: 0, major: 0, minor: 0, warning: 0 }; list.forEach(function (a) { cnt[a.sev] = (cnt[a.sev] || 0) + 1; });
+    var t = frame(W, H, "Alarmes ativos", ne, function (g, w) {
+      var x = w - 18; ["warning", "minor", "major", "critical"].forEach(function (k) {
+        g.font = "700 12px " + FONT; var s = String(cnt[k]), bw = Math.max(38, g.measureText(s).width + 12); x -= bw;
+        g.fillStyle = SEV[k][0]; rr(g, x, 22, bw, 22, 3); g.fill(); g.fillStyle = SEV[k][1]; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(s, x + bw / 2, 33.5); g.textAlign = "left"; x -= 4;
+      });
+    }), g = t.g, y = HEAD + 14;
+    if (!list.length) {
+      g.fillStyle = K.okbg; rr(g, pad, y, W - pad * 2, 54, 10); g.fill(); g.fillStyle = K.okfg; g.font = "600 14px " + FONT; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText("✓ Nenhum alarme ativo", W / 2, y + 27); g.textAlign = "left"; y += 54;
+    } else {
+      var tw = W - pad * 2; g.strokeStyle = K.line; rr(g, pad + 0.5, y + 0.5, tw - 1, thH + list.length * rh - 1, 8); g.save(); g.clip();
+      g.fillStyle = "#f7f8fb"; g.fillRect(pad, y, tw, thH);
+      var x = pad; g.fillStyle = "#344054"; g.font = "700 11.5px " + FONT; g.textBaseline = "middle";
+      cols.forEach(function (c) { g.fillText(c[0], x + 8, y + thH / 2); x += c[1]; });
+      g.strokeStyle = K.line; g.beginPath(); g.moveTo(pad, y + thH - 0.5); g.lineTo(pad + tw, y + thH - 0.5); g.stroke(); y += thH;
+      list.forEach(function (a) {
+        x = pad; var s = SEV[a.sev] || SEV.warning;
+        g.fillStyle = s[0]; rr(g, x + 6, y + 5, cols[0][1] - 12, rh - 10, 3); g.fill(); g.fillStyle = s[1]; g.font = "600 12px " + FONT; g.textAlign = "center"; g.fillText(s[2], x + cols[0][1] / 2, y + rh / 2); g.textAlign = "left"; x += cols[0][1];
+        g.fillStyle = K.txt; g.font = "12.5px " + FMONO; g.fillText(a.id, x + 8, y + rh / 2); x += cols[1][1];
+        g.fillStyle = "#1d4ed8"; g.font = "600 12.5px " + FONT; g.fillText(fit(g, a.name, cols[2][1] - 14), x + 8, y + rh / 2); x += cols[2][1];
+        g.fillStyle = K.txt; g.font = "12.5px " + FONT; g.fillText(a.time || "", x + 8, y + rh / 2); x += cols[3][1];
+        g.fillStyle = "#344054"; g.font = "12px " + FMONO; g.fillText(fit(g, flatKv(a.locKv), cols[4][1] - 14), x + 8, y + rh / 2);
+        g.strokeStyle = "#eef0f4"; g.beginPath(); g.moveTo(pad, y + rh - 0.5); g.lineTo(pad + tw, y + rh - 0.5); g.stroke();
+        y += rh;
+      });
+      g.restore(); g.strokeStyle = K.line; rr(g, pad + 0.5, HEAD + 14.5, tw - 1, thH + list.length * rh - 1, 8); g.stroke();
+    }
     return t;
   }
   function setShot(k, t, raw) {
@@ -181,26 +268,36 @@
     var C = window.SITE_STATUS_CORE, sS = window.SITE_STATUS && window.SITE_STATUS._t && window.SITE_STATUS._t.S;
     return (sS && sS.filters) || (C && C.DEFAULT_FILTERS) || [];
   }
-  function alarmsFrom(text) {
-    var C = window.SITE_STATUS_CORE; if (!C) return [];
-    var rules = filters(), ord = { critical: 1, major: 2, minor: 3, warning: 4 };
-    return C.parseAlarms(text).filter(function (a) { return !rules.some(function (r) { return C.ruleHit(r, a); }); })
-      .sort(function (a, b) { return (ord[a.sev] || 9) - (ord[b.sev] || 9) || String(b.time).localeCompare(String(a.time)); });
-  }
+  // comandos da aba 2 usados nos prints (sem VSWR, RET, GNSS e relógio, que não entram no e-mail)
+  var USE = { alm: 1, brd: 1, rru: 1, cell: 1, uloc: 1, nrcell: 1, nrdu: 1, lrru: 1, luloc: 1, uecnt: 1, nrue: 1, lnrdu: 1, almport: 1 };
+  function statusCmds() { var C = window.SITE_STATUS_CORE; return C ? C.CMDS.filter(function (c) { return USE[c.key]; }).map(function (c) { return c.cmd; }) : []; }
   function almHint(list) {
     if (!list.length) return "Sem alarmes ativos.";
     if (list.some(function (a) { return /gps|gnss|clock reference|satellite/i.test(a.name); })) return "GPS. ";
     return "";
   }
-  function apply(k, text) {
-    var ne = site() || "SITE";
-    if (k === "lic") setShot("lic", consoleShot("CHK DATA2LIC:;", ne, text, !/RETCODE\s*=\s*[1-9]/.test(text)), text);
-    if (k === "ue") setShot("ue", consoleShot("DSP CELLUECNT:;", ne, text, !/RETCODE\s*=\s*[1-9]/.test(text)), text);
-    if (k === "alm") {
-      var list = alarmsFrom(text); setShot("alm", alarmShot(ne, list), text);
+  function setLic(text) { setShot("lic", consoleShot("CHK DATA2LIC:;", site() || "SITE", text, !/RETCODE\s*=\s*[1-9]/.test(text)), text); }
+  // resp = { "LST ALMAF:;": {resp}, "DSP CELL:;": {resp}, … } → modelo da aba 2 → prints de células e alarmes
+  async function fromResp(resp) {
+    var C = window.SITE_STATUS_CORE; if (!C) throw new Error("núcleo da aba 2 não carregado");
+    await LOGO_OK;
+    var m = C.build(resp, { filters: filters() }), ne = site() || "SITE", ord = { critical: 1, major: 2, minor: 3, warning: 4 };
+    var raw = Object.keys(resp).map(function (k) { return String(resp[k].resp || ""); }).join("\n\n");
+    var got = 0;
+    if (m.cmd.cell.st === "ok" || m.cmd.uloc.st === "ok" || m.cmd.nrdu.st === "ok") { setShot("ue", cellsShot(ne, m), raw); got++; }
+    if (m.cmd.alm.st === "ok") {
+      var list = m.visible.slice().sort(function (a, b) { return (ord[a.sev] || 9) - (ord[b.sev] || 9) || String(b.time).localeCompare(String(a.time)); });
+      setShot("alm", alarmShot(ne, list), raw); got++;
       var cur = $("dmAlm").value.trim();
       if (!cur || cur === S.almTxt.trim()) { S.almTxt = almHint(list); $("dmAlm").value = S.almTxt; }
     }
+    return got;
+  }
+  // texto colado (uma ou várias respostas MML) → mapa por comando
+  function respMap(txt) {
+    var out = {}, cmds = statusCmds().concat(["CHK DATA2LIC:;"]);
+    cmds.forEach(function (c) { var b = logBlock(txt, c.replace(/:.*$/, "")); if (b) out[c] = { resp: b }; });
+    return out;
   }
   async function readMae() {
     var M = window.MAE, ne = site();
@@ -210,16 +307,15 @@
     if (st.busy || S.busy) return say("dmMsg", "err", "O MAE está ocupado — tente de novo em alguns segundos.");
     if (!ne) return say("dmMsg", "err", "Nenhum site carregado.");
     var hit = (M.neList() || []).filter(function (x) { return x.name.toUpperCase() === ne.toUpperCase(); })[0]; if (hit) ne = hit.name;
-    S.busy = true; M.setBusy(true, "E-mail de resposta"); say("dmMsg", "", "Lendo os prints de " + ne + "…");
+    S.busy = true; M.setBusy(true, "E-mail de resposta"); say("dmMsg", "", "Lendo licença, células e alarmes de " + ne + "…");
     try {
-      var cmds = ["CHK DATA2LIC:;", "DSP CELLUECNT:;", "LST ALMAF:;"], key = { "CHK DATA2LIC": "lic", "DSP CELLUECNT": "ue", "LST ALMAF": "alm" }, got = 0;
-      var r = await M.api("/run", { ne: ne, cmds: cmds, stopOnError: false });
+      var r = await M.api("/run", { ne: ne, cmds: ["CHK DATA2LIC:;"].concat(statusCmds()), stopOnError: false });
       if (!Array.isArray(r)) throw new Error("resposta inesperada do helper");
-      r.forEach(function (x) {
-        var c = String(x.cmd || "").replace(/:.*$/, "").trim().toUpperCase(); if (!key[c]) return;
-        var raw = String(x.resp || ""); pane(key[c]).value = raw; apply(key[c], raw); got++;
-      });
-      say("dmMsg", got === 3 ? "ok" : "err", got === 3 ? "Prints atualizados (" + new Date().toLocaleTimeString().slice(0, 5) + ")." : "Só " + got + " de 3 comandos voltaram.");
+      var resp = {}; r.forEach(function (x) { if (!/^REG NE/.test(x.cmd)) resp[x.cmd] = x; });
+      var n = 0;
+      if (resp["CHK DATA2LIC:;"]) { pane("lic").value = resp["CHK DATA2LIC:;"].resp || ""; setLic(pane("lic").value); n++; }
+      n += await fromResp(resp);
+      say("dmMsg", n === 3 ? "ok" : "err", n === 3 ? "Prints atualizados (" + when().slice(11) + ")." : "Só " + n + " de 3 prints saíram — veja a resposta nas caixas.");
       redo();
     } catch (e) { say("dmMsg", "err", "Falha ao ler: " + e.message); }
     finally { S.busy = false; M.setBusy(false); }
@@ -237,12 +333,13 @@
   async function readLog() {
     var f = S.files.logs;
     if (!f) return say("dmMsg", "err", "Nenhum TXT de logs: gere no card 4 (Coletar também os Logs) ou adicione o arquivo em Anexos.");
-    var txt = await f.blob.text(), n = 0;
-    [["DSP CELLUECNT", "ue"], ["LST ALMAF", "alm"], ["CHK DATA2LIC", "lic"]].forEach(function (p) {
-      var b = logBlock(txt, p[0]); if (!b) return; pane(p[1]).value = b; apply(p[1], b); n++;
-    });
-    say("dmMsg", n ? "ok" : "err", n ? "Prints lidos do " + f.name + (S.shots.lic ? "." : " · licença: cole o CHK DATA2LIC:; na caixa ou leia no MAE.") : "O TXT não tem DSP CELLUECNT / LST ALMAF.");
-    redo();
+    try {
+      var txt = await f.blob.text(), resp = respMap(txt), n = 0;
+      if (resp["CHK DATA2LIC:;"]) { pane("lic").value = resp["CHK DATA2LIC:;"].resp; setLic(pane("lic").value); n++; }
+      n += await fromResp(resp);
+      say("dmMsg", n ? "ok" : "err", n ? "Prints lidos do " + f.name + (S.shots.lic ? "." : " · licença: cole o CHK DATA2LIC:; na caixa ou leia no MAE.") : "O TXT não tem DSP CELL / LST ALMAF.");
+      redo();
+    } catch (e) { say("dmMsg", "err", "Falha ao ler o TXT: " + e.message); }
   }
 
   // ------------------------------------------------------------ anexos
@@ -307,57 +404,22 @@
     catch (e) { say("dmMsg", "err", "O navegador não deixou copiar a imagem (abra pela página publicada, https)."); }
   }
 
-  // ------------------------------------------------------------ .eml (MIME)
-  function b64(u8) { var s = "", C = 0x8000; for (var i = 0; i < u8.length; i += C) s += String.fromCharCode.apply(null, u8.subarray(i, i + C)); return btoa(s).replace(/.{76}/g, "$&\r\n"); }
-  function utf8(s) { return new TextEncoder().encode(s); }
-  function hdr(s) { return /^[\x20-\x7e]*$/.test(s) ? s : "=?UTF-8?B?" + btoa(String.fromCharCode.apply(null, utf8(s))) + "?="; }
-  function addr(list) { return list.map(function (p) { return (/^[\x20-\x7e]*$/.test(p.n) ? '"' + p.n + '"' : hdr(p.n)) + " <" + p.e + ">"; }).join(",\r\n "); }
-  function mime(name) {
-    var n = name.toLowerCase();
-    return /\.xlsm$/.test(n) ? "application/vnd.ms-excel.sheet.macroEnabled.12" : /\.xlsx$/.test(n) ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" :
-      /\.txt$/.test(n) ? "text/plain" : /\.png$/.test(n) ? "image/png" : /\.jpe?g$/.test(n) ? "image/jpeg" : /\.pdf$/.test(n) ? "application/pdf" : "application/octet-stream";
-  }
-  function subject() {
-    var s = $("dmSubj").value.trim().replace(/^((RES|RE|ENC|FW|FWD)\s*:\s*)+/i, "");
-    return "RES: " + (s || site());
-  }
-  async function buildEml() {
-    var r = reg(), B1 = "=_mix_" + Date.now().toString(36), B2 = "=_rel_" + Math.random().toString(36).slice(2);
-    var d = document.createElement("div"); d.innerHTML = $("dmPrev").innerHTML; var used = [];
-    d.querySelectorAll("img[data-shot]").forEach(function (im) { var k = im.getAttribute("data-shot"); if (!S.shots[k]) return; im.src = "cid:" + k + "@telebit"; used.push(k); });
-    var html = '<html><head><meta charset="utf-8"></head><body>' + d.innerHTML + "</body></html>";
-    var out = ["X-Unsent: 1", "To: " + addr(r.to), "Cc: " + addr(r.cc), "Subject: " + hdr(subject()), "MIME-Version: 1.0",
-      'Content-Type: multipart/mixed; boundary="' + B1 + '"', "", "--" + B1, 'Content-Type: multipart/related; boundary="' + B2 + '"; type="text/html"', "",
-      "--" + B2, "Content-Type: text/html; charset=UTF-8", "Content-Transfer-Encoding: base64", "", b64(utf8(html))];
-    used.forEach(function (k) {
-      var u = S.shots[k].url, bin = atob(u.slice(u.indexOf(",") + 1)), a = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
-      out.push("--" + B2, 'Content-Type: image/png; name="' + k + '.png"', "Content-Transfer-Encoding: base64", "Content-ID: <" + k + "@telebit>",
-        'Content-Disposition: inline; filename="' + k + '.png"', "", b64(a));
-    });
-    out.push("--" + B2 + "--");
-    var atts = attList();
-    for (var j = 0; j < atts.length; j++) {
-      var f = atts[j], u8 = new Uint8Array(await f.blob.arrayBuffer());
-      out.push("--" + B1, "Content-Type: " + mime(f.name) + '; name="' + hdr(f.name) + '"', "Content-Transfer-Encoding: base64",
-        'Content-Disposition: attachment; filename="' + hdr(f.name) + '"', "", b64(u8));
-    }
-    out.push("--" + B1 + "--", "");
-    return new Blob([out.join("\r\n")], { type: "message/rfc822" });
-  }
   function dl(blob, name) { var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
-  async function eml() {
-    try {
-      var miss = ["lic", "ue", "alm"].filter(function (k) { return !S.shots[k]; }), mf = KIND.filter(function (k) { return !S.files[k[0]]; }).map(function (k) { return k[2]; });
-      if ((miss.length || mf.length) && !confirm("Faltando: " + (miss.length ? "prints (" + miss.join(", ") + ") " : "") + (mf.length ? "anexos (" + mf.join(", ") + ")" : "") + "\n\nGerar o .eml assim mesmo?")) return;
-      if (!$("dmSubj").value.trim()) say("dmOut", "", "Sem o assunto original: o .eml sai com “RES: " + site() + "”.");
-      dl(await buildEml(), "RES_" + (site() || "email").replace(/[^\w.-]+/g, "_") + ".eml");
-      say("dmOut", "ok", "E-mail baixado. Dê duplo clique no .eml: abre no Outlook como rascunho com Para, Cc, prints e " + attList().length + " anexo(s). Confira e envie.");
-    } catch (e) { say("dmOut", "err", "Falha ao montar o .eml: " + e.message); }
-  }
+  // baixa os 3 anexos (CDD, BULKLOAD, Logs) + extras; faltando algum, oferece gerar pelo card 4
   async function dlAtt() {
-    var l = attList(); if (!l.length) return say("dmOut", "err", "Nenhum anexo ainda.");
+    var order = ["cdd", "bulk", "logs"], miss = order.filter(function (k) { return !S.files[k]; });
+    if (miss.length) {
+      var nm = miss.map(function (k) { return KIND.filter(function (x) { return x[0] === k; })[0][2]; });
+      if (confirm("Ainda não tenho: " + nm.join(", ") + ".\n\nGerar agora pelo card 4 (BULKLOAD + CDD" + (miss.indexOf("logs") >= 0 ? " + coleta dos Logs no MAE" : "") + ")? Os arquivos baixam ao terminar.")) {
+        if ($("docLogs")) $("docLogs").checked = miss.indexOf("logs") >= 0;
+        if ($("docGenerate")) $("docGenerate").click();
+        return say("dmOut", "", "Gerando pelo card 4 — CDD e BULKLOAD baixam agora; o TXT de Logs baixa quando a coleta terminar.");
+      }
+    }
+    var l = order.map(function (k) { return S.files[k]; }).filter(Boolean).concat(S.extra);
+    if (!l.length) return say("dmOut", "err", "Nenhum anexo ainda.");
     for (var i = 0; i < l.length; i++) { dl(l[i].blob, l[i].name); await new Promise(function (r) { setTimeout(r, 500); }); }
+    say("dmOut", "ok", "Baixados: " + l.map(function (f) { return f.name; }).join(", ") + ". Arraste para a resposta no Outlook.");
   }
   function copyTxt(t, what) {
     (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { say("dmOut", "ok", what + " copiado."); }, function () { prompt("Copie (Ctrl+C):", t); });
@@ -369,7 +431,6 @@
     if (id === "dmRead") return readMae();
     if (id === "dmFromLog") return readLog();
     if (id === "dmCopy") return copyMail();
-    if (id === "dmEml") return eml();
     if (id === "dmDlAtt") return dlAtt();
     if (id === "dmRedo") return redo();
     if (id === "dmCpTo") return copyTxt(addrTxt(reg().to), "Para");
@@ -383,7 +444,11 @@
     if (t.id === "dmReg") { cfg.reg = t.value; saveCfg(); drawRcp(); redo(); }
     if (t.id === "dmHi") redo();
     if (t.id === "dmAlm") redo();
-    if (t.getAttribute("data-raw") && t.value.trim()) { apply(t.getAttribute("data-raw"), t.value); redo(); }
+    if (t.getAttribute("data-raw") && t.value.trim()) {
+      var k = t.getAttribute("data-raw");
+      if (k === "lic") { setLic(t.value); redo(); }
+      else fromResp(respMap(t.value)).then(function (n) { say("dmMsg", n ? "ok" : "err", n ? "Print refeito com o texto colado." : "Cole as respostas de DSP CELL / DSP CELLUECNT (células) ou LST ALMAF (alarmes)."); redo(); });
+    }
     if (t.id === "dmAdd") {
       Array.prototype.forEach.call(t.files, function (f) {
         var k = KIND.filter(function (x) { return x[1].test(f.name); })[0];
@@ -405,5 +470,5 @@
   drawRcp(); drawAtt(); redo();
 
   window.DOC_MAIL = { setFile: setFile, setLogs: setLogs, regionais: REGIONAIS,
-    _t: { S: S, consoleShot: consoleShot, alarmShot: alarmShot, logBlock: logBlock, buildEml: buildEml, body: body } };
+    _t: { S: S, consoleShot: consoleShot, cellsShot: cellsShot, alarmShot: alarmShot, logBlock: logBlock, respMap: respMap, fromResp: fromResp, body: body } };
 })();
