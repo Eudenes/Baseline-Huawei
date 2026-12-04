@@ -24,7 +24,7 @@ monta tabelas, diagramas e **scripts MML** (ADD/MOD/RMV…) e, pelo helper local
 | `mae_bridge.js` | 355 | Painel **Executar no MAE** (aba 1). Exporta `window.MAE` |
 | `mae_exec.js` | 589 | Botões **▶ Executar no site** ao lado dos campos de script (lista `FIELDS`) |
 | `js/site_status_core.js` | ~330 | Aba 2 Status do site — núcleo sem DOM: parser MML (colunas com linha em branco após o cabeçalho, `Campo = valor`, partes "To be continued"), LST ALMAF (cabeçalho `ALARM <CSN> <tipo> <sev> <domínio> <ID> <categoria>`), hardware/células, filtros, veredito, diff. `CMDS` (`cfg:true` = lido só na 1ª leitura) |
-| `js/site_status.js` | ~500 | Aba 2 Status do site — tela, refresh 15 s (só com a aba visível), filtros de alarme (`localStorage` `siteStatus.filtros.v2`). `window.SITE_STATUS` |
+| `js/site_status.js` | ~500 | Aba 2 Status do site — tela, refresh 15 s (só com a aba visível), filtros de alarme compartilhados (planilha, aba `alm_filtros`; cópia em `localStorage` `siteStatus.filtros.v2`), tabela de alarmes com ordenação e colunas arrastáveis (`siteStatus.ordem`/`siteStatus.colunas`). `window.SITE_STATUS` |
 | `js/rs_4g.js` | 1.8k | Aba 11 RS_4G (RAN Sharing 4G + etapa 0 TX VIVO). `window.RS4G` |
 | `js/ret_ald.js` | 857 | Caixa RET/AISG na aba 6 Conexão física. `window.RETALD` |
 | `js/sw_cfgfile.js` | 1.3k | Aba 3 BKP, CFGFILE e SW. `window.SW_TAB` (inclui `backupXml`, `collectLogs`) |
@@ -39,7 +39,7 @@ monta tabelas, diagramas e **scripts MML** (ADD/MOD/RMV…) e, pelo helper local
 | `js/mobile.js` | 92 | CSS para telas ≤ 820 px (vale para todas as abas, inclusive novas) |
 | `tools/mml_helper_v2.py` | 1.4k | Helper local Python (HTTP 127.0.0.1:8765 → MAE TCP 31114). `VERSION = "3.5"` |
 | `tools/instalador_modelo.txt` + `gerar_instalador.py` | — | Geram `tools/Instalar_Helper_MML.bat` (**não edite o .bat à mão**) |
-| `google-apps-script/Historico.gs`, `EngSi.gs` | — | Apps Script da planilha (histórico compartilhado + banco ENG-SI) |
+| `google-apps-script/Historico.gs`, `EngSi.gs`, `AlarmFiltros.gs` | — | Apps Script da planilha (histórico compartilhado + banco ENG-SI + filtros de alarmes da aba 2, rotas `alm_flt`). Mudou? O usuário publica uma **nova versão** da implantação (mesmo /exec) |
 | `index_old.html`, `index_V6_2.html`, `TELEBIT_RAN_Ferramenta_Huawei_v6_2.html` | — | Versões antigas. **Não mexer** (não são usadas) |
 
 ### Base de hardware Huawei (`docs/hw/`)

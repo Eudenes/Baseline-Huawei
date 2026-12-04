@@ -79,6 +79,7 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
 - **Quando roda:** ao abrir a aba atualiza na hora; com a aba aberta, atualiza **a cada 15 s** (anel com a
   contagem regressiva no topo). Aba fechada ou navegador minimizado = não consulta o MAE. **Pausar** para o
   automático (fica salvo); **⟳ Atualizar agora** relê tudo, inclusive os comandos de configuração.
+- **Rodada 1** (aba 1) já inclui o `LST ALMAF:;`.
 - **Ao terminar a Rodada 2** na aba 1 (colada à mão ou pelo *Executar no MAE*), a tela vai sozinha para esta aba.
 - **Site:** segue o site carregado na aba 1; clique no nome no topo para digitar outro (lista de NEs do MAE). Se o
   MAE estiver ocupado com outra tarefa, espera e tenta de novo em 3 s.
@@ -97,11 +98,20 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
 - **Alarmes (LST ALMAF):** tabela no estilo do Current Alarms do MAE — Severity (cor), ID, Alarm name, Alarm raised
   time, Location info, Special info e Special info1, uma linha por alarme (texto longo cortado; data completa e há quanto
   tempo no mouse). Clique na linha para abrir os campos completos (e a categoria/CSN). Contadores Critical/Major/
-  Minor/Warning no título. Campos `NULL` não aparecem.
-- **Filtros de alarmes (⚙ Filtros):** o que bate com um filtro ativo some da lista e não conta no status
-  (*mostrar filtrados* exibe de novo). Tipos: *Qualquer campo contém*, *Alarm name contém*, *ID do alarme =*.
+  Minor/Warning no título. Campos `NULL` não aparecem. **Clique no título de uma coluna** para ordenar (de novo
+  inverte, a 3ª volta ao padrão: severidade e mais recente); **arraste o título** para mudar a ordem das colunas.
+  Ordem e ordenação ficam salvas neste navegador; **padrão** (no canto da tabela) desfaz.
+- **Filtros de alarmes (⚙ Filtros) — compartilhados:** o que bate com um filtro ativo some da lista e não conta no
+  status (*mostrar filtrados* exibe de novo). Tipos: *Qualquer campo contém*, *Alarm name contém*, *ID do alarme =*.
   Padrão: qualquer campo contém **X2** (X2 Interface Fault, gNodeB X2 e SCTP com Service Type=X2-AP). O botão
-  **ocultar** em cada alarme cria o filtro pelo ID. Salvo no navegador (`siteStatus.filtros.v2`), vale para todos os sites.
+  **ocultar** em cada alarme cria o filtro pelo ID. Os filtros ficam na **planilha do histórico** (aba
+  `alm_filtros`) e valem para **todos** que usam a ferramenta, em todos os sites; cada filtro mostra quem mexeu por
+  último (usuário do MAE). A aba relê a lista ao abrir (no máximo 1 vez por minuto); a cópia do navegador
+  (`siteStatus.filtros.v2`) é usada se a planilha estiver fora.
+  **Instalação (uma vez):** no projeto do Apps Script da planilha, crie o arquivo `AlarmFiltros.gs` com o conteúdo
+  de `google-apps-script/AlarmFiltros.gs`, atualize o `Historico.gs` (2 linhas `alm_`) e publique em
+  **Implantar › Gerenciar implantações › ✎ › Versão: Nova versão › Implantar** (o endereço /exec continua o mesmo).
+  Enquanto isso não for feito, a aba avisa "ainda não tem os filtros compartilhados" e os filtros valem só no navegador.
 - **Eventos desta sessão** (o que mudou entre leituras) e **Comandos e respostas brutas** ficam recolhidos no fim.
 
 ## Inter-Freq & CA (aba 4) — blocos

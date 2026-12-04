@@ -3,7 +3,8 @@
  *
  * Histórico compartilhado — TELEBIT RAN Ferramenta Huawei
  * Este script fica DENTRO de uma planilha Google (Extensões > Apps Script)
- * e só tem acesso a essa planilha. O mesmo projeto tem o EngSi.gs (banco da aba 14 · ENG-SI);
+ * e só tem acesso a essa planilha. O mesmo projeto tem o EngSi.gs (banco da aba 15 · ENG-SI) e o
+ * AlarmFiltros.gs (filtros de alarmes da aba 2 · Status do site, aba "alm_filtros");
  * a pasta ENG_SI do Drive é lida pelo próprio site (link público + chave da API), não por aqui.
  *   Aba "sites":      uma linha por site (id · atualizado · resumo · conteúdo em pedaços)
  *   Aba "excluidos":  sites apagados (para sumirem de todos os computadores)
@@ -66,6 +67,7 @@ function doGet(e) {
   try {
     var p = (e && e.parameter) || {};
     if (/^eng_/.test(p.a || '')) return saida_(engGet_(p) || { ok: false, erro: 'ação ENG-SI desconhecida' });
+    if (/^alm_/.test(p.a || '')) return saida_(almGet_(p) || { ok: false, erro: 'ação de alarmes desconhecida' });
     if (p.a === 'get') {
       var site = lerSite_(p.id);
       return saida_(site ? { ok: true, site: site } : { ok: false, erro: 'site não encontrado no histórico compartilhado' });
@@ -83,6 +85,7 @@ function doPost(e) {
   try {
     var d = JSON.parse(e.postData.contents);
     if (/^eng_/.test(d.a || '')) return saida_(engPost_(d) || { ok: false, erro: 'ação ENG-SI desconhecida' });
+    if (/^alm_/.test(d.a || '')) return saida_(almPost_(d) || { ok: false, erro: 'ação de alarmes desconhecida' });
     if (d.a === 'put') {
       var s = d.site, sh = aba_(ABA), r = acha_(sh, s.id);
       var atual = r ? Number(sh.getRange(r, 2).getValue()) : 0;

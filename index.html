@@ -5851,7 +5851,7 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
   })();
   var CA_CMDS = ["DSP CELL:;", "LST EUTRANINTERNFREQ:;", "LST UTRANNFREQ:;", "LST NRNFREQ:;", "LST EUTRANINTERFREQNCELL:;", "LST EUTRANEXTERNALCELL:;", "LST PCCFREQCFG:;", "LST SCCFREQCFG:;", "LST ENODEBFUNCTION:;", "LST GNODEBFUNCTION:;", "LST CNOPERATORTA:;", "LST GNBTRACKINGAREA:;"];
   var ALL_CMDS = (window.PL_TOOL.cmds || []).slice();
-  CA_CMDS.concat(["LST PDSCHCFG:;", "LST CELLDLPCPDSCHPA:;", "LST RET:;", "DSP RET:;", "DSP RETSUBUNIT:;", "LST RETDEVICEDATA:;", "DSP RETDEVICEDATA:;", "LST RETPORT:;", "DSP RETPORT:;"]).forEach(function (c) { if (ALL_CMDS.indexOf(c) === -1) ALL_CMDS.push(c); });
+  CA_CMDS.concat(["LST ALMAF:;", "LST PDSCHCFG:;", "LST CELLDLPCPDSCHPA:;", "LST RET:;", "DSP RET:;", "DSP RETSUBUNIT:;", "LST RETDEVICEDATA:;", "DSP RETDEVICEDATA:;", "LST RETPORT:;", "DSP RETPORT:;"]).forEach(function (c) { if (ALL_CMDS.indexOf(c) === -1) ALL_CMDS.push(c); });
   $("uniCmds").textContent = ALL_CMDS.join("\n");
 
   // ---------- abas ----------
@@ -6748,8 +6748,8 @@ PAIRS.forEach(function(p){var src=$(p[0]),dst=$(p[1]);if(!src||!dst)return;
 })();
 </script>
 <script src="mae_bridge.js?v=20261203b"></script>
-<script src="js/site_status_core.js?v=20261204b"></script>
-<script src="js/site_status.js?v=20261204c"></script>
+<script src="js/site_status_core.js?v=20261204d"></script>
+<script src="js/site_status.js?v=20261204d"></script>
 <script src="js/rs_4g.js?v=20261203b"></script>
 <script src="js/ret_ald.js?v=20261203b"></script>
 <script src="mae_exec.js?v=20261203b"></script>

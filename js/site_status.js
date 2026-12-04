@@ -13,20 +13,94 @@
   if (!pane) return;
   if (!C) { pane.innerHTML = '<div class="card"><p class="muted">Núcleo da aba (js/site_status_core.js) não carregado.</p></div>'; return; }
 
+  var LS_COL = "siteStatus.colunas", LS_ORD = "siteStatus.ordem";
+  var ACOLS = [
+    { k: "sev", h: "Severity", w: "80px" }, { k: "id", h: "ID", w: "62px" }, { k: "name", h: "Alarm name", w: "18%" },
+    { k: "time", h: "Alarm raised time", w: "124px" }, { k: "loc", h: "Location info", w: "" },
+    { k: "sp", h: "Special info", w: "19%" }, { k: "sp1", h: "Special info1", w: "12%" }
+  ];
   var EVERY = 15000, BUSY_RETRY = 3000, LS_F = "siteStatus.filtros.v2", LS_P = "siteStatus.pausado";
   var S = {
     site: "", followLoaded: true, lastLoaded: "",
     phase: "idle", nextAt: 0, running: false, paused: false,
     lastAt: 0, lastDur: 0, model: null, resp: null, cfg: {},
     events: [], skip: {}, naMsg: {}, changed: {},
-    showHidden: false, openAlm: {}, filtersOpen: false, filters: loadFilters(), regd: false
+    showHidden: false, openAlm: {}, ord: loadJSON(LS_ORD, null), filtersOpen: false, filters: loadFilters(), regd: false
   };
   try { S.paused = localStorage.getItem(LS_P) === "1"; } catch (e) {}
+  function loadJSON(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
+  function colOrder() {
+    var o = loadJSON(LS_COL, []), keys = ACOLS.map(function (c) { return c.k; });
+    o = (Array.isArray(o) ? o : []).filter(function (k) { return keys.indexOf(k) >= 0; });
+    keys.forEach(function (k) { if (o.indexOf(k) < 0) o.push(k); });
+    return o;
+  }
+  var SEVR = { critical: 1, major: 2, minor: 3, warning: 4 };
+  function sortVal(a, k) {
+    if (k === "sev") return SEVR[a.sev] || 9;
+    if (k === "id") return parseInt(a.id, 10) || 0;
+    if (k === "time") return a.time || "";
+    if (k === "loc") return a.loc || ""; if (k === "sp") return a.sp || ""; if (k === "sp1") return a.sp1 || "";
+    return String(a.name || "").toLowerCase();
+  }
+  function sortAlarms(list) {
+    var o = S.ord; if (!o || !o.k) return list;
+    return list.slice().sort(function (x, y) {
+      var a = sortVal(x, o.k), b = sortVal(y, o.k), r = a < b ? -1 : a > b ? 1 : 0;
+      return (o.d === "desc" ? -r : r) || (SEVR[x.sev] - SEVR[y.sev]) || String(y.time).localeCompare(String(x.time));
+    });
+  }
   function loadFilters() {
     try { var f = JSON.parse(localStorage.getItem(LS_F) || "null"); if (Array.isArray(f)) return f; } catch (e) {}
     return JSON.parse(JSON.stringify(C.DEFAULT_FILTERS));
   }
-  function saveFilters() { try { localStorage.setItem(LS_F, JSON.stringify(S.filters)); } catch (e) {} }
+  function saveLocal() { try { localStorage.setItem(LS_F, JSON.stringify(S.filters)); } catch (e) {} }
+  // ---- filtros compartilhados: planilha do histórico (Apps Script, aba "alm_filtros") — valem para todo mundo
+  var SH = { st: "loading", at: "", busy: false, t: null, lastGet: 0 };
+  function hUrl() { return window.TB_HIST_URL || ""; }
+  function me() { try { return (window.MAE && window.MAE.state().user) || ""; } catch (e) { return ""; } }
+  function applyShared(list) {
+    var editing = S.filters.filter(function (f) { return !String(f.t || "").trim(); });
+    S.filters = (list || []).map(function (x) { return { f: x.f, t: x.t, on: x.on !== false, by: x.by || "", at: x.at || "" }; }).concat(editing);
+    saveLocal(); rebuild(false);
+  }
+  function pullFilters(force) {
+    var u = hUrl(); if (!u) { SH.st = "off"; return; }
+    if (!force && Date.now() - SH.lastGet < 60000) return;
+    SH.lastGet = Date.now();
+    fetch(u + "?a=alm_flt&t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.ok || !Array.isArray(d.filters)) { SH.st = "old"; renderAlarms(S.model); return; }
+      SH.st = "ok"; SH.at = d.at || "";
+      if (!d.at && !d.filters.length) { pushFilters(); return; }          // planilha nova: sobe os filtros deste navegador
+      var ae = document.activeElement;
+      if (ae && ae.closest && ae.closest("#pane-st .flt")) return;          // não atrapalha quem está digitando
+      applyShared(d.filters);
+    }).catch(function () { SH.st = "err"; renderAlarms(S.model); });
+  }
+  function pushFilters() {
+    var u = hUrl(); if (!u || SH.st === "old") return;
+    clearTimeout(SH.t);
+    SH.t = setTimeout(function () {
+      SH.busy = true; renderFltState();
+      fetch(u, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ a: "alm_flt", by: me(), filters: S.filters.filter(function (f) { return String(f.t || "").trim(); }) }) })
+        .then(function (r) { return r.json(); }).then(function (d) {
+          SH.busy = false;
+          if (!d || !d.ok || !Array.isArray(d.filters)) { SH.st = "old"; renderAlarms(S.model); return; }
+          SH.st = "ok"; SH.at = d.at || ""; SH.lastGet = Date.now();
+          var ae = document.activeElement;
+          if (ae && ae.closest && ae.closest("#pane-st .flt")) { renderFltState(); return; }
+          applyShared(d.filters);
+        }).catch(function () { SH.busy = false; SH.st = "err"; renderAlarms(S.model); });
+    }, 700);
+  }
+  function saveFilters() { saveLocal(); pushFilters(); }
+  function fltStateTxt() {
+    return SH.busy ? "Salvando na planilha…" : SH.st === "ok" ? "✓ Compartilhado: vale para todos que usam a ferramenta" + (SH.at ? " · última alteração " + new Date(SH.at).toLocaleString("pt-BR") : "")
+      : SH.st === "old" ? "⚠ O Apps Script do histórico ainda não tem os filtros compartilhados — por enquanto valem só neste navegador (veja o README)."
+      : SH.st === "err" ? "⚠ Sem conexão com a planilha — usando a última cópia deste navegador." : SH.st === "off" ? "Filtros só neste navegador." : "Carregando filtros da planilha…";
+  }
+  function renderFltState() { var e = $("ssFltSt"); if (e) { e.textContent = fltStateTxt(); e.className = "fst " + (SH.st === "ok" && !SH.busy ? "ok" : SH.st === "old" || SH.st === "err" ? "wr" : ""); } }
 
   // ---------------------------------------------------------------- estilo
   var P = "#pane-st ";
@@ -97,6 +171,9 @@
     P + ".sv{display:block;text-align:center;font:600 12px var(--font);border-radius:3px;padding:2px 0;color:#1d2433}",
     P + ".sv.critical{background:#e5484d;color:#fff}" + P + ".sv.major{background:#f97316}" + P + ".sv.minor{background:#facc15}" + P + ".sv.warning{background:#60a5fa;color:#fff}",
     P + ".at tr.ad td{white-space:normal;background:#fafbff;padding:8px 12px 10px}" + P + ".at tr.ad .al-f{margin:0}",
+    P + ".at th[data-col]{cursor:pointer;user-select:none}" + P + ".at th[data-col]:hover{background:#eef1f6}" + P + ".at th.srt{color:#1d4ed8}",
+    P + ".at th.drg{opacity:.45}" + P + ".at th.dov{box-shadow:inset 3px 0 0 var(--c-accent)}" + P + "#ssColReset{font-weight:500;color:var(--c-accent);cursor:pointer;font-size:11px}",
+    P + ".fr .by{font-size:11px;color:var(--c-muted);min-width:70px}" + P + ".fst{display:block;margin-top:4px;font-size:12px}" + P + ".fst.ok{color:var(--okfg)}" + P + ".fst.wr{color:var(--wrfg);font-weight:600}",
     P + ".sc{display:inline-flex;gap:4px}" + P + ".sc b{min-width:38px;text-align:center;font:700 12px var(--font);border-radius:3px;padding:2px 6px;border:1px solid rgba(0,0,0,.12)}",
     P + ".sc b.critical{background:#e5484d;color:#fff}" + P + ".sc b.major{background:#f97316}" + P + ".sc b.minor{background:#facc15}" + P + ".sc b.warning{background:#60a5fa;color:#fff}",
     P + ".ss-empty{padding:16px;text-align:center;color:var(--c-muted);font-size:13px;border:1px dashed var(--line);border-radius:10px}",
@@ -314,6 +391,14 @@
       : "<span>" + led("ok") + "Placas, rádios e células no ar · nenhum alarme crítico ou maior</span>";
   }
   function flat(list) { return list.map(function (p) { return (p.k ? p.k + "=" : "") + p.v; }).join(", ") || "—"; }
+  function cell(a, k) {
+    if (k === "sev") return '<td><span class="sv ' + a.sev + '">' + SEVTXT[a.sev] + "</span></td>";
+    if (k === "id") return '<td class="mono">' + esc(a.id) + "</td>";
+    if (k === "name") return '<td class="an">' + esc(a.name) + "</td>";
+    if (k === "time") return '<td class="tm" title="' + esc(fmtT(a.time) + " · " + age(a.time)) + '">' + shortT(a.time) + "</td>";
+    var v = flat(k === "loc" ? a.locKv : k === "sp" ? a.spKv : a.sp1Kv);
+    return '<td class="tx" title="' + esc(v) + '">' + esc(v) + "</td>";
+  }
   function chips(list) {
     return list.length ? list.map(function (p) { return '<span class="kv">' + (p.k ? "<i>" + esc(p.k) + "</i>" : "") + "<b>" + esc(p.v) + "</b></span>"; }).join("") : '<span class="muted">—</span>';
   }
@@ -324,34 +409,37 @@
       '<span class="sp"></span>' +
       (m && m.hiddenCount ? '<label class="tg"><input type="checkbox" id="ssShowHid"' + (S.showHidden ? " checked" : "") + "> mostrar filtrados (" + m.hiddenCount + ")</label>" : "") +
       '<button class="ghost sm" type="button" id="ssFltBtn">⚙ Filtros (' + S.filters.filter(function (f) { return f.on !== false && f.t; }).length + ")</button></div>";
-    var flt = !S.filtersOpen ? "" : '<div class="flt"><p>Alarme que bate com um filtro ativo <b>não aparece</b> e não conta no status do site. Vale para todos os sites (salvo neste navegador).</p>' +
+    var flt = !S.filtersOpen ? "" : '<div class="flt"><p>Alarme que bate com um filtro ativo <b>não aparece</b> e não conta no status do site, em todos os sites. <span id="ssFltSt"></span></p>' +
       S.filters.map(function (f, i) {
         return '<div class="fr" data-i="' + i + '"><input type="checkbox" data-k="on"' + (f.on !== false ? " checked" : "") + ' title="Ativo">' +
           '<select data-k="f"><option value="any"' + (f.f === "any" ? " selected" : "") + '>Qualquer campo contém</option><option value="name"' + (f.f === "name" ? " selected" : "") + '>Alarm name contém</option><option value="id"' + (f.f === "id" ? " selected" : "") + ">ID do alarme =</option></select>" +
-          '<input type="text" data-k="t" value="' + esc(f.t) + '" placeholder="ex.: X2 · 29204 · Xn"><button type="button" class="x" data-del="' + i + '" title="Remover">×</button></div>';
+          '<input type="text" data-k="t" value="' + esc(f.t) + '" placeholder="ex.: X2 · 29204 · Xn"><span class="by">' + (f.by ? "por " + esc(f.by) : "") + '</span><button type="button" class="x" data-del="' + i + '" title="Remover (para todos)">×</button></div>';
       }).join("") + '<div class="fr"><button class="ghost sm" type="button" id="ssFltAdd">+ Adicionar filtro</button><button class="ghost sm" type="button" id="ssFltDef">Restaurar padrão</button></div></div>';
     var body;
     if (!m) body = '<div class="ss-empty">Aguardando leitura…</div>';
     else if (m.cmd.alm.st !== "ok") body = '<div class="ss-empty">LST ALMAF ' + (m.cmd.alm.st === "na" ? "não suportado: " + esc(m.cmd.alm.msg) : m.cmd.alm.st === "err" ? "com erro: " + esc(m.cmd.alm.msg) : "não executado") + "</div>";
     else {
-      var list = m.alarms.filter(function (a) { return S.showHidden || !a.hidden; });
+      var list = sortAlarms(m.alarms.filter(function (a) { return S.showHidden || !a.hidden; }));
+      var order = colOrder(), cols = order.map(function (k) { return ACOLS.filter(function (c) { return c.k === k; })[0]; });
+      var customCols = !!S.ord || order.join() !== ACOLS.map(function (c) { return c.k; }).join();
       S._list = list;
       body = !list.length ? '<div class="ss-empty good">✓ Nenhum alarme ativo' + (m.hiddenCount ? " (fora " + m.hiddenCount + " filtrado" + (m.hiddenCount > 1 ? "s" : "") + ")" : "") + "</div>"
-        : '<div class="at-wrap"><table class="at"><colgroup><col style="width:80px"><col style="width:58px"><col style="width:18%"><col style="width:118px"><col><col style="width:19%"><col style="width:12%"><col style="width:76px"></colgroup>' +
-          "<thead><tr><th>Severity</th><th>ID</th><th>Alarm name</th><th>Alarm raised time</th><th>Location info</th><th>Special info</th><th>Special info1</th><th></th></tr></thead><tbody>" +
+        : '<div class="at-wrap"><table class="at"><colgroup>' + cols.map(function (c) { return "<col" + (c.w ? ' style="width:' + c.w + '"' : "") + ">"; }).join("") + '<col style="width:76px"></colgroup>' +
+          "<thead><tr>" + cols.map(function (c) {
+            var on = S.ord && S.ord.k === c.k;
+            return '<th draggable="true" data-col="' + c.k + '" title="Clique para ordenar · arraste para mudar a ordem"' + (on ? ' class="srt"' : "") + ">" + c.h + (on ? (S.ord.d === "desc" ? " ▼" : " ▲") : "") + "</th>";
+          }).join("") + '<th>' + (customCols ? '<a id="ssColReset" title="Voltar a ordem e a ordenação padrão">padrão</a>' : "") + "</th></tr></thead><tbody>" +
           list.map(function (a, i) {
             var open = !!S.openAlm[a.uid];
             return '<tr class="ar' + (a.hidden ? " hid" : "") + (open ? " open" : "") + '" data-alm="' + esc(a.uid) + '" title="Clique para ver os campos completos">' +
-              '<td><span class="sv ' + a.sev + '">' + SEVTXT[a.sev] + '</span></td><td class="mono">' + esc(a.id) + "</td>" +
-              '<td class="an">' + esc(a.name) + "</td>" +
-              '<td class="tm" title="' + esc(fmtT(a.time) + " · " + age(a.time)) + '">' + shortT(a.time) + "</td>" +
-              '<td class="tx">' + esc(flat(a.locKv)) + '</td><td class="tx">' + esc(flat(a.spKv)) + '</td><td class="tx">' + esc(flat(a.sp1Kv)) + "</td>" +
+              cols.map(function (c) { return cell(a, c.k); }).join("") +
               "<td>" + (a.hidden ? "" : '<button type="button" class="hide" data-hide="' + i + '" title="Criar filtro pelo ID ' + esc(a.id) + ' (não mostrar mais)">ocultar</button>') + "</td></tr>" +
-              (open ? '<tr class="ad"><td colspan="8"><dl class="al-f"><dt>Categoria</dt><dd>' + esc(a.cat || "—") + (a.csn ? ' <span class="muted">· CSN ' + esc(a.csn) + "</span>" : "") + "</dd>" +
+              (open ? '<tr class="ad"><td colspan="' + (cols.length + 1) + '"><dl class="al-f"><dt>Categoria</dt><dd>' + esc(a.cat || "—") + (a.csn ? ' <span class="muted">· CSN ' + esc(a.csn) + "</span>" : "") + "</dd>" +
                 "<dt>Location info</dt><dd>" + chips(a.locKv) + "</dd><dt>Special info</dt><dd>" + chips(a.spKv) + "</dd><dt>Special info1</dt><dd>" + chips(a.sp1Kv) + "</dd></dl></td></tr>" : "");
           }).join("") + "</tbody></table></div>";
     }
     $("ssAlmSec").innerHTML = hd + flt + body;
+    renderFltState();
   }
   function pos(h) { return '<span class="pos">' + esc(h.cab) + "<i>/</i>" + esc(h.srn) + "<i>/</i>" + esc(h.slot) + "</span>"; }
   function hwRow(h, rf) {
@@ -437,23 +525,51 @@
     if (row) { var u = row.getAttribute("data-alm"); if (S.openAlm[u]) delete S.openAlm[u]; else S.openAlm[u] = 1; renderAlarms(S.model); return; }
     if (h !== null && S._list && S._list[+h]) {
       var a = S._list[+h];
-      if (!confirm("Não mostrar mais o alarme \"" + a.name + "\" (ID " + a.id + ") em nenhum site?\n\nDá para desfazer em ⚙ Filtros.")) return;
-      S.filters.push({ f: "id", t: a.id, on: true }); saveFilters(); rebuild(false);
+      if (!confirm("Não mostrar mais o alarme \"" + a.name + "\" (ID " + a.id + ") em nenhum site, para TODOS os usuários?\n\nDá para desfazer em ⚙ Filtros.")) return;
+      S.filters.push({ f: "id", t: a.id, on: true, by: me() }); saveFilters(); rebuild(false);
     }
+  });
+  pane.addEventListener("click", function (e) {
+    if (e.target.id === "ssColReset") { S.ord = null; try { localStorage.removeItem(LS_ORD); localStorage.removeItem(LS_COL); } catch (x) {} renderAlarms(S.model); return; }
+    var th = e.target.closest("#pane-st th[data-col]"); if (!th) return;
+    var k = th.getAttribute("data-col"), o = S.ord;
+    S.ord = !o || o.k !== k ? { k: k, d: k === "time" ? "desc" : "asc" } : o.d === (k === "time" ? "desc" : "asc") ? { k: k, d: k === "time" ? "asc" : "desc" } : null;
+    try { if (S.ord) localStorage.setItem(LS_ORD, JSON.stringify(S.ord)); else localStorage.removeItem(LS_ORD); } catch (x) {}
+    renderAlarms(S.model);
+  });
+  var dragCol = null;
+  pane.addEventListener("dragstart", function (e) {
+    var th = e.target.closest && e.target.closest("th[data-col]"); if (!th) return;
+    dragCol = th.getAttribute("data-col"); th.classList.add("drg");
+    try { e.dataTransfer.setData("text/plain", dragCol); e.dataTransfer.effectAllowed = "move"; } catch (x) {}
+  });
+  pane.addEventListener("dragover", function (e) {
+    var th = dragCol && e.target.closest && e.target.closest("th[data-col]"); if (!th) return;
+    e.preventDefault();
+    [].forEach.call(pane.querySelectorAll("th.dov"), function (x) { x.classList.remove("dov"); }); th.classList.add("dov");
+  });
+  pane.addEventListener("dragend", function () { dragCol = null; [].forEach.call(pane.querySelectorAll("th.dov,th.drg"), function (x) { x.classList.remove("dov"); x.classList.remove("drg"); }); });
+  pane.addEventListener("drop", function (e) {
+    var th = dragCol && e.target.closest && e.target.closest("th[data-col]"); if (!th) return;
+    e.preventDefault();
+    var to = th.getAttribute("data-col"), o = colOrder();
+    if (to !== dragCol) { o.splice(o.indexOf(dragCol), 1); o.splice(o.indexOf(to) + (o.indexOf(to) >= colOrder().indexOf(dragCol) ? 1 : 0), 0, dragCol); }
+    try { localStorage.setItem(LS_COL, JSON.stringify(o)); } catch (x) {}
+    dragCol = null; renderAlarms(S.model);
   });
   pane.addEventListener("change", function (e) {
     if (e.target.id === "ssShowHid") { S.showHidden = e.target.checked; renderAlarms(S.model); return; }
     var fr = e.target.closest(".fr[data-i]"); if (!fr) return;
     var f = S.filters[+fr.getAttribute("data-i")], k = e.target.getAttribute("data-k"); if (!f || !k) return;
-    f[k] = k === "on" ? e.target.checked : e.target.value.trim();
+    f[k] = k === "on" ? e.target.checked : e.target.value.trim(); f.by = me();
     saveFilters(); rebuild(false);
   });
 
   // ---------------------------------------------------------------- API
   window.SITE_STATUS = {
-    onShow: function () { syncSite(); if (!S.paused) refresh(false); else paintClock(); },
+    onShow: function () { syncSite(); pullFilters(false); if (!S.paused) refresh(false); else paintClock(); },
     refresh: function () { return refresh(true); },
     _t: { S: S, rebuild: rebuild }
   };
-  syncSite(); renderAll(); paintClock();
+  syncSite(); renderAll(); paintClock(); pullFilters(true);
 })();
