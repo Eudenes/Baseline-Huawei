@@ -15,9 +15,9 @@
 
   var LS_COL = "siteStatus.colunas", LS_ORD = "siteStatus.ordem";
   var ACOLS = [
-    { k: "sev", h: "Severity", w: "80px" }, { k: "id", h: "ID", w: "62px" }, { k: "name", h: "Alarm name", w: "18%" },
+    { k: "sev", h: "Severity", w: "80px" }, { k: "id", h: "ID", w: "62px" }, { k: "name", h: "Alarm name", w: "22%" },
     { k: "time", h: "Alarm raised time", w: "124px" }, { k: "loc", h: "Location info", w: "" },
-    { k: "sp", h: "Special info", w: "19%" }, { k: "sp1", h: "Special info1", w: "12%" }
+    { k: "sp", h: "Special info", w: "17%" }, { k: "sp1", h: "Special info1", w: "12%" }
   ];
   var EVERY = 15000, BUSY_RETRY = 3000, LS_F = "siteStatus.filtros.v2", LS_P = "siteStatus.pausado";
   var S = {
@@ -203,6 +203,10 @@
     P + ".tech{font:800 11px var(--font);color:#fff;border-radius:5px;padding:2px 7px;letter-spacing:.04em}",
     P + ".tech.LTE{background:#3F5FBF}" + P + ".tech.UMTS{background:#B03A6F}" + P + ".tech.NR{background:#1C7C72}",
     P + ".na-note{font-size:12.5px;color:var(--c-muted);padding:10px 0 0}",
+    P + ".vw{font:700 14px var(--mono)}" + P + ".vw.down{color:var(--dnfg)}" + P + ".vw.warn{color:var(--wrfg)}" + P + ".vw.ok{color:var(--okfg)}",
+    P + ".lim{font-size:11px;color:var(--c-muted);margin-left:6px}",
+    P + ".vbar{height:6px;border-radius:4px;background:var(--line);overflow:hidden;margin:8px 0 4px}" + P + ".vbar i{display:block;height:100%;background:var(--c-accent);transition:width .4s}",
+    P + ".vmsg{font-size:12.5px;color:var(--c-muted);margin:2px 0 8px}" + P + ".vmsg.ok{color:var(--okfg)}" + P + ".vmsg.er{color:var(--dnfg)}",
     // rodapé
     P + "details.ss-card{padding:0}" + P + "details.ss-card>summary{cursor:pointer;padding:13px 18px;font-weight:700;font-size:14px;list-style:none;display:flex;align-items:center;gap:10px}",
     P + "details.ss-card>summary::-webkit-details-marker{display:none}",
@@ -234,6 +238,7 @@
     '<div id="ssMsg"></div>' +
     '<section class="ss-card" id="ssAlmSec"></section>' +
     '<div class="ss-grid"><section class="ss-card" id="ssHwSec"></section><section class="ss-card" id="ssCellSec"></section></div>' +
+    '<div class="ss-grid"><section class="ss-card" id="ssVswrSec"></section><section class="ss-card" id="ssRetSec"></section></div>' +
     '<div class="ss-grid"><details class="ss-card" id="ssEvSec"></details><details class="ss-card" id="ssRawSec"></details></div>';
 
   // ---------------------------------------------------------------- utilidades
@@ -322,6 +327,7 @@
     if (!stt.online) { msg("Helper offline. Ligue o helper" + LINK); return schedule(EVERY, "blocked"); }
     if (!stt.logged) { msg("Faça login no MAE" + LINK); return schedule(EVERY, "blocked"); }
     if (!S.site) { msg("Escolha o site (clique no nome no topo) ou carregue um site na aba 1."); return schedule(EVERY, "blocked"); }
+    if (S.vswrJob) { return schedule(BUSY_RETRY, "busy"); }
     if (stt.busy) { msg("O MAE está executando outra tarefa. A leitura roda assim que ele liberar."); return schedule(BUSY_RETRY, "busy"); }
     var site = S.site, cache = S.cfg[site] || (S.cfg[site] = {});
     var cmds = C.CMDS.filter(function (c) {
@@ -374,7 +380,7 @@
   }
 
   // ---------------------------------------------------------------- desenho
-  function renderAll() { var m = S.model; renderBar(m); renderAlarms(m); renderHw(m); renderCells(m); renderEvents(); renderRaw(m); badge(m); }
+  function renderAll() { var m = S.model; renderBar(m); renderAlarms(m); renderHw(m); renderCells(m); renderVswr(m); renderRet(m); renderEvents(); renderRaw(m); badge(m); }
   function badge(m) {
     var b = $("bdg-st"); if (!b) return;
     if (!m || m.verdict === "na") { b.textContent = ""; b.style.background = b.style.color = ""; return; }
@@ -486,6 +492,80 @@
     $("ssCellSec").innerHTML = hd + (html || '<div class="ss-empty">Nenhuma célula lida.</div>') +
       (none.length && html ? '<div class="na-note">Sem células ' + none.join(" e ") + " neste site.</div>" : "") + cmdNote(m, ["cell", "uloc", "nrdu", "nrcell"]);
   }
+  // ---------------------------------------------------------------- VSWR (DSP VSWR + STR VSWRTEST)
+  var VSWR_CMD = "STR VSWRTEST:TMODE=SINGLE_ARFCN;", VSWR_MINV = 3.4;
+  function nf(v, d) { return v == null ? "—" : v.toFixed(d).replace(".", ","); }
+  function renderVswr(m) {
+    var job = S.vswrJob, t = S.vswrTest;
+    var hd = '<div class="ss-h"><h3>VSWR</h3>' + (m ? cntTxt(m.vswr) : "") + '<span class="sp"></span>' +
+      '<button class="ghost sm" type="button" id="ssVswrRun"' + (job ? " disabled" : "") + ' title="Roda ' + VSWR_CMD + ' no site (pede confirmação)">▶ Testar VSWR</button></div>';
+    var st = S.vswrMsg ? '<div class="vmsg ' + (S.vswrMsg.c || "") + '">' + S.vswrMsg.t + "</div>" : "";
+    if (job) st = '<div class="vbar"><i style="width:' + (S.vswrPct || 2) + '%"></i></div>' + st;
+    if (!m) { $("ssVswrSec").innerHTML = hd + st + '<div class="ss-empty">Aguardando leitura…</div>'; return; }
+    var tmap = {}; if (t && t.site === S.site) t.rows.forEach(function (r) { tmap[r.key + "/" + r.tx] = r; });
+    var body = !m.vswr.length ? '<div class="ss-empty">' + (m.cmd.vswr.st === "na" ? "DSP VSWR não se aplica a este site." : "Sem resultado de VSWR — rode ▶ Testar VSWR.") + "</div>"
+      : '<table class="tb"><thead><tr><th></th><th>RRU</th><th>RRU Name</th><th>TX</th><th>VSWR</th><th>Teste em</th>' + (t && t.site === S.site ? "<th>Último STR</th>" : "") + "</tr></thead><tbody>" +
+        m.vswr.map(function (v) {
+          var p = v.key.split("/"), tr = tmap[v.key + "/" + v.tx];
+          return '<tr class="' + (v.level === "ok" ? "" : v.level) + '"><td class="led-c">' + led(v.level) + "</td><td>" + pos({ cab: p[0], srn: p[1], slot: p[2] }) + "</td>" +
+            '<td class="nm">' + esc(v.name || "—") + '</td><td class="pos">' + esc(v.tx) + "</td>" +
+            '<td><span class="vw ' + v.level + '">' + nf(v.v, 2) + '</span><span class="lim">limiar ' + nf(v.lim, 1) + "</span></td>" +
+            '<td title="' + esc(fmtT(v.time) + " · " + age(v.time)) + '">' + shortT(v.time) + "</td>" +
+            (t && t.site === S.site ? "<td>" + (tr ? nf(tr.v, 2) + ' <span class="pl ' + (/success/i.test(tr.res) ? "ok" : "down") + '">' + esc(tr.res) + "</span>" : "—") + "</td>" : "") + "</tr>";
+        }).join("") + "</tbody></table>";
+    $("ssVswrSec").innerHTML = hd + st + body;
+  }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function runVswr() {
+    var M = window.MAE, site = S.site;
+    if (!M || !site) return;
+    var stt = M.state();
+    if (!stt.online || !stt.logged) { S.vswrMsg = { c: "er", t: "Conecte no MAE na aba 1 primeiro." }; return renderVswr(S.model); }
+    if (stt.version != null && stt.version < VSWR_MINV) { S.vswrMsg = { c: "er", t: "O teste precisa do helper v" + VSWR_MINV + "+ (este PC tem v" + stt.version + ")." }; return renderVswr(S.model); }
+    if (stt.busy || S.running) { S.vswrMsg = { c: "er", t: "O MAE está ocupado — tente de novo em alguns segundos." }; return renderVswr(S.model); }
+    if (!confirm("Rodar o teste de VSWR em " + site + "?\n\n" + VSWR_CMD + "\n\nLeva 1 a 2 minutos. Durante o teste a atualização automática desta aba fica parada.")) return;
+    S.vswrJob = "…"; S.vswrPct = 2; S.vswrMsg = { t: "Iniciando o teste em " + esc(site) + "…" }; renderVswr(S.model);
+    M.log("VSWR: " + VSWR_CMD + " em " + site + "…", "in");
+    var t0 = Date.now();
+    try {
+      var v = await M.api("/job/start", { ne: site, title: "Teste de VSWR", meta: { kind: "vswr" },
+        steps: [{ cmd: VSWR_CMD, label: "STR VSWRTEST", long: true, need: "success", maxsec: 600, quiet: 60 }, { cmd: "DSP VSWR:;", label: "DSP VSWR" }] });
+      S.vswrJob = v.id;
+      for (;;) {
+        await sleep(1500);
+        v = await M.api("/job/status?id=" + encodeURIComponent(S.vswrJob));
+        if (v.state !== "running" && v.state !== "queued") break;
+        var s0 = v.steps[0] || {}, secs = Math.round((Date.now() - t0) / 1000);
+        S.vswrPct = v.cur >= 1 ? 100 : Math.max(2, s0.pct || 0);
+        S.vswrMsg = { t: (v.cur >= 1 ? "Lendo DSP VSWR…" : (s0.pct != null ? s0.pct + "%" : "aguardando o site começar…") + (s0.pct === 99 ? " · aguardando Status = Success" : "")) + " · " + secs + " s" };
+        renderVswr(S.model);
+      }
+      v = await M.api("/job/status?full=1&id=" + encodeURIComponent(S.vswrJob));
+      var a = v.steps[0] || {}, b = v.steps[1] || {}, rows = C.parseVswrTest(a.resp || "");
+      S.vswrTest = { site: site, at: Date.now(), rows: rows };
+      if (b.ok && S.resp && site === S.site) { S.resp["DSP VSWR:;"] = { ok: true, resp: b.resp }; rebuild(false); }
+      var okN = rows.filter(function (r) { return /success/i.test(r.res); }).length;
+      S.vswrMsg = a.ok ? { c: "ok", t: "✔ Teste concluído (Status = Success) · " + okN + " de " + rows.length + " canais com sucesso · " + Math.round((Date.now() - t0) / 1000) + " s" }
+        : { c: "er", t: "✖ " + esc(a.msg || v.note || "o teste não terminou com Success") };
+      M.log("VSWR: teste em " + site + (a.ok ? " concluído" : " falhou"), a.ok ? "ok" : "er");
+    } catch (e) {
+      S.vswrMsg = { c: "er", t: "✖ " + esc(e.message) };
+      M.log("VSWR: teste em " + site + " falhou: " + e.message, "er");
+    } finally {
+      S.vswrJob = null; renderVswr(S.model); schedule(BUSY_RETRY, "wait");
+    }
+  }
+  // ---------------------------------------------------------------- RET (DSP RET + DSP RETSUBUNIT)
+  function renderRet(m) {
+    var hd = '<div class="ss-h"><h3>RET</h3>' + (m ? cntTxt(m.rets) : "") + '<span class="sp"></span><span class="hint">DSP RET · DSP RETSUBUNIT</span></div>';
+    if (!m) { $("ssRetSec").innerHTML = hd + '<div class="ss-empty">Aguardando leitura…</div>'; return; }
+    $("ssRetSec").innerHTML = hd + (!m.rets.length ? '<div class="ss-empty">' + (m.cmd.ret.st === "na" ? "DSP RET não se aplica a este site." : "Nenhum RET cadastrado.") + "</div>"
+      : '<table class="tb"><thead><tr><th></th><th>ID</th><th>Device Name</th><th>Status</th></tr></thead><tbody>' +
+        m.rets.map(function (r) {
+          return '<tr class="' + (r.level === "ok" ? "" : r.level) + '"><td class="led-c">' + led(r.level) + '</td><td class="pos">' + esc(r.no) + '</td><td class="nm">' + esc(r.name || "—") + "</td>" +
+            "<td>" + pill({ v: r.status, l: r.level }, r.subs.map(function (x) { return "Subunit " + x.sub + ": " + x.on + (x.tilt ? " · tilt " + (x.tilt / 10).toFixed(1) + "°" : ""); }).join("\n")) + "</td></tr>";
+        }).join("") + "</tbody></table>");
+  }
   function renderEvents() {
     var open = $("ssEvSec").open;
     $("ssEvSec").innerHTML = '<summary>Eventos desta sessão <span class="n">' + S.events.length + "</span></summary><div>" +
@@ -507,6 +587,7 @@
 
   // ---------------------------------------------------------------- eventos da tela
   $("ssNow").addEventListener("click", function () { refresh(true); });
+  pane.addEventListener("click", function (e) { if (e.target.id === "ssVswrRun") runVswr(); });
   $("ssPause").addEventListener("click", function () {
     S.paused = !S.paused;
     try { localStorage.setItem(LS_P, S.paused ? "1" : "0"); } catch (e) {}

@@ -84,8 +84,8 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
 - **Site:** segue o site carregado na aba 1; clique no nome no topo para digitar outro (lista de NEs do MAE). Se o
   MAE estiver ocupado com outra tarefa, espera e tenta de novo em 3 s.
 - **Comandos a cada leitura:** `LST ALMAF:;` · `DSP BRD:;` · `DSP RRU:;` · `DSP CELL:;` · `DSP ULOCELL:;` ·
-  `DSP NRCELL:;` · `DSP NRDUCELL:;`. **Só na 1ª leitura do site** (nomes): `LST RRU:;` · `LST ULOCELL:MODE=ALLLOCALCELL;` ·
-  `LST NRDUCELL:;`. Comando que o site não suporta (ex.: 5G num site sem NR) é pulado nas atualizações automáticas.
+  `DSP NRCELL:;` · `DSP NRDUCELL:;` · `DSP VSWR:;` · `DSP RET:;` · `DSP RETSUBUNIT:;`. **Só na 1ª leitura do site**
+  (nomes): `LST RRU:;` · `LST ULOCELL:MODE=ALLLOCALCELL;` · `LST NRDUCELL:;` · `LST ALMPORT:CT=ALL;`. Comando que o site não suporta (ex.: 5G num site sem NR) é pulado nas atualizações automáticas.
   Lista em `CMDS` de `js/site_status_core.js`.
 - **Topo:** nome do site, selo *Site OK* / *Atenção* / *Falha* e uma linha com o que está errado
   (ex.: "3 rádio(s) fora · 9 célula(s) 4G fora · 2 placa(s) com alarme").
@@ -101,6 +101,17 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
   Minor/Warning no título. Campos `NULL` não aparecem. **Clique no título de uma coluna** para ordenar (de novo
   inverte, a 3ª volta ao padrão: severidade e mais recente); **arraste o título** para mudar a ordem das colunas.
   Ordem e ordenação ficam salvas neste navegador; **padrão** (no canto da tabela) desfaz.
+- **Alarmes externos (Extend Alarm):** o nome vira "Extend Alarm - <nome>" pelo ID da porta (o `LST ALMPORT` mostra
+  o ID de cada porta): 65201 PORTA ABERTA · 65202 FALHA DE AC · 65203 BATERIA EM DESCARGA · 65204 FALHA DE RETIFICADOR ·
+  65205 SENSOR DE FUMAÇA · 65206 TEMPERATURA ALTA · 65207 EXAUSTOR 1 · 65208 DISJUNTOR CONSUMIDOR · 65209 DISJUNTOR GERAL ·
+  65210 FALHA NA FONTE CC · 65211 BATERIA LITIO DESLIGADA · 65212 BATERIA LITIO DESCARREGADA · 65213 FALHA AR CONDICIONADO 01.
+  ID fora da lista: usa o User Label da porta (se houver) ou mostra "Extend Alarm (ID n)". Tabela em `EXT_ALARMS` de
+  `js/site_status_core.js`.
+- **VSWR (DSP VSWR):** RRU (Cab/Sub/Slot + RRU Name), canal TX, VSWR (vermelho a partir do limiar `VSWR alarm
+  threshold` do LST RRU — padrão 1,5; amarelo 0,1 abaixo) e hora do teste. **▶ Testar VSWR** roda
+  `STR VSWRTEST:TMODE=SINGLE_ARFCN;` (pede confirmação; tarefa no helper ≥ 3.4, espera `Status = Success`, 1–2 min),
+  mostra o progresso e o resultado (coluna *Último STR*) e relê o DSP VSWR. Durante o teste a atualização automática para.
+- **RET (DSP RET + DSP RETSUBUNIT):** ID (Device No.), Device Name e status (Online Status; falha de consulta em vermelho).
 - **Filtros de alarmes (⚙ Filtros) — compartilhados:** o que bate com um filtro ativo some da lista e não conta no
   status (*mostrar filtrados* exibe de novo). Tipos: *Qualquer campo contém*, *Alarm name contém*, *ID do alarme =*.
   Padrão: qualquer campo contém **X2** (X2 Interface Fault, gNodeB X2 e SCTP com Service Type=X2-AP). O botão

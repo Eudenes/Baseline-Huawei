@@ -20,11 +20,25 @@
     { key: "nrdu", cmd: "DSP NRDUCELL:;" },
     { key: "lrru", cmd: "LST RRU:;", cfg: true },
     { key: "luloc", cmd: "LST ULOCELL:MODE=ALLLOCALCELL;", cfg: true },
-    { key: "lnrdu", cmd: "LST NRDUCELL:;", cfg: true }
+    { key: "vswr", cmd: "DSP VSWR:;" },
+    { key: "ret", cmd: "DSP RET:;" },
+    { key: "retsub", cmd: "DSP RETSUBUNIT:;" },
+    { key: "lnrdu", cmd: "LST NRDUCELL:;", cfg: true },
+    { key: "almport", cmd: "LST ALMPORT:CT=ALL;", cfg: true }
   ];
 
   // Filtro padrão: tudo que fala de X2 (X2 Interface Fault, gNodeB X2 Interface Fault, SCTP com Service Type=X2-AP).
   var DEFAULT_FILTERS = [{ f: "any", t: "X2", on: true }];
+
+  // Alarmes externos (porta de alarme da UPEU/EMUA…): o LST ALMAF mostra só "Extend Alarm" com o ID da porta
+  // (o LST ALMPORT diz qual ID cada porta usa). Nome padrão da operação para cada ID:
+  var EXT_ALARMS = {
+    65201: "PORTA ABERTA", 65202: "FALHA DE AC", 65203: "BATERIA EM DESCARGA", 65204: "FALHA DE RETIFICADOR",
+    65205: "SENSOR DE FUMAÇA", 65206: "TEMPERATURA ALTA", 65207: "EXAUSTOR 1", 65208: "DISJUNTOR CONSUMIDOR",
+    65209: "DISJUNTOR GERAL", 65210: "FALHA NA FONTE CC", 65211: "BATERIA LITIO DESLIGADA",
+    65212: "BATERIA LITIO DESCARREGADA", 65213: "FALHA AR CONDICIONADO 01"
+  };
+  var VSWR_LIMIT = 1.5;     // limiar padrão quando o LST RRU não traz o "VSWR alarm threshold(0.1)"
 
   // ------------------------------------------------------------------ parser MML genérico (tabelas com título)
   function normalize(text) {
@@ -224,7 +238,7 @@
   }
   var HEAD_RE = /^\s*ALARM\s+(\d+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\d+)\s*(.*)$/;
   var AFV_RE = /^\s*([^=]*?)\s*=\s+(.*)$/;
-  function parseAlarms(text) {
+  function parseAlarms(text, ports) {
     var lines = normalize(text).split("\n"), out = [], cur = null, last = "";
     lines.forEach(function (l) {
       var h = l.match(HEAD_RE);
@@ -252,6 +266,14 @@
         sp: g(/^special info$/), sp1: g(/^special info1$/), serial: g(/^sync serial no$/)
       };
       x.locKv = kv(x.loc); x.spKv = kv(x.sp); x.sp1Kv = kv(x.sp1);
+      if (/^extend(ed)? alarm$/i.test(x.name) || EXT_ALARMS[x.id]) {              // alarme externo → nome da porta
+        var LL = {}; x.locKv.forEach(function (p) { LL[lk(p.k)] = p.v; });
+        var pk = LL["subrack no"] !== undefined ? hwKey(LL["cabinet no"], LL["subrack no"], LL["slot no"]) + "/" + (LL["port no"] || "0") : "";
+        var pt = ports && pk ? ports[pk] : null;
+        var nm = EXT_ALARMS[x.id] || (pt && pt.label) || LL["user label"] || "";
+        x.ext = true; x.port = LL["port no"] || "";
+        x.name = (x.name || "Extend Alarm") + (nm ? " - " + nm : " (ID " + x.id + ")");
+      }
       var L = {}; x.locKv.forEach(function (p) { L[lk(p.k)] = p.v; });
       x.hw = L["subrack no"] !== undefined ? hwKey(L["cabinet no"], L["subrack no"], L["slot no"]) : "";
       x.cell = L["local cell id"] || L["nr du cell id"] || "";
@@ -284,7 +306,47 @@
 
     var hw = buildHw(rows("brd"), rows("rru"), rows("lrru"));
     var cells = { LTE: cellsLTE(rows("cell")), UMTS: cellsUMTS(rows("uloc"), rows("luloc")), NR: cellsNR(rows("nrdu"), rows("nrcell"), rows("lnrdu")) };
-    var alarms = cmd.alm.st === "ok" ? parseAlarms(cmd.alm.text) : [];
+    var ports = {};
+    rows("almport").forEach(function (r) {
+      var k = rowKey(r); if (!k) return;
+      ports[k + "/" + (field(r, /^port no$/) || "0")] = { id: field(r, /^alarm id$/) || "", sw: field(r, /^switch$/) || "", label: field(r, /^user label$/) || "" };
+    });
+    var alarms = cmd.alm.st === "ok" ? parseAlarms(cmd.alm.text, ports) : [];
+
+    // VSWR (DSP VSWR) — limiar por RRU do LST RRU
+    var thr = {}; rows("lrru").forEach(function (r) { var k = rowKey(r), t = parseFloat(field(r, /^vswr alarm threshold 0 1$/)); if (k && t > 0) thr[k] = t / 10; });
+    var hwByKey = {}; hw.forEach(function (h) { hwByKey[h.key] = h; });
+    var vswr = rows("vswr").map(function (r) {
+      var k = rowKey(r); if (!k) return null;
+      var raw = parseFloat(field(r, /^vswr 0 01$/)); var v = isNaN(raw) ? null : raw / 100, lim = thr[k] || VSWR_LIMIT;
+      var h = hwByKey[k] || {};
+      return { key: k, name: h.name || "", type: h.type || "", tx: field(r, /^tx channel no$/) || "", port: field(r, /^rf port$/) || "",
+        v: v, lim: lim, time: field(r, /^vswr test time$/) || "", level: v == null ? "na" : v >= lim ? "down" : v >= lim - 0.1 ? "warn" : "ok" };
+    }).filter(Boolean).sort(function (a, b) { return a.key.localeCompare(b.key, undefined, { numeric: true }) || (+a.tx - +b.tx); });
+
+    // RET (DSP RET + DSP RETSUBUNIT)
+    var retMap = {}, rets = [];
+    function retOf(r) {
+      var no = field(r, /^device no$/); if (no === undefined || !/^\d+$/.test(no)) return null;
+      if (!retMap[no]) { retMap[no] = { no: no, name: "", fail: "", subs: [], level: "na" }; rets.push(retMap[no]); }
+      if (!retMap[no].name) retMap[no].name = field(r, /^device name$/) || "";
+      return retMap[no];
+    }
+    rows("ret").forEach(function (r) { var o = retOf(r); if (!o) return; var f = field(r, /^query failure reason$/) || field(r, /^meaning of antenna device response error code$/) || ""; if (f) o.fail = f; });
+    rows("retsub").forEach(function (r) {
+      var o = retOf(r); if (!o) return;
+      var on = field(r, /^online status$/) || "", f = field(r, /^query failure reason$/) || "";
+      o.subs.push({ sub: field(r, /^subunit no$/) || "", on: on, tilt: field(r, /^actual tilt 0 1degree$/) || "" });
+      if (f && !o.fail) o.fail = f;
+    });
+    rets.forEach(function (o) {
+      var st = o.subs.map(function (x) { return x.on; }).filter(Boolean), uniq = st.filter(function (v, i) { return st.indexOf(v) === i; });
+      o.status = uniq.join(" / ") || (o.fail ? "" : "OK");
+      if (o.fail) o.status = (o.status ? o.status + " · " : "") + o.fail;
+      var l = o.fail ? "down" : "ok"; uniq.forEach(function (v) { l = worst(l, classify(v) || "warn"); });
+      o.level = l;
+    });
+    rets.sort(function (a, b) { return +a.no - +b.no; });
     var rules = opts.filters || DEFAULT_FILTERS;
     alarms.forEach(function (a) { a.hidden = rules.some(function (r) { return ruleHit(r, a); }); });
     var vis = alarms.filter(function (a) { return !a.hidden; });
@@ -307,10 +369,12 @@
     var ac = { critical: 0, major: 0, minor: 0, warning: 0 }; vis.forEach(function (a) { ac[a.sev]++; });
     if (ac.critical) issues.push({ l: "down", t: ac.critical + " alarme(s) crítico(s)" });
     if (ac.major) issues.push({ l: "warn", t: ac.major + " alarme(s) maior(es)" });
+    var vd = cnt(vswr, "down"); if (vd) issues.push({ l: "down", t: vd + " canal(is) com VSWR acima do limiar" });
+    var rd = rets.filter(function (o) { return o.level !== "ok"; }).length; if (rd) issues.push({ l: "warn", t: rd + " RET com falha/indisponível" });
     var verdict = "ok"; issues.forEach(function (i) { verdict = worst(verdict, i.l); });
     if (!hw.length && !cells.LTE.length && !cells.UMTS.length && !cells.NR.length && cmd.alm.st !== "ok") verdict = "na";
     issues.sort(function (a, b) { return RANK[b.l] - RANK[a.l]; });
-    return { cmd: cmd, hw: hw, bbu: bbu, rf: rf, cells: cells, alarms: alarms, visible: vis, almCount: ac, hiddenCount: alarms.length - vis.length, issues: issues, verdict: verdict };
+    return { cmd: cmd, hw: hw, bbu: bbu, rf: rf, cells: cells, vswr: vswr, rets: rets, ports: ports, alarms: alarms, visible: vis, almCount: ac, hiddenCount: alarms.length - vis.length, issues: issues, verdict: verdict };
   }
 
   // ------------------------------------------------------------------ diferenças entre leituras
@@ -335,7 +399,14 @@
     return ev;
   }
 
-  var API = { CMDS: CMDS, DEFAULT_FILTERS: DEFAULT_FILTERS, parseTables: parseTables, parseAlarms: parseAlarms,
+  // Resultado do STR VSWRTEST (tabela "VSWR Query Result" do relatório final)
+  function parseVswrTest(text) {
+    return allRows(text).filter(function (r) { return field(r, /^vswr 0 01$/) !== undefined && field(r, /^test result$/) !== undefined; }).map(function (r) {
+      var raw = parseFloat(field(r, /^vswr 0 01$/));
+      return { key: rowKey(r), tx: field(r, /^tx channel no$/) || "", sector: field(r, /^sector no$/) || "", v: isNaN(raw) ? null : raw / 100, res: field(r, /^test result$/) || "" };
+    });
+  }
+  var API = { CMDS: CMDS, DEFAULT_FILTERS: DEFAULT_FILTERS, EXT_ALARMS: EXT_ALARMS, parseVswrTest: parseVswrTest, parseTables: parseTables, parseAlarms: parseAlarms,
     classify: classify, build: build, diff: diff, ruleHit: ruleHit, retInfo: retInfo, kv: kv };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   else root.SITE_STATUS_CORE = API;
