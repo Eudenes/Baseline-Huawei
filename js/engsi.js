@@ -1,4 +1,4 @@
-/* engsi.js — aba 14 · ENG-SI do Baseline Huawei (A ABA 13 NÃO EXISTE: a numeração pula do 12 para o 14).
+/* engsi.js — aba 15 · ENG-SI do Baseline Huawei (A ABA 13 NÃO EXISTE: a numeração pula do 12 para o 14).
    Banco único dos IPs das ENG-SI (TIM e VIVO), lido por todas as máquinas, inclusive a da VPN e o celular:
    · as ENG-SI chegam na pasta "ENG_SI" do Google Drive (Power Automate: e-mail → OneDrive + Google Drive);
    · a pasta é compartilhada "qualquer pessoa com o link" e o site a lista/baixa direto pela API do Google Drive
@@ -11,9 +11,9 @@
    e exporta .xlsx. Exporta window.ENGSI (usado pela etapa 0 do RS_4G). */
 (function () {
   "use strict";
-  var TAB_NUM = 14;
+  var TAB_NUM = 15;
   // IMPEDITIVO: a aba 13 nunca pode existir.
-  if (TAB_NUM === 13) throw new Error("A aba 13 é proibida no Baseline — use 14.");
+  if (TAB_NUM === 13) throw new Error("A aba 13 é proibida no Baseline — use 14 ou mais.");
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var C = window.ENGSI_CORE, pane = $("pane-eng");
@@ -793,7 +793,7 @@
       var R = rowsFor(site); if (!R.length) return null;
       var H = ["Site ID", "Operadora", "Tecnologia", "VLAN", "IP de Infra do site", "Gateway de Infra do site", "Máscara de Infra", "IP Serviço S1&X2", "Máscara de Serviço", "IP O&M"];
       var data = R.map(function (r) { return [r.site, r.op, r.tec, r.vlan, r.infraIp, r.infraGw, r.infraMask, r.s1Ip, r.s1Mask, r.oamIp]; });
-      return { file: "Banco ENG-SI (aba 14) · " + uniq(R.map(function (r) { return r.eng + " v" + r.ver; })).join(", "), at: Date.now(), fromDb: true,
+      return { file: "Banco ENG-SI (aba 15) · " + uniq(R.map(function (r) { return r.eng + " v" + r.ver; })).join(", "), at: Date.now(), fromDb: true,
         sheets: [{ name: "Banco ENG-SI", rows: [H].concat(data) }] };
     },
     onShow: function () { if (!S.loaded && !S.loading) loadDb(); if (!S.list && !S.outdated && !S.busy) listDrive().then(render, function () {}); render(); },

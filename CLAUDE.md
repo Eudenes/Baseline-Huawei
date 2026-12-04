@@ -23,17 +23,19 @@ monta tabelas, diagramas e **scripts MML** (ADD/MOD/RMV…) e, pelo helper local
 | `index.html` | ~6.2k linhas · 2,3 MB | Página principal: CSS, HTML das abas antigas e vários `<script>` inline |
 | `mae_bridge.js` | 355 | Painel **Executar no MAE** (aba 1). Exporta `window.MAE` |
 | `mae_exec.js` | 589 | Botões **▶ Executar no site** ao lado dos campos de script (lista `FIELDS`) |
-| `js/rs_4g.js` | 1.8k | Aba 10 RS_4G (RAN Sharing 4G + etapa 0 TX VIVO). `window.RS4G` |
-| `js/ret_ald.js` | 857 | Caixa RET/AISG na aba 5 Conexão física. `window.RETALD` |
-| `js/sw_cfgfile.js` | 1.3k | Aba 2 BKP, CFGFILE e SW. `window.SW_TAB` (inclui `backupXml`, `collectLogs`) |
-| `js/kpi_mae.js` | 223 | Painel KPIs MAE (SFTP) no topo da aba 9 |
+| `js/site_status_core.js` | ~330 | Aba 2 Status do site — núcleo sem DOM: parser MML genérico (colunas e `Campo = valor`), saúde, alarmes/filtros, veredito, diff. `CMDS` = lista de comandos |
+| `js/site_status.js` | ~500 | Aba 2 Status do site — tela, refresh 15 s (só com a aba visível), filtros de alarme (`localStorage` `siteStatus.filtros.v1`). `window.SITE_STATUS` |
+| `js/rs_4g.js` | 1.8k | Aba 11 RS_4G (RAN Sharing 4G + etapa 0 TX VIVO). `window.RS4G` |
+| `js/ret_ald.js` | 857 | Caixa RET/AISG na aba 6 Conexão física. `window.RETALD` |
+| `js/sw_cfgfile.js` | 1.3k | Aba 3 BKP, CFGFILE e SW. `window.SW_TAB` (inclui `backupXml`, `collectLogs`) |
+| `js/kpi_mae.js` | 223 | Painel KPIs MAE (SFTP) no topo da aba 10 |
 | `js/pw_hw.js` | 258 | Tabela de limites de potência da doc Huawei (79 modelos). `window.PW_HW` |
-| `js/sran20.js` | 1.4k · 1,6 MB | Aba 11 New Site (template SRAN20, eRPD + ENG-SI). Núcleo `SRAN20Core` |
-| `js/sran_conv.js` | 745 · 265 KB | Aba 12 › 4G puro → SRAN. Núcleo `SRANCONV` |
-| `js/sran_3g.js` | 1k · 300 KB | Aba 12 › 3G puro + LTE → SRAN. Núcleo `SRAN3G` |
+| `js/sran20.js` | 1.4k · 1,6 MB | Aba 12 New Site (template SRAN20, eRPD + ENG-SI). Núcleo `SRAN20Core` |
+| `js/sran_conv.js` | 745 · 265 KB | Aba 14 › 4G puro → SRAN. Núcleo `SRANCONV` |
+| `js/sran_3g.js` | 1k · 300 KB | Aba 14 › 3G puro + LTE → SRAN. Núcleo `SRAN3G` |
 | `js/sran_3g_model.js` | 1,5 MB | FullScript modelo SR-MFRP01 em base64 (`window.SRAN3G_MODEL_ZIP`) |
 | `js/engsi_core.js` | 355 | Leitor de ENG-SI sem DOM (`ENGSI_CORE`) |
-| `js/engsi.js` | 805 | Aba 14 ENG-SI (banco de IPs no Google). `window.ENGSI` |
+| `js/engsi.js` | 805 | Aba 15 ENG-SI (banco de IPs no Google). `window.ENGSI` |
 | `js/mobile.js` | 92 | CSS para telas ≤ 820 px (vale para todas as abas, inclusive novas) |
 | `tools/mml_helper_v2.py` | 1.4k | Helper local Python (HTTP 127.0.0.1:8765 → MAE TCP 31114). `VERSION = "3.5"` |
 | `tools/instalador_modelo.txt` + `gerar_instalador.py` | — | Geram `tools/Instalar_Helper_MML.bat` (**não edite o .bat à mão**) |
@@ -49,7 +51,7 @@ Lacunas (sem lista de alarmes nem guias de BBU) estão em `docs/hw/README.md`.
 ### Blobs gigantes — não abrir nem imprimir inteiros
 Use `grep -n`, `cut -c1-200` ou `sed -n` com faixa. Nunca `cat` nestes:
 - `index.html` linha ~5827: `EMB_BULK` (BULKLOAD/CDD da Documentação lógica em base64, 1,7 MB numa linha).
-- `index.html` ~4606–4635: `<script id="rsSrc">` — a ferramenta RAN Sharing original em base64 (aba 9, num iframe).
+- `index.html` ~4606–4635: `<script id="rsSrc">` — a ferramenta RAN Sharing original em base64 (aba 10, num iframe).
 - `index.html` ~1000–1600: templates do Baseline (milhares de linhas `MOD …:LocalCELLiD=11,…`).
 - `js/sran20.js` (2 primeiras linhas), `js/sran_3g_model.js`, tabelas `LEARN`/`SCH` em `sran_conv.js`/`sran_3g.js`.
 
@@ -62,21 +64,23 @@ números antigos e não batem com a tela** — vale o `<span class="tn">` do bot
 | Nº | id | Nome | Código |
 |---|---|---|---|
 | 1 | `in` | Entrada & histórico | HTML inline + integração (script ~5388) + `mae_bridge.js` |
-| 2 | `sw` | BKP, CFGFILE e SW | `js/sw_cfgfile.js` (monta o painel vazio) |
-| 3 | `ca` | Inter-Freq & CA · blocos 1–4 CA, 5 NRNFREQ 4G→5G, 6 UTRANNFREQ 4G→3G, 7 Clonar, 8 RNC (NRNFREQ: DLARFCN sempre 634080) | inline ~1757 (`CA_TOOL`: blocos 1–4 e 7) e ~5943 (`IRAT_TOOL`: 5, 6 e 8; edições em `localStorage` `TB_IRAT_ED_<site>`) |
-| 4 | `pl` | Placas & Células + Dimensionamento BBP | inline ~2262 (`PL_TOOL`) |
-| 5 | `ph` | Conexão física (+ caixa RET) | inline (`PL_TOOL`, parte "CONEXÃO FÍSICA") + `js/ret_ald.js` |
-| 6 | `pw` | Potência (RS/PA/PB) | inline ~4639 (`PW_TOOL`) + `js/pw_hw.js` |
-| 7 | `bl` | Baseline (templates) | inline ~957–1626 + script ~4506 |
-| 8 | `doc` | Documentação lógica (BULKLOAD + CDD) | inline ~5824 (`TB_ED` = editor modal) |
-| 9 | `rs` | Relatórios de RanSharing | iframe com `rsSrc` (`RS_TAB`) + `js/kpi_mae.js` |
-| 10 | `rs4g` | RS_4G | `js/rs_4g.js` |
-| 11 | `s20` | New Site (planilha SRAN20) | `js/sran20.js` |
-| 12 | `s4g` | 3G/4G puro → SRAN | `js/sran_conv.js` + `js/sran_3g.js` |
-| 14 | `eng` | ENG-SI | `js/engsi_core.js` + `js/engsi.js` |
+| 2 | `st` | Status do site (ao vivo: placas, RRU, células, alarmes; refresh 15 s; abre sozinha após a Rodada 2) | `js/site_status_core.js` (núcleo, `SITE_STATUS_CORE`) + `js/site_status.js` (`SITE_STATUS`) |
+| 3 | `sw` | BKP, CFGFILE e SW | `js/sw_cfgfile.js` (monta o painel vazio) |
+| 4 | `ca` | Inter-Freq & CA · blocos 1–4 CA, 5 NRNFREQ 4G→5G, 6 UTRANNFREQ 4G→3G, 7 Clonar, 8 RNC (NRNFREQ: DLARFCN sempre 634080) | inline ~1757 (`CA_TOOL`: blocos 1–4 e 7) e ~5943 (`IRAT_TOOL`: 5, 6 e 8; edições em `localStorage` `TB_IRAT_ED_<site>`) |
+| 5 | `pl` | Placas & Células + Dimensionamento BBP | inline ~2262 (`PL_TOOL`) |
+| 6 | `ph` | Conexão física (+ caixa RET) | inline (`PL_TOOL`, parte "CONEXÃO FÍSICA") + `js/ret_ald.js` |
+| 7 | `pw` | Potência (RS/PA/PB) | inline ~4639 (`PW_TOOL`) + `js/pw_hw.js` |
+| 8 | `bl` | Baseline (templates) | inline ~957–1626 + script ~4506 |
+| 9 | `doc` | Documentação lógica (BULKLOAD + CDD) | inline ~5824 (`TB_ED` = editor modal) |
+| 10 | `rs` | Relatórios de RanSharing | iframe com `rsSrc` (`RS_TAB`) + `js/kpi_mae.js` |
+| 11 | `rs4g` | RS_4G | `js/rs_4g.js` |
+| 12 | `s20` | New Site (planilha SRAN20) | `js/sran20.js` |
+| 14 | `s4g` | 3G/4G puro → SRAN | `js/sran_conv.js` + `js/sran_3g.js` |
+| 15 | `eng` | ENG-SI | `js/engsi_core.js` + `js/engsi.js` |
 
 **REGRA FIXA: não existe aba 13.** A numeração pula de 12 para 14. O código remove qualquer aba
-com número 13 e mostra um aviso vermelho (`engsi.js` também trava). Nova aba = **15**, 16, …
+com número 13 e mostra um aviso vermelho (`engsi.js` também trava). Nova aba = **16**, 17, …
+(Em 12/2026 a aba 2 · Status do site entrou e as seguintes subiram um número: BKP 2→3 … New Site 11→12, 3G/4G→SRAN 12→14, ENG-SI 14→15.)
 
 ## 4. Como os dados fluem
 
@@ -87,6 +91,8 @@ com número 13 e mostra um aviso vermelho (`engsi.js` também trava). Nova aba =
    Rodada 1, acrescente o comando ali.**
 2. **Rodada 2**: gerada pelo `PL_TOOL` (`DSP BRDMFRINFO` por placa, `LST BASEBANDEQM:BASEBANDEQMID=…`,
    `LST ULOCELL:MODE=LOCALCELL,…`).
+   Ao processar a Rodada 2 com a aba 1 na tela, a página troca sozinha para a aba 2 · Status do site
+   (gancho no `btn2` do script de integração; não troca quando o histórico reabre a coleta nem quando outra aba chamou `MAE.loadSite`).
 3. **Site carregado**: nome em `#neLbl` (as abas leem com `$("neLbl").textContent.split("·")[0].trim()`).
 4. **Parsers de resposta MML**: `PL_TOOL.parseTitled(text, "Título da tabela")` lê tabelas no formato
    do MAE (horizontal). `ret_ald.js` também lê o formato vertical `Chave = valor` (1 resultado só).
@@ -149,9 +155,9 @@ Página (GitHub Pages) --HTTP--> helper 127.0.0.1:8765 --TCP 31114--> MAE 10.220
   `.gz` via `DecompressionStream` (Chrome/Edge). Tudo roda no navegador; arquivos não saem do PC.
 - Textos da interface curtos, diretos, em PT-BR, explicando o que o botão faz e o que vem a seguir.
 
-## 8. Checklist para criar uma aba nova (ex.: aba 15)
+## 8. Checklist para criar uma aba nova (ex.: aba 16)
 
-1. Botão em `<nav class="app-tabs">`: `id="tab-xx"`, `aria-controls="pane-xx"`, `<span class="tn">15</span>`
+1. Botão em `<nav class="app-tabs">`: `id="tab-xx"`, `aria-controls="pane-xx"`, `<span class="tn">16</span>`
    e `<span class="bdg" id="bdg-xx">` (nunca 13).
 2. Painel vazio antes de `</main>`: `<div class="pane scB" id="pane-xx" role="tabpanel" aria-labelledby="tab-xx" hidden></div>`.
 3. Acrescentar `"xx"` no array `TABS` do script de integração (~linha 5394) e, se precisar,
@@ -187,7 +193,7 @@ python -m py_compile tools/mml_helper_v2.py
 
 - Operadoras: **TIM** (cedente) e **VIVO**; RAN Sharing 4G TIM × VIVO (MOCN/MORAN), planilha MOU.
 - MAE = gerência Huawei (MML NBI). Huawei descontinuou no MAE a conversão 3G/4G puro → SRAN:
-  a aba 12 faz isso (4G puro: backup `ENBCFG.XML` → SRAN; 3G puro + LTE: FullScript a partir de modelo).
+  a aba 14 faz isso (4G puro: backup `ENBCFG.XML` → SRAN; 3G puro + LTE: FullScript a partir de modelo).
 - eRPD = planilha de RF das células; ENG-SI = planilha de IPs (aba PROJETO LÓGICO AUTOMÁTICO).
 - Nomes de site: `SR-XXXX01` (SRAN), prefixos `SN-`, `4G-`, `3G-`… Versões: RAN18 SPC220, RAN19 SPC260, RAN20 SPC270.
 - Pastas de trabalho: OneDrive da empresa (pasta 2026 › `<SITE>`), servidor de arquivos `10.220.30.9`

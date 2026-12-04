@@ -1,9 +1,9 @@
-/* sran_3g.js — aba 12 › "3G puro + LTE → SRAN" do Baseline Huawei.
+/* sran_3g.js — aba 14 › "3G puro + LTE → SRAN" do Baseline Huawei.
    Para pôr o LTE na mesma BBU de um site 3G puro sem o "3G → SRAN" que o MAE descontinuou:
    backup do 3G (BKP pelo MAE ou arquivo) + eRPD (células LTE) + ENG-SI (IPs LTE) + site SRAN modelo (3G+4G)
    → NaoDeletar_FullScript_….zip (FullExport + ScriptNeModel) para importar no MAE.
    · Saída no padrão dos sites integrados: hardware/transmissão/parâmetros 3G no molde do modelo, com as portas, placas,
-     IPs e células do backup; LTE do modelo com eRPD/ENG-SI; relógio do modelo. Regras no README (aba 12).
+     IPs e células do backup; LTE do modelo com eRPD/ENG-SI; relógio do modelo. Regras no README (aba 14).
    · Classes e parâmetros válidos: modelo de NE do MAE (BTS3900 V100R020C10SPC270), embutido abaixo.
    · O núcleo (SRAN3G) não usa DOM: roda também no node (module.exports) para testes.
    Depende de SRANCONV (js/sran_conv.js), SRAN20Core (js/sran20.js), SheetJS, JSZip e do modelo em js/sran_3g_model.js. */
@@ -679,7 +679,7 @@ var SRAN3G = (function () {
   return { build: build, fullScript: fullScript, modelFromZip: modelFromZip, profile: profile, bkpInfo: bkpInfo, readDoc: readDoc, schema: SCH };
 })();
 
-/* ---------------------------------------------------------------- interface: aba 12 › 3G puro + LTE → SRAN */
+/* ---------------------------------------------------------------- interface: aba 14 › 3G puro + LTE → SRAN */
 (function () {
   "use strict";
   if (typeof document === "undefined") return;
@@ -750,7 +750,7 @@ var SRAN3G = (function () {
       'O que não existe no SRAN V100R020 (ex.: <code>USB</code>, <code>PORTPOLICY</code>, <code>SINGLEIPSWITCH</code>) sai — a lista de classes e parâmetros válidos é a do modelo de NE do próprio FullScript.</li>' +
       '<li><b>Do modelo</b>: placa LTE, RRUs/cadeias/setores/BASEBANDEQM do LTE, todo o eNodeBFunction, S1/X2 (SCTPHOST, USERPLANEHOST, EPGROUP, MME), e o que é próprio do SRAN (NE, NODE, APPLICATION, UDT, LANSW…). ' +
       'Se o slot da placa LTE do modelo já tiver placa 3G no site, a placa LTE vai para o primeiro slot livre (e as cadeias, CPRI e BASEBANDEQM do LTE acompanham).</li>' +
-      '<li><b>Do eRPD</b>: nome e ID do eNodeB, nome/ID/PCI/RSI/EARFCN/banda/BW das células, TAC, e o NB-IoT (Prb pela tabela EARFCN, igual à aba 11 · New Site). Célula do modelo que não está no eRPD sai.</li>' +
+      '<li><b>Do eRPD</b>: nome e ID do eNodeB, nome/ID/PCI/RSI/EARFCN/banda/BW das células, TAC, e o NB-IoT (Prb pela tabela EARFCN, igual à aba 12 · New Site). Célula do modelo que não está no eRPD sai.</li>' +
       '<li><b>Da ENG-SI</b> (PROJETO LÓGICO AUTOMÁTICO): IP de infra e máscara, gateway, VLAN e loopback S1/X2 do LTE. A gerência (OMCH) do SRAN continua a do 3G. A aba PROJETO LÓGICO (3G) serve só para conferir o 3G do backup e achar o nome SR- do site.</li>' +
       '<li><b>Rota padrão</b>: fica a do LTE. Se o 3G usava rota padrão, os destinos dele (RNC, relógio IP, MAE) que ficariam sem rota ganham rota /32 pelo gateway do 3G.</li>' +
       '<li>O pacote sai com o <code>ScriptNeModel</code> e o <code>version.properties</code> do modelo, <code>manifest.xml</code>/<code>scriptcfg.xml</code> novos (IP = OMCH do site) e o XML com CRC SHA-256.</li>' +
@@ -832,7 +832,7 @@ var SRAN3G = (function () {
   $("s3gBkp").addEventListener("click", async function () {
     var ne = $("s3gNe").value.trim(), b = this;
     if (!ne) { $("s3gBkpSt").innerHTML = '<span class="er">Digite ou escolha o NE do site 3G.</span>'; return; }
-    if (!window.SW_TAB || !window.SW_TAB.backupXml) { $("s3gBkpSt").innerHTML = '<span class="er">A aba 2 (BKP, CFGFILE e SW) não está carregada nesta página.</span>'; return; }
+    if (!window.SW_TAB || !window.SW_TAB.backupXml) { $("s3gBkpSt").innerHTML = '<span class="er">A aba 3 (BKP, CFGFILE e SW) não está carregada nesta página.</span>'; return; }
     b.disabled = true; $("s3gBkpSt").textContent = "Iniciando o backup de " + ne + "…";
     try {
       var r = await window.SW_TAB.backupXml(ne, function (v) {
@@ -887,7 +887,7 @@ var SRAN3G = (function () {
     return out;
   }
   dropZone("s3gDropX", "s3gFileX", async function (files) {
-    if (!window.XLSX || !window.SRAN20Core) { $("s3gXInfo").innerHTML = '<div class="s4-msg er">SheetJS/aba 11 (New Site) não carregados nesta página.</div>'; return; }
+    if (!window.XLSX || !window.SRAN20Core) { $("s3gXInfo").innerHTML = '<div class="s4-msg er">SheetJS/aba 12 (New Site) não carregados nesta página.</div>'; return; }
     var notes = [];
     for (var i = 0; i < files.length; i++) {
       var f = files[i];

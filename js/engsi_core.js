@@ -1,4 +1,4 @@
-/* engsi_core.js — núcleo do leitor de ENG-SI (aba 14 · ENG-SI). Não usa DOM: roda também no node para testes.
+/* engsi_core.js — núcleo do leitor de ENG-SI (aba 15 · ENG-SI). Não usa DOM: roda também no node para testes.
    Entrada: as abas de uma ENG-SI como grade de células [{ name, rows: [[...], ...] }] (linha 0 = linha 1 do Excel).
    Saída: uma linha por site × tecnologia × operadora com VLAN, Infra (IP/gateway/rede/máscara), S1/X2, O&M e S1 Sec/Add,
    com a origem de cada valor (aba!célula) e o status (OK · Corrigido · Revisar).

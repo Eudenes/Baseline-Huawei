@@ -71,7 +71,35 @@ python mml_helper_v2.py --mae 10.220.30.9:31114   # outro MAE
 python mml_helper_v2.py --port 8765               # outra porta local
 ```
 
-## Inter-Freq & CA (aba 3) — blocos
+## Status do site (aba 2)
+
+Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precisa do helper ligado e do login no MAE
+(aba 1 · Executar no MAE).
+
+- **Quando roda:** ao abrir a aba atualiza na hora; com a aba aberta, atualiza **a cada 15 s** (anel com a
+  contagem regressiva no topo). Aba fechada ou navegador minimizado = não consulta o MAE. **⏸ Pausar** para o
+  automático (fica salvo); **⟳ Atualizar agora** força a leitura de todos os comandos.
+- **Ao terminar a Rodada 2** na aba 1 (colada à mão ou pelo *Executar no MAE*), a tela vai sozinha para esta aba.
+- **Site:** segue o site carregado na aba 1; dá para digitar outro (lista de NEs do MAE). Se o MAE estiver
+  ocupado com outra tarefa, espera e tenta de novo em 3 s.
+- **Comandos:** `LST ALMAF:;` · `DSP BRD:;` · `DSP RRU:;` · `DSP CELL:;` · `DSP ULOCELL:;` · `DSP NRCELL:;` +
+  `DSP NRDUCELL:;` (5G junta CU e DU na mesma linha). Comando que o site não suporta (ex.: 5G num site sem NR)
+  aparece como *não se aplica* e é pulado nas atualizações automáticas. Lista em `CMDS` de `js/site_status_core.js`.
+- **Veredito:** *Site OK* (verde), *Atenção* (amarelo: placa/célula bloqueada ou degradada, alarme maior) ou
+  *Falha* (vermelho: placa/rádio/célula fora, alarme crítico), com a lista do que está errado.
+- **Leitura dos estados:** Enabled/Normal/Available/Unblocked = OK; Disabled/Failed/Unavailable/Uninstall/
+  Not installed/Offline = fora; Blocked/Locked/Degraded/Dependency = atenção. Passe o mouse num cartão de
+  placa/rádio para ver cada estado.
+- **Alarmes:** severidade, nome, ID, hora + há quanto tempo, local resumido (RRU/slot/célula; local completo no
+  mouse). Alarme com local numa placa/RRU/célula marca o cartão ou a linha dela.
+- **Filtros de alarmes (⚙ Filtros):** o que bate com um filtro ativo some da lista e não conta no veredito
+  (*mostrar filtrados* exibe de novo). Tipos: *Nome contém*, *ID do alarme =*, *Qualquer campo contém*. Padrão:
+  nome contém **X2**. O botão **ocultar** em cada alarme cria o filtro pelo ID. Salvo no navegador
+  (`siteStatus.filtros.v1`), vale para todos os sites.
+- **Eventos desta sessão:** o que mudou entre uma leitura e outra (célula caiu/voltou, placa mudou de estado,
+  alarme novo/limpo). **Comandos e respostas:** a resposta bruta de cada comando, para conferir.
+
+## Inter-Freq & CA (aba 4) — blocos
 
 1 Matriz Célula × DL EARFCN · 2 Parâmetros dos ADD · 3 Script · 4 Carrier Aggregation ·
 **5 Vizinhança 4G → 5G (NRNFREQ)** · 6 Vizinhança 4G → 3G (UTRANNFREQ) · 7 Clonar / Redeclarar · 8 Comandos na RNC.
@@ -181,7 +209,7 @@ helper **v2.2+** com `paramiko` (o instalador já instala; para atualizar, rode 
 Rotas do helper: `POST /sftp/login {user,pwd,useMml}`, `POST /sftp/logout`, `GET /sftp/ls?path=`,
 `GET /sftp/scan?root=&depth=`, `GET /sftp/peek?path=`, `GET /sftp/probe?root=&depth=`.
 
-## Potência (aba 6) — limites da documentação Huawei
+## Potência (aba 7) — limites da documentação Huawei
 
 A conta de RS/PA/PB usa os limites de hardware da documentação Huawei (SRAN16.1 / V100R016C10),
 gravados em `js/pw_hw.js` (79 modelos). Liga/desliga em **1 · Padrão → Limites da documentação Huawei**
@@ -228,7 +256,7 @@ portas/PA com ela (laranja claro) — na AAU Massive MIMO, todas as células da 
   UBBPd2/d4/d5/e2: 2R + 4R ≤ 6), além do limite de células 4R (BBU Technical Specifications, tabelas 1-28 a 1-31).
   Ex.: SR-JECE51, UBBPg2 slot 2: 6 × 2R (RRU3936) + 6 × 4R (AAU5726) = 18 de 12 → Excedida.
 
-## ENG-SI (aba 14) — banco de IPs TIM/VIVO
+## ENG-SI (aba 15) — banco de IPs TIM/VIVO
 
 > **Não existe aba 13.** A numeração pula do 12 para o 14 e o código bloqueia qualquer aba 13
 > (ela é retirada da tela com um aviso vermelho).
@@ -239,7 +267,7 @@ A aba **14 · ENG-SI** junta os IPs de todas as ENG-SI num banco único, visto p
 ```
 e-mail com ENG-SI ──Power Automate──► OneDrive (como hoje)
                               └──────► Google Drive, pasta ENG_SI (“qualquer pessoa com o link”)
-Baseline (aba 14) ──API do Google Drive + chave──► lista/baixa só o que é novo
+Baseline (aba 15) ──API do Google Drive + chave──► lista/baixa só o que é novo
                   └─ lê o .xlsx no navegador ──Apps Script (mesmo do histórico)──► planilha (abas engsi…)
 ```
 
@@ -262,7 +290,7 @@ Baseline (aba 14) ──API do Google Drive + chave──► lista/baixa só o q
   numa célula diz-se o que ela é (ex.: VLAN VIVO). Com rótulo em cima ou à esquerda vira regra (`lab|col|rótulo|grupo`
   em `engsi_regras`) usada nos próximos arquivos — valor embaixo/ao lado do mesmo rótulo, dentro ou fora de tabela;
   sem rótulo, só ajusta aquele site. “Reler com o leitor/regras novas” aplica as regras nos arquivos já lidos.
-- **RS_4G etapa 0 b)**: botão **Usar o banco ENG-SI (aba 14)**; ao escolher um site que está no banco os IPs
+- **RS_4G etapa 0 b)**: botão **Usar o banco ENG-SI (aba 15)**; ao escolher um site que está no banco os IPs
   vêm sozinhos (uma ENG-SI do próprio site arrastada à mão tem prioridade).
 
 ### Configuração (uma vez)
@@ -275,7 +303,7 @@ Baseline (aba 14) ──API do Google Drive + chave──► lista/baixa só o q
    **Google Drive API** → Credenciais › Criar credenciais › **Chave de API** → restrições: Sites
    `https://eudenes.github.io/*` e API **Google Drive API**.
 3. **Google Drive**: pasta `ENG_SI` compartilhada como **Qualquer pessoa com o link · Leitor**; carga inicial
-   arrastando os .xlsx do OneDrive. Na aba 14, **⚙ Pasta e chave**: colar o link da pasta e a chave
+   arrastando os .xlsx do OneDrive. Na aba 15, **⚙ Pasta e chave**: colar o link da pasta e a chave
    (ficam na aba `engsi_config` da planilha, valem para todos os computadores).
    Atenção: quem tiver o link da pasta consegue abrir as ENG-SI.
 4. **Power Automate**: no fluxo que salva a ENG-SI do e-mail, acrescente **Google Drive › Criar arquivo**
@@ -291,7 +319,7 @@ No computador as abas ficam numa barra fixa colada na esquerda da tela (nome + n
 `js/mobile.js` ajusta todas as abas para telas até 820 px (cabeçalho compacto, abas com rolagem lateral,
 grades em uma coluna, tabelas largas rolando de lado, campos com 16 px). Não muda nada no computador.
 
-## BKP, CFGFILE e SW (aba 2)
+## BKP, CFGFILE e SW (aba 3)
 
 Precisa do helper **v3.4+** (rode o instalador de novo; a aba avisa quando o helper do PC é antigo) e
 da conexão feita no painel **Executar no MAE** da aba Entrada. Sub-abas: **Software · CFGFILE · BKP · Status e logs**.
@@ -303,7 +331,7 @@ da conexão feita no painel **Executar no MAE** da aba Entrada. Sub-abas: **Soft
 - **CFGFILE** — envia um XML ao servidor de arquivos (FTP ou SFTP, pelo helper), confere o tamanho e só
   então libera o `DLD CFGFILE`. O servidor do **upload** (padrão `10.220.30.9`, SFTP 22) e o IP que vai
   **no comando** (padrão `10.220.4.134`, visto só pelos sites) são campos diferentes.
-- **3G puro (WCDMA)** — antes de todo ULD/DLD (BKP XML, DLD CFGFILE, DLD/SPL SOFTWARE e o backup da aba 12)
+- **3G puro (WCDMA)** — antes de todo ULD/DLD (BKP XML, DLD CFGFILE, DLD/SPL SOFTWARE e o backup da aba 14)
   a aba roda `LST NODE:;` no site. Product Type com **WCDMA** e sem LTE = 3G puro: só o comando do site muda,
   com `IP="10.220.30.134"` e `USR="ftpuser"` (mesma senha e DIR). O lado do PC (conferir a pasta, renomear o
   arquivo, upload do XML) continua no servidor de sempre (`10.220.30.9`). Os dois valores ficam na barra
@@ -370,7 +398,7 @@ Rotas novas do helper:
    `<SITE>_LOGS_….txt` e `<SITE>_CFGDATA.XML` na subpasta do site e o arquivo renomeado no servidor.
 
 
-## 3G/4G puro → SRAN (aba 12)
+## 3G/4G puro → SRAN (aba 14)
 
 A aba tem duas opções: **3G puro + LTE → SRAN** (FullScript do MAE) e **4G puro → SRAN** (conversão do backup).
 
@@ -378,9 +406,9 @@ A aba tem duas opções: **3G puro + LTE → SRAN** (FullScript do MAE) e **4G p
 
 Para colocar o LTE na mesma BBU de um site 3G puro, já que o MAE não converte mais 3G em SRAN. Junta:
 
-- o **backup do site 3G** — feito pela própria aba (botão *Fazer backup pelo MAE*, que usa a sub-aba BKP da aba 2:
+- o **backup do site 3G** — feito pela própria aba (botão *Fazer backup pelo MAE*, que usa a sub-aba BKP da aba 3:
   `BKP CFGFILE` + `ULD CFGFILE`) ou solto como arquivo (`…BKPFileOf_swmengine…tar.gz`, `NodeBCfg.xml`, `CFGDATA.XML`);
-- o **eRPD** (células LTE) e a **ENG-SI** (IPs do LTE, aba PROJETO LÓGICO AUTOMÁTICO) — os mesmos parsers da aba 11 (New Site);
+- o **eRPD** (células LTE) e a **ENG-SI** (IPs do LTE, aba PROJETO LÓGICO AUTOMÁTICO) — os mesmos parsers da aba 12 (New Site);
 - um **site SRAN modelo** 3G+4G (padrão embutido: FullScript do SR-MFRP01; dá para usar outro).
 
 Sai o `NaoDeletar_FullScript_RuleCheckSuccessed_….zip` (FullExport com CRC + `ScriptNeModel` + `manifest.xml`/`scriptcfg.xml`)
@@ -417,12 +445,12 @@ Converte o backup de configuração da BBU no formato **4G puro** (eNodeB só LT
 de a Huawei descontinuar a função. Com o SRAN carregado (`DLD CFGFILE`) o site passa a trabalhar no modelo SRAN (multimodo).
 
 - **Fazer backup pelo MAE**: digite um ou vários NEs (separados por vírgula) e a aba faz `BKP CFGFILE` + `ULD CFGFILE`
-  pela sub-aba BKP da aba 2 (mesmo servidor e senha); cada backup entra direto na lista de conversão.
+  pela sub-aba BKP da aba 3 (mesmo servidor e senha); cada backup entra direto na lista de conversão.
   Site 3G puro é recusado antes do backup (use a opção 3G puro + LTE).
 - Arraste um ou vários backups: o pacote `…BKPFileOf_swmengine…tar.gz`, o `ENBCFG.XML.gz`, o `ENBCFG.XML`
   ou um `.zip` com eles. Tudo roda no navegador (nada sai do PC).
 - Saída: `<NENAME>.xml` por site (ou um `.zip` com todos), com o `CRC` (SHA-256) no fim como o MAE grava.
-- **Enviar p/ CFGFILE** abre a aba 2 → CFGFILE com o XML já escolhido para o upload e o `DLD CFGFILE`.
+- **Enviar p/ CFGFILE** abre a aba 3 → CFGFILE com o XML já escolhido para o upload e o `DLD CFGFILE`.
 - Se um SRAN feito pelo MAE do mesmo site for solto junto, a aba compara os dois (MOs, parâmetros e valores).
 
 O que a conversão faz (regras tiradas de 8 sites — RAN18 SPC220, RAN19 SPC260, RAN20 SPC270 — em que a saída

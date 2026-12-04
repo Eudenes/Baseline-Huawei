@@ -1093,7 +1093,7 @@
       news.forEach(function (n) { add("ACT CELL:LOCALCELLID=" + n.id + ";"); });
     }
     if (chg.length || news.length) add("// ######################## FIM DAS AMPLIAÇÕES 4G ########################");
-    add("", "// Depois: EXECUTAR BASELINE (aba 7) · BALANCEAR POTÊNCIA DA RRU ENTRE PORTADORAS (aba 6)" + (fq.length ? " · redeclarar Inter-Freq/CA (aba 3)" : ""));
+    add("", "// Depois: EXECUTAR BASELINE (aba 8) · BALANCEAR POTÊNCIA DA RRU ENTRE PORTADORAS (aba 7)" + (fq.length ? " · redeclarar Inter-Freq/CA (aba 4)" : ""));
     return L.join("\n");
   }
 
@@ -1185,7 +1185,7 @@
     '<div class="row" style="font-size:12px;margin-top:0"><button class="ghost" type="button" id="r4TxGwDef" title="voltar à planilha embutida">voltar à planilha padrão</button></div></div>' +
     '<div class="r4-box"><h3>b) ENG-SI — IPs da VIVO</h3>' +
     '<label id="r4TxDrop" class="r4-drop"><input type="file" id="r4TxEngFile" accept=".xlsx,.xlsm,.xls,.xlsb,.csv" hidden><span class="big">⬇ Arraste a ENG-SI aqui</span><span class="muted" style="font-size:12px">ou clique para escolher o arquivo</span></label>' +
-    '<div class="row" style="margin:4px 0"><button class="ghost" type="button" id="r4TxEngDb" title="IPs já lidos de todas as ENG-SI (aba 14 · ENG-SI)">⇩ Usar o banco ENG-SI (aba 14)</button></div>' +
+    '<div class="row" style="margin:4px 0"><button class="ghost" type="button" id="r4TxEngDb" title="IPs já lidos de todas as ENG-SI (aba 15 · ENG-SI)">⇩ Usar o banco ENG-SI (aba 15)</button></div>' +
     '<div id="r4TxEngSt" class="muted" style="font-size:12px"></div>' +
     '<details style="margin:4px 0"><summary class="muted" style="cursor:pointer;font-size:12.5px">ou colar as linhas da ENG-SI (com o cabeçalho)</summary><textarea id="r4TxEngTxt" placeholder="Cole aqui (do Excel: cabeçalho + linha do site)"></textarea>' +
     '<div class="row"><button class="ghost" type="button" id="r4TxEngGo">Usar colado</button><button class="ghost" type="button" id="r4TxEngClr">Limpar colado</button></div></details>' +
@@ -1540,11 +1540,11 @@
     else render();
   }
   $("r4TxEngFile").addEventListener("change", function () { readFile(this, engLoaded, "r4TxEngSt"); });
-  // banco ENG-SI (aba 14): IPs já lidos de todas as ENG-SI. Arquivo arrastado aqui para o mesmo site tem prioridade.
+  // banco ENG-SI (aba 15): IPs já lidos de todas as ENG-SI. Arquivo arrastado aqui para o mesmo site tem prioridade.
   function engFromDb(auto, quiet) {
-    if (!window.ENGSI || !S.site) { if (!auto) $("r4TxEngSt").innerHTML = chip("wa", S.site ? "banco ENG-SI não carregado (abra a aba 14)" : "escolha o site primeiro"); return false; }
+    if (!window.ENGSI || !S.site) { if (!auto) $("r4TxEngSt").innerHTML = chip("wa", S.site ? "banco ENG-SI não carregado (abra a aba 15)" : "escolha o site primeiro"); return false; }
     var e = window.ENGSI.asEngBook(S.site);
-    if (!e) { if (!auto) $("r4TxEngSt").innerHTML = chip("wa", esc(S.site) + " não está no banco ENG-SI (aba 14)"); return false; }
+    if (!e) { if (!auto) $("r4TxEngSt").innerHTML = chip("wa", esc(S.site) + " não está no banco ENG-SI (aba 15)"); return false; }
     ENG = e; idbSet("engsi", ENG).catch(function () {});
     if (!quiet) render();
     return true;

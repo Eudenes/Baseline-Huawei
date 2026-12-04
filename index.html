@@ -634,24 +634,25 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
 <header class="app-head">
   <div class="app-top">
     <img class="app-logo" src="https://i.imgur.com/S6EvitM.png" alt="RF Team by Telebit" onerror="this.style.display='none'">
-    <div class="app-title"><h1>TELEBIT RAN - Ferramenta Huawei</h1><span>Inter-Freq &amp; CA · Placas &amp; Células · Dimensionamento BBP · Conexão física · Baseline · Potência · Relatórios de RanSharing · BKP, CFGFILE e SW · RS_4G · New Site · 3G/4G puro → SRAN · ENG-SI</span></div>
+    <div class="app-title"><h1>TELEBIT RAN - Ferramenta Huawei</h1><span>Status do site · Inter-Freq &amp; CA · Placas &amp; Células · Dimensionamento BBP · Conexão física · Baseline · Potência · Relatórios de RanSharing · BKP, CFGFILE e SW · RS_4G · New Site · 3G/4G puro → SRAN · ENG-SI</span></div>
     <div class="app-ne"><label for="histQuick" class="muted" style="color:#cfd5e2">Site:</label><select id="histQuick" aria-label="Abrir site do histórico"><option value="">— histórico —</option></select><span id="neLbl"></span></div>
   </div>
   <nav class="app-tabs" role="tablist" aria-label="Ferramentas">
     <button type="button" class="app-tab" role="tab" id="tab-in" aria-controls="pane-in" aria-selected="true"><span class="tn">1</span>Entrada &amp; histórico<span class="bdg" id="bdg-in"></span></button>
-    <button type="button" class="app-tab" role="tab" id="tab-sw" aria-controls="pane-sw" aria-selected="false"><span class="tn">2</span>BKP, CFGFILE e SW<span class="bdg" id="bdg-sw"></span></button>
-    <button type="button" class="app-tab" role="tab" id="tab-ca" aria-controls="pane-ca" aria-selected="false"><span class="tn">3</span>Inter-Freq &amp; CA<span class="bdg" id="bdg-ca"></span></button>
-    <button type="button" class="app-tab" role="tab" id="tab-pl" aria-controls="pane-pl" aria-selected="false"><span class="tn">4</span>Placas &amp; Células<span class="bdg" id="bdg-pl"></span></button>
-    <button type="button" class="app-tab" role="tab" id="tab-ph" aria-controls="pane-ph" aria-selected="false"><span class="tn">5</span>Conexão física<span class="bdg" id="bdg-ph"></span></button>
-    <button type="button" class="app-tab" role="tab" id="tab-pw" aria-controls="pane-pw" aria-selected="false"><span class="tn">6</span>Potência<span class="bdg" id="bdg-pw"></span></button>
-    <button type="button" class="app-tab" role="tab" id="tab-bl" aria-controls="pane-bl" aria-selected="false"><span class="tn">7</span>Baseline (templates)<span class="bdg" id="bdg-bl"></span></button>
-    <button type="button" class="app-tab" role="tab" id="tab-doc" aria-controls="pane-doc" aria-selected="false"><span class="tn">8</span>Documentação lógica<span class="bdg" id="bdg-doc"></span></button>
-    <button type="button" class="app-tab" role="tab" id="tab-rs" aria-controls="pane-rs" aria-selected="false"><span class="tn">9</span>Relatórios de RanSharing<span class="bdg" id="bdg-rs"></span></button>
-    <button type="button" class="app-tab" role="tab" id="tab-rs4g" aria-controls="pane-rs4g" aria-selected="false"><span class="tn">10</span>RS_4G<span class="bdg" id="bdg-rs4g"></span></button>
-    <button type="button" class="app-tab" role="tab" id="tab-s20" aria-controls="pane-s20" aria-selected="false"><span class="tn">11</span>New Site<span class="bdg" id="bdg-s20"></span></button>
-    <button type="button" class="app-tab" role="tab" id="tab-s4g" aria-controls="pane-s4g" aria-selected="false"><span class="tn">12</span>3G/4G puro → SRAN<span class="bdg" id="bdg-s4g"></span></button>
+    <button type="button" class="app-tab" role="tab" id="tab-st" aria-controls="pane-st" aria-selected="false"><span class="tn">2</span>Status do site<span class="bdg" id="bdg-st"></span></button>
+    <button type="button" class="app-tab" role="tab" id="tab-sw" aria-controls="pane-sw" aria-selected="false"><span class="tn">3</span>BKP, CFGFILE e SW<span class="bdg" id="bdg-sw"></span></button>
+    <button type="button" class="app-tab" role="tab" id="tab-ca" aria-controls="pane-ca" aria-selected="false"><span class="tn">4</span>Inter-Freq &amp; CA<span class="bdg" id="bdg-ca"></span></button>
+    <button type="button" class="app-tab" role="tab" id="tab-pl" aria-controls="pane-pl" aria-selected="false"><span class="tn">5</span>Placas &amp; Células<span class="bdg" id="bdg-pl"></span></button>
+    <button type="button" class="app-tab" role="tab" id="tab-ph" aria-controls="pane-ph" aria-selected="false"><span class="tn">6</span>Conexão física<span class="bdg" id="bdg-ph"></span></button>
+    <button type="button" class="app-tab" role="tab" id="tab-pw" aria-controls="pane-pw" aria-selected="false"><span class="tn">7</span>Potência<span class="bdg" id="bdg-pw"></span></button>
+    <button type="button" class="app-tab" role="tab" id="tab-bl" aria-controls="pane-bl" aria-selected="false"><span class="tn">8</span>Baseline (templates)<span class="bdg" id="bdg-bl"></span></button>
+    <button type="button" class="app-tab" role="tab" id="tab-doc" aria-controls="pane-doc" aria-selected="false"><span class="tn">9</span>Documentação lógica<span class="bdg" id="bdg-doc"></span></button>
+    <button type="button" class="app-tab" role="tab" id="tab-rs" aria-controls="pane-rs" aria-selected="false"><span class="tn">10</span>Relatórios de RanSharing<span class="bdg" id="bdg-rs"></span></button>
+    <button type="button" class="app-tab" role="tab" id="tab-rs4g" aria-controls="pane-rs4g" aria-selected="false"><span class="tn">11</span>RS_4G<span class="bdg" id="bdg-rs4g"></span></button>
+    <button type="button" class="app-tab" role="tab" id="tab-s20" aria-controls="pane-s20" aria-selected="false"><span class="tn">12</span>New Site<span class="bdg" id="bdg-s20"></span></button>
     <!-- NÃO EXISTE ABA 13: a numeração pula do 12 para o 14 (regra fixa; o código bloqueia qualquer aba 13). -->
-    <button type="button" class="app-tab" role="tab" id="tab-eng" aria-controls="pane-eng" aria-selected="false"><span class="tn">14</span>ENG-SI<span class="bdg" id="bdg-eng"></span></button>
+    <button type="button" class="app-tab" role="tab" id="tab-s4g" aria-controls="pane-s4g" aria-selected="false"><span class="tn">14</span>3G/4G puro → SRAN<span class="bdg" id="bdg-s4g"></span></button>
+    <button type="button" class="app-tab" role="tab" id="tab-eng" aria-controls="pane-eng" aria-selected="false"><span class="tn">15</span>ENG-SI<span class="bdg" id="bdg-eng"></span></button>
     <button type="button" id="sideToggle" title="Recolher / expandir as abas"><span class="sti">«</span><span class="stl">Recolher abas</span></button>
   </nav>
 </header>
@@ -1759,7 +1760,7 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
       <div class="doc-grid"><div class="doc-field"><label>BULKLOAD (.xlsm)</label><input type="file" id="docBulkFile" accept=".xlsm,.xlsx"></div><div class="doc-field"><label>CDD (.xlsx)</label><input type="file" id="docCddFile" accept=".xlsx"></div></div>
     </div>
     <div class="card"><h2><span class="n">3</span>Prévia do que será preenchido</h2><div id="docPreview" class="doc-table"></div></div>
-    <div class="card"><h2><span class="n">4</span>Emitir documentação</h2><div class="doc-actions"><button class="primary" id="docGenerate" type="button">Gerar BULKLOAD + CDD</button><button class="ghost" id="docBulkOnly" type="button">Somente BULKLOAD</button><button class="ghost" id="docCddOnly" type="button">Somente CDD</button></div><div class="doc-logs" style="margin-top:12px;padding:10px 12px;border:1px solid var(--border);border-radius:8px"><label style="display:flex;gap:8px;align-items:center;font-weight:600;cursor:pointer"><input type="checkbox" id="docLogs" checked style="width:auto"> Coletar também os <b>Logs</b> do site (TXT) e baixar junto com o BULKLOAD / CDD</label><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px"><label for="docLogKind" class="muted" style="font-size:13px">Lista de comandos</label><select id="docLogKind" style="width:auto"><option value="AUTO">Automático (pelo Product Type do LST NODE)</option><option>SRAN</option><option>LTE</option><option>WCDMA</option></select></div><p class="muted" style="font-size:12.5px;margin:6px 0 0">Mesma função da aba 2 › BKP › Logs: roda a lista de comandos no MAE (helper conectado na aba Entrada) e gera <span style="font-family:Consolas,monospace">&lt;SITE&gt;_LOGS_&lt;data&gt;.txt</span>. Se a pasta 2026 do OneDrive estiver configurada no BKP, o TXT também é gravado lá. As planilhas saem na hora; o TXT baixa quando a coleta terminar.</p><div id="docLogMsg" class="doc-status" aria-live="polite"></div></div><div id="docMsg" class="doc-status"></div></div>
+    <div class="card"><h2><span class="n">4</span>Emitir documentação</h2><div class="doc-actions"><button class="primary" id="docGenerate" type="button">Gerar BULKLOAD + CDD</button><button class="ghost" id="docBulkOnly" type="button">Somente BULKLOAD</button><button class="ghost" id="docCddOnly" type="button">Somente CDD</button></div><div class="doc-logs" style="margin-top:12px;padding:10px 12px;border:1px solid var(--border);border-radius:8px"><label style="display:flex;gap:8px;align-items:center;font-weight:600;cursor:pointer"><input type="checkbox" id="docLogs" checked style="width:auto"> Coletar também os <b>Logs</b> do site (TXT) e baixar junto com o BULKLOAD / CDD</label><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px"><label for="docLogKind" class="muted" style="font-size:13px">Lista de comandos</label><select id="docLogKind" style="width:auto"><option value="AUTO">Automático (pelo Product Type do LST NODE)</option><option>SRAN</option><option>LTE</option><option>WCDMA</option></select></div><p class="muted" style="font-size:12.5px;margin:6px 0 0">Mesma função da aba 3 › BKP › Logs: roda a lista de comandos no MAE (helper conectado na aba Entrada) e gera <span style="font-family:Consolas,monospace">&lt;SITE&gt;_LOGS_&lt;data&gt;.txt</span>. Se a pasta 2026 do OneDrive estiver configurada no BKP, o TXT também é gravado lá. As planilhas saem na hora; o TXT baixa quando a coleta terminar.</p><div id="docLogMsg" class="doc-status" aria-live="polite"></div></div><div id="docMsg" class="doc-status"></div></div>
   </div>
 
 <!-- ================= ABA 7 — POTÊNCIA ================= -->
@@ -1828,7 +1829,10 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
   <iframe id="rsFrame" title="RAN Sharing TIM × VIVO" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
 </div>
 
-<!-- ================= ABA 2 — BKP, CFGFILE e SW (conteúdo montado por js/sw_cfgfile.js) ================= -->
+<!-- ================= ABA 2 — STATUS DO SITE (conteúdo montado por js/site_status.js) ================= -->
+<div class="pane scB" id="pane-st" role="tabpanel" aria-labelledby="tab-st" hidden></div>
+
+<!-- ================= ABA 3 — BKP, CFGFILE e SW (conteúdo montado por js/sw_cfgfile.js) ================= -->
 <div class="pane scB" id="pane-sw" role="tabpanel" aria-labelledby="tab-sw" hidden></div>
 
 <!-- ================= ABA 10 — RS_4G (conteúdo montado por js/rs_4g.js) ================= -->
@@ -5827,7 +5831,7 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
-  var TABS = ["in", "sw", "ca", "pl", "ph", "pw", "bl", "doc", "rs", "rs4g", "s20", "s4g", "eng"];
+  var TABS = ["in", "st", "sw", "ca", "pl", "ph", "pw", "bl", "doc", "rs", "rs4g", "s20", "s4g", "eng"];
   // IMPEDITIVO — a aba de número 13 NUNCA pode existir (a numeração pula do 12 para o 14).
   // Se alguém criar uma aba com o número 13, ela é retirada da tela e aparece um aviso vermelho.
   (function () {
@@ -5863,6 +5867,7 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
     if (t === "rs" && window.RS_TAB) { window.RS_TAB.load(); window.scrollTo(0, 0); }
     if (t === "rs4g" && window.RS4G) window.RS4G.onShow();
     if (t === "eng" && window.ENGSI) window.ENGSI.onShow();
+    if (t === "st" && window.SITE_STATUS) window.SITE_STATUS.onShow();
     var tip = $("tip"); if (tip) tip.style.display = "none";
   }
   TABS.forEach(function (t, i) {
@@ -5967,7 +5972,7 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
   // Endereço do "App da Web" publicado no Google Apps Script (termina com /exec).
   // Configurado uma única vez aqui no código: nenhum computador precisa configurar nada.
   var HIST_URL = "https://script.google.com/macros/s/AKfycbx0jKll4isi6nkpzdCFqo_V6MJHdGoEo5m5OBopWzjzb4DE0uzXIj-ESWhJEy7zV7a4/exec";
-  window.TB_HIST_URL = HIST_URL;                     // a aba 14 · ENG-SI usa o mesmo Apps Script (EngSi.gs)
+  window.TB_HIST_URL = HIST_URL;                     // a aba 15 · ENG-SI usa o mesmo Apps Script (EngSi.gs)
   var remote = [], remoteDel = {}, ghLoaded = false, ghBusy = 0, ghErr = "", ghLast = 0;
   var ghPend = {}, ghTimers = {}, ghChain = Promise.resolve(), ghLocalCopy = {};
   function ghOn() { return /^https:\/\/script\.google(usercontent)?\.com\//.test(HIST_URL); }
@@ -6166,7 +6171,10 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
   window.addEventListener("focus", function () { if (ghOn() && !ghBusy && Date.now() - ghLast > 30000) ghPull(); });
 
   // ---------- processamento ----------
-  function process(t, fromId) {
+  // inProc: a Rodada 2 reaberta pelo próprio processamento (mesma coleta salva) não troca de aba
+  var inProc = false;
+  function process(t, fromId) { inProc = true; try { return process0(t, fromId); } finally { inProc = false; } }
+  function process0(t, fromId) {
     var caOk = window.CA_TOOL.run(t);
     window.PL_TOOL.run1(t);
     if (window.PW_TOOL) window.PW_TOOL.setText(t);
@@ -6234,10 +6242,13 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
   });
   // rodada 2: salva no histórico e atualiza indicadores
   $("btn2").addEventListener("click", function () {
+    // terminou a Rodada 2 na aba Entrada (colada à mão ou pelo MAE) → vai direto para a aba 2 · Status do site
+    var jump = !loading && !inProc && !$("pane-in").hidden && !!$("in2").value.trim();
     setTimeout(function () {
       if (!loading && cur.r1 && $("in2").value !== cur.r2) { cur.r2 = $("in2").value; cur.r2At = Date.now(); saveNow(); if (cur.id) ghQueue(cur.id, 0); histMsg("Rodada 2 de " + cur.ne + " registrada em " + fmt(cur.r2At) + ".", "ok"); }
       if (window.PW_TOOL) window.PW_TOOL.render();
       badges();
+      if (jump) show("st");
     }, 0);
   });
   // edições nas abas (matriz CA, RRU Name, Baseline) → salva automaticamente
@@ -6302,11 +6313,11 @@ var AUTO={};
 function autoIds(){var r=readIds();Object.keys(r).forEach(function(id){var el=$(id);if(!el)return;if(!el.value.trim()||el.value===AUTO[id]){el.value=r[id];AUTO[id]=r[id]}})}
 function dlBlob(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000)}
 function gen(mode){if(typeof DecompressionStream==='undefined'||typeof CompressionStream==='undefined'){$('docMsg').className='doc-status err';$('docMsg').textContent='Navegador sem suporte. Use Edge ou Chrome atualizado.';return}if(!check()){$('docMsg').className='doc-status err';$('docMsg').textContent='Preencha os campos obrigatórios destacados antes de gerar.';return}$('docMsg').className='doc-status';$('docMsg').textContent='Gerando a partir dos modelos…';var jobs=[];if(mode!=='cdd')jobs.push(fileBuf('docBulkFile',EMB_BULK).then(function(ab){return tplFill(ab,bulkSheets(),'application/vnd.ms-excel.sheet.macroEnabled.12')}).then(function(b){dlBlob(b,'BULKLOAD_'+val('docSite')+'.xlsm')}));if(mode!=='bulk')jobs.push(fileBuf('docCddFile',EMB_CDD).then(function(ab){return tplFill(ab,cddSheets(),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}).then(function(b){dlBlob(b,'CDD_'+val('docSite')+'.xlsx')}));Promise.all(jobs).then(function(){$('docMsg').className='doc-status ok';$('docMsg').textContent='Documentação gerada sobre o modelo original (formatação preservada). Confira os downloads.'}).catch(function(e){$('docMsg').className='doc-status err';$('docMsg').textContent='Falha ao gerar: '+e.message});if($('docLogs').checked)docRunLogs()}
-/* Logs junto com o BULKLOAD / CDD — usa a função Logs da aba 2 › BKP (js/sw_cfgfile.js) */
+/* Logs junto com o BULKLOAD / CDD — usa a função Logs da aba 3 › BKP (js/sw_cfgfile.js) */
 var docLogBusy=false;
 function docLogSay(cls,t){$('docLogMsg').className='doc-status'+(cls?' '+cls:'');$('docLogMsg').textContent=t}
 function docRunLogs(){if(docLogBusy){docLogSay('','A coleta dos logs anterior ainda está em andamento — o TXT baixa quando terminar.');return}
- var api=window.SW_TAB&&window.SW_TAB.collectLogs;if(!api){docLogSay('err','Logs: módulo da aba 2 (BKP, CFGFILE e SW) não carregado.');return}
+ var api=window.SW_TAB&&window.SW_TAB.collectLogs;if(!api){docLogSay('err','Logs: módulo da aba 3 (BKP, CFGFILE e SW) não carregado.');return}
  var ne=loadedNe()||val('docSite');if(!ne){docLogSay('err','Logs: nenhum site carregado na aba Entrada.');return}
  docLogBusy=true;docLogSay('','Logs de '+ne+': iniciando a coleta no MAE…');
  api(ne,{kind:$('docLogKind').value,onStep:function(s){docLogSay('','Logs de '+s.ne+': '+(s.state==='queued'?'aguardando na fila do helper':s.label)+(s.pct!=null?' '+s.pct+'%':'')+(s.msg?' · '+s.msg:''))}})
@@ -6737,6 +6748,8 @@ PAIRS.forEach(function(p){var src=$(p[0]),dst=$(p[1]);if(!src||!dst)return;
 })();
 </script>
 <script src="mae_bridge.js?v=20261203b"></script>
+<script src="js/site_status_core.js?v=20261204a"></script>
+<script src="js/site_status.js?v=20261204a"></script>
 <script src="js/rs_4g.js?v=20261203b"></script>
 <script src="js/ret_ald.js?v=20261203b"></script>
 <script src="mae_exec.js?v=20261203b"></script>

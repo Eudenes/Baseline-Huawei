@@ -681,7 +681,7 @@ var SRANCONV = (function () {
     if (t.dataset.dl && (it = get(t.dataset.dl))) save(new Blob([it.out.bytes], { type: "application/xml" }), it.fileName);
     if (t.dataset.rm) { items = items.filter(function (i) { return i.id !== +t.dataset.rm; }); draw(); }
     if (t.dataset.cfg && (it = get(t.dataset.cfg))) {
-      if (!window.SW_TAB || !window.SW_TAB.pickFile) { alert("A aba 2 (BKP, CFGFILE e SW) não está disponível nesta página."); return; }
+      if (!window.SW_TAB || !window.SW_TAB.pickFile) { alert("A aba 3 (BKP, CFGFILE e SW) não está disponível nesta página."); return; }
       var file = new File([it.out.bytes], it.fileName, { type: "text/xml" });
       var tab = $("tab-sw"); if (tab) tab.click();
       var sub = $("swT-cfg"); if (sub) sub.click();
@@ -703,7 +703,7 @@ var SRANCONV = (function () {
   var drop = $("s4Drop");
   $("s4File").addEventListener("change", function () { handleFiles(this.files); this.value = ""; });
 
-  // backup pela rede: BKP CFGFILE + ULD CFGFILE pela sub-aba BKP da aba 2 (mesmo servidor/senha); o XML entra na lista acima
+  // backup pela rede: BKP CFGFILE + ULD CFGFILE pela sub-aba BKP da aba 3 (mesmo servidor/senha); o XML entra na lista acima
   $("s4Ne").addEventListener("focus", function () {
     var l = (window.MAE && window.MAE.neList && window.MAE.neList()) || [];
     $("s4NeList").innerHTML = l.map(function (n) { return '<option value="' + esc(n.name) + '">' + esc(n.type + " · " + n.ip) + "</option>"; }).join("");
@@ -712,7 +712,7 @@ var SRANCONV = (function () {
     var b = this, nes = $("s4Ne").value.split(/[,;\s]+/).map(function (x) { return x.trim(); }).filter(Boolean), ok = [], bad = [];
     nes = nes.filter(function (x, i) { return nes.indexOf(x) === i; });
     if (!nes.length) { $("s4BkpSt").innerHTML = '<span class="er">Digite ou escolha o NE do eNodeB.</span>'; return; }
-    if (!window.SW_TAB || !window.SW_TAB.backupXml) { $("s4BkpSt").innerHTML = '<span class="er">A aba 2 (BKP, CFGFILE e SW) não está carregada nesta página.</span>'; return; }
+    if (!window.SW_TAB || !window.SW_TAB.backupXml) { $("s4BkpSt").innerHTML = '<span class="er">A aba 3 (BKP, CFGFILE e SW) não está carregada nesta página.</span>'; return; }
     b.disabled = true;
     for (var i = 0; i < nes.length; i++) {
       var ne = nes[i], pre = (nes.length > 1 ? "(" + (i + 1) + "/" + nes.length + ") " : "");
