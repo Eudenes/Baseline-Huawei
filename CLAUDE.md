@@ -23,8 +23,8 @@ monta tabelas, diagramas e **scripts MML** (ADD/MOD/RMV…) e, pelo helper local
 | `index.html` | ~6.2k linhas · 2,3 MB | Página principal: CSS, HTML das abas antigas e vários `<script>` inline |
 | `mae_bridge.js` | 355 | Painel **Executar no MAE** (aba 1). Exporta `window.MAE` |
 | `mae_exec.js` | 589 | Botões **▶ Executar no site** ao lado dos campos de script (lista `FIELDS`) |
-| `js/site_status_core.js` | ~330 | Aba 2 Status do site — núcleo sem DOM: parser MML genérico (colunas e `Campo = valor`), saúde, alarmes/filtros, veredito, diff. `CMDS` = lista de comandos |
-| `js/site_status.js` | ~500 | Aba 2 Status do site — tela, refresh 15 s (só com a aba visível), filtros de alarme (`localStorage` `siteStatus.filtros.v1`). `window.SITE_STATUS` |
+| `js/site_status_core.js` | ~330 | Aba 2 Status do site — núcleo sem DOM: parser MML (colunas com linha em branco após o cabeçalho, `Campo = valor`, partes "To be continued"), LST ALMAF (cabeçalho `ALARM <CSN> <tipo> <sev> <domínio> <ID> <categoria>`), hardware/células, filtros, veredito, diff. `CMDS` (`cfg:true` = lido só na 1ª leitura) |
+| `js/site_status.js` | ~500 | Aba 2 Status do site — tela, refresh 15 s (só com a aba visível), filtros de alarme (`localStorage` `siteStatus.filtros.v2`). `window.SITE_STATUS` |
 | `js/rs_4g.js` | 1.8k | Aba 11 RS_4G (RAN Sharing 4G + etapa 0 TX VIVO). `window.RS4G` |
 | `js/ret_ald.js` | 857 | Caixa RET/AISG na aba 6 Conexão física. `window.RETALD` |
 | `js/sw_cfgfile.js` | 1.3k | Aba 3 BKP, CFGFILE e SW. `window.SW_TAB` (inclui `backupXml`, `collectLogs`) |

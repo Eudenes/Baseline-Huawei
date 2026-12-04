@@ -77,27 +77,30 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
 (aba 1 · Executar no MAE).
 
 - **Quando roda:** ao abrir a aba atualiza na hora; com a aba aberta, atualiza **a cada 15 s** (anel com a
-  contagem regressiva no topo). Aba fechada ou navegador minimizado = não consulta o MAE. **⏸ Pausar** para o
-  automático (fica salvo); **⟳ Atualizar agora** força a leitura de todos os comandos.
+  contagem regressiva no topo). Aba fechada ou navegador minimizado = não consulta o MAE. **Pausar** para o
+  automático (fica salvo); **⟳ Atualizar agora** relê tudo, inclusive os comandos de configuração.
 - **Ao terminar a Rodada 2** na aba 1 (colada à mão ou pelo *Executar no MAE*), a tela vai sozinha para esta aba.
-- **Site:** segue o site carregado na aba 1; dá para digitar outro (lista de NEs do MAE). Se o MAE estiver
-  ocupado com outra tarefa, espera e tenta de novo em 3 s.
-- **Comandos:** `LST ALMAF:;` · `DSP BRD:;` · `DSP RRU:;` · `DSP CELL:;` · `DSP ULOCELL:;` · `DSP NRCELL:;` +
-  `DSP NRDUCELL:;` (5G junta CU e DU na mesma linha). Comando que o site não suporta (ex.: 5G num site sem NR)
-  aparece como *não se aplica* e é pulado nas atualizações automáticas. Lista em `CMDS` de `js/site_status_core.js`.
-- **Veredito:** *Site OK* (verde), *Atenção* (amarelo: placa/célula bloqueada ou degradada, alarme maior) ou
-  *Falha* (vermelho: placa/rádio/célula fora, alarme crítico), com a lista do que está errado.
-- **Leitura dos estados:** Enabled/Normal/Available/Unblocked = OK; Disabled/Failed/Unavailable/Uninstall/
-  Not installed/Offline = fora; Blocked/Locked/Degraded/Dependency = atenção. Passe o mouse num cartão de
-  placa/rádio para ver cada estado.
-- **Alarmes:** severidade, nome, ID, hora + há quanto tempo, local resumido (RRU/slot/célula; local completo no
-  mouse). Alarme com local numa placa/RRU/célula marca o cartão ou a linha dela.
-- **Filtros de alarmes (⚙ Filtros):** o que bate com um filtro ativo some da lista e não conta no veredito
-  (*mostrar filtrados* exibe de novo). Tipos: *Nome contém*, *ID do alarme =*, *Qualquer campo contém*. Padrão:
-  nome contém **X2**. O botão **ocultar** em cada alarme cria o filtro pelo ID. Salvo no navegador
-  (`siteStatus.filtros.v1`), vale para todos os sites.
-- **Eventos desta sessão:** o que mudou entre uma leitura e outra (célula caiu/voltou, placa mudou de estado,
-  alarme novo/limpo). **Comandos e respostas:** a resposta bruta de cada comando, para conferir.
+- **Site:** segue o site carregado na aba 1; clique no nome no topo para digitar outro (lista de NEs do MAE). Se o
+  MAE estiver ocupado com outra tarefa, espera e tenta de novo em 3 s.
+- **Comandos a cada leitura:** `LST ALMAF:;` · `DSP BRD:;` · `DSP RRU:;` · `DSP CELL:;` · `DSP ULOCELL:;` ·
+  `DSP NRCELL:;` · `DSP NRDUCELL:;`. **Só na 1ª leitura do site** (nomes): `LST RRU:;` · `LST ULOCELL:MODE=ALLLOCALCELL;` ·
+  `LST NRDUCELL:;`. Comando que o site não suporta (ex.: 5G num site sem NR) é pulado nas atualizações automáticas.
+  Lista em `CMDS` de `js/site_status_core.js`.
+- **Topo:** nome do site, selo *Site OK* / *Atenção* / *Falha* e uma linha com o que está errado
+  (ex.: "3 rádio(s) fora · 9 célula(s) 4G fora · 2 placa(s) com alarme").
+- **Hardware (DSP BRD):** Cab / Sub / Slot, Config Type, Availability Status e Alarm Status, separado em placas da
+  BBU e rádios (RRU/RFU/AAU, com o **RRU Name** do `LST RRU`). Fora = Operational State Disabled ou
+  Availability Status com falha (Failed, Communication lost, Not installed…); atenção = Alarm Status diferente de
+  Normal ou placa bloqueada. ⚠ n = alarmes do LST ALMAF com local naquela placa/rádio.
+- **Células:** ID, Name e o estado — 4G `Cell instance state` (Normal = no ar; motivo no mouse), 3G
+  `Local Cell Status` (nome do `LST ULOCELL`), 5G estado do DU/CU (nome do `LST NRDUCELL`).
+- **Alarmes (LST ALMAF):** severidade, Alarm name, ID e categoria, Alarm raised time (+ há quanto tempo),
+  Location info, Special info e Special info1 (campos `NULL` não aparecem).
+- **Filtros de alarmes (⚙ Filtros):** o que bate com um filtro ativo some da lista e não conta no status
+  (*mostrar filtrados* exibe de novo). Tipos: *Qualquer campo contém*, *Alarm name contém*, *ID do alarme =*.
+  Padrão: qualquer campo contém **X2** (X2 Interface Fault, gNodeB X2 e SCTP com Service Type=X2-AP). O botão
+  **ocultar** em cada alarme cria o filtro pelo ID. Salvo no navegador (`siteStatus.filtros.v2`), vale para todos os sites.
+- **Eventos desta sessão** (o que mudou entre leituras) e **Comandos e respostas brutas** ficam recolhidos no fim.
 
 ## Inter-Freq & CA (aba 4) — blocos
 
