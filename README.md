@@ -346,6 +346,21 @@ Baseline (aba 15) ──API do Google Drive + chave──► lista/baixa só o q
 4. **Power Automate**: no fluxo que salva a ENG-SI do e-mail, acrescente **Google Drive › Criar arquivo**
    (pasta `/ENG_SI`, nome = nome do anexo, conteúdo = conteúdo do anexo).
 
+## E-mail de resposta (aba 9 · Documentação lógica › card 5)
+
+Resposta padrão do e-mail de REUSO / TECH LINE, com as pessoas da regional marcadas (hoje: **Sul**):
+licença (CHK DATA2LIC) → Mauricio Parussini · log → Marco Fiorani · CDD + BULKLOAD → ValidationHub · tráfego (DSP CELLUECNT) → Elisabeth da Silva Martins · alarme (print + comentário).
+
+1. Gere o card 4 (BULKLOAD + CDD + Logs): os três arquivos entram sozinhos em **Anexos** (ou use “+ Adicionar arquivo do PC”).
+2. **📷 Ler prints no MAE** roda `CHK DATA2LIC:;`, `DSP CELLUECNT:;` e `LST ALMAF:;` (só leitura) e desenha as imagens. Os alarmes usam os mesmos filtros da aba 2.
+   Sem MAE: **Ler do TXT de logs** (tráfego e alarmes) e cole a licença na caixa “Colar a resposta manualmente”.
+3. Ajuste o comentário do alarme e, se quiser, o texto na prévia.
+4. Saída:
+   - **📋 Copiar e-mail** → no Outlook, *Responder a todos* → Ctrl+V. O navegador não copia arquivos: anexe com **⬇ Baixar anexos**. Se um print não colar, use **Copiar imagem** no quadro dele.
+   - **✉ Baixar e-mail pronto (.eml)** → duplo clique abre no Outlook um rascunho com Para, Cc, “RES: <assunto>”, prints e anexos. É uma mensagem nova (sem o histórico abaixo).
+
+Nova regional = nova entrada em `REGIONAIS` no `js/doc_mail.js` (para, cc e quem é marcado em cada bloco).
+
 ## Abas na lateral
 
 No computador as abas ficam numa barra fixa colada na esquerda da tela (nome + número + selo de status). O botão

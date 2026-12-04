@@ -28,6 +28,7 @@ monta tabelas, diagramas e **scripts MML** (ADD/MOD/RMV…) e, pelo helper local
 | `js/rs_4g.js` | 1.8k | Aba 11 RS_4G (RAN Sharing 4G + etapa 0 TX VIVO). `window.RS4G` |
 | `js/ret_ald.js` | 857 | Caixa RET/AISG na aba 6 Conexão física. `window.RETALD` |
 | `js/sw_cfgfile.js` | 1.3k | Aba 3 BKP, CFGFILE e SW. `window.SW_TAB` (inclui `backupXml`, `collectLogs`) |
+| `js/doc_mail.js` | ~400 | Aba 9 › card 5 E-mail de resposta: prints (CHK DATA2LIC, DSP CELLUECNT, alarmes) em PNG, anexos do card 4, copiar HTML / baixar .eml. `REGIONAIS`, `window.DOC_MAIL` |
 | `js/kpi_mae.js` | 223 | Painel KPIs MAE (SFTP) no topo da aba 10 |
 | `js/pw_hw.js` | 258 | Tabela de limites de potência da doc Huawei (79 modelos). `window.PW_HW` |
 | `js/sran20.js` | 1.4k · 1,6 MB | Aba 12 New Site (template SRAN20, eRPD + ENG-SI). Núcleo `SRAN20Core` |
