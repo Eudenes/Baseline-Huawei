@@ -20,6 +20,8 @@
     { key: "nrdu", cmd: "DSP NRDUCELL:;" },
     { key: "lrru", cmd: "LST RRU:;", cfg: true },
     { key: "luloc", cmd: "LST ULOCELL:MODE=ALLLOCALCELL;", cfg: true },
+    { key: "uecnt", cmd: "DSP CELLUECNT:;" },
+    { key: "nrue", cmd: "DSP NRCELLUENUMBER:;" },
     { key: "vswr", cmd: "DSP VSWR:;" },
     { key: "ret", cmd: "DSP RET:;" },
     { key: "retsub", cmd: "DSP RETSUBUNIT:;" },
@@ -186,6 +188,7 @@
   }
 
   // ------------------------------------------------------------------ células
+  function num(v) { var n = parseInt(v, 10); return isNaN(n) ? null : n; }
   function sortById(a, b) { var x = parseInt(a.id, 10), y = parseInt(b.id, 10); return (isNaN(x) || isNaN(y)) ? String(a.id).localeCompare(String(b.id)) : x - y; }
   function cellsLTE(rows) {
     return rows.map(function (r) {
@@ -320,7 +323,15 @@
     var rows = function (k) { return cmd[k].st === "ok" ? (cmd[k].rows || (cmd[k].rows = allRows(cmd[k].text))) : []; };
 
     var hw = buildHw(rows("brd"), rows("rru"), rows("lrru"));
+    // usuários instantâneos: 4G DSP CELLUECNT (Cell Total Counter, Cell CA Counter) · 5G DSP NRCELLUENUMBER (Total RRC Number, só a tabela por célula)
+    var ueL = {}, ueN = {};
+    rows("uecnt").forEach(function (r) { var id = field(r, /^local cell id$/); if (id) ueL[id] = { ue: num(field(r, /^cell total counter$/)), ca: num(field(r, /^cell ca counter$/)) }; });
+    if (cmd.nrue.st === "ok") parseTables(cmd.nrue.text).forEach(function (t) {
+      t.rows.forEach(function (r) { if (field(r, /^operator id$/) !== undefined) return; var id = field(r, /^nr cell id$/); if (id) ueN[id] = { ue: num(field(r, /^total rrc number$/)) }; });
+    });
     var cells = { LTE: cellsLTE(rows("cell")), UMTS: cellsUMTS(rows("uloc"), rows("luloc")), NR: cellsNR(rows("nrdu"), rows("nrcell"), rows("lnrdu")) };
+    cells.LTE.forEach(function (c) { var u = ueL[c.id]; if (u) { c.ue = u.ue; c.ca = u.ca; } });
+    cells.NR.forEach(function (c) { var u = ueN[c.id]; if (u) c.ue = u.ue; });
     var ports = {};
     rows("almport").forEach(function (r) {
       var k = rowKey(r); if (!k) return;

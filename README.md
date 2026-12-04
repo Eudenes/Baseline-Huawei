@@ -84,7 +84,7 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
 - **Site:** segue o site carregado na aba 1; clique no nome no topo para digitar outro (lista de NEs do MAE). Se o
   MAE estiver ocupado com outra tarefa, espera e tenta de novo em 3 s.
 - **Comandos a cada leitura:** `LST ALMAF:;` · `DSP BRD:;` · `DSP RRU:;` · `DSP CELL:;` · `DSP ULOCELL:;` ·
-  `DSP NRCELL:;` · `DSP NRDUCELL:;` · `DSP VSWR:;` · `DSP RET:;` · `DSP RETSUBUNIT:;`. **Só na 1ª leitura do site**
+  `DSP NRCELL:;` · `DSP NRDUCELL:;` · `DSP CELLUECNT:;` · `DSP NRCELLUENUMBER:;` · `DSP VSWR:;` · `DSP RET:;` · `DSP RETSUBUNIT:;`. **Só na 1ª leitura do site**
   (nomes): `LST RRU:;` · `LST ULOCELL:MODE=ALLLOCALCELL;` · `LST NRDUCELL:;` · `LST ALMPORT:CT=ALL;`. Comando que o site não suporta (ex.: 5G num site sem NR) é pulado nas atualizações automáticas.
   Lista em `CMDS` de `js/site_status_core.js`.
 - **Topo:** nome do site, selo *Site OK* / *Atenção* / *Falha* e uma linha com o que está errado
@@ -95,7 +95,9 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
   Normal ou placa bloqueada. ⚠ n = alarmes do LST ALMAF com local naquela placa/rádio.
 - **Células:** ID, Name e o estado — 4G `Cell instance state` (Normal = no ar; motivo no mouse), 3G
   `Local Cell Status` (nome do `LST ULOCELL`), 5G `Cell Available State` + `NR Cell State` (DSP NRCELL) e
-  `NR DU Cell State` (DSP NRDUCELL) — tudo OK mostra "Normal" (detalhe no mouse).
+  `NR DU Cell State` (DSP NRDUCELL) — tudo OK mostra "Normal" (detalhe no mouse). Ao lado do estado, **usuários
+  agora**: 4G `Cell Total Counter` e `Cell CA Counter` (DSP CELLUECNT); 5G `Total RRC Number` (DSP NRCELLUENUMBER, tabela
+  por célula). O título de cada tecnologia mostra a soma (👤). 3G não tem (a informação fica na RNC).
 - **Alarmes (LST ALMAF):** tabela no estilo do Current Alarms do MAE — Severity (cor), ID, Alarm name, Alarm raised
   time, Location info, Special info e Special info1, uma linha por alarme (texto longo cortado; data completa e há quanto
   tempo no mouse). Clique na linha para abrir os campos completos (e a categoria/CSN). Contadores Critical/Major/

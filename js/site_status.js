@@ -203,6 +203,7 @@
     P + ".tech{font:800 11px var(--font);color:#fff;border-radius:5px;padding:2px 7px;letter-spacing:.04em}",
     P + ".tech.LTE{background:#3F5FBF}" + P + ".tech.UMTS{background:#B03A6F}" + P + ".tech.NR{background:#1C7C72}",
     P + ".na-note{font-size:12.5px;color:var(--c-muted);padding:10px 0 0}",
+    P + ".tb th.r," + P + ".tb td.r{text-align:right}" + P + ".tb td.ue{font:700 13px var(--mono)!important;font-variant-numeric:tabular-nums}" + P + ".tb td.ue.z{color:#b0b6c0;font-weight:400}",
     P + ".vw{font:700 14px var(--mono)}" + P + ".vw.down{color:var(--dnfg)}" + P + ".vw.warn{color:var(--wrfg)}" + P + ".vw.ok{color:var(--okfg)}",
     P + ".lim{font-size:11px;color:var(--c-muted);margin-left:6px}",
     P + ".vbar{height:6px;border-radius:4px;background:var(--line);overflow:hidden;margin:8px 0 4px}" + P + ".vbar i{display:block;height:100%;background:var(--c-accent);transition:width .4s}",
@@ -481,11 +482,18 @@
     var T = [["LTE", "4G", "Cell instance state"], ["UMTS", "3G", "Local Cell Status"], ["NR", "5G", "Cell State (CU · DU)"]];
     var html = T.map(function (x) {
       var list = m.cells[x[0]]; if (!list.length) return "";
-      return '<div class="sub"><span class="tech ' + x[0] + '">' + x[1] + "</span> " + cntTxt(list) + "</div>" +
-        '<table class="tb"><thead><tr><th></th><th>ID</th><th>Name</th><th>' + x[2] + "</th></tr></thead><tbody>" +
+      var hasUe = list.some(function (c) { return c.ue != null; }), hasCa = x[0] === "LTE" && list.some(function (c) { return c.ca != null; });
+      var tot = list.reduce(function (a, c) { return a + (c.ue || 0); }, 0);
+      return '<div class="sub"><span class="tech ' + x[0] + '">' + x[1] + "</span> " + cntTxt(list) +
+          (hasUe ? '<span class="n" title="Usuários agora (soma das células)">👤 ' + tot.toLocaleString("pt-BR") + "</span>" : "") + "</div>" +
+        '<table class="tb"><thead><tr><th></th><th>ID</th><th>Name</th><th>' + x[2] + "</th>" +
+          (hasUe ? '<th class="r" title="' + (x[0] === "NR" ? "Total RRC Number (DSP NRCELLUENUMBER)" : "Cell Total Counter (DSP CELLUECNT)") + '">Usuários</th>' : "") +
+          (hasCa ? '<th class="r" title="Cell CA Counter (DSP CELLUECNT)">CA</th>' : "") + "</tr></thead><tbody>" +
         list.map(function (c) {
           return '<tr class="' + (c.level === "ok" ? "" : c.level) + (S.changed[x[0] + ":" + c.id] ? " chg" : "") + '"><td class="led-c">' + led(c.level) + '</td><td class="pos">' + esc(c.id) + "</td>" +
-            '<td class="nm">' + esc(c.name || "—") + "</td><td>" + pill({ v: c.state, l: c.level }, c.reason) + "</td></tr>";
+            '<td class="nm">' + esc(c.name || "—") + "</td><td>" + pill({ v: c.state, l: c.level }, c.reason) + "</td>" +
+            (hasUe ? '<td class="r ue' + (c.ue ? "" : " z") + '">' + (c.ue == null ? "—" : c.ue) + "</td>" : "") +
+            (hasCa ? '<td class="r ue' + (c.ca ? "" : " z") + '">' + (c.ca == null ? "—" : c.ca) + "</td>" : "") + "</tr>";
         }).join("") + "</tbody></table>";
     }).join("");
     var none = T.filter(function (x) { return !m.cells[x[0]].length; }).map(function (x) { return x[1]; });
