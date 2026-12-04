@@ -110,9 +110,10 @@ if ($acao -eq 'remover') {
 # 1) Python
 $py = Find-Python
 if (-not $py) {
-  Write-Host 'Python nao encontrado neste PC. Instalando (pode levar 1-2 min)...' -ForegroundColor Yellow
+  Write-Host 'Python nao encontrado neste PC. O instalador vai instalar o Python sozinho agora (pode levar 1-2 min, nao feche)...' -ForegroundColor Yellow
   Install-Python
   $py = Find-Python
+  if ($py) { Write-Host 'Python instalado com sucesso. Nao precisa fazer mais nada.' -ForegroundColor Green }
 }
 if (-not $py) {
   Write-Host ''
