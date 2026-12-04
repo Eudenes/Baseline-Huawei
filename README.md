@@ -94,7 +94,8 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
   Availability Status com falha (Failed, Communication lost, Not installed…); atenção = Alarm Status diferente de
   Normal ou placa bloqueada. ⚠ n = alarmes do LST ALMAF com local naquela placa/rádio.
 - **Células:** ID, Name e o estado — 4G `Cell instance state` (Normal = no ar; motivo no mouse), 3G
-  `Local Cell Status` (nome do `LST ULOCELL`), 5G estado do DU/CU (nome do `LST NRDUCELL`).
+  `Local Cell Status` (nome do `LST ULOCELL`), 5G `Cell Available State` + `NR Cell State` (DSP NRCELL) e
+  `NR DU Cell State` (DSP NRDUCELL) — tudo OK mostra "Normal" (detalhe no mouse).
 - **Alarmes (LST ALMAF):** tabela no estilo do Current Alarms do MAE — Severity (cor), ID, Alarm name, Alarm raised
   time, Location info, Special info e Special info1, uma linha por alarme (texto longo cortado; data completa e há quanto
   tempo no mouse). Clique na linha para abrir os campos completos (e a categoria/CSN). Contadores Critical/Major/

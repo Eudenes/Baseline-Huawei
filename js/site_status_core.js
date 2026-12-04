@@ -217,17 +217,26 @@
         var id = field(r, idRe); if (id === undefined || id === "") return;
         var c = map[id] || (map[id] = { id: String(id), name: "", states: [], level: "na", reason: "" });
         if (!c.name) c.name = field(r, /^(nr du cell name|nr cell name|cell name)$/) || "";
+        // só as colunas de estado de verdade (não "Time of Cell State Change…", "Symbol Shutdown State", "Power Saving State")
         Object.keys(r).forEach(function (k) {
           var n = lk(k);
-          if (/(available state|availability status|operational state|operation state|instance state|cell state|cell status)/.test(n) && r[k]) {
-            var s = st(r[k]); c.states.push(src + ": " + s.v); c.level = worst(c.level, s.l);
+          if (/^(cell available state|nr cell state|nr du cell state|cell availability state|operational state)$/.test(n) && r[k]) {
+            var s = st(r[k]), lbl = (n === "nr du cell state" ? "DU" : n === "nr cell state" ? "CU" : "Available") + ": " + s.v;
+            if (c.states.indexOf(lbl) < 0) c.states.push(lbl);
+            if (s.l !== "ok") c.bad = true;
+            c.level = worst(c.level, s.l);
           }
-          if (/reason|cause/.test(n) && r[k] && !c.reason) c.reason = r[k];
+          if (/latest state change reason/.test(n) && r[k] && !c.reason) c.reason = r[k];
         });
       });
     }
     add(du, /^nr du cell id$/, "DU"); add(cu, /^nr cell id$/, "CU");
-    return Object.keys(map).map(function (k) { var c = map[k]; if (!c.name) c.name = nm[k] || ""; c.state = c.states.join(" · "); return c; }).sort(sortById);
+    return Object.keys(map).map(function (k) {
+      var c = map[k]; if (!c.name) c.name = nm[k] || "";
+      c.state = c.level === "ok" ? "Normal" : c.states.join(" · ");          // tudo OK → "Normal" (detalhe no mouse)
+      c.reason = c.states.join(" · ") + (c.reason ? " — " + c.reason : "");
+      return c;
+    }).sort(sortById);
   }
 
   // ------------------------------------------------------------------ alarmes (LST ALMAF)

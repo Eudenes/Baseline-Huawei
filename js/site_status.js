@@ -478,7 +478,7 @@
   function renderCells(m) {
     var hd = '<div class="ss-h"><h3>Células</h3><span class="sp"></span><span class="hint">ID · Name · estado</span></div>';
     if (!m) { $("ssCellSec").innerHTML = hd + '<div class="ss-empty">Aguardando leitura…</div>'; return; }
-    var T = [["LTE", "4G", "Cell instance state"], ["UMTS", "3G", "Local Cell Status"], ["NR", "5G", "Estado (DU · CU)"]];
+    var T = [["LTE", "4G", "Cell instance state"], ["UMTS", "3G", "Local Cell Status"], ["NR", "5G", "Cell State (CU · DU)"]];
     var html = T.map(function (x) {
       var list = m.cells[x[0]]; if (!list.length) return "";
       return '<div class="sub"><span class="tech ' + x[0] + '">' + x[1] + "</span> " + cntTxt(list) + "</div>" +
