@@ -23,6 +23,8 @@
     { key: "uecnt", cmd: "DSP CELLUECNT:;" },
     { key: "nrue", cmd: "DSP NRCELLUENUMBER:;" },
     { key: "vswr", cmd: "DSP VSWR:;" },
+    { key: "clk", cmd: "DSP CLKSTAT:;", dyn: true },     // a tela troca por DSP CLKSTAT:SRN=0,SN=<slot da placa de controle>;
+    { key: "gnss", cmd: "DSP GNSS:;" },
     { key: "ret", cmd: "DSP RET:;" },
     { key: "retsub", cmd: "DSP RETSUBUNIT:;" },
     { key: "lnrdu", cmd: "LST NRDUCELL:;", cfg: true },
@@ -309,11 +311,23 @@
 
   // ------------------------------------------------------------------ modelo
   // resp: { "<comando>": { resp } }   opts: { filters }
+  // resposta de um comando (os "dyn" podem ter vindo com parâmetros: DSP CLKSTAT:SRN=0,SN=7;)
+  function respFor(resp, c) {
+    if (resp[c.cmd] || !c.dyn) return resp[c.cmd];
+    var pre = c.cmd.split(":")[0] + ":";
+    for (var k in resp) if (k.indexOf(pre) === 0) return resp[k];
+    return undefined;
+  }
+  // placa de controle principal (UMPT/LMPT/WMPT/GTMU…) para o DSP CLKSTAT
+  function mainBoard(hw) {
+    var b = (hw || []).filter(function (h) { return !h.rf && /MPT|GTMU|MDUC/i.test(h.type); });
+    return b[0] || null;
+  }
   function build(resp, opts) {
     opts = opts || {};
     var cmd = {};
     CMDS.forEach(function (c) {
-      var r = resp[c.cmd];
+      var r = respFor(resp, c);
       if (!r) { cmd[c.key] = { st: "skip" }; return; }
       var ri = retInfo(r.resp);
       if (ri && ri.code !== 0) cmd[c.key] = { st: "na", msg: ri.text || ("RETCODE = " + ri.code) };
@@ -373,6 +387,24 @@
       o.level = l;
     });
     rets.sort(function (a, b) { return +a.no - +b.no; });
+
+    // Sincronismo (DSP CLKSTAT + DSP GNSS)
+    var ck = rows("clk")[0] || {}, gn = rows("gnss")[0] || null;
+    function pllSt(v) { var x = String(v || "").toLowerCase(); return { v: v || "", l: !x ? "na" : /^locked$/.test(x) ? "ok" : /hold|tracking|fast/.test(x) ? "warn" : "down" }; }
+    var sync = { src: field(ck, /^current clock source$/) || "", srcSt: st(field(ck, /^current clock source state$/)),
+      pll: pllSt(field(ck, /^pll status$/)), mode: field(ck, /^clock synchronization mode$/) || "", work: field(ck, /^clock working mode$/) || "",
+      slot: [field(ck, /^cabinet no$/), field(ck, /^subrack no$/), field(ck, /^slot no$/)].filter(function (x) { return x !== undefined; }).join("/") };
+    sync.isGnss = /gnss|gps/i.test(sync.src);
+    if (gn) {
+      var g = function (re) { return field(gn, re); }, n6 = function (v) { var x = parseFloat(v); return isNaN(x) ? null : x / 1e6; };
+      sync.gnss = { card: st(g(/^gnss card state$/)), mode: g(/^gnss work mode$/) || "", hold: g(/^hold status$/) || "", link: g(/^link active state$/) || "",
+        gpsN: num(g(/^gps satellites traced$/)), gloN: num(g(/^glonass satellites traced$/)), bdsN: num(g(/^bds satellites traced$/)), galN: num(g(/^galileo satellites traced$/)),
+        lon: n6(g(/^antenna longitude 1e 6 degree$/)), lat: n6(g(/^antenna latitude 1e 6 degree$/)), alt: g(/^antenna altitude m$/) || "" };
+      var G = sync.gnss; G.satN = (G.gpsN || 0) + (G.gloN || 0) + (G.bdsN || 0) + (G.galN || 0);
+    }
+    var sl = "na"; [sync.pll, sync.srcSt].forEach(function (x) { if (x.v) sl = worst(sl, x.l); });
+    if (sync.isGnss && sync.gnss) { if (sync.gnss.card.v) sl = worst(sl, sync.gnss.card.l); if (sync.gnss.satN < 4) sl = worst(sl, "warn"); }
+    sync.level = sl;
     var rules = opts.filters || DEFAULT_FILTERS;
     alarms.forEach(function (a) { a.hidden = rules.some(function (r) { return ruleHit(r, a); }); });
     var vis = alarms.filter(function (a) { return !a.hidden; });
@@ -396,11 +428,14 @@
     if (ac.critical) issues.push({ l: "down", t: ac.critical + " alarme(s) crítico(s)" });
     if (ac.major) issues.push({ l: "warn", t: ac.major + " alarme(s) maior(es)" });
     var vd = cnt(vswr, "down"); if (vd) issues.push({ l: "down", t: vd + " canal(is) com VSWR acima do limiar" });
+    if (sync.pll.v && sync.pll.l !== "ok") issues.push({ l: sync.pll.l, t: "Sincronismo: PLL " + sync.pll.v });
+    else if (sync.srcSt.v && sync.srcSt.l !== "ok") issues.push({ l: "warn", t: "Sincronismo: fonte " + sync.src + " " + sync.srcSt.v });
+    if (sync.isGnss && sync.gnss && sync.gnss.gpsN != null && sync.gnss.satN < 4) issues.push({ l: "warn", t: "GNSS com " + sync.gnss.satN + " satélite(s)" });
     var rd = rets.filter(function (o) { return o.level !== "ok"; }).length; if (rd) issues.push({ l: "warn", t: rd + " RET com falha/indisponível" });
     var verdict = "ok"; issues.forEach(function (i) { verdict = worst(verdict, i.l); });
-    if (!hw.length && !cells.LTE.length && !cells.UMTS.length && !cells.NR.length && cmd.alm.st !== "ok") verdict = "na";
+    if (!hw.length && !cells.LTE.length && !cells.UMTS.length && !cells.NR.length && cmd.alm.st !== "ok" && !sync.pll.v) verdict = "na";
     issues.sort(function (a, b) { return RANK[b.l] - RANK[a.l]; });
-    return { cmd: cmd, hw: hw, bbu: bbu, rf: rf, cells: cells, vswr: vswr, rets: rets, ports: ports, alarms: alarms, visible: vis, almCount: ac, hiddenCount: alarms.length - vis.length, issues: issues, verdict: verdict };
+    return { cmd: cmd, hw: hw, bbu: bbu, rf: rf, cells: cells, vswr: vswr, rets: rets, sync: sync, ports: ports, alarms: alarms, visible: vis, almCount: ac, hiddenCount: alarms.length - vis.length, issues: issues, verdict: verdict };
   }
 
   // ------------------------------------------------------------------ diferenças entre leituras
@@ -432,7 +467,7 @@
       return { key: rowKey(r), tx: field(r, /^tx channel no$/) || "", sector: field(r, /^sector no$/) || "", v: isNaN(raw) ? null : raw / 100, res: field(r, /^test result$/) || "" };
     });
   }
-  var API = { CMDS: CMDS, DEFAULT_FILTERS: DEFAULT_FILTERS, EXT_ALARMS: EXT_ALARMS, parseVswrTest: parseVswrTest, parseTables: parseTables, parseAlarms: parseAlarms,
+  var API = { respFor: respFor, mainBoard: mainBoard, CMDS: CMDS, DEFAULT_FILTERS: DEFAULT_FILTERS, EXT_ALARMS: EXT_ALARMS, parseVswrTest: parseVswrTest, parseTables: parseTables, parseAlarms: parseAlarms,
     classify: classify, build: build, diff: diff, ruleHit: ruleHit, retInfo: retInfo, kv: kv };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   else root.SITE_STATUS_CORE = API;

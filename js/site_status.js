@@ -25,7 +25,7 @@
     phase: "idle", nextAt: 0, running: false, paused: false,
     lastAt: 0, lastDur: 0, model: null, resp: null, cfg: {},
     events: [], skip: {}, naMsg: {}, changed: {},
-    showHidden: false, openAlm: {}, ord: loadJSON(LS_ORD, null), filtersOpen: false, filters: loadFilters(), regd: false
+    showHidden: false, openAlm: {}, mainSlot: {}, ord: loadJSON(LS_ORD, null), filtersOpen: false, filters: loadFilters(), regd: false
   };
   try { S.paused = localStorage.getItem(LS_P) === "1"; } catch (e) {}
   function loadJSON(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
@@ -203,6 +203,8 @@
     P + ".tech{font:800 11px var(--font);color:#fff;border-radius:5px;padding:2px 7px;letter-spacing:.04em}",
     P + ".tech.LTE{background:#3F5FBF}" + P + ".tech.UMTS{background:#B03A6F}" + P + ".tech.NR{background:#1C7C72}",
     P + ".na-note{font-size:12.5px;color:var(--c-muted);padding:10px 0 0}",
+    P + ".at .act{display:flex;gap:4px;align-items:center}" + P + ".clr{border:1px solid var(--line);background:#fff;border-radius:5px;padding:2px 5px;line-height:0;cursor:pointer;color:#667085}" + P + ".clr:hover{color:#fff;background:var(--c-accent);border-color:var(--c-accent)}",
+    P + ".tb.sy td{padding:7px 8px}" + P + ".tb.sy td.sk{width:180px;color:var(--c-muted);font-weight:600;font-size:12.5px}" + P + ".mono{font-family:var(--mono)}" + P + ".map{margin-left:8px;font-size:12px;color:var(--c-accent)}",
     P + ".tb th.r," + P + ".tb td.r{text-align:right}" + P + ".tb td.ue{font:700 13px var(--mono)!important;font-variant-numeric:tabular-nums}" + P + ".tb td.ue.z{color:#b0b6c0;font-weight:400}",
     P + ".vw{font:700 14px var(--mono)}" + P + ".vw.down{color:var(--dnfg)}" + P + ".vw.warn{color:var(--wrfg)}" + P + ".vw.ok{color:var(--okfg)}",
     P + ".lim{font-size:11px;color:var(--c-muted);margin-left:6px}",
@@ -239,7 +241,7 @@
     '<div id="ssMsg"></div>' +
     '<section class="ss-card" id="ssAlmSec"></section>' +
     '<div class="ss-grid"><section class="ss-card" id="ssHwSec"></section><section class="ss-card" id="ssCellSec"></section></div>' +
-    '<div class="ss-grid"><section class="ss-card" id="ssVswrSec"></section><section class="ss-card" id="ssRetSec"></section></div>' +
+    '<div class="ss-grid"><section class="ss-card" id="ssVswrSec"></section><div><section class="ss-card" id="ssSyncSec"></section><section class="ss-card" id="ssRetSec"></section></div></div>' +
     '<div class="ss-grid"><details class="ss-card" id="ssEvSec"></details><details class="ss-card" id="ssRawSec"></details></div>';
 
   // ---------------------------------------------------------------- utilidades
@@ -319,6 +321,8 @@
 
   // ---------------------------------------------------------------- leitura no MAE
   var LINK = ' na <a data-goto="in" style="cursor:pointer;color:inherit;font-weight:700;text-decoration:underline">aba 1 · Executar no MAE</a> — esta aba tenta de novo sozinha.';
+  // DSP CLKSTAT precisa da placa de controle: usa o slot achado no DSP BRD (1ª leitura vai sem parâmetro)
+  function dynCmd(c, site) { return c.key === "clk" && S.mainSlot[site] ? "DSP CLKSTAT:" + S.mainSlot[site] + ";" : c.cmd; }
   async function refresh(manual) {
     if (S.running) return;
     syncSite();
@@ -328,7 +332,7 @@
     if (!stt.online) { msg("Helper offline. Ligue o helper" + LINK); return schedule(EVERY, "blocked"); }
     if (!stt.logged) { msg("Faça login no MAE" + LINK); return schedule(EVERY, "blocked"); }
     if (!S.site) { msg("Escolha o site (clique no nome no topo) ou carregue um site na aba 1."); return schedule(EVERY, "blocked"); }
-    if (S.vswrJob) { return schedule(BUSY_RETRY, "busy"); }
+    if (S.vswrJob || S.clearing) { return schedule(BUSY_RETRY, "busy"); }
     if (stt.busy) { msg("O MAE está executando outra tarefa. A leitura roda assim que ele liberar."); return schedule(BUSY_RETRY, "busy"); }
     var site = S.site, cache = S.cfg[site] || (S.cfg[site] = {});
     var cmds = C.CMDS.filter(function (c) {
@@ -339,7 +343,7 @@
     S.running = true; S.nextAt = 0; paintClock();
     var t0 = Date.now();
     try {
-      var r = await M.api("/run", { ne: site, cmds: cmds.map(function (c) { return c.cmd; }), stopOnError: false });
+      var r = await M.api("/run", { ne: site, cmds: cmds.map(function (c) { return c.dyn ? dynCmd(c, site) : c.cmd; }), stopOnError: false });
       if (!Array.isArray(r)) throw new Error("Resposta inesperada do helper.");
       if (r[0] && /^REG NE/.test(r[0].cmd) && !r[0].ok) throw new Error("REG NE falhou para " + site + ": " + String(r[0].resp || "").trim().split("\n").pop());
       if (site !== S.site) return;
@@ -353,9 +357,10 @@
       });
       S.resp = resp; S.lastAt = Date.now(); S.lastDur = S.lastAt - t0;
       rebuild(true);
+      var mb = C.mainBoard(S.model.hw); if (mb) S.mainSlot[site] = "SRN=" + mb.srn + ",SN=" + mb.slot;
       C.CMDS.forEach(function (c) {
         var k = site + "|" + c.key, cm = S.model.cmd[c.key];
-        if (cm.st === "na") { S.skip[k] = true; S.naMsg[k] = cm.msg; } else if (manual) { delete S.skip[k]; delete S.naMsg[k]; }
+        if (cm.st === "na" && !c.dyn) { S.skip[k] = true; S.naMsg[k] = cm.msg; } else if (manual) { delete S.skip[k]; delete S.naMsg[k]; }
       });
       msg("");
     } catch (e) {
@@ -381,7 +386,7 @@
   }
 
   // ---------------------------------------------------------------- desenho
-  function renderAll() { var m = S.model; renderBar(m); renderAlarms(m); renderHw(m); renderCells(m); renderVswr(m); renderRet(m); renderEvents(); renderRaw(m); badge(m); }
+  function renderAll() { var m = S.model; renderBar(m); renderAlarms(m); renderHw(m); renderCells(m); renderVswr(m); renderRet(m); renderSync(m); renderEvents(); renderRaw(m); badge(m); }
   function badge(m) {
     var b = $("bdg-st"); if (!b) return;
     if (!m || m.verdict === "na") { b.textContent = ""; b.style.background = b.style.color = ""; return; }
@@ -431,7 +436,7 @@
       var customCols = !!S.ord || order.join() !== ACOLS.map(function (c) { return c.k; }).join();
       S._list = list;
       body = !list.length ? '<div class="ss-empty good">✓ Nenhum alarme ativo' + (m.hiddenCount ? " (fora " + m.hiddenCount + " filtrado" + (m.hiddenCount > 1 ? "s" : "") + ")" : "") + "</div>"
-        : '<div class="at-wrap"><table class="at"><colgroup>' + cols.map(function (c) { return "<col" + (c.w ? ' style="width:' + c.w + '"' : "") + ">"; }).join("") + '<col style="width:76px"></colgroup>' +
+        : '<div class="at-wrap"><table class="at"><colgroup>' + cols.map(function (c) { return "<col" + (c.w ? ' style="width:' + c.w + '"' : "") + ">"; }).join("") + '<col style="width:104px"></colgroup>' +
           "<thead><tr>" + cols.map(function (c) {
             var on = S.ord && S.ord.k === c.k;
             return '<th draggable="true" data-col="' + c.k + '" title="Clique para ordenar · arraste para mudar a ordem"' + (on ? ' class="srt"' : "") + ">" + c.h + (on ? (S.ord.d === "desc" ? " ▼" : " ▲") : "") + "</th>";
@@ -440,7 +445,8 @@
             var open = !!S.openAlm[a.uid];
             return '<tr class="ar' + (a.hidden ? " hid" : "") + (open ? " open" : "") + '" data-alm="' + esc(a.uid) + '" title="Clique para ver os campos completos">' +
               cols.map(function (c) { return cell(a, c.k); }).join("") +
-              "<td>" + (a.hidden ? "" : '<button type="button" class="hide" data-hide="' + i + '" title="Criar filtro pelo ID ' + esc(a.id) + ' (não mostrar mais)">ocultar</button>') + "</td></tr>" +
+              '<td><div class="act">' + (a.csn ? '<button type="button" class="clr" data-clr="' + i + '" title="Limpar este alarme no site (RMV ALMFLT:CSN=' + esc(a.csn) + ';)">' + ERASER + "</button>" : "") +
+                (a.hidden ? "" : '<button type="button" class="hide" data-hide="' + i + '" title="Criar filtro pelo ID ' + esc(a.id) + ' (não mostrar mais)">ocultar</button>') + "</div></td></tr>" +
               (open ? '<tr class="ad"><td colspan="' + (cols.length + 1) + '"><dl class="al-f"><dt>Categoria</dt><dd>' + esc(a.cat || "—") + (a.csn ? ' <span class="muted">· CSN ' + esc(a.csn) + "</span>" : "") + "</dd>" +
                 "<dt>Location info</dt><dd>" + chips(a.locKv) + "</dd><dt>Special info</dt><dd>" + chips(a.spKv) + "</dd><dt>Special info1</dt><dd>" + chips(a.sp1Kv) + "</dd></dl></td></tr>" : "");
           }).join("") + "</tbody></table></div>";
@@ -564,6 +570,47 @@
     }
   }
   // ---------------------------------------------------------------- RET (DSP RET + DSP RETSUBUNIT)
+  // ---------------------------------------------------------------- limpar alarme (RMV ALMFLT:CSN=n;)
+  var ERASER = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M15.1 3.3a2 2 0 0 1 2.8 0l3.8 3.8a2 2 0 0 1 0 2.8L12.4 19H20v2H8.6a2 2 0 0 1-1.4-.6l-4-4a2 2 0 0 1 0-2.8zM13.7 4.7 7.4 11l5.6 5.6 6.3-6.3zM6 12.4 4.6 13.8l4 4h2.3l.7-.7z"/></svg>';
+  async function clearAlarm(a) {
+    var M = window.MAE, site = S.site, cmd = "RMV ALMFLT:CSN=" + a.csn + ";";
+    if (!M || !site) return;
+    var stt = M.state();
+    if (!stt.online || !stt.logged) { msg("Conecte no MAE na aba 1 para limpar alarmes.", "err"); return; }
+    if (S.running || S.vswrJob || stt.busy) { msg("O MAE está ocupado — tente limpar de novo em alguns segundos."); return; }
+    if (!confirm("Limpar o alarme no site " + site + "?\n\n" + a.name + " (ID " + a.id + ")\nRaised: " + a.time + "\n\n" + cmd + "\n\nSe a falha continuar, o site gera o alarme de novo.")) return;
+    S.clearing = true; msg("Limpando o alarme CSN " + esc(a.csn) + "…");
+    M.log("Alarme: " + cmd + " em " + site, "in");
+    try {
+      var r = await M.api("/run", { ne: site, cmds: [cmd], stopOnError: true });
+      var x = (r || []).filter(function (y) { return !/^REG NE/.test(y.cmd); })[0] || {}, ri = C.retInfo(x.resp);
+      if (ri && ri.code === 0) { msg("✔ Alarme " + esc(a.name) + " (CSN " + esc(a.csn) + ") limpo. Relendo os alarmes…", "ok"); M.log("Alarme CSN " + a.csn + " limpo", "ok"); S.events.unshift({ at: Date.now(), l: "ok", t: "Alarme limpo à mão (RMV ALMFLT): " + a.name }); }
+      else { msg("✖ O site recusou: " + esc(ri ? ri.text : String(x.resp || "sem resposta").trim().split("\n").pop()), "err"); M.log("RMV ALMFLT CSN " + a.csn + " falhou", "er"); }
+    } catch (e) { msg("✖ Falha ao limpar: " + esc(e.message), "err"); }
+    finally { S.clearing = false; setTimeout(function () { refresh(false); }, 300); }
+  }
+  // ---------------------------------------------------------------- sincronismo (DSP CLKSTAT + DSP GNSS)
+  function coord(v) { return v == null ? "—" : v.toFixed(6); }
+  function renderSync(m) {
+    var hd = '<div class="ss-h"><h3>Sincronismo</h3><span class="sp"></span><span class="hint">DSP CLKSTAT · DSP GNSS</span></div>';
+    if (!m) { $("ssSyncSec").innerHTML = hd + '<div class="ss-empty">Aguardando leitura…</div>'; return; }
+    var y = m.sync;
+    if (!y.src && !y.pll.v) { $("ssSyncSec").innerHTML = hd + '<div class="ss-empty">' + (m.cmd.clk.st === "ok" ? "Sem dados de relógio." : "DSP CLKSTAT ainda não leu (a 1ª leitura descobre o slot da placa de controle).") + "</div>"; return; }
+    var row = function (k, v) { return "<tr><td class=\"sk\">" + k + "</td><td>" + v + "</td></tr>"; };
+    var h = '<table class="tb sy"><tbody>' +
+      row("Current Clock Source", '<b>' + esc(y.src || "—") + "</b> " + pill(y.srcSt)) +
+      row("PLL Status", pill(y.pll) + (y.mode ? ' <span class="muted">· ' + esc(y.mode) + "</span>" : ""));
+    if (y.isGnss && y.gnss) {
+      var G = y.gnss, sat = G.satN, sl = sat >= 4 ? "ok" : sat > 0 ? "warn" : "down";
+      h += row("GPS Satellites Traced", '<span class="vw ' + sl + '">' + (G.gpsN == null ? "—" : G.gpsN) + "</span>" +
+          (G.gloN || G.bdsN || G.galN ? ' <span class="muted">· GLONASS ' + (G.gloN || 0) + " · BDS " + (G.bdsN || 0) + " · GALILEO " + (G.galN || 0) + "</span>" : "") +
+          (G.card.v ? " " + pill(G.card, "GNSS Card State") : "")) +
+        row("Antenna Latitude", '<span class="mono">' + coord(G.lat) + "</span>") +
+        row("Antenna Longitude", '<span class="mono">' + coord(G.lon) + "</span>" +
+          (G.lat != null && G.lon != null ? ' <a class="map" target="_blank" rel="noopener" href="https://www.google.com/maps?q=' + G.lat.toFixed(6) + "," + G.lon.toFixed(6) + '">mapa ↗</a>' : ""));
+    } else if (y.isGnss) h += row("GNSS", '<span class="muted">DSP GNSS sem resposta</span>');
+    $("ssSyncSec").innerHTML = hd + h + "</tbody></table>";
+  }
   function renderRet(m) {
     var hd = '<div class="ss-h"><h3>RET</h3>' + (m ? cntTxt(m.rets) : "") + '<span class="sp"></span><span class="hint">DSP RET · DSP RETSUBUNIT</span></div>';
     if (!m) { $("ssRetSec").innerHTML = hd + '<div class="ss-empty">Aguardando leitura…</div>'; return; }
@@ -585,8 +632,8 @@
     [].forEach.call(pane.querySelectorAll("details.raw[open]"), function (d) { open[d.getAttribute("data-k")] = 1; });
     var body = !m || !S.resp ? '<div class="ss-empty">' + C.CMDS.map(function (c) { return esc(c.cmd); }).join(" · ") + "</div>"
       : C.CMDS.map(function (c) {
-        var r = S.resp[c.cmd], stt = m.cmd[c.key].st, lbl = { ok: "OK", na: "não se aplica", err: "erro", skip: "não executado" }[stt];
-        return '<details class="raw" data-k="' + c.key + '"' + (open[c.key] ? " open" : "") + "><summary><code>" + esc(c.cmd) + '</code><span class="pl ' + (stt === "ok" ? "ok" : stt === "err" ? "down" : "") + '">' + lbl + "</span>" +
+        var r = C.respFor(S.resp, c), stt = m.cmd[c.key].st, lbl = { ok: "OK", na: "não se aplica", err: "erro", skip: "não executado" }[stt];
+        return '<details class="raw" data-k="' + c.key + '"' + (open[c.key] ? " open" : "") + "><summary><code>" + esc(c.dyn && r && r.cmd ? r.cmd : c.cmd) + '</code><span class="pl ' + (stt === "ok" ? "ok" : stt === "err" ? "down" : "") + '">' + lbl + "</span>" +
           (c.cfg ? '<span class="muted" style="font-size:11.5px">configuração · lida na 1ª leitura</span>' : "") + "</summary><pre>" + esc(r ? r.resp : "") + "</pre></details>";
       }).join("");
     $("ssRawSec").innerHTML = "<summary>Comandos e respostas brutas</summary><div>" + body + "</div>";
@@ -595,7 +642,11 @@
 
   // ---------------------------------------------------------------- eventos da tela
   $("ssNow").addEventListener("click", function () { refresh(true); });
-  pane.addEventListener("click", function (e) { if (e.target.id === "ssVswrRun") runVswr(); });
+  pane.addEventListener("click", function (e) {
+    if (e.target.id === "ssVswrRun") return runVswr();
+    var b = e.target.closest && e.target.closest("button[data-clr]");
+    if (b && S._list && S._list[+b.getAttribute("data-clr")]) { e.stopPropagation(); clearAlarm(S._list[+b.getAttribute("data-clr")]); }
+  });
   $("ssPause").addEventListener("click", function () {
     S.paused = !S.paused;
     try { localStorage.setItem(LS_P, S.paused ? "1" : "0"); } catch (e) {}
@@ -610,7 +661,7 @@
     var d = e.target.getAttribute("data-del");
     if (d !== null) { S.filters.splice(+d, 1); saveFilters(); rebuild(false); return; }
     var h = e.target.getAttribute("data-hide");
-    var row = h === null && e.target.closest("tr.ar");
+    var row = h === null && !e.target.closest("button") && e.target.closest("tr.ar");
     if (row) { var u = row.getAttribute("data-alm"); if (S.openAlm[u]) delete S.openAlm[u]; else S.openAlm[u] = 1; renderAlarms(S.model); return; }
     if (h !== null && S._list && S._list[+h]) {
       var a = S._list[+h];

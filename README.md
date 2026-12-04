@@ -84,7 +84,7 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
 - **Site:** segue o site carregado na aba 1; clique no nome no topo para digitar outro (lista de NEs do MAE). Se o
   MAE estiver ocupado com outra tarefa, espera e tenta de novo em 3 s.
 - **Comandos a cada leitura:** `LST ALMAF:;` · `DSP BRD:;` · `DSP RRU:;` · `DSP CELL:;` · `DSP ULOCELL:;` ·
-  `DSP NRCELL:;` · `DSP NRDUCELL:;` · `DSP CELLUECNT:;` · `DSP NRCELLUENUMBER:;` · `DSP VSWR:;` · `DSP RET:;` · `DSP RETSUBUNIT:;`. **Só na 1ª leitura do site**
+  `DSP NRCELL:;` · `DSP NRDUCELL:;` · `DSP CELLUECNT:;` · `DSP NRCELLUENUMBER:;` · `DSP CLKSTAT:SRN=0,SN=<slot>;` · `DSP GNSS:;` · `DSP VSWR:;` · `DSP RET:;` · `DSP RETSUBUNIT:;`. **Só na 1ª leitura do site**
   (nomes): `LST RRU:;` · `LST ULOCELL:MODE=ALLLOCALCELL;` · `LST NRDUCELL:;` · `LST ALMPORT:CT=ALL;`. Comando que o site não suporta (ex.: 5G num site sem NR) é pulado nas atualizações automáticas.
   Lista em `CMDS` de `js/site_status_core.js`.
 - **Topo:** nome do site, selo *Site OK* / *Atenção* / *Falha* e uma linha com o que está errado
@@ -115,6 +115,13 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
   threshold` do LST RRU — padrão 1,5; amarelo 0,1 abaixo) e hora do teste. **▶ Testar VSWR** roda
   `STR VSWRTEST:TMODE=SINGLE_ARFCN;` (pede confirmação; tarefa no helper ≥ 3.4, espera `Status = Success`, 1–2 min),
   mostra o progresso e o resultado (coluna *Último STR*) e relê o DSP VSWR. Durante o teste a atualização automática para.
+- **Sincronismo (DSP CLKSTAT + DSP GNSS):** Current Clock Source (+ estado) e PLL Status (Locked = OK). Se a fonte for
+  GNSS: GPS Satellites Traced (amarelo com menos de 4), Antenna Latitude/Longitude em graus (o MML dá em 1e-6 grau:
+  -29097600 → -29.097600) e link **mapa ↗** (Google Maps). O slot do `DSP CLKSTAT` é o da placa de controle (UMPT/LMPT…)
+  achada no DSP BRD; na 1ª leitura vai sem parâmetro.
+- **Limpar alarme (ícone de borracha na linha):** roda `RMV ALMFLT:CSN=<CSN>;` no site, com confirmação (o CSN vem do
+  cabeçalho `ALARM <CSN> …` do LST ALMAF), registra em *Eventos desta sessão* e relê os alarmes. Se a falha continuar,
+  o site gera o alarme de novo.
 - **RET (DSP RET + DSP RETSUBUNIT):** ID (Device No.), Device Name e status (Online Status; falha de consulta em vermelho).
 - **Filtros de alarmes (⚙ Filtros) — compartilhados:** o que bate com um filtro ativo some da lista e não conta no
   status (*mostrar filtrados* exibe de novo). Tipos: *Qualquer campo contém*, *Alarm name contém*, *ID do alarme =*.
