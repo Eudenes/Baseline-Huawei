@@ -104,7 +104,8 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
 - **Alarmes externos (Extend Alarm):** o nome vira "Extend Alarm - <nome>" pelo ID da porta (o `LST ALMPORT` mostra
   o ID de cada porta): 65201 PORTA ABERTA · 65202 FALHA DE AC · 65203 BATERIA EM DESCARGA · 65204 FALHA DE RETIFICADOR ·
   65205 SENSOR DE FUMAÇA · 65206 TEMPERATURA ALTA · 65207 EXAUSTOR 1 · 65208 DISJUNTOR CONSUMIDOR · 65209 DISJUNTOR GERAL ·
-  65210 FALHA NA FONTE CC · 65211 BATERIA LITIO DESLIGADA · 65212 BATERIA LITIO DESCARREGADA · 65213 FALHA AR CONDICIONADO 01.
+  65210 FALHA NA FONTE CC · 65211 BATERIA LITIO DESLIGADA · 65212 BATERIA LITIO DESCARREGADA · 65213 FALHA AR CONDICIONADO 01 ·
+  e, nas BTS5900, 65214 a 65232 (ar-condicionado 02, AC em concentrador/LVD/FCC, bateria de lítio, GMG, fusível CC, incêndio, 65232 Falha no PLC…).
   ID fora da lista: usa o User Label da porta (se houver) ou mostra "Extend Alarm (ID n)". Tabela em `EXT_ALARMS` de
   `js/site_status_core.js`.
 - **VSWR (DSP VSWR):** RRU (Cab/Sub/Slot + RRU Name), canal TX, VSWR (vermelho a partir do limiar `VSWR alarm
