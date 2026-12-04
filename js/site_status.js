@@ -19,7 +19,7 @@
     phase: "idle", nextAt: 0, running: false, paused: false,
     lastAt: 0, lastDur: 0, model: null, resp: null, cfg: {},
     events: [], skip: {}, naMsg: {}, changed: {},
-    showHidden: false, filtersOpen: false, filters: loadFilters(), regd: false
+    showHidden: false, openAlm: {}, filtersOpen: false, filters: loadFilters(), regd: false
   };
   try { S.paused = localStorage.getItem(LS_P) === "1"; } catch (e) {}
   function loadFilters() {
@@ -84,7 +84,21 @@
     P + ".al-f dt{color:var(--c-muted);font-weight:600;padding-top:3px}" + P + ".al-f dd{margin:0;display:flex;flex-wrap:wrap;gap:4px}",
     P + ".kv{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;font:12px var(--mono);background:#fff}",
     P + ".kv i{font-style:normal;background:#f4f5f8;color:#667085;padding:1px 6px;border-right:1px solid var(--line)}" + P + ".kv b{font-weight:600;color:#1d2433;padding:1px 6px}",
-    P + ".hide{border:1px solid var(--line);background:#fff;border-radius:6px;padding:3px 8px;font-size:11.5px;cursor:pointer;color:var(--c-muted)}" + P + ".hide:hover{color:var(--c-accent);border-color:var(--c-accent)}",
+    P + ".hide{border:1px solid var(--line);background:#fff;border-radius:5px;padding:1px 6px;font-size:11px;cursor:pointer;color:#98a2b3;line-height:1.3}" + P + ".hide:hover{color:var(--c-accent);border-color:var(--c-accent);background:#fff}",
+    P + ".at-wrap{border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:420px}",
+    P + "table.at{width:100%;min-width:980px;border-collapse:collapse;table-layout:fixed;font:12.5px var(--font)}",
+    P + ".at th{position:sticky;top:0;z-index:1;background:#f7f8fb;text-align:left;font:700 11.5px var(--font);color:#344054;padding:7px 8px;border-bottom:1px solid var(--line);border-right:1px solid #eef0f4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    P + ".at td{padding:4px 8px;border-bottom:1px solid #eef0f4;border-right:1px solid #f3f4f7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;font-family:var(--font)}",
+    P + ".at tr.ar{cursor:pointer}" + P + ".at tr.ar:hover td{background:#f5f8ff}" + P + ".at tr.open td{background:#eef3ff}",
+    P + ".at tr.hid td{color:#98a2b3}" + P + ".at tr.hid .sv{opacity:.5}",
+    P + ".at td.mono{font-family:var(--mono)}" + P + ".at td.an{font-weight:600;color:#1d4ed8}",
+    P + ".at td.tm{font-variant-numeric:tabular-nums}",
+    P + ".at td.tx{font-family:var(--mono);font-size:12px;color:#344054}",
+    P + ".sv{display:block;text-align:center;font:600 12px var(--font);border-radius:3px;padding:2px 0;color:#1d2433}",
+    P + ".sv.critical{background:#e5484d;color:#fff}" + P + ".sv.major{background:#f97316}" + P + ".sv.minor{background:#facc15}" + P + ".sv.warning{background:#60a5fa;color:#fff}",
+    P + ".at tr.ad td{white-space:normal;background:#fafbff;padding:8px 12px 10px}" + P + ".at tr.ad .al-f{margin:0}",
+    P + ".sc{display:inline-flex;gap:4px}" + P + ".sc b{min-width:38px;text-align:center;font:700 12px var(--font);border-radius:3px;padding:2px 6px;border:1px solid rgba(0,0,0,.12)}",
+    P + ".sc b.critical{background:#e5484d;color:#fff}" + P + ".sc b.major{background:#f97316}" + P + ".sc b.minor{background:#facc15}" + P + ".sc b.warning{background:#60a5fa;color:#fff}",
     P + ".ss-empty{padding:16px;text-align:center;color:var(--c-muted);font-size:13px;border:1px dashed var(--line);border-radius:10px}",
     P + ".ss-empty.good{color:var(--okfg);background:var(--okbg);border:0}",
     P + ".flt{background:#f7f8fb;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 12px}",
@@ -157,10 +171,11 @@
     var h = Math.floor(m / 60); if (h < 48) return "há " + h + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
     return "há " + Math.floor(h / 24) + " dias";
   }
+  function shortT(s) { var t = parseT(s); if (!t) return esc(s); var d = new Date(t), p = function (n) { return (n < 10 ? "0" : "") + n; }; return p(d.getDate()) + "/" + p(d.getMonth() + 1) + "/" + String(d.getFullYear()).slice(2) + " " + p(d.getHours()) + ":" + p(d.getMinutes()); }
   function fmtT(s) { var t = parseT(s); return t ? new Date(t).toLocaleString("pt-BR") : esc(s); }
   function led(l) { return '<span class="led ' + (l || "na") + '"></span>'; }
   function pill(s, title) { return s && s.v ? '<span class="pl ' + s.l + '"' + (title ? ' title="' + esc(title) + '"' : "") + ">" + esc(s.v) + "</span>" : '<span class="pl">—</span>'; }
-  var SEVTXT = { critical: "Crítico", major: "Maior", minor: "Menor", warning: "Aviso" };
+  var SEVTXT = { critical: "Critical", major: "Major", minor: "Minor", warning: "Warning" };
   var VDTXT = { ok: "Site OK", warn: "Atenção", down: "Falha", na: "Sem dados" };
   function msg(t, type) { $("ssMsg").innerHTML = t ? '<div class="ss-msg ' + (type || "warn") + '">' + t + "</div>" : ""; }
   function cmdOf(k) { return C.CMDS.filter(function (c) { return c.key === k; })[0]; }
@@ -298,13 +313,14 @@
       : m.issues.length ? m.issues.map(function (i) { return "<span>" + led(i.l) + esc(i.t) + "</span>"; }).join("")
       : "<span>" + led("ok") + "Placas, rádios e células no ar · nenhum alarme crítico ou maior</span>";
   }
+  function flat(list) { return list.map(function (p) { return (p.k ? p.k + "=" : "") + p.v; }).join(", ") || "—"; }
   function chips(list) {
     return list.length ? list.map(function (p) { return '<span class="kv">' + (p.k ? "<i>" + esc(p.k) + "</i>" : "") + "<b>" + esc(p.v) + "</b></span>"; }).join("") : '<span class="muted">—</span>';
   }
   function renderAlarms(m) {
     var ac = m ? m.almCount : null;
     var hd = '<div class="ss-h"><h3>Alarmes ativos</h3>' + (m ? '<span class="n">' + m.visible.length + "</span>" +
-        ["critical", "major", "minor", "warning"].filter(function (s) { return ac[s]; }).map(function (s) { return '<span class="sev ' + s + '">' + ac[s] + " " + SEVTXT[s] + "</span>"; }).join("") : "") +
+        '<span class="sc">' + ["critical", "major", "minor", "warning"].map(function (s) { return '<b class="' + s + '" title="' + SEVTXT[s] + '">' + ac[s] + "</b>"; }).join("") + "</span>" : "") +
       '<span class="sp"></span>' +
       (m && m.hiddenCount ? '<label class="tg"><input type="checkbox" id="ssShowHid"' + (S.showHidden ? " checked" : "") + "> mostrar filtrados (" + m.hiddenCount + ")</label>" : "") +
       '<button class="ghost sm" type="button" id="ssFltBtn">⚙ Filtros (' + S.filters.filter(function (f) { return f.on !== false && f.t; }).length + ")</button></div>";
@@ -321,15 +337,19 @@
       var list = m.alarms.filter(function (a) { return S.showHidden || !a.hidden; });
       S._list = list;
       body = !list.length ? '<div class="ss-empty good">✓ Nenhum alarme ativo' + (m.hiddenCount ? " (fora " + m.hiddenCount + " filtrado" + (m.hiddenCount > 1 ? "s" : "") + ")" : "") + "</div>"
-        : list.map(function (a, i) {
-          return '<div class="al ' + a.sev + (a.hidden ? " hid" : "") + '"><div class="al-top"><span class="sev ' + a.sev + '">' + SEVTXT[a.sev] + "</span>" +
-            '<span class="al-nm">' + esc(a.name) + '</span><span class="al-id">ID ' + esc(a.id) + (a.cat ? " · " + esc(a.cat) : "") + "</span>" +
-            '<span class="al-tm"><b>' + fmtT(a.time) + "</b><span>" + esc(age(a.time)) + "</span></span>" +
-            (a.hidden ? "" : '<button type="button" class="hide" data-hide="' + i + '" title="Criar filtro pelo ID ' + esc(a.id) + '">ocultar</button>') + "</div>" +
-            '<dl class="al-f"><dt>Location info</dt><dd>' + chips(a.locKv) + "</dd>" +
-            (a.spKv.length ? "<dt>Special info</dt><dd>" + chips(a.spKv) + "</dd>" : "") +
-            (a.sp1Kv.length ? "<dt>Special info1</dt><dd>" + chips(a.sp1Kv) + "</dd>" : "") + "</dl></div>";
-        }).join("");
+        : '<div class="at-wrap"><table class="at"><colgroup><col style="width:80px"><col style="width:58px"><col style="width:18%"><col style="width:118px"><col><col style="width:19%"><col style="width:12%"><col style="width:76px"></colgroup>' +
+          "<thead><tr><th>Severity</th><th>ID</th><th>Alarm name</th><th>Alarm raised time</th><th>Location info</th><th>Special info</th><th>Special info1</th><th></th></tr></thead><tbody>" +
+          list.map(function (a, i) {
+            var open = !!S.openAlm[a.uid];
+            return '<tr class="ar' + (a.hidden ? " hid" : "") + (open ? " open" : "") + '" data-alm="' + esc(a.uid) + '" title="Clique para ver os campos completos">' +
+              '<td><span class="sv ' + a.sev + '">' + SEVTXT[a.sev] + '</span></td><td class="mono">' + esc(a.id) + "</td>" +
+              '<td class="an">' + esc(a.name) + "</td>" +
+              '<td class="tm" title="' + esc(fmtT(a.time) + " · " + age(a.time)) + '">' + shortT(a.time) + "</td>" +
+              '<td class="tx">' + esc(flat(a.locKv)) + '</td><td class="tx">' + esc(flat(a.spKv)) + '</td><td class="tx">' + esc(flat(a.sp1Kv)) + "</td>" +
+              "<td>" + (a.hidden ? "" : '<button type="button" class="hide" data-hide="' + i + '" title="Criar filtro pelo ID ' + esc(a.id) + ' (não mostrar mais)">ocultar</button>') + "</td></tr>" +
+              (open ? '<tr class="ad"><td colspan="8"><dl class="al-f"><dt>Categoria</dt><dd>' + esc(a.cat || "—") + (a.csn ? ' <span class="muted">· CSN ' + esc(a.csn) + "</span>" : "") + "</dd>" +
+                "<dt>Location info</dt><dd>" + chips(a.locKv) + "</dd><dt>Special info</dt><dd>" + chips(a.spKv) + "</dd><dt>Special info1</dt><dd>" + chips(a.sp1Kv) + "</dd></dl></td></tr>" : "");
+          }).join("") + "</tbody></table></div>";
     }
     $("ssAlmSec").innerHTML = hd + flt + body;
   }
@@ -413,6 +433,8 @@
     var d = e.target.getAttribute("data-del");
     if (d !== null) { S.filters.splice(+d, 1); saveFilters(); rebuild(false); return; }
     var h = e.target.getAttribute("data-hide");
+    var row = h === null && e.target.closest("tr.ar");
+    if (row) { var u = row.getAttribute("data-alm"); if (S.openAlm[u]) delete S.openAlm[u]; else S.openAlm[u] = 1; renderAlarms(S.model); return; }
     if (h !== null && S._list && S._list[+h]) {
       var a = S._list[+h];
       if (!confirm("Não mostrar mais o alarme \"" + a.name + "\" (ID " + a.id + ") em nenhum site?\n\nDá para desfazer em ⚙ Filtros.")) return;

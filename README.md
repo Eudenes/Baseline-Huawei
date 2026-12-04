@@ -94,8 +94,10 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
   Normal ou placa bloqueada. ⚠ n = alarmes do LST ALMAF com local naquela placa/rádio.
 - **Células:** ID, Name e o estado — 4G `Cell instance state` (Normal = no ar; motivo no mouse), 3G
   `Local Cell Status` (nome do `LST ULOCELL`), 5G estado do DU/CU (nome do `LST NRDUCELL`).
-- **Alarmes (LST ALMAF):** severidade, Alarm name, ID e categoria, Alarm raised time (+ há quanto tempo),
-  Location info, Special info e Special info1 (campos `NULL` não aparecem).
+- **Alarmes (LST ALMAF):** tabela no estilo do Current Alarms do MAE — Severity (cor), ID, Alarm name, Alarm raised
+  time, Location info, Special info e Special info1, uma linha por alarme (texto longo cortado; data completa e há quanto
+  tempo no mouse). Clique na linha para abrir os campos completos (e a categoria/CSN). Contadores Critical/Major/
+  Minor/Warning no título. Campos `NULL` não aparecem.
 - **Filtros de alarmes (⚙ Filtros):** o que bate com um filtro ativo some da lista e não conta no status
   (*mostrar filtrados* exibe de novo). Tipos: *Qualquer campo contém*, *Alarm name contém*, *ID do alarme =*.
   Padrão: qualquer campo contém **X2** (X2 Interface Fault, gNodeB X2 e SCTP com Service Type=X2-AP). O botão
