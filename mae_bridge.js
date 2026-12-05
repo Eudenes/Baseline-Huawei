@@ -229,6 +229,16 @@
     return resp.join("\n");
   }
 
+  // cronômetro (aba 3 › BKP › passo 5): guarda o tempo de cada rodada para comparar com o backup XML
+  function tRec(kind, ne, secs, n) {
+    try {
+      var k = "tbTempos.v1", l = JSON.parse(localStorage.getItem(k) || "[]"); if (!Array.isArray(l)) l = [];
+      l.push({ kind: kind, ne: ne, at: Date.now(), secs: secs, n: n });
+      localStorage.setItem(k, JSON.stringify(l.slice(-80)));
+      window.dispatchEvent(new Event("tb-tempos"));
+    } catch (e) {}
+  }
+
   // neArg: site vindo de outra aba (ex.: RS_4G). Retorna { ok, error } para quem chamou.
   async function go(both, neArg) {
     if (neArg) $("maeSite").value = String(neArg).trim();
@@ -244,10 +254,12 @@
     var t0 = Date.now();
     try {
       // ---- Rodada 1 ----
+      var tr1 = performance.now();
       var txt1 = await runRound(ne, c1, "Rodada 1");
       $("uniIn").value = txt1;
       $("uniIn").dispatchEvent(new Event("input", { bubbles: true }));
       $("uniGo").click();
+      tRec("r1", ne, (performance.now() - tr1) / 1000, c1.length);
       log("Rodada 1 colada e processada.", "ok");
       if (!both) { log("Concluído (só Rodada 1) em " + Math.round((Date.now() - t0) / 1000) + " s.", "ok"); return result; }
 
@@ -260,10 +272,12 @@
       var c2 = cmdsFrom("cmdsRound2");
       if (!c2.length) { log("Rodada 2 sem comandos — fim.", "in"); return result; }
       if (abort) throw new Error("Interrompido pelo usuário antes da Rodada 2.");
+      var tr2 = performance.now();
       var txt2 = await runRound(ne, c2, "Rodada 2");
       $("in2").value = txt2;
       $("in2").dispatchEvent(new Event("input", { bubbles: true }));
       $("btn2").click();
+      tRec("r2", ne, (performance.now() - tr2) / 1000, c2.length);
       log("Rodada 2 colada e processada. " + ne + " concluído em " + Math.round((Date.now() - t0) / 1000) + " s ✅", "ok");
     } catch (e) {
       log(e.message, "er");

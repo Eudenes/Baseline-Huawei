@@ -66,6 +66,13 @@
   st.textContent = [
     "#pane-sw .sw-top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border:1px solid var(--border);background:var(--surface);border-radius:var(--radius);padding:12px 16px;margin-bottom:14px}",
     "#pane-sw .sw-top b.t{font-size:15px}",
+    "#pane-sw .tm-live{font:700 22px Consolas,'Courier New',monospace;color:var(--c-accent,#c7000b);margin-right:10px;font-variant-numeric:tabular-nums}",
+    "#pane-sw .tm-parts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#pane-sw .tm-parts span{background:#f3f5f8;border:1px solid var(--border);border-radius:6px;padding:2px 8px;font-size:12.5px}",
+    "#pane-sw .tm-parts span.on{border-color:var(--c-accent,#c7000b);background:#fff1f1}",
+    "#pane-sw .tm-sum{display:flex;gap:12px;flex-wrap:wrap;margin:4px 0 10px}#pane-sw .tm-sum div{border:1px solid var(--border);border-radius:8px;padding:8px 14px;background:var(--surface)}",
+    "#pane-sw .tm-sum b{display:block;font:700 20px Consolas,'Courier New',monospace}",
+    "#pane-sw table.tm{width:100%;border-collapse:collapse;font-size:13px}#pane-sw table.tm th,#pane-sw table.tm td{border-bottom:1px solid var(--border);padding:6px 8px;text-align:left;vertical-align:top}",
+    "#pane-sw table.tm td.n{font-family:Consolas,'Courier New',monospace;white-space:nowrap}#pane-sw .tm-cls{font:12px Consolas,'Courier New',monospace;max-height:220px;overflow:auto;white-space:normal;line-height:1.6}",
     "#pane-sw input[type=text],#pane-sw input[type=password],#pane-sw input[type=number],#pane-sw select{font-family:var(--font);font-size:13.5px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);width:100%}",
     "#pane-sw input.mono,#pane-sw #swNe{font-family:Consolas,'Courier New',monospace}",
     "#pane-sw #swNe{width:260px}",
@@ -306,7 +313,14 @@
         '<div class="sw-res">' +
           '<span>Execução</span><div id="bkSt"><span class="sw-chip c-no">não iniciado</span></div>' +
           '<span>Arquivos</span><div id="bkFiles">—</div>' +
+          '<span>Cronômetro</span><div id="bkTimer"><span class="muted">liga sozinho quando o backup tem XML</span></div>' +
         '</div>' +
+      '</section>' +
+      '<section class="step" style="grid-column:1/-1"><div class="step-head"><span class="step-num">5</span><h2>Cronômetro · Backup XML × comandos da Rodada 1</h2></div>' +
+        '<p class="sw-note">Mede, em cada site, o tempo da <b>Rodada 1 e 2</b> (aba 1 · Executar no MAE) e do <b>Backup XML completo</b>: BKP no site → envio ao servidor → baixar para a página → <b>ler o XML</b>. ' +
+          'Na leitura, conta os objetos do XML e lista os tipos que <b>a Rodada 1 não traz</b>. Para comparar só o XML, desmarque <b>Logs</b> no passo 1.</p>' +
+        '<div id="tmSum"></div><div id="tmRows"></div>' +
+        '<div class="row"><button class="ghost" type="button" id="tmCopy">Copiar resultados</button><button class="ghost" type="button" id="tmClear">Limpar medições</button></div>' +
       '</section>' +
     '</div></div>' +
 
@@ -1122,7 +1136,121 @@
     if (v.state === "done" && !v.savedTo && !meta.dest && f.length && !bkGot[v.id]) {     // sem pasta: baixa sozinho no fim
       bkGot[v.id] = 1; f.forEach(function (x, i) { setTimeout(function () { dlFile(v.id, x.name).catch(function () {}); }, i * 600); });
     }
+    if (typeof drawTimer === "function") drawTimer();
   }
+  // ---------- cronômetro do backup XML (pedido da Mayra, dez/2026) ----------
+  // Tempo do XML = BKP CFGFILE no site + envio ao servidor (LST CFGFILE, pasta, ULD, renomear) + gravar
+  //   + baixar do helper para a página + LER o XML (montar a árvore e contar os objetos).
+  // Os tempos do helper (t0/t1 de cada passo) e do navegador usam o relógio do mesmo PC.
+  var TKEY = "tbTempos.v1", tmDone = {}, tmRead = {};
+  function tLoad() { try { var l = JSON.parse(localStorage.getItem(TKEY) || "[]"); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+  function tSave(l) { try { localStorage.setItem(TKEY, JSON.stringify(l.slice(-80))); } catch (e) {} }
+  function secTxt(s) { if (s == null || isNaN(s)) return "—"; if (s < 10) return s.toFixed(1).replace(".", ",") + " s"; return fmtSecs(s); }
+  function clock(s) { s = Math.max(0, Math.floor(s)); var m = Math.floor(s / 60), r = s % 60; return (m < 10 ? "0" : "") + m + ":" + (r < 10 ? "0" : "") + r; }
+  function xmlParts(v, nowS) {
+    var S = v.steps, f = function (re) { return S.filter(function (x) { return re.test(x.cmd); })[0]; };
+    var b = f(/^BKP CFGFILE/i); if (!b) return null;
+    var pr = f(/^#FSPREP/), fe = f(/^#FSFETCH/), sv = f(/^#SAVE/);
+    var end = function (x) { return x && x.t1 ? x.t1 : nowS; };
+    var P = { start: b.t0 || 0 };
+    P.bkp = b.t0 ? ((pr && pr.t0) || end(b)) - b.t0 : null;
+    P.srv = pr && pr.t0 ? end(fe) - pr.t0 : null;
+    P.save = sv && sv.t0 && v.savedTo ? end(sv) - sv.t0 : null;
+    P.cur = !b.t0 || !b.t1 ? "bkp" : !(fe && fe.t1) ? "srv" : "save";
+    return P;
+  }
+  function lstClasses() {
+    var set = {}, t = ($("uniCmds") && $("uniCmds").textContent) || "";
+    t.split(/\r?\n/).forEach(function (l) { var m = /^\s*LST\s+([A-Z0-9]+)/i.exec(l); if (m) set[m[1].toUpperCase()] = 1; });
+    ["BASEBANDEQM", "ULOCELL"].forEach(function (k) { set[k] = 1; });     // Rodada 2
+    return set;
+  }
+  async function readXml(v) {
+    var f = (v.files || []).filter(function (x) { return /\.xml(\.gz)?$/i.test(x.name); })[0];
+    if (!f) throw new Error("o helper não devolveu o XML");
+    var t0 = performance.now();
+    var r = await fetch(HELPER + "/job/file?id=" + encodeURIComponent(v.id) + "&name=" + encodeURIComponent(f.name));
+    if (!r.ok) throw new Error("não consegui baixar o XML do helper (" + r.status + ")");
+    var u8 = new Uint8Array(await r.arrayBuffer());
+    var t1 = performance.now();
+    if (/\.gz$/i.test(f.name) && window.DecompressionStream) u8 = new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+    var C = window.SRANCONV, txt = C && C.bytesToText ? C.bytesToText(u8) : new TextDecoder("latin1").decode(u8);
+    var root = C && C.parse ? C.parse(txt) : null, cls = {}, mos = 0;
+    (function walk(nd) {
+      if (!nd || !nd.c) return;
+      if (nd.n === "class") { nd.c.forEach(function (m) { cls[m.n] = (cls[m.n] || 0) + 1; mos++; }); return; }
+      nd.c.forEach(walk);
+    })(root);
+    var t2 = performance.now();
+    var have = lstClasses(), names = Object.keys(cls).sort();
+    var fora = names.filter(function (k) { return !have[k.toUpperCase()]; });
+    return { dl: (t1 - t0) / 1000, rd: (t2 - t1) / 1000, bytes: u8.length, file: f.name, mos: mos, tipos: names.length,
+      fora: fora.map(function (k) { return k + " (" + cls[k] + ")"; }), foraN: fora.length };
+  }
+  function drawTimer() {
+    var el = $("bkTimer"); if (!el) return;
+    if (!bkJob) return;
+    var v = bkJob.v, P = xmlParts(v, Date.now() / 1000);
+    if (!P) { el.innerHTML = '<span class="muted">este backup não tem XML (só logs)</span>'; return; }
+    var R = tmRead[v.id], running = v.state === "running" || v.state === "queued" || (R && R.busy);
+    var tot = (P.bkp || 0) + (P.srv || 0) + (P.save || 0) + (R && R.dl ? R.dl : 0) + (R && R.rd ? R.rd : 0);
+    var part = function (k, name, val) { return '<span' + (running && (k === P.cur && v.state === "running" || k === "read" && R && R.busy) ? ' class="on"' : "") + ">" + name + " <b>" + secTxt(val) + "</b></span>"; };
+    el.innerHTML = '<span class="tm-live">⏱ ' + clock(tot) + '</span>' +
+      (v.state === "failed" || v.state === "canceled" ? chip("c-er", "parou: " + (v.state === "failed" ? "falhou" : "cancelado")) :
+        R && R.err ? chip("c-er", "leitura: " + R.err) : !running && R && R.res ? chip("c-ok", "XML lido") : chip("c-wt", "contando…")) +
+      '<div class="tm-parts">' + part("bkp", "BKP no site", P.bkp) + part("srv", "Enviar ao servidor", P.srv) +
+      (P.save != null ? part("save", "Gravar no OneDrive", P.save) : "") +
+      part("read", "Baixar p/ página", R && R.dl) + part("read", "Ler o XML", R && R.rd) + "</div>" +
+      (R && R.res ? '<p class="sw-note">' + R.res.mos.toLocaleString("pt-BR") + " objetos em " + R.res.tipos + " tipos (" + fmtBytes(R.res.bytes) + ") · <b>" + R.res.foraN + " tipos não vêm na Rodada 1</b> — lista no passo 5.</p>" : "");
+    if (v.state === "done" && !tmDone[v.id]) {
+      tmDone[v.id] = 1; tmRead[v.id] = { busy: true };
+      readXml(v).then(function (res) {
+        var Pf = xmlParts(v, v.ended || Date.now() / 1000);
+        tmRead[v.id] = { dl: res.dl, rd: res.rd, res: res };
+        var l = tLoad();
+        l.push({ kind: "xml", ne: v.ne, at: Date.now(), bkp: Pf.bkp, srv: Pf.srv, save: Pf.save, dl: res.dl, rd: res.rd,
+          total: (Pf.bkp || 0) + (Pf.srv || 0) + (Pf.save || 0) + res.dl + res.rd, bytes: res.bytes, mos: res.mos, tipos: res.tipos, foraN: res.foraN, fora: res.fora });
+        tSave(l); drawTempos();
+      }).catch(function (e) { tmRead[v.id] = { err: e.message }; }).then(drawTimer);
+    }
+  }
+  setInterval(function () { if (bkJob && !pane.hidden && !$("swP-bkp").hidden) { var v = bkJob.v, R = tmRead[v.id]; if (v.state === "running" || v.state === "queued" || (R && R.busy)) drawTimer(); } }, 250);
+  function avg(a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : null; }
+  function drawTempos() {
+    if (!$("tmRows")) return;
+    var l = tLoad(), r1 = l.filter(function (e) { return e.kind === "r1"; }), x = l.filter(function (e) { return e.kind === "xml"; });
+    var r2 = l.filter(function (e) { return e.kind === "r2"; });
+    var a1 = avg(r1.map(function (e) { return e.secs; })), a2 = avg(r2.map(function (e) { return e.secs; })), ax = avg(x.map(function (e) { return e.total; }));
+    $("tmSum").innerHTML = '<div class="tm-sum"><div>Rodada 1 · média<b>' + secTxt(a1) + "</b><span class=\"muted\">" + r1.length + " medição(ões)</span></div>" +
+      "<div>Rodada 2 · média<b>" + secTxt(a2) + "</b><span class=\"muted\">" + r2.length + " medição(ões)</span></div>" +
+      "<div>Backup XML + leitura · média<b>" + secTxt(ax) + "</b><span class=\"muted\">" + x.length + " medição(ões)</span></div></div>";
+    if (!l.length) { $("tmRows").innerHTML = '<p class="muted">Nenhuma medição ainda. Colete um site na aba 1 (Executar no MAE) e faça o Backup XML dele aqui.</p>'; return; }
+    var dt = function (t) { return new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); };
+    $("tmRows").innerHTML = '<table class="tm"><thead><tr><th>Site</th><th>Quando</th><th>O quê</th><th>Total</th><th>Detalhe</th></tr></thead><tbody>' +
+      l.slice().reverse().map(function (e) {
+        if (e.kind !== "xml") return "<tr><td>" + esc(e.ne) + '</td><td class="n">' + dt(e.at) + "</td><td>Rodada " + (e.kind === "r1" ? "1" : "2") + '</td><td class="n"><b>' + secTxt(e.secs) + "</b></td><td>" + e.n + " comandos</td></tr>";
+        return "<tr><td>" + esc(e.ne) + '</td><td class="n">' + dt(e.at) + '</td><td>Backup XML</td><td class="n"><b>' + secTxt(e.total) + "</b></td><td>" +
+          "BKP " + secTxt(e.bkp) + " · servidor " + secTxt(e.srv) + (e.save != null ? " · OneDrive " + secTxt(e.save) : "") + " · baixar " + secTxt(e.dl) + " · ler " + secTxt(e.rd) +
+          "<br>" + (e.mos || 0).toLocaleString("pt-BR") + " objetos · " + e.tipos + " tipos · " + fmtBytes(e.bytes || 0) +
+          (e.foraN ? '<details><summary>' + e.foraN + " tipos que a Rodada 1 não traz</summary><div class=\"tm-cls\">" + esc((e.fora || []).join(" · ")) + "</div></details>" : "") + "</td></tr>";
+      }).join("") + "</tbody></table>";
+  }
+  $("tmCopy").addEventListener("click", function () {
+    var l = tLoad(), out = ["Cronômetro · Backup XML × Rodada 1 (" + new Date().toLocaleString("pt-BR") + ")"];
+    l.forEach(function (e) {
+      out.push(e.kind === "xml"
+        ? e.ne + " · Backup XML · total " + secTxt(e.total) + " (BKP " + secTxt(e.bkp) + ", servidor " + secTxt(e.srv) + (e.save != null ? ", OneDrive " + secTxt(e.save) : "") + ", baixar " + secTxt(e.dl) + ", ler " + secTxt(e.rd) + ") · " + e.mos + " objetos, " + e.tipos + " tipos, " + e.foraN + " tipos fora da Rodada 1: " + (e.fora || []).join(", ")
+        : e.ne + " · Rodada " + (e.kind === "r1" ? "1" : "2") + " · " + secTxt(e.secs) + " · " + e.n + " comandos");
+    });
+    copy(out.join("\n"), this);
+  });
+  $("tmClear").addEventListener("click", function () {
+    ask({ title: "Limpar as medições?", html: "<p>Apaga a tabela do cronômetro deste navegador.</p>", ok: "Limpar", danger: true })
+      .then(function (y) { if (y) { tSave([]); drawTempos(); } });
+  });
+  window.addEventListener("tb-tempos", drawTempos);
+  window.addEventListener("storage", function (e) { if (e.key === TKEY) drawTempos(); });
+
   $("bkFiles").addEventListener("click", function (ev) {
     var n = ev.target.getAttribute("data-dl"); if (!n || !bkJob) return;
     dlFile(bkJob.v.id, n).catch(function (e) { tell("Baixar arquivo", e.message); });
@@ -1202,7 +1330,7 @@
   // ---------- início ----------
   applyProf(); gate(); conn(); drawPw(); pwStatus();
   if (!ne() && loadedSite()) $("swNe").value = loadedSite();
-  refreshPrev(); bkPrev(); drawBkRun();
+  refreshPrev(); bkPrev(); drawBkRun(); drawTempos();
   var tab = $("tab-sw");
   if (tab) tab.addEventListener("click", function () {
     conn(); fillNe(); reattach();
@@ -1283,5 +1411,6 @@
     if (!r.ok) throw new Error("Não consegui baixar o XML do helper (" + r.status + ").");
     return { name: f.name, ne: neName, kind: K.kind, productType: K.pt, server: o.ip, bytes: new Uint8Array(await r.arrayBuffer()) };
   }
-  window.SW_TAB = { jobs: function () { return jobs; }, logs: function () { return logs; }, parseLstSoftware: parseLstSoftware, lists: LISTS, collectLogs: collectLogs, pickFile: pickFile, backupXml: backupXml };
+  window.SW_TAB = { jobs: function () { return jobs; }, logs: function () { return logs; }, parseLstSoftware: parseLstSoftware, lists: LISTS, collectLogs: collectLogs, pickFile: pickFile, backupXml: backupXml,
+    _t: { setBkJob: function (J) { bkJob = J; drawBkRun(); }, drawTempos: drawTempos } };
 })();

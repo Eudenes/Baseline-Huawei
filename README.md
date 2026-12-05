@@ -444,6 +444,18 @@ Rotas novas do helper:
 | `POST /secret/set {pwd}` · `POST /secret/clear` | salva / apaga a senha padrão neste PC (nunca é devolvida) |
 | `POST /pm/fetch` · `GET /pm/progress` · `POST /pm/abort` | coleta PM (vindas do `mml_helper_v3.py`) |
 
+### Cronômetro · Backup XML × Rodada 1 (sub-aba BKP, passo 5)
+
+Para decidir se vale trocar os `LST` da Rodada 1 pelo backup XML:
+- A aba 1 (Executar no MAE) grava o tempo de cada **Rodada 1** e **Rodada 2**.
+- Todo backup com XML liga um **⏱ cronômetro** ao vivo no passo 4, com as partes: **BKP no site** → **Enviar ao servidor**
+  (LST CFGFILE, pasta, ULD, renomear) → **Gravar no OneDrive** (se houver pasta) → **Baixar para a página** → **Ler o XML**.
+  O total é a soma dessas partes (os logs TXT ficam fora; para medir só o XML, desmarque **Logs**).
+- Na leitura, o XML é aberto inteiro e conta os objetos; a tabela mostra os **tipos de objeto que a Rodada 1 não traz**
+  (classes sem `LST` correspondente), para ver que informação extra o XML tem.
+- O passo 5 mostra a média de cada um e a lista por site; **Copiar resultados** gera o texto para comparar.
+  As medições ficam neste navegador (`localStorage` `tbTempos.v1`).
+
 ### Roteiro do primeiro teste (na máquina com VPN)
 
 1. Rode `tools/Instalar_Helper_MML.bat` e aguarde o **PRONTO**.
