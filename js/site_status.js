@@ -110,6 +110,7 @@
     P + ".ss-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:0 0 14px;box-shadow:0 1px 2px rgba(16,24,40,.04)}",
     P + ".ss-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}",
     P + ".ss-h h3{margin:0;font-size:15px;font-weight:700;letter-spacing:.01em}",
+    P + ".ss-h .cpy{padding:3px 9px;font-size:12px}",
     P + ".ss-h .sp{flex:1}" + P + ".ss-h .hint{font-size:12px;color:var(--c-muted)}",
     P + ".n{font:700 11.5px var(--font);border-radius:10px;padding:2px 8px;background:var(--nabg);color:#475467}",
     // barra do topo
@@ -240,7 +241,7 @@
       '<div class="ss-clock"><div class="ring" id="ssRing"><svg viewBox="0 0 48 48"><circle class="bg" cx="24" cy="24" r="20"/>' +
         '<circle class="fg" id="ssArc" cx="24" cy="24" r="20" stroke-dasharray="125.66" stroke-dashoffset="125.66"/></svg><b id="ssSec">–</b></div>' +
         '<div class="ss-ctx"><b id="ssPhase">Aguardando</b><span id="ssLast">Nenhuma leitura ainda</span></div></div>' +
-      '<div class="ss-act"><button class="primary" type="button" id="ssNow">⟳ Atualizar agora</button><button class="ghost" type="button" id="ssPause">Pausar</button></div>' +
+      '<div class="ss-act"><button class="ghost" type="button" id="ssCopyAll" title="Copia o status inteiro como texto alinhado, pronto para colar no WhatsApp">📋 Copiar tudo</button><button class="primary" type="button" id="ssNow">⟳ Atualizar agora</button><button class="ghost" type="button" id="ssPause">Pausar</button></div>' +
     "</div>" +
     '<div id="ssMsg"></div>' +
     '<section class="ss-card" id="ssAlmSec"></section>' +
@@ -755,6 +756,85 @@
   }
 
   // ---------------------------------------------------------------- API
+  // ---------------------------------------------------------------- copiar como texto (WhatsApp)
+  // Tabelas viram texto em bloco ``` (fonte fixa no WhatsApp), com colunas alinhadas pelo maior valor.
+  var HALIAS = { "cab / sub / slot": "Slot", "config type": "Tipo", "rru name": "Nome", "availability status": "Disponível", "alarm status": "Alarme",
+    "cell instance state": "Estado", "local cell status": "Estado", "cell state (cu · du)": "Estado" };
+  var SEVICO = { critical: "🔴", major: "🟠", minor: "🟡", warning: "🔵" };
+  function plain(el) { return (el.innerText || el.textContent || "").replace(/[▲▼]/g, "").replace(/\s*\n+\s*/g, " · ").replace(/\s+/g, " ").trim(); }
+  function tableText(tb, onlyRows) {
+    var head = [].map.call(tb.querySelectorAll("thead th"), function (th) { var t = plain(th); return HALIAS[t.toLowerCase()] || t; });
+    var rows = [].filter.call(tb.querySelectorAll("tbody tr"), function (tr) { return tr.children.length > 1 && (!onlyRows || onlyRows.indexOf(tr) >= 0); })
+      .map(function (tr) { return [].map.call(tr.children, plain); });
+    if (!rows.length) return "";
+    var n = Math.max(head.length, rows[0].length);
+    var keep = [];
+    for (var c = 0; c < n; c++) { var any = (head[c] || "") !== "" && !/^padrão$/i.test(head[c] || "") || rows.some(function (r) { return (r[c] || "") !== ""; }); if (any && !(head[c] === "" && rows.every(function (r) { return /^(ocultar)?$/i.test(r[c] || ""); }))) keep.push(c); }
+    var all = [keep.map(function (c) { return head[c] || ""; })].concat(rows.map(function (r) { return keep.map(function (c) { return r[c] || ""; }); }));
+    var w = keep.map(function (_, i) { return Math.max.apply(null, all.map(function (r) { return r[i].length; })); });
+    var line = function (r) { return r.map(function (v, i) { return i === r.length - 1 ? v : v + new Array(w[i] - v.length + 3).join(" "); }).join("").replace(/\s+$/, ""); };
+    return "```\n" + line(all[0]) + "\n" + w.map(function (x) { return new Array(x + 1).join("-"); }).join("  ") + "\n" + all.slice(1).map(line).join("\n") + "\n```";
+  }
+  function alarmsText() {
+    var m = S.model; if (!m || m.cmd.alm.st !== "ok") return "";
+    var list = m.alarms.filter(function (a) { return S.showHidden || !a.hidden; });
+    if (!list.length) return "✅ Nenhum alarme ativo";
+    return list.map(function (a) {
+      var t = shortT(a.time).replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+      var loc = (a.locKv || []).map(function (p) { return (p.k ? p.k + "=" : "") + p.v; }).join(", ");
+      return (SEVICO[a.sev] || "⚪") + " *" + a.name + "* (" + a.id + ")\n   " + (SEVTXT[a.sev] || a.sev) + (t ? " · " + t : "") + (loc ? "\n   " + loc : "");
+    }).join("\n");
+  }
+  function sectionText(sec) {
+    var h3 = sec.querySelector(".ss-h h3"), title = h3 ? h3.textContent.trim() : "";
+    if (sec.id === "ssAlmSec") { var at = alarmsText(); return at ? "*" + title + "*\n" + at : ""; }
+    var out = [], sub = "";
+    [].forEach.call(sec.querySelectorAll(".sub, table, .ss-empty, .na-note"), function (el) {
+      if (el.closest("table") && el.tagName !== "TABLE") return;
+      if (el.classList.contains("sub")) { sub = plain(el); return; }
+      if (el.tagName === "TABLE") { var t = tableText(el); if (t) out.push((sub ? "_" + sub + "_\n" : "") + t); sub = ""; return; }
+      var tx = plain(el); if (tx && !/aguardando/i.test(tx)) out.push(tx);
+    });
+    return out.length ? "*" + title + "*\n" + out.join("\n") : "";
+  }
+  var SECS = ["ssAlmSec", "ssHwSec", "ssCellSec", "ssVswrSec", "ssSyncSec", "ssRetSec"];
+  function headTxt() {
+    var m = S.model, v = m ? m.verdict : "na";
+    return "📡 *" + (S.site || "—") + "* · " + (v === "ok" ? "✅ " : v === "down" ? "❌ " : v === "warn" ? "⚠️ " : "") + VDTXT[v] +
+      (S.lastAt ? "\n🕒 " + new Date(S.lastAt).toLocaleString("pt-BR") : "");
+  }
+  function copyTxt(t, btn) {
+    function ok() { if (!btn) return; var o = btn.textContent; btn.textContent = "✓ Copiado"; setTimeout(function () { btn.textContent = o; }, 1400); }
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(t).then(ok, function () { fb(); }); return; }
+    fb();
+    function fb() { var ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); ok(); } catch (e) {} ta.remove(); }
+  }
+  // botão 📋 em cada quadro (colocado de novo sempre que o quadro é redesenhado)
+  function addCopyBtn(sec) {
+    var h = sec.querySelector(".ss-h"); if (!h || h.querySelector(".cpy")) return;
+    var b = document.createElement("button"); b.type = "button"; b.className = "ghost sm cpy"; b.textContent = "📋 Copiar"; b.title = "Copia este quadro como texto alinhado, pronto para colar no WhatsApp";
+    b.setAttribute("data-copy", sec.id); h.appendChild(b);
+  }
+  SECS.forEach(function (id) { var sec = $(id); if (!sec) return; addCopyBtn(sec); new MutationObserver(function () { addCopyBtn(sec); }).observe(sec, { childList: true }); });
+  pane.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-copy]");
+    if (b) { e.stopPropagation(); var t = sectionText($(b.getAttribute("data-copy"))); copyTxt(t ? headTxt() + "\n\n" + t : headTxt(), b); return; }
+    if (e.target.id === "ssCopyAll") copyTxt([headTxt()].concat(SECS.map(function (id) { return sectionText($(id)); }).filter(Boolean)).join("\n\n"), e.target);
+  });
+  // selecionar com o mouse e Ctrl+C dentro de uma tabela: copia só as linhas marcadas, já alinhadas
+  pane.addEventListener("copy", function (e) {
+    var sel = window.getSelection(); if (!sel || sel.isCollapsed || !e.clipboardData) return;
+    var tbs = [].filter.call(pane.querySelectorAll("table"), function (tb) { return sel.containsNode(tb, true); });
+    if (!tbs.length) return;
+    var out = tbs.map(function (tb) {
+      var rows = [].filter.call(tb.querySelectorAll("tbody tr"), function (tr) { return sel.containsNode(tr, true); });
+      return rows.length ? tableText(tb, rows) : "";
+    }).filter(Boolean);
+    if (!out.length) return;
+    e.clipboardData.setData("text/plain", out.join("\n"));
+    e.preventDefault();
+  });
+
   window.SITE_STATUS = {
     onShow: function () {
       syncSite(); pullFilters(false);

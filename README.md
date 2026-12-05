@@ -146,6 +146,11 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
   Enquanto isso não for feito, a aba avisa "ainda não tem os filtros compartilhados" e os filtros valem só no navegador.
 - **Eventos desta sessão** (o que mudou entre leituras) e **Comandos e respostas brutas** ficam recolhidos no fim.
 
+### Copiar para o WhatsApp (v7.8)
+- **📋 Copiar** em cada quadro e **📋 Copiar tudo** na barra do site: copia como texto. Tabelas vão num bloco ```` ``` ```` (fonte fixa
+  no WhatsApp) com as colunas alinhadas pelo maior valor; alarmes vão em lista (🔴 Critical · 🟠 Major · 🟡 Minor · 🔵 Warning).
+- Selecionar linhas de uma tabela com o mouse e dar Ctrl+C também copia já alinhado (só as linhas marcadas, com o cabeçalho).
+
 ## Inter-Freq & CA (aba 4) — blocos
 
 1 Matriz Célula × DL EARFCN · 2 Parâmetros dos ADD · 3 Script · 4 Carrier Aggregation ·
