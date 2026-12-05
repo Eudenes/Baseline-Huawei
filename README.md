@@ -399,6 +399,10 @@ Todas leves (só transparência, movimento e sombra, sem nada rodando sem parar)
 `js/mobile.js` ajusta todas as abas para telas até 820 px (cabeçalho compacto, abas com rolagem lateral,
 grades em uma coluna, tabelas largas rolando de lado, campos com 16 px). Não muda nada no computador.
 
+No celular aparece no canto de baixo, à direita, o botão **🖥 Ver como no computador** (v7.11): a página passa a ter 1280 px de largura,
+igual ao PC, e dá para afastar e aproximar com os dedos (o "Versão para computador" do Chrome/Safari no iPhone não faz isso
+sozinho). **📱 Ver como celular** volta ao visual normal. A escolha fica gravada no aparelho.
+
 ## BKP, CFGFILE e SW (aba 3)
 
 Precisa do helper **v3.4+** (rode o instalador de novo; a aba avisa quando o helper do PC é antigo) e

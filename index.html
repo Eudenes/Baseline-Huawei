@@ -2,7 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>/* viewport: no celular com "🖥 Ver como no computador" ligado (botão do js/mobile.js) a página fica com 1280 px e zoom livre */
+(function(){var c="width=device-width, initial-scale=1";try{var w=Math.min(screen.width,screen.height);if(w<=820&&localStorage.getItem("baselineHuawei.verPC")==="1"){var l=Math.abs(window.orientation||0)===90,sw=l?Math.max(screen.width,screen.height):w;
+c="width=1280, initial-scale="+(Math.round(sw/1280*1000)/1000)+", minimum-scale=0.1, maximum-scale=5, user-scalable=yes";}}catch(e){}document.write('<meta name="viewport" content="'+c+'">');})();</script>
 <title>TELEBIT RAN - Ferramenta Huawei</title>
 <link rel="icon" type="image/png" href="https://i.imgur.com/S6EvitM.png">
 <style>
@@ -680,7 +682,7 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
 /* Versão do site — a cada publicação suba SITE_VERSION aqui E o "v" do version.json, sempre iguais.
    A página confere o version.json do servidor; se for mais nova, o selo fica laranja e um clique recarrega. */
 (function () {
-  var SITE_VERSION = "7.10";
+  var SITE_VERSION = "7.11";
   window.SITE_VERSION = SITE_VERSION;
   var el;
   function iniciar() {

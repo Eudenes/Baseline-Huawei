@@ -5,6 +5,25 @@
    ===================================================================== */
 (function () {
   "use strict";
+  // "Ver como no computador": no celular força a página com 1280 px de largura (igual ao PC) e libera o zoom.
+  // O "Versão para computador" do Chrome no iPhone não resolve sozinho, porque a página pede width=device-width.
+  var PC_KEY = "baselineHuawei.verPC";
+  var phone = Math.min(screen.width || 9999, screen.height || 9999) <= 820;
+  var verPC = false; try { verPC = phone && localStorage.getItem(PC_KEY) === "1"; } catch (e) {}
+  // a troca do viewport é feita logo no <head> do index.html (antes de desenhar a página)
+  function pcBtn() {
+    if (!phone || document.getElementById("verPcBtn")) return;
+    var b = document.createElement("button"); b.type = "button"; b.id = "verPcBtn";
+    b.textContent = verPC ? "📱 Ver como celular" : "🖥 Ver como no computador";
+    b.title = verPC ? "Volta ao visual de celular" : "Mostra a página igual ao computador (dá para afastar e aproximar o zoom)";
+    b.style.cssText = "position:fixed;right:8px;bottom:8px;z-index:9999;font-size:" + (verPC ? "34px" : "12px") + ";padding:" + (verPC ? "14px 24px" : "6px 10px") +
+      ";border-radius:16px;border:1px solid #ccc;background:rgba(255,255,255,.92);color:#333;box-shadow:0 1px 4px rgba(0,0,0,.2);opacity:.85";
+    b.addEventListener("click", function () { try { localStorage.setItem(PC_KEY, verPC ? "0" : "1"); } catch (e) {} location.replace(location.pathname + "?vista=" + (verPC ? "cel" : "pc") + Date.now().toString(36)); }); // navegação nova (o reload manteria o zoom antigo)
+    document.body.appendChild(b);
+  }
+  if (document.body) pcBtn(); else document.addEventListener("DOMContentLoaded", pcBtn);
+  if (verPC) return; // visual de computador: não aplica o CSS de celular
+
   var CSS = [
     "@media (max-width:820px){",
     "body{font-size:14px}",
