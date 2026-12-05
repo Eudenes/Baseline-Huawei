@@ -65,6 +65,16 @@ body{font-family:var(--font);background:var(--c-bg);color:var(--c-text);font-siz
 }
 main.app{padding:14px 16px 20px;max-width:1800px;margin:0 auto}
 .pane[hidden]{display:none!important}
+/* Troca de aba: a tela nova aparece NA HORA (sem esperar a antiga sair) e só "assenta" em 160 ms.
+   Só opacity + translate (GPU, não recalcula layout). Direção segue a ordem das abas:
+   aba de baixo/direita vem de baixo, aba de cima/esquerda vem de cima. */
+@keyframes paneInDown{from{opacity:.35;transform:translate3d(0,10px,0)}to{opacity:1;transform:none}}
+@keyframes paneInUp{from{opacity:.35;transform:translate3d(0,-10px,0)}to{opacity:1;transform:none}}
+.pane.pane-in-down{animation:paneInDown .16s cubic-bezier(.2,.8,.2,1)}
+.pane.pane-in-up{animation:paneInUp .16s cubic-bezier(.2,.8,.2,1)}
+.app-tab{transition:background-color .12s ease,color .12s ease,box-shadow .12s ease}
+.app-tab:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){.pane.pane-in-down,.pane.pane-in-up{animation:none}.app-tab{transition:none}.app-tab:active{transform:none}}
 .empty-pane{background:var(--c-surface);border:1px dashed var(--c-border);border-radius:10px;padding:28px;text-align:center;color:var(--c-muted);font-size:14px}
 .empty-pane button{margin-top:10px}
 .goto{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
@@ -662,7 +672,7 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
 /* Versão do site — a cada publicação suba SITE_VERSION aqui E o "v" do version.json, sempre iguais.
    A página confere o version.json do servidor; se for mais nova, o selo fica laranja e um clique recarrega. */
 (function () {
-  var SITE_VERSION = "6.7";
+  var SITE_VERSION = "6.8";
   window.SITE_VERSION = SITE_VERSION;
   var el;
   function iniciar() {
@@ -5889,13 +5899,28 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
   $("uniCmds").textContent = ALL_CMDS.join("\n");
 
   // ---------- abas ----------
+  var curTab = null;
   function show(t) {
+    var prev = curTab;
     TABS.forEach(function (x) {
       var on = x === t;
       $("tab-" + x).setAttribute("aria-selected", on ? "true" : "false");
       $("tab-" + x).tabIndex = on ? 0 : -1;
       $("pane-" + x).hidden = !on;
     });
+    curTab = t;
+    // animação curta de entrada (só quando muda de aba de verdade)
+    if (prev && prev !== t) {
+      var p = $("pane-" + t);
+      p.classList.remove("pane-in-down", "pane-in-up");
+      void p.offsetWidth; // reinicia a animação se trocar rápido
+      p.classList.add(TABS.indexOf(t) > TABS.indexOf(prev) ? "pane-in-down" : "pane-in-up");
+      p.addEventListener("animationend", function fim(e) {
+        if (e.target !== p) return;
+        p.classList.remove("pane-in-down", "pane-in-up");
+        p.removeEventListener("animationend", fim);
+      });
+    }
     if (t === "ph") requestAnimationFrame(function () { window.PL_TOOL.onShowPhys(); });
     if (t === "pw" && window.PW_TOOL) window.PW_TOOL.render();
     if (t === "rs" && window.RS_TAB) { window.RS_TAB.load(); window.scrollTo(0, 0); }

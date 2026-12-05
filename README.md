@@ -367,6 +367,10 @@ Nova regional = nova entrada em `REGIONAIS` no `js/doc_mail.js` (para, cc e quem
 No computador as abas ficam numa barra fixa colada na esquerda da tela (nome + número + selo de status). O botão
 **« Recolher abas** no pé da barra deixa só os números (passe o mouse para ver o nome); a escolha fica salva neste navegador.
 
+Ao trocar de aba, a tela nova aparece na hora e "assenta" com um deslize curto de 160 ms (vem de baixo quando a aba
+fica abaixo da atual, de cima quando fica acima). Não atrasa nada: o conteúdo já está na tela desde o clique. Quem
+ativou "reduzir movimento" no sistema fica sem animação.
+
 ## Celular
 
 `js/mobile.js` ajusta todas as abas para telas até 820 px (cabeçalho compacto, abas com rolagem lateral,
