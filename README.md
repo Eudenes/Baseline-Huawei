@@ -147,7 +147,7 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
 - **Eventos desta sessão** (o que mudou entre leituras) e **Comandos e respostas brutas** ficam recolhidos no fim.
 
 ### Copiar para o WhatsApp (v7.8)
-- **📋 Copiar** em cada quadro e **📋 Copiar tudo** na barra do site: copia como texto. Tabelas vão num bloco ```` ``` ```` (fonte fixa
+- **📋 Copiar** em cada quadro (só o site, a hora e o conteúdo do quadro) e **📋 Copiar tudo** na barra do site (com OK/Atenção/Falha): copia como texto. Tabelas vão num bloco ```` ``` ```` (fonte fixa
   no WhatsApp) com as colunas alinhadas pelo maior valor; alarmes vão em lista (🔴 Critical · 🟠 Major · 🟡 Minor · 🔵 Warning).
 - Selecionar linhas de uma tabela com o mouse e dar Ctrl+C também copia já alinhado (só as linhas marcadas, com o cabeçalho).
 

@@ -793,14 +793,15 @@
       if (el.closest("table") && el.tagName !== "TABLE") return;
       if (el.classList.contains("sub")) { sub = plain(el); return; }
       if (el.tagName === "TABLE") { var t = tableText(el); if (t) out.push((sub ? "_" + sub + "_\n" : "") + t); sub = ""; return; }
-      var tx = plain(el); if (tx && !/aguardando/i.test(tx)) out.push(tx);
+      var tx = plain(el); if (tx && !/aguardando|^sem células/i.test(tx)) out.push(tx);
     });
     return out.length ? "*" + title + "*\n" + out.join("\n") : "";
   }
   var SECS = ["ssAlmSec", "ssHwSec", "ssCellSec", "ssVswrSec", "ssSyncSec", "ssRetSec"];
-  function headTxt() {
+  // verdict = true só no "Copiar tudo"; o 📋 de cada quadro leva só o site e a hora (o conteúdo é o do quadro)
+  function headTxt(verdict) {
     var m = S.model, v = m ? m.verdict : "na";
-    return "📡 *" + (S.site || "—") + "* · " + (v === "ok" ? "✅ " : v === "down" ? "❌ " : v === "warn" ? "⚠️ " : "") + VDTXT[v] +
+    return "📡 *" + (S.site || "—") + "*" + (!verdict ? "" : " · " + (v === "ok" ? "✅ " : v === "down" ? "❌ " : v === "warn" ? "⚠️ " : "") + VDTXT[v]) +
       (S.lastAt ? "\n🕒 " + new Date(S.lastAt).toLocaleString("pt-BR") : "");
   }
   function copyTxt(t, btn) {
@@ -818,8 +819,8 @@
   SECS.forEach(function (id) { var sec = $(id); if (!sec) return; addCopyBtn(sec); new MutationObserver(function () { addCopyBtn(sec); }).observe(sec, { childList: true }); });
   pane.addEventListener("click", function (e) {
     var b = e.target.closest("[data-copy]");
-    if (b) { e.stopPropagation(); var t = sectionText($(b.getAttribute("data-copy"))); copyTxt(t ? headTxt() + "\n\n" + t : headTxt(), b); return; }
-    if (e.target.id === "ssCopyAll") copyTxt([headTxt()].concat(SECS.map(function (id) { return sectionText($(id)); }).filter(Boolean)).join("\n\n"), e.target);
+    if (b) { e.stopPropagation(); var t = sectionText($(b.getAttribute("data-copy"))); copyTxt(t ? headTxt(false) + "\n\n" + t : headTxt(false), b); return; }
+    if (e.target.id === "ssCopyAll") copyTxt([headTxt(true)].concat(SECS.map(function (id) { return sectionText($(id)); }).filter(Boolean)).join("\n\n"), e.target);
   });
   // selecionar com o mouse e Ctrl+C dentro de uma tabela: copia só as linhas marcadas, já alinhadas
   pane.addEventListener("copy", function (e) {

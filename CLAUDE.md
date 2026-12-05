@@ -203,7 +203,8 @@ python -m py_compile tools/mml_helper_v2.py
 ## Versão do site (regra fixa)
 
 - O selo no rodapé (abaixo do ©) mostra a versão (`SITE_VERSION` no `<script>` logo após o `</header>` do index.html).
-- **Toda publicação** sobe a versão em +0.1 (6.5 → 6.6 …) em DOIS lugares, sempre iguais:
+- **Toda publicação** sobe o número depois do ponto em +1 (7.8 → 7.9 → **7.10** → 7.11 …; nunca pula para 8.0 sozinho).
+  A versão inteira (8.0, 9.0) só muda quando a Mayra disser que é uma mudança muito grande. Sobe em DOIS lugares, sempre iguais:
   `SITE_VERSION` no index.html e `"v"` no `version.json`. Diga à Mayra o número novo ao publicar.
 - A página confere o `version.json` (ao abrir, a cada 5 min e ao voltar para a aba); se houver versão
   mais nova, o selo fica laranja ("v6.5 → v6.6 ⟳") e um clique recarrega.
