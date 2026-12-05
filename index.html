@@ -66,10 +66,9 @@ body{font-family:var(--font);background:var(--c-bg);color:var(--c-text);font-siz
 main.app{padding:14px 16px 20px;max-width:1800px;margin:0 auto}
 .pane[hidden]{display:none!important}
 /* Troca de aba: a tela nova aparece NA HORA (sem esperar a antiga sair) e "assenta" em 240 ms (bem visível, sem segurar o conteúdo).
-   Só opacity + translate (GPU, não recalcula layout). Direção segue a ordem das abas:
-   aba de baixo/direita vem de baixo, aba de cima/esquerda vem de cima. */
-@keyframes paneInDown{from{opacity:0;transform:translate3d(0,34px,0)}60%{opacity:1}to{opacity:1;transform:none}}
-@keyframes paneInUp{from{opacity:0;transform:translate3d(0,-34px,0)}60%{opacity:1}to{opacity:1;transform:none}}
+   Só opacity + translate (GPU, não recalcula layout). Sempre da esquerda para a direita (pedido da Mayra, v7.0). */
+@keyframes paneInDown{from{opacity:0;transform:translate3d(-34px,0,0)}60%{opacity:1}to{opacity:1;transform:none}}
+@keyframes paneInUp{from{opacity:0;transform:translate3d(-34px,0,0)}60%{opacity:1}to{opacity:1;transform:none}}
 .pane.pane-in-down{animation:paneInDown .24s cubic-bezier(.16,1,.3,1)}
 .pane.pane-in-up{animation:paneInUp .24s cubic-bezier(.16,1,.3,1)}
 .app-tab{transition:background-color .12s ease,color .12s ease,box-shadow .12s ease}
@@ -672,7 +671,7 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
 /* Versão do site — a cada publicação suba SITE_VERSION aqui E o "v" do version.json, sempre iguais.
    A página confere o version.json do servidor; se for mais nova, o selo fica laranja e um clique recarrega. */
 (function () {
-  var SITE_VERSION = "6.9";
+  var SITE_VERSION = "7.0";
   window.SITE_VERSION = SITE_VERSION;
   var el;
   function iniciar() {
