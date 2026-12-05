@@ -79,10 +79,13 @@
     "#pane-sw .sw-chip{font-size:12.5px;font-weight:600;border-radius:12px;padding:3px 10px;white-space:nowrap}",
     "#pane-sw .c-ok{background:#e3f6ea;color:#16613a}#pane-sw .c-er{background:#fdecec;color:#c7000b}#pane-sw .c-wt{background:#fff3dc;color:#8a5a00}#pane-sw .c-run{background:#e6eeff;color:#2452c4}#pane-sw .c-no{background:#eceef2;color:#667085}",
     // sub-abas: trilho cinza escuro + selecionada em vermelho sólido, tudo em MAIÚSCULAS (pedido da Mayra, v7.3)
-    "#pane-sw .sw-sub{display:inline-flex;flex-wrap:wrap;gap:4px;margin-bottom:16px;padding:4px;background:#e4e8ef;border:1px solid #cfd5df;border-radius:10px}",
-    "#pane-sw .sw-sub button{font:700 13px var(--font);text-transform:uppercase;letter-spacing:.06em;background:transparent;border:0;border-radius:7px;padding:9px 18px;cursor:pointer;color:#3d4656;transition:background-color .12s,color .12s}",
-    "#pane-sw .sw-sub button:hover{background:#fff;color:#1d2433}",
-    "#pane-sw .sw-sub button[aria-selected=true]{background:var(--accent,#c7000b);color:#fff;box-shadow:0 1px 3px rgba(199,0,11,.35)}",
+    "#pane-sw .sw-sub{display:flex;flex-wrap:wrap;gap:4px;margin:0;padding:0 0 0 10px;align-items:flex-end}",
+    "#pane-sw .sw-sub button{font:700 13px var(--font);text-transform:uppercase;letter-spacing:.06em;background:#e4e8ef;border:1px solid #cfd5df;border-bottom:0;border-radius:9px 9px 0 0;padding:9px 18px;cursor:pointer;color:#3d4656;transition:background-color .12s,color .12s}",
+    "#pane-sw .sw-sub button:hover{background:#f4f6f9;color:#1d2433}",
+    "#pane-sw .sw-sub button[aria-selected=true]{background:var(--accent,#c7000b);border-color:var(--accent,#c7000b);color:#fff;padding-top:11px}",
+    // painel da sub-aba: fundo próprio, colado na sub-aba escolhida (mostra que o conteúdo depende dela)
+    "#pane-sw [id^=swP-]{background:#eef1f6;border:1px solid #cfd5df;border-top:3px solid var(--accent,#c7000b);border-radius:10px;padding:16px;margin-bottom:16px}",
+    "@media (max-width:820px){#pane-sw .sw-sub{padding-left:0}#pane-sw .sw-sub button{padding:8px 12px}#pane-sw [id^=swP-]{padding:10px;border-radius:0 0 10px 10px}}",
     "#pane-sw .sw-sub button[aria-selected=true] .sw-chip{background:rgba(255,255,255,.25);color:#fff;border-color:transparent}",
     "#pane-sw .sw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:16px;align-items:start}",
     "#pane-sw .step{margin:0}",
