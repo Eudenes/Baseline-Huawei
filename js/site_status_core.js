@@ -467,7 +467,32 @@
       return { key: rowKey(r), tx: field(r, /^tx channel no$/) || "", sector: field(r, /^sector no$/) || "", v: isNaN(raw) ? null : raw / 100, res: field(r, /^test result$/) || "" };
     });
   }
-  var API = { respFor: respFor, mainBoard: mainBoard, CMDS: CMDS, DEFAULT_FILTERS: DEFAULT_FILTERS, EXT_ALARMS: EXT_ALARMS, parseVswrTest: parseVswrTest, parseTables: parseTables, parseAlarms: parseAlarms,
+  // Texto MML colado/coletado (Rodada 1, histórico) → { "<comando>": { resp } } no mesmo formato do /run.
+  // Cada resposta do MAE começa em "+++ SITE data" e traz o eco "%%/*n*/CMD;%%". Parte sem eco
+  // ("To be continued") fica com o comando anterior. Só guarda os comandos desta aba (CMDS).
+  function normCmd(s) { var c = String(s || "").toUpperCase().replace(/\s+/g, ""); return /;$/.test(c) ? c : c + ";"; }
+  function respFromText(text) {
+    var lines = String(text || "").replace(/\r\n?/g, "\n").split("\n"), chunks = [], cur = null;
+    var HDR = /^\s*\+\+\+\s/, ECHO = /%%(?:\/\*\d+\*\/)?\s*([^%\n]*?)\s*%%/;
+    var hasHdr = lines.some(function (l) { return HDR.test(l); });
+    lines.forEach(function (l) {
+      if (!cur || (hasHdr ? HDR.test(l) : ECHO.test(l))) { cur = []; chunks.push(cur); }
+      cur.push(l);
+    });
+    var out = {}, last = null;
+    chunks.forEach(function (ch) {
+      var t = ch.join("\n"), m = t.match(ECHO), c = null;
+      if (m) {
+        var k = normCmd(m[1]);
+        c = CMDS.filter(function (x) { var n = normCmd(x.cmd); return n === k || (x.dyn && k.indexOf(n.split(":")[0] + ":") === 0); })[0] || null;
+        last = c;
+      } else c = last;
+      if (!c) return;
+      if (out[c.cmd]) out[c.cmd].resp += "\n" + t; else out[c.cmd] = { cmd: c.cmd, resp: t, ok: true };
+    });
+    return out;
+  }
+  var API = { respFromText: respFromText, respFor: respFor, mainBoard: mainBoard, CMDS: CMDS, DEFAULT_FILTERS: DEFAULT_FILTERS, EXT_ALARMS: EXT_ALARMS, parseVswrTest: parseVswrTest, parseTables: parseTables, parseAlarms: parseAlarms,
     classify: classify, build: build, diff: diff, ruleHit: ruleHit, retInfo: retInfo, kv: kv };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   else root.SITE_STATUS_CORE = API;

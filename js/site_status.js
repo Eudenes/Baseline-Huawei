@@ -25,7 +25,7 @@
     phase: "idle", nextAt: 0, running: false, paused: false,
     lastAt: 0, lastDur: 0, model: null, resp: null, cfg: {},
     events: [], skip: {}, naMsg: {}, changed: {},
-    showHidden: false, openAlm: {}, mainSlot: {}, ord: loadJSON(LS_ORD, null), filtersOpen: false, filters: loadFilters(), regd: false
+    snap: false, showHidden: false, openAlm: {}, mainSlot: {}, ord: loadJSON(LS_ORD, null), filtersOpen: false, filters: loadFilters(), regd: false
   };
   try { S.paused = localStorage.getItem(LS_P) === "1"; } catch (e) {}
   function loadJSON(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
@@ -134,7 +134,7 @@
     P + ".ss-ctx b{display:block;font-size:13px}" + P + ".ss-ctx span{font-size:12px;color:var(--c-muted)}",
     P + ".ss-act{display:flex;gap:8px}",
     P + ".ss-msg{margin:-4px 0 14px;padding:9px 14px;border-radius:10px;font-size:13px}",
-    P + ".ss-msg.warn{background:var(--wrbg);color:var(--wrfg)}" + P + ".ss-msg.err{background:var(--dnbg);color:var(--dnfg)}",
+    P + ".ss-msg.warn{background:var(--wrbg);color:var(--wrfg)}" + P + ".ss-msg.err{background:var(--dnbg);color:var(--dnfg)}" + P + ".ss-msg.info{background:#eaf2ff;color:#1d4b8f;border:1px solid #c9dcfb}",
     // indicadores
     P + ".led{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--na);flex:0 0 9px}",
     P + ".led.ok{background:var(--ok)}" + P + ".led.warn{background:var(--wr)}",
@@ -277,7 +277,9 @@
       ph.textContent = S.phase === "busy" ? "MAE ocupado · tenta em " + s + " s" : "Próxima em " + s + " s";
       arc.style.strokeDashoffset = String(125.66 * (1 - left / tot));
     } else { sec.textContent = "–"; ph.textContent = visible() ? "Aguardando" : "Parado"; arc.style.strokeDashoffset = "125.66"; }
-    $("ssLast").textContent = S.lastAt ? "Leitura " + hhmmss(S.lastAt) + " · " + (S.lastDur / 1000).toFixed(1).replace(".", ",") + " s" : "Nenhuma leitura ainda";
+    $("ssLast").textContent = !S.lastAt ? "Nenhuma leitura ainda"
+      : S.snap ? "Foto da coleta · " + new Date(S.lastAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" })
+      : "Leitura " + hhmmss(S.lastAt) + " · " + (S.lastDur / 1000).toFixed(1).replace(".", ",") + " s";
     $("ssPause").textContent = S.paused ? "▶ Retomar" : "Pausar";
     $("ssNow").disabled = S.running;
   }
@@ -329,8 +331,8 @@
     var M = window.MAE;
     if (!M) { msg("Painel do MAE (mae_bridge.js) não carregado.", "err"); return schedule(EVERY, "blocked"); }
     var stt = M.state();
-    if (!stt.online) { msg("Helper offline. Ligue o helper" + LINK); return schedule(EVERY, "blocked"); }
-    if (!stt.logged) { msg("Faça login no MAE" + LINK); return schedule(EVERY, "blocked"); }
+    if (!stt.online) { msg(snapNote() + "Helper offline. Ligue o helper" + LINK, S.snap ? "info" : "warn"); return schedule(EVERY, "blocked"); }
+    if (!stt.logged) { msg(snapNote() + "Faça login no MAE" + LINK, S.snap ? "info" : "warn"); return schedule(EVERY, "blocked"); }
     if (!S.site) { msg("Escolha o site (clique no nome no topo) ou carregue um site na aba 1."); return schedule(EVERY, "blocked"); }
     if (S.vswrJob || S.clearing) { return schedule(BUSY_RETRY, "busy"); }
     if (stt.busy) { msg("O MAE está executando outra tarefa. A leitura roda assim que ele liberar."); return schedule(BUSY_RETRY, "busy"); }
@@ -355,7 +357,7 @@
         if (!resp[c.cmd] && c.cfg && cache[c.cmd]) resp[c.cmd] = cache[c.cmd];
         if (!resp[c.cmd] && S.naMsg[site + "|" + c.key]) resp[c.cmd] = { resp: "RETCODE = 1  " + S.naMsg[site + "|" + c.key], cached: true };
       });
-      S.resp = resp; S.lastAt = Date.now(); S.lastDur = S.lastAt - t0;
+      S.resp = resp; S.lastAt = Date.now(); S.lastDur = S.lastAt - t0; S.snap = false;
       rebuild(true);
       var mb = C.mainBoard(S.model.hw); if (mb) S.mainSlot[site] = "SRN=" + mb.srn + ",SN=" + mb.slot;
       C.CMDS.forEach(function (c) {
@@ -705,9 +707,41 @@
     saveFilters(); rebuild(false);
   });
 
+  // ---------------------------------------------------------------- foto da coleta (Rodada 1 / histórico)
+  // Os comandos desta aba também rodam na Rodada 1; o texto dela (que vai para o histórico) vira uma "foto"
+  // do site na hora da coleta. Sem VPN/MAE, a aba mostra essa foto; com o MAE, a leitura ao vivo substitui.
+  function snapNote() {
+    return S.snap ? "Mostrando a <b>foto da coleta de " + esc(new Date(S.lastAt).toLocaleString("pt-BR")) + "</b> (dados salvos, não ao vivo). " : "";
+  }
+  function loadText(text, at) {
+    var ne = loadedSite(); if (!ne) return false;
+    var resp = C.respFromText(text);
+    if (!Object.keys(resp).length) return false;
+    S.lastLoaded = ne; setSite(ne, true);
+    var cache = S.cfg[S.site] || (S.cfg[S.site] = {});
+    at = at || Date.now();
+    // coleta recente: aproveita a configuração (LST RRU, LST ULOCELL…) para a leitura ao vivo não repetir
+    if (Date.now() - at < 30 * 60000) C.CMDS.forEach(function (c) { if (c.cfg && resp[c.cmd]) cache[c.cmd] = resp[c.cmd]; });
+    S.resp = resp; S.lastAt = at; S.lastDur = 0; S.snap = true;
+    S.model = null; S.changed = {};
+    S.model = C.build(resp, { filters: S.filters });
+    S.events = [{ at: at, l: S.model.verdict, t: "Foto da coleta de " + S.site + ": " + VDTXT[S.model.verdict] }];
+    var mb = C.mainBoard(S.model.hw); if (mb) S.mainSlot[S.site] = "SRN=" + mb.srn + ",SN=" + mb.slot;
+    msg(snapNote() + "Com o helper e o MAE ligados, a leitura ao vivo substitui a foto.", "info");
+    renderAll(); paintClock();
+    return true;
+  }
+
   // ---------------------------------------------------------------- API
   window.SITE_STATUS = {
-    onShow: function () { syncSite(); pullFilters(false); if (!S.paused) refresh(false); else paintClock(); },
+    onShow: function () {
+      syncSite(); pullFilters(false);
+      if (S.paused) return paintClock();
+      // acabou de coletar (Rodada 1 pelo MAE): não repete os mesmos comandos — a 1ª leitura ao vivo vem no ciclo normal
+      if (S.snap && Date.now() - S.lastAt < EVERY) return schedule(EVERY - (Date.now() - S.lastAt), "wait");
+      refresh(false);
+    },
+    loadText: loadText,
     refresh: function () { return refresh(true); },
     _t: { S: S, rebuild: rebuild }
   };

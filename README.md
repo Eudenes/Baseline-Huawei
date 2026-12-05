@@ -79,7 +79,11 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
 - **Quando roda:** ao abrir a aba atualiza na hora; com a aba aberta, atualiza **a cada 15 s** (anel com a
   contagem regressiva no topo). Aba fechada ou navegador minimizado = não consulta o MAE. **Pausar** para o
   automático (fica salvo); **⟳ Atualizar agora** relê tudo, inclusive os comandos de configuração.
-- **Rodada 1** (aba 1) já inclui o `LST ALMAF:;`.
+- **Rodada 1** (aba 1) já inclui **todos os comandos desta aba** (`LST ALMAF`, `DSP BRD/RRU/CELL/ULOCELL/NRCELL/NRDUCELL`,
+  `DSP CELLUECNT`, `DSP VSWR`, `DSP CLKSTAT`, `DSP GNSS`, `LST ALMPORT`…). Ao terminar a coleta, a aba já mostra a
+  **foto do site na hora da coleta** (aviso azul e "Foto da coleta · data" no topo) e essa foto vai junto para o histórico.
+- **Sem VPN / sem MAE** (ex.: abrindo o histórico em outro computador): a aba mostra a foto da última coleta salva.
+  Com o helper e o MAE ligados, a leitura ao vivo substitui a foto. Coletas antigas (antes da v7.1) só têm alarmes e células.
 - **Ao terminar a Rodada 2** na aba 1 (colada à mão ou pelo *Executar no MAE*), a tela vai sozinha para esta aba.
 - **Site:** segue o site carregado na aba 1; clique no nome no topo para digitar outro (lista de NEs do MAE). Se o
   MAE estiver ocupado com outra tarefa, espera e tenta de novo em 3 s.
