@@ -796,6 +796,30 @@
       return { file: "Banco ENG-SI (aba 15) · " + uniq(R.map(function (r) { return r.eng + " v" + r.ver; })).join(", "), at: Date.now(), fromDb: true,
         sheets: [{ name: "Banco ENG-SI", rows: [H].concat(data) }] };
     },
+    // Banco no formato do SRAN20Core.parseENGSI (abas New Site e 3G/4G puro → SRAN), só TIM e só a linha atual.
+    // names (opcional): nomes do eRPD — cada um também entra com o próprio nome quando o site do banco bate (SR-XXX × XXX).
+    sranSites: function (names) {
+      var bits2mask = function (v) {
+        var m = /^\/?(\d{1,2})$/.exec(String(v || "").trim()); if (!m) return v || null;
+        var b = +m[1], o = []; for (var i = 0; i < 4; i++) { var x = Math.max(0, Math.min(8, b - i * 8)); o.push(256 - Math.pow(2, 8 - x)); } return o.join(".");
+      };
+      var by = {}, out = new Map();
+      view().forEach(function (r) {
+        if (!r.cur || r.op !== "TIM" || !r.siteKey) return;
+        var p = by[r.siteKey]; if (p && !(/LTE|4G/i.test(r.tec || "") && !/LTE|4G/i.test(p.tec || ""))) return;   // prefere a linha LTE
+        by[r.siteKey] = r;
+      });
+      var rec = function (r, name) {
+        return { site: name, row: "banco", fromDb: true, eng: r.eng + " v" + r.ver, oc: r.oc || null, regional: r.reg || null,
+          infra: r.infraIp || null, gw: r.infraGw || null, mask: bits2mask(r.infraMask), vlan: r.vlan || null, s1: r.s1Ip || null, oam: r.oamIp || null,
+          dups: r.status === "Revisar" ? ["ENG-SI " + r.eng + " v" + r.ver + " está como “Revisar” na aba ENG-SI — confira os IPs antes de usar."] : [] };
+      };
+      Object.keys(by).forEach(function (k) { var r = by[k], n = String(r.site).toUpperCase().trim(); out.set(n, rec(r, n)); });
+      (names || []).forEach(function (n) { var r = by[C.core(n)]; if (r && !out.has(n)) out.set(n, rec(r, n)); });
+      return out;
+    },
+    // muda quando o banco é recarregado (para as outras abas saberem que precisam reler)
+    stamp: function () { return S.db.rows.length + "|" + S.db.fixes.length + "|" + (S.cacheAt || "") + "|" + (S.loaded ? 1 : 0); },
     onShow: function () { if (!S.loaded && !S.loading) loadDb(); if (!S.list && !S.outdated && !S.busy) listDrive().then(render, function () {}); render(); },
     _t: { state: S, view: view, processBytes: processBytes, learned: learned }
   };

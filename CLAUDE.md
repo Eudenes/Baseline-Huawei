@@ -207,3 +207,11 @@ python -m py_compile tools/mml_helper_v2.py
   `SITE_VERSION` no index.html e `"v"` no `version.json`. Diga à Mayra o número novo ao publicar.
 - A página confere o `version.json` (ao abrir, a cada 5 min e ao voltar para a aba); se houver versão
   mais nova, o selo fica laranja ("v6.5 → v6.6 ⟳") e um clique recarrega.
+
+## ENG-SI nas abas New Site e 3G/4G puro → SRAN (v6.7)
+
+- Os IPs vêm do banco da aba ENG-SI: `window.ENGSI.sranSites(nomesDoErpd)` devolve um `Map` no formato do
+  `SRAN20Core.parseENGSI` (só TIM, linha atual; `fromDb:true`; casa SR-XXX × XXX pelos nomes do eRPD).
+  `ENGSI.stamp()` muda quando o banco recarrega — as abas releem a cada 3 s.
+- ENG-SI solta na aba continua aceita e vale por cima do banco (conflitos aparecem no resumo).
+- O eRPD continua sendo arquivo.

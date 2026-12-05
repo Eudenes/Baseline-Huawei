@@ -939,10 +939,10 @@
 '<div class="steps-grid">' +
 '  <section class="step">' +
 '    <div class="step-head"><span class="step-num">1</span><h2>Arquivos — eRPD, ENG-SI e templates</h2></div>' +
-'    <p class="instr">Selecione ou arraste os arquivos em qualquer quadro (pode ser vários de uma vez): cada um é reconhecido pelo conteúdo. RF vem da aba <strong>eRPD</strong>, IPs da aba <strong>PROJETO LÓGICO AUTOMÁTICO</strong> da ENG-SI.</p>' +
+'    <p class="instr">Selecione ou arraste os arquivos em qualquer quadro (pode ser vários de uma vez): cada um é reconhecido pelo conteúdo. RF vem da aba <strong>eRPD</strong> (arquivo). Os IPs vêm sozinhos do <strong>banco da aba ENG-SI</strong>; só solte a ENG-SI aqui se o site ainda não estiver no banco (o arquivo vale por cima do banco).</p>' +
 '    <div class="s20-files">' +
 '      <label class="s20-drop" data-k="erpd"><div class="ic">📡</div><b>RF — TSL RF Planning</b><small>aba eRPD</small><div class="s20-st">Clique ou arraste</div><input type="file" accept=".xlsx,.xlsm,.xls" multiple><a class="s20-x" title="Limpar">✕</a></label>' +
-'      <label class="s20-drop" data-k="engsi"><div class="ic">🌐</div><b>IPs — ENG-SI</b><small>aba PROJETO LÓGICO AUTOMÁTICO</small><div class="s20-st">Clique ou arraste</div><input type="file" accept=".xlsx,.xlsm,.xls" multiple><a class="s20-x" title="Limpar">✕</a></label>' +
+'      <label class="s20-drop" data-k="engsi"><div class="ic">🌐</div><b>IPs — ENG-SI</b><small>do banco da aba ENG-SI · arquivo opcional</small><div class="s20-st">Clique ou arraste</div><input type="file" accept=".xlsx,.xlsm,.xls" multiple><a class="s20-x" title="Limpar">✕</a></label>' +
 '      <label class="s20-drop" data-k="tpl"><div class="ic">📄</div><b>Templates SRAN20</b><small>planilhas e XMLs modelo (MAE) — embutidos</small><div class="s20-st"></div><input type="file" accept=".xlsx,.xml" multiple><a class="s20-x" title="Voltar aos embutidos">✕</a></label>' +
 '    </div>' +
 '  </section>' +
@@ -1060,9 +1060,16 @@
       state.erpdFiles.forEach(function (f) { if (f.data.earfcnFromSheet || !tab) tab = f.data.earfcn; });
       state.erpd = { sites: sites, earfcn: tab };
     }
+    // IPs do banco da aba ENG-SI (base); arquivos soltos aqui, se houver, valem por cima
+    function bankSites() {
+      try { return window.ENGSI && window.ENGSI.sranSites ? window.ENGSI.sranSites(state.erpd ? Array.from(state.erpd.sites.keys()) : []) : new Map(); }
+      catch (e) { return new Map(); }
+    }
     function mergeEngsi() {
-      if (!state.engsiFiles.length) { state.engsi = null; return; }
-      var sites = new Map(), src = new Map();
+      var bank = bankSites(); state.bank = bank;
+      if (!state.engsiFiles.length && !bank.size) { state.engsi = null; return; }
+      var sites = new Map(bank), src = new Map();
+      bank.forEach(function (_, k) { src.set(k, 'banco da aba ENG-SI'); });
       state.engsiFiles.forEach(function (f) {
         f.data.sites.forEach(function (s, k) {
           var cur = sites.get(k);
@@ -1084,8 +1091,17 @@
       if (state.erpdFiles.length) setDrop('erpd', 's20-done', fileListHtml(state.erpdFiles, 'sites').replace('<small>Total: </small>', '<small>Total: ' + state.erpd.sites.size + ' sites</small>') +
         '<br><small>Tabela EARFCN NB-IoT: ' + (state.erpdFiles.some(function (f) { return f.data.earfcnFromSheet; }) ? 'aba EARFCN (' + state.erpd.earfcn.size + ' portadoras)' : 'padrão embutida — arquivo sem aba EARFCN') + '</small>');
       else setDrop('erpd', null, 'Clique ou arraste');
-      if (state.engsiFiles.length) setDrop('engsi', 's20-done', fileListHtml(state.engsiFiles, 'sites').replace('<small>Total: </small>', '<small>Total: ' + state.engsi.sites.size + ' sites</small>'));
-      else setDrop('engsi', null, 'Clique ou arraste');
+      var bk = state.bank || new Map(), bkTxt = '';
+      if (bk.size) {
+        if (state.erpd) {
+          var tot = state.erpd.sites.size, achou = Array.from(state.erpd.sites.keys()).filter(function (n) { return bk.has(n); }).length;
+          bkTxt = '🗂 Banco da aba ENG-SI: ' + achou + ' de ' + tot + ' site(s) do eRPD encontrados' + (achou < tot ? ' <small style="display:inline">(os que faltam: carregue a ENG-SI na aba ENG-SI ou solte o arquivo aqui)</small>' : '');
+        } else bkTxt = '🗂 Banco da aba ENG-SI pronto — carregue o eRPD';
+      }
+      var fTot = new Set(); state.engsiFiles.forEach(function (f) { f.data.sites.forEach(function (_, k) { fTot.add(k); }); });
+      if (state.engsiFiles.length) setDrop('engsi', 's20-done', (bkTxt ? bkTxt + '<br>' : '') + fileListHtml(state.engsiFiles, 'sites').replace('<small>Total: </small>', '<small>Total: ' + fTot.size + ' sites</small>'));
+      else if (bk.size) setDrop('engsi', 's20-done', bkTxt + '<br><small>Arquivo só se precisar: clique ou arraste</small>');
+      else setDrop('engsi', null, 'Vem da aba ENG-SI (banco ainda não carregado) — ou clique e arraste o arquivo');
       tplStatus();
     }
 
@@ -1155,7 +1171,10 @@
         e[src] = true;
       };
       if (state.erpd) state.erpd.sites.forEach(function (_, n) { add(n, 'erpd'); });
-      if (state.engsi) state.engsi.sites.forEach(function (_, n) { add(n, 'engsi'); });
+      if (state.engsi) state.engsi.sites.forEach(function (v, n) {
+        if (!v.fromDb) { add(n, 'engsi'); return; }
+        var e = by.get(coreN(n)); if (e) e.engsi = true;      // banco: só marca os sites do eRPD, não lista o banco inteiro
+      });
       return Array.from(by.values()).sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
     }
     function autoList(force) {
@@ -1173,7 +1192,7 @@
       var put = function (k, m) { var x = all.get(k); if (!x) all.set(k, x = []); if (x.indexOf(m) < 0) x.push(m); };
       state.conf.forEach(function (v, k) { v.forEach(function (m) { put(k, m); }); });
       if (state.erpd) state.erpd.sites.forEach(function (x, k) { (x.dups || []).forEach(function (m) { put(k, m); }); });
-      if (state.engsi) state.engsi.sites.forEach(function (x, k) { (x.dups || []).forEach(function (m) { put(k, m); }); });
+      if (state.engsi) state.engsi.sites.forEach(function (x, k) { if (x.fromDb && !(state.erpd && state.erpd.sites.has(k))) return; (x.dups || []).forEach(function (m) { put(k, m); }); });
       var nConf = 0; all.forEach(function (v) { nConf += v.length; });
       var both = l.length - onlyE.length - onlyI.length;
       var h = '<div class="s20-sumrow"><span class="s20-pill ok">' + l.length + ' sites nas planilhas</span> <span class="s20-pill ok">' + both + ' no eRPD e na ENG-SI</span>' +
@@ -1263,6 +1282,14 @@
     $('.s20-all').addEventListener('click', function () { state.touched = true; state.rows.forEach(function (r) { if (!r.S.errors.length) state.selected.add(r.S.name); }); refresh(); });
     $('.s20-clear').addEventListener('click', function () { $('.s20-filter').value = ''; state.autoList = null; state.touched = false; refresh(); });
     $('.s20-list').addEventListener('click', function () { autoList(true); refresh(); });
+    // banco da aba ENG-SI carregou ou mudou: relê os IPs
+    var bankStamp = null;
+    function syncBank() {
+      var st2 = window.ENGSI && window.ENGSI.stamp ? window.ENGSI.stamp() : '';
+      if (st2 === bankStamp) return; bankStamp = st2;
+      state.conf = new Map(); mergeErpd(); mergeEngsi(); drawStatus(); autoList(false); refresh();
+    }
+    syncBank(); setInterval(syncBank, 3000);
     $('.s20-none').addEventListener('click', function () { state.touched = true; state.selected.clear(); refresh(); });
 
     $('.s20-go').addEventListener('click', function () {

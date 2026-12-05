@@ -721,9 +721,10 @@ var SRAN3G = (function () {
       '<div id="s3gBInfo"></div></section>' +
 
     '<section class="card"><h2><span class="n">2</span>eRPD e ENG-SI</h2>' +
-      '<div class="s4-drop" id="s3gDropX" tabindex="0" role="button" aria-label="Escolher eRPD e ENG-SI"><div class="ic">📊</div><b>Planilhas do projeto</b>' +
-      '<span>o eRPD (aba <code>eRPD</code>) e a(s) ENG-SI (aba <code>PROJETO LÓGICO AUTOMÁTICO</code>) — pode soltar várias</span><input type="file" id="s3gFileX" hidden multiple accept=".xlsx,.xlsm,.xls"></div>' +
+      '<div class="s4-drop" id="s3gDropX" tabindex="0" role="button" aria-label="Escolher o eRPD"><div class="ic">📊</div><b>eRPD (células LTE)</b>' +
+      '<span>a planilha com a aba <code>eRPD</code>. A ENG-SI só se o site ainda não estiver no banco da aba ENG-SI (o arquivo vale por cima)</span><input type="file" id="s3gFileX" hidden multiple accept=".xlsx,.xlsm,.xls"></div>' +
       '<div id="s3gXInfo"></div>' +
+      '<div id="s3gEInfo" class="prog" style="margin-top:8px"></div>' +
       '<div class="row" style="margin-top:10px"><label class="fld">Site SRAN (nome no eRPD)<input id="s3gSr" list="s3gSrList" placeholder="ex.: SR-RISU02" spellcheck="false" autocomplete="off"><datalist id="s3gSrList"></datalist></label></div>' +
       '<div id="s3gSInfo"></div></section>' +
     '</div>' +
@@ -908,24 +909,43 @@ var SRAN3G = (function () {
     $("s3gSrList").innerHTML = Object.keys(srs).sort().map(function (k) { return '<option value="' + esc(k) + '">'; }).join("");
     suggestSr(); refresh();
   });
-  function engsiAll() { var m = new Map(); st.engsi.forEach(function (x) { x.data.sites.forEach(function (v, k) { m.set(k, v); }); }); return { sites: m }; }
+  // IPs: banco da aba ENG-SI como base; ENG-SI solta aqui vale por cima
+  function bankSites() {
+    try { return window.ENGSI && window.ENGSI.sranSites ? window.ENGSI.sranSites(st.erpd ? Array.from(st.erpd.sites.keys()) : []) : new Map(); }
+    catch (e) { return new Map(); }
+  }
+  function engsiAll() { var m = bankSites(); st.engsi.forEach(function (x) { x.data.sites.forEach(function (v, k) { m.set(k, v); }); }); return { sites: m }; }
   function suggestSr() {
     if ($("s3gSr").value.trim()) return showSite();
     var n3 = ($("s3gNe").value.trim() || (st.bkp && st.bkp.info.name) || "").toUpperCase(), m = st.map3g[n3];
     var cand = m && m.sr ? m.sr : "";
     if (!cand && st.engsi.length === 1 && st.engsi[0].data.sites.size === 1) cand = Array.from(st.engsi[0].data.sites.keys())[0];
+    if (!cand && n3 && st.erpd) { var c3 = n3.replace(/^(SR|SN|3G|4G|NR|LR|MR|LTE)-/, ""); if (st.erpd.sites.has("SR-" + c3)) cand = "SR-" + c3; }
     if (cand) $("s3gSr").value = cand;
-    else if (n3 && st.erpd) $("s3gSInfo").innerHTML = '<div class="prog wa">Não achei o par SR- do ' + esc(n3) + ' nas ENG-SI (PROJETO LÓGICO/FÍSICO) — digite o nome do site no eRPD.</div>';
+    else if (n3 && st.erpd) $("s3gSInfo").innerHTML = '<div class="prog wa">Não achei o par SR- do ' + esc(n3) + ' no eRPD — digite o nome do site no eRPD.</div>';
     if (cand || !n3) showSite();
   }
   $("s3gSr").addEventListener("change", function () { showSite(); refresh(); });
+  // banco da aba ENG-SI carregou ou mudou: atualiza o site
+  var bankStamp = null;
+  setInterval(function () { var t = window.ENGSI && window.ENGSI.stamp ? window.ENGSI.stamp() : ""; if (t === bankStamp) return; bankStamp = t; showSite(); refresh(); }, 3000);
   $("s3gSr").addEventListener("input", function () { showSite(); refresh(); });
   function site() {
     var n = $("s3gSr").value.trim().toUpperCase();
     if (!n || !st.erpd) return null;
     return SRAN20Core.buildSite(n, st.erpd, engsiAll());
   }
+  function showEng() {
+    var n = $("s3gSr").value.trim().toUpperCase(), all = engsiAll().sites, b = bankSites(), x = n ? all.get(n) : null, h;
+    if (!b.size && !st.engsi.length) h = '<span class="wa">🗂 ENG-SI: banco da aba ENG-SI ainda não carregado (abra a aba ENG-SI) — ou solte a ENG-SI acima.</span>';
+    else if (!n) h = "🗂 ENG-SI: vem do banco da aba ENG-SI" + (b.size ? "" : " (vazio)") + (st.engsi.length ? " + " + st.engsi.length + " arquivo(s) solto(s) aqui" : "") + " — escolha o site.";
+    else if (!x) h = '<span class="er">🗂 ' + esc(n) + " não está no banco da aba ENG-SI" + (st.engsi.length ? " nem nos arquivos soltos aqui" : "") + " — carregue a ENG-SI dele na aba ENG-SI ou solte o arquivo acima.</span>";
+    else h = "🗂 IPs de " + esc(n) + ": " + (x.fromDb ? "banco da aba ENG-SI (" + esc(x.eng || "") + ")" : "arquivo solto aqui") +
+      ((x.dups || []).length ? '<br><span class="wa">' + x.dups.map(esc).join("<br>") + "</span>" : "");
+    $("s3gEInfo").innerHTML = h;
+  }
   function showSite() {
+    showEng();
     var S = null; try { S = site(); } catch (e) {}
     if (!S) { $("s3gSInfo").innerHTML = ""; return; }
     var cells = Array.from(S.cells.values()).sort(function (a, b) { return a.cellId - b.cellId; });
@@ -985,7 +1005,7 @@ var SRAN3G = (function () {
     var miss = [];
     if (!st.bkp) miss.push("backup do 3G");
     if (!st.erpd) miss.push("eRPD");
-    if (!st.engsi.length) miss.push("ENG-SI");
+    if (!st.engsi.length && !bankSites().size) miss.push("ENG-SI (banco da aba ENG-SI ou arquivo)");
     if (!S && st.erpd) miss.push("site SRAN do eRPD");
     if (S && S.errors.length) miss.push("corrigir o site no eRPD/ENG-SI");
     if (!st.model) miss.push("modelo");
