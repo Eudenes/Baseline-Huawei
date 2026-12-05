@@ -81,16 +81,17 @@
       return new Promise(function (ok) { setTimeout(ok, n === 1 ? 6000 : 2500); }).then(function () { return retry(fn, n - 1); });
     });
   }
+  var TBH = function () { return window.TB_HIST || { q: function () { return ""; }, body: function (o) { return o; }, check: function (d) { return d; } }; };
   function gGet(q) {
     if (!URL) return Promise.reject(new Error("endereço do Apps Script não configurado"));
-    return fetch(URL + "?" + q + "&t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("Google " + r.status); return r.json(); })
-      .then(function (d) { if (!d || !d.ok) throw new Error((d && d.erro) || "resposta inválida do Google"); return d; });
+    return fetch(URL + "?" + q + TBH().q() + "&t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("Google " + r.status); return r.json(); })
+      .then(function (d) { TBH().check(d); if (!d || !d.ok) throw new Error((d && d.erro) || "resposta inválida do Google"); return d; });
   }
   function gPost(body) { return retry(function () { return gPost1(body); }, 2); }
   function gPost1(body) {
-    return fetch(URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) })
+    return fetch(URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(TBH().body(body)) })
       .then(function (r) { if (!r.ok) throw new Error("Google " + r.status); return r.json(); })
-      .then(function (d) { if (!d || !d.ok) throw new Error((d && d.erro) || "resposta inválida do Google"); return d; });
+      .then(function (d) { TBH().check(d); if (!d || !d.ok) throw new Error((d && d.erro) || "resposta inválida do Google"); return d; });
   }
   function saveCache() { try { localStorage.setItem(LS, JSON.stringify({ at: Date.now(), db: S.db, cfg: S.cfg })); } catch (e) {} }
   function loadCache() { try { var c = JSON.parse(localStorage.getItem(LS) || "null"); if (c && c.db) { S.db = c.db; S.cacheAt = c.at; } if (c && c.cfg) S.cfg = c.cfg; } catch (e) {} }

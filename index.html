@@ -5974,16 +5974,35 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
   // Configurado uma única vez aqui no código: nenhum computador precisa configurar nada.
   var HIST_URL = "https://script.google.com/macros/s/AKfycbx0jKll4isi6nkpzdCFqo_V6MJHdGoEo5m5OBopWzjzb4DE0uzXIj-ESWhJEy7zV7a4/exec";
   window.TB_HIST_URL = HIST_URL;                     // a aba 15 · ENG-SI usa o mesmo Apps Script (EngSi.gs)
+  // Chave de acesso do Apps Script: pedida uma vez por navegador e guardada só nele (nunca no código público).
+  var HIST_KEY_LS = "tbHistChave", histKeyAsked = false;
+  function histKey() {
+    var k = ""; try { k = localStorage.getItem(HIST_KEY_LS) || ""; } catch (e) {}
+    if (!k && !histKeyAsked) {
+      histKeyAsked = true;
+      k = (prompt("Chave de acesso do histórico compartilhado (Google).\nÉ pedida só uma vez neste navegador:") || "").trim();
+      if (k) try { localStorage.setItem(HIST_KEY_LS, k); } catch (e) {}
+    }
+    return k;
+  }
+  window.TB_HIST = {
+    q: function () { return "&chave=" + encodeURIComponent(histKey()); },
+    body: function (o) { o = o || {}; o.chave = histKey(); return o; },
+    // chave recusada: apaga a guardada para pedir de novo na próxima chamada
+    check: function (d) { if (d && /chave inválida/.test(d.erro || "")) { try { localStorage.removeItem(HIST_KEY_LS); } catch (e) {} histKeyAsked = false; } return d; },
+    reset: function () { try { localStorage.removeItem(HIST_KEY_LS); } catch (e) {} histKeyAsked = false; }
+  };
   var remote = [], remoteDel = {}, ghLoaded = false, ghBusy = 0, ghErr = "", ghLast = 0;
   var ghPend = {}, ghTimers = {}, ghChain = Promise.resolve(), ghLocalCopy = {};
   function ghOn() { return /^https:\/\/script\.google(usercontent)?\.com\//.test(HIST_URL); }
   function rCall(get, body) {
-    var url = HIST_URL + (get ? "?" + get + "&t=" + Date.now() : "");
-    var opt = body ? { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) } : { cache: "no-store" };
+    var url = HIST_URL + (get ? "?" + get + window.TB_HIST.q() + "&t=" + Date.now() : "");
+    var opt = body ? { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(window.TB_HIST.body(body)) } : { cache: "no-store" };
     return fetch(url, opt).then(function (r) {
       if (!r.ok) throw new Error("Google " + r.status);
       return r.json();
     }).then(function (d) {
+      window.TB_HIST.check(d);
       if (!d || !d.ok) throw new Error((d && d.erro) || "resposta inválida do Google");
       return d;
     }, function (err) { throw new Error(/Google|resposta/.test(err.message) ? err.message : "sem conexão com o Google (" + err.message + ")"); });

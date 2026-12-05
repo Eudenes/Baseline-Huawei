@@ -58,6 +58,13 @@ function tirarExcluido_(id) {
   var d = aba_(ABA_DEL), r = acha_(d, id);
   if (r) d.deleteRow(r);
 }
+// Chave de acesso: fica nas Propriedades do script (CHAVE_ACESSO), nunca no código,
+// porque este repositório é público. Sem a chave certa nada é lido nem gravado.
+function chaveOk_(c) {
+  var k = PropertiesService.getScriptProperties().getProperty('CHAVE_ACESSO');
+  if (!k) throw new Error('chave de acesso não configurada no Apps Script');
+  if (String(c || '') !== k) throw new Error('chave inválida');
+}
 function saida_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -66,6 +73,7 @@ function saida_(o) {
 function doGet(e) {
   try {
     var p = (e && e.parameter) || {};
+    chaveOk_(p.chave);
     if (/^eng_/.test(p.a || '')) return saida_(engGet_(p) || { ok: false, erro: 'ação ENG-SI desconhecida' });
     if (/^alm_/.test(p.a || '')) return saida_(almGet_(p) || { ok: false, erro: 'ação de alarmes desconhecida' });
     if (p.a === 'get') {
@@ -84,6 +92,8 @@ function doPost(e) {
   lock.waitLock(30000);
   try {
     var d = JSON.parse(e.postData.contents);
+    chaveOk_(d.chave);
+    delete d.chave;
     if (/^eng_/.test(d.a || '')) return saida_(engPost_(d) || { ok: false, erro: 'ação ENG-SI desconhecida' });
     if (/^alm_/.test(d.a || '')) return saida_(almPost_(d) || { ok: false, erro: 'ação de alarmes desconhecida' });
     if (d.a === 'put') {

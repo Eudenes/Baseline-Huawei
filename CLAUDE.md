@@ -38,7 +38,7 @@ monta tabelas, diagramas e **scripts MML** (ADD/MOD/RMV…) e, pelo helper local
 | `js/engsi_core.js` | 355 | Leitor de ENG-SI sem DOM (`ENGSI_CORE`) |
 | `js/engsi.js` | 805 | Aba 15 ENG-SI (banco de IPs no Google). `window.ENGSI` |
 | `js/mobile.js` | 92 | CSS para telas ≤ 820 px (vale para todas as abas, inclusive novas) |
-| `tools/mml_helper_v2.py` | 1.4k | Helper local Python (HTTP 127.0.0.1:8765 → MAE TCP 31114). `VERSION = "3.5"` |
+| `tools/mml_helper_v2.py` | 1.4k | Helper local Python (HTTP 127.0.0.1:8765 → MAE TCP 31114). `VERSION = "3.6"` |
 | `tools/instalador_modelo.txt` + `gerar_instalador.py` | — | Geram `tools/Instalar_Helper_MML.bat` (**não edite o .bat à mão**) |
 | `google-apps-script/Historico.gs`, `EngSi.gs`, `AlarmFiltros.gs` | — | Apps Script da planilha (histórico compartilhado + banco ENG-SI + filtros de alarmes da aba 2, rotas `alm_flt`). Mudou? O usuário publica uma **nova versão** da implantação (mesmo /exec) |
 | `index_old.html`, `index_V6_2.html`, `TELEBIT_RAN_Ferramenta_Huawei_v6_2.html` | — | Versões antigas. **Não mexer** (não são usadas) |
@@ -199,3 +199,11 @@ python -m py_compile tools/mml_helper_v2.py
 - Nomes de site: `SR-XXXX01` (SRAN), prefixos `SN-`, `4G-`, `3G-`… Versões: RAN18 SPC220, RAN19 SPC260, RAN20 SPC270.
 - Pastas de trabalho: OneDrive da empresa (pasta 2026 › `<SITE>`), servidor de arquivos `10.220.30.9`
   (`/ftproot/ronaldinho/BKP/`, `/ftproot/ROSA/Software/`).
+
+## Segurança (dez/2026)
+
+- O Apps Script exige a chave de acesso `CHAVE_ACESSO` (Propriedades do script, nunca no código, o repo é público).
+  A página pede a chave uma vez por navegador (`localStorage` `tbHistChave`) e manda em todas as chamadas
+  via `window.TB_HIST` (`q()` no GET, `body()` no POST, `check()` apaga a chave recusada). Chamada nova ao
+  Apps Script deve sempre passar por `TB_HIST`.
+- Helper v3.6: a origem `null` (file:// ou iframe com sandbox) não é aceita. Não volte a liberar.
