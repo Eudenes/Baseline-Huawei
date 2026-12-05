@@ -103,6 +103,11 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
   `NR DU Cell State` (DSP NRDUCELL) — tudo OK mostra "Normal" (detalhe no mouse). Ao lado do estado, **usuários
   agora**: 4G `Cell Total Counter` e `Cell CA Counter` (DSP CELLUECNT); 5G `Total RRC Number` (DSP NRCELLUENUMBER, tabela
   por célula). O título de cada tecnologia mostra a soma (👤). 3G não tem (a informação fica na RNC).
+  Célula fora do ar mostra, embaixo do estado, o motivo curto do `Reason for latest state change` (texto todo no mouse):
+  Sem licença (config. não aplicada) · Sem licença de banda / de nº de células / de potência / NB-IoT · BBP não suporta a célula ·
+  Banda base insuficiente · RRU sem portadora livre · Potência acima da RRU · Freq./banda não suportada pela RRU ·
+  Teste de canal da RRU em andamento · Link S1 com falha · Sem informação. Motivo novo aparece com o começo do texto
+  (para incluir, some a regra em `REASONS` no `site_status_core.js`).
 - **Alarmes (LST ALMAF):** tabela no estilo do Current Alarms do MAE — Severity (cor), ID, Alarm name, Alarm raised
   time, Location info, Special info e Special info1, uma linha por alarme (texto longo cortado; data completa e há quanto
   tempo no mouse). Clique na linha para abrir os campos completos (e a categoria/CSN). Contadores Critical/Major/

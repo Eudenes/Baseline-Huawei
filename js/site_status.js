@@ -141,6 +141,7 @@
     P + ".led.down{background:var(--dn);animation:ssPulse 1.6s infinite}",
     "@keyframes ssPulse{0%{box-shadow:0 0 0 0 rgba(217,45,32,.45)}70%{box-shadow:0 0 0 7px rgba(217,45,32,0)}100%{box-shadow:0 0 0 0 rgba(217,45,32,0)}}",
     P + ".pl{display:inline-block;font:600 12px var(--font);border-radius:6px;padding:2px 8px;white-space:nowrap;background:var(--nabg);color:#475467}",
+    P + ".why{display:block;margin-top:3px;font:600 11.5px var(--font);color:var(--dnfg);white-space:normal;cursor:help}" + P + ".why.warn{color:var(--wrfg)}",
     P + ".pl.ok{background:var(--okbg);color:var(--okfg)}" + P + ".pl.warn{background:var(--wrbg);color:var(--wrfg)}" + P + ".pl.down{background:var(--dnbg);color:var(--dnfg)}",
     P + ".chg td{animation:ssFlash 2.5s ease-out 1}@keyframes ssFlash{0%{background:#fff1a8}100%{background:transparent}}",
     "@media (prefers-reduced-motion:reduce){" + P + ".led.down," + P + ".chg td," + P + ".ring.run svg{animation:none}}",
@@ -506,7 +507,7 @@
           (hasCa ? '<th class="r" title="Cell CA Counter (DSP CELLUECNT)">CA</th>' : "") + "</tr></thead><tbody>" +
         list.map(function (c) {
           return '<tr class="' + (c.level === "ok" ? "" : c.level) + (S.changed[x[0] + ":" + c.id] ? " chg" : "") + '"><td class="led-c">' + led(c.level) + '</td><td class="pos">' + esc(c.id) + "</td>" +
-            '<td class="nm">' + esc(c.name || "—") + "</td><td>" + pill({ v: c.state, l: c.level }, c.reason) + "</td>" +
+            '<td class="nm">' + esc(c.name || "—") + "</td><td>" + pill({ v: c.state, l: c.level }, c.reason) + (c.why ? '<span class="why ' + c.level + '" title="' + esc(c.reason) + '">' + esc(c.why) + "</span>" : "") + "</td>" +
             (hasUe ? '<td class="r ue' + (c.ue ? "" : " z") + '">' + (c.ue == null ? "—" : c.ue) + "</td>" : "") +
             (hasCa ? '<td class="r ue' + (c.ca ? "" : " z") + '">' + (c.ca == null ? "—" : c.ca) + "</td>" : "") + "</tr>";
         }).join("") + "</tbody></table>";

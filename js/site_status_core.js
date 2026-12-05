@@ -192,11 +192,35 @@
   // ------------------------------------------------------------------ células
   function num(v) { var n = parseInt(v, 10); return isNaN(n) ? null : n; }
   function sortById(a, b) { var x = parseInt(a.id, 10), y = parseInt(b.id, 10); return (isNaN(x) || isNaN(y)) ? String(a.id).localeCompare(String(b.id)) : x - y; }
+  // "Reason for latest state change" (DSP CELL) → texto curto. Variações achadas nos 228 sites do histórico (dez/2026).
+  var REASONS = [
+    [/license restriction/i, "Sem licença (config. não aplicada)"],
+    [/bandwidth license/i, "Sem licença de banda"],
+    [/cell number-related license/i, "Sem licença de nº de células"],
+    [/cell power license/i, "Sem licença de potência"],
+    [/nb-iot/i, "Sem licença NB-IoT"],
+    [/license/i, "Sem licença"],
+    [/bbp does not support|baseband resource allocation fails/i, "BBP não suporta a célula"],
+    [/primary baseband resources are insufficient|baseband resources? (are )?insufficient/i, "Banda base insuficiente"],
+    [/no rru carrier resources/i, "RRU sem portadora livre"],
+    [/power exceeds the rru capability/i, "Potência acima da RRU"],
+    [/frequency is not supported|bandwidth exceeds the rru/i, "Freq./banda não suportada pela RRU"],
+    [/channel test is ongoing/i, "Teste de canal da RRU em andamento"],
+    [/s1 link.*abnormal/i, "Link S1 com falha"],
+    [/^no information$/i, "Sem informação"]
+  ];
+  function shortReason(r) {
+    r = String(r || "").trim();
+    if (!r || /^cell setup succeeded/i.test(r)) return "";
+    for (var i = 0; i < REASONS.length; i++) if (REASONS[i][0].test(r)) return REASONS[i][1];
+    return r.length > 42 ? r.slice(0, 40).replace(/\s+\S*$/, "") + "…" : r;   // motivo novo: mostra o começo (texto todo no mouse)
+  }
   function cellsLTE(rows) {
     return rows.map(function (r) {
       var id = field(r, /^local cell id$/); if (id === undefined || id === "") return null;
       var s = st(field(r, /^cell instance state$/));
-      return { id: String(id), name: field(r, /^cell name$/) || "", state: s.v, level: s.v ? s.l : "na", reason: field(r, /^reason for latest state change$/) || "" };
+      var rs = field(r, /^reason for latest state change$/) || "";
+      return { id: String(id), name: field(r, /^cell name$/) || "", state: s.v, level: s.v ? s.l : "na", reason: rs, why: s.v && s.l !== "ok" ? shortReason(rs) : "" };
     }).filter(Boolean).sort(sortById);
   }
   function cellsUMTS(rows, cfg) {
@@ -239,6 +263,7 @@
     return Object.keys(map).map(function (k) {
       var c = map[k]; if (!c.name) c.name = nm[k] || "";
       c.state = c.level === "ok" ? "Normal" : c.states.join(" · ");          // tudo OK → "Normal" (detalhe no mouse)
+      c.why = c.level !== "ok" ? shortReason(c.reason) : "";
       c.reason = c.states.join(" · ") + (c.reason ? " — " + c.reason : "");
       return c;
     }).sort(sortById);
@@ -493,7 +518,7 @@
     return out;
   }
   var API = { respFromText: respFromText, respFor: respFor, mainBoard: mainBoard, CMDS: CMDS, DEFAULT_FILTERS: DEFAULT_FILTERS, EXT_ALARMS: EXT_ALARMS, parseVswrTest: parseVswrTest, parseTables: parseTables, parseAlarms: parseAlarms,
-    classify: classify, build: build, diff: diff, ruleHit: ruleHit, retInfo: retInfo, kv: kv };
+    classify: classify, build: build, diff: diff, ruleHit: ruleHit, retInfo: retInfo, kv: kv, shortReason: shortReason };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   else root.SITE_STATUS_CORE = API;
 })(typeof window !== "undefined" ? window : this);
