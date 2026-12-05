@@ -374,6 +374,14 @@ No computador as abas ficam numa barra fixa colada na esquerda da tela (nome + n
 Ao trocar de aba, a tela nova aparece na hora e "assenta" com um deslize curto de 240 ms (sempre da esquerda para a direita). Não atrasa nada: o conteúdo já está na tela desde o clique. Quem
 ativou "reduzir movimento" no sistema fica sem animação.
 
+## Animações (v7.4)
+
+Todas leves (só transparência, movimento e sombra, sem nada rodando sem parar):
+- **Cascata**: ao trocar de aba, os blocos visíveis aparecem um após o outro (até 12).
+- **Skeleton**: barras com brilho passando no lugar de "Aguardando leitura…" enquanto a 1ª leitura do site roda (aba 2) e enquanto o banco carrega (aba 15). Classe `.skel` (`<div class="skel"><i></i><i></i><i></i><i></i></div>`) serve em qualquer aba.
+- **Destaque no mouse**: o card ganha uma sombra suave (sem se mover, para não atrapalhar dicas e o arrastar de colunas). Só em telas com mouse.
+- Com "reduzir movimento" ligado no sistema, cascata e brilho ficam desligados.
+
 ## Celular
 
 `js/mobile.js` ajusta todas as abas para telas até 820 px (cabeçalho compacto, abas com rolagem lateral,

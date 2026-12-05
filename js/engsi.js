@@ -430,6 +430,7 @@
       '<label class="muted" style="display:inline-flex;gap:5px;align-items:center"><input type="checkbox" id="engFVivo"' + (f.vivo ? " checked" : "") + "> só sites com VIVO</label>" +
       '<label class="muted" style="display:inline-flex;gap:5px;align-items:center"><input type="checkbox" id="engFOld"' + (f.old ? " checked" : "") + "> versões antigas</label>" +
       '<button class="ghost sm" type="button" id="engClr">limpar filtros</button><button class="ghost" type="button" id="engXls">⬇ Exportar .xlsx</button></div>';
+    if (!rows.length && !V.length && S.loading) return h + '<div class="skel" role="status" aria-label="Carregando banco…"><i></i><i></i><i></i><i></i></div></section>';
     if (!rows.length) return h + '<div class="empty-pane">' + (V.length ? "Nenhuma linha com esses filtros." : "O banco ainda está vazio — clique em <b>Ler novos</b>.") + "</div></section>";
     var max = 600, show = rows.slice(0, max);
     h += '<div class="eng-wrap"><table class="eng-t"><thead><tr><th>Site</th><th>Op.</th><th>Tec</th><th>Reg · central</th><th>VLAN</th><th>IP infra</th><th>Gateway</th><th>Rede infra</th><th>S1/X2</th><th>O&amp;M</th><th>S1 Sec/Add</th><th>ENG-SI</th><th>Status</th></tr></thead><tbody>';

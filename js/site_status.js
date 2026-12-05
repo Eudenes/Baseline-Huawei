@@ -343,6 +343,7 @@
       return !c.cfg || !cache[c.cmd];
     });
     S.running = true; S.nextAt = 0; paintClock();
+    if (!S.model) renderAll();
     var t0 = Date.now();
     try {
       var r = await M.api("/run", { ne: site, cmds: cmds.map(function (c) { return c.dyn ? dynCmd(c, site) : c.cmd; }), stopOnError: false });
@@ -367,7 +368,7 @@
       msg("");
     } catch (e) {
       msg("Falha na leitura de " + esc(site) + ": " + esc(e.message) + " — nova tentativa em 15 s.", "err");
-    } finally { S.running = false; schedule(EVERY, "wait"); }
+    } finally { S.running = false; if (!S.model) renderAll(); schedule(EVERY, "wait"); }
   }
   function rebuild(newRead) {
     if (!S.resp) return renderAll();
@@ -388,6 +389,8 @@
   }
 
   // ---------------------------------------------------------------- desenho
+  // enquanto a 1ª leitura do site roda: skeleton (brilho passando) no lugar de "Aguardando leitura…"
+  function waitBox() { return S.running ? '<div class="skel" role="status" aria-label="Lendo no MAE…"><i></i><i></i><i></i><i></i></div>' : '<div class="ss-empty">Aguardando leitura…</div>'; }
   function renderAll() { var m = S.model; renderBar(m); renderAlarms(m); renderHw(m); renderCells(m); renderVswr(m); renderRet(m); renderSync(m); renderEvents(); renderRaw(m); badge(m); }
   function badge(m) {
     var b = $("bdg-st"); if (!b) return;
@@ -430,7 +433,7 @@
           '<input type="text" data-k="t" value="' + esc(f.t) + '" placeholder="ex.: X2 · 29204 · Xn"><span class="by">' + (f.by ? "por " + esc(f.by) : "") + '</span><button type="button" class="x" data-del="' + i + '" title="Remover (para todos)">×</button></div>';
       }).join("") + '<div class="fr"><button class="ghost sm" type="button" id="ssFltAdd">+ Adicionar filtro</button><button class="ghost sm" type="button" id="ssFltDef">Restaurar padrão</button></div></div>';
     var body;
-    if (!m) body = '<div class="ss-empty">Aguardando leitura…</div>';
+    if (!m) body = waitBox();
     else if (m.cmd.alm.st !== "ok") body = '<div class="ss-empty">LST ALMAF ' + (m.cmd.alm.st === "na" ? "não suportado: " + esc(m.cmd.alm.msg) : m.cmd.alm.st === "err" ? "com erro: " + esc(m.cmd.alm.msg) : "não executado") + "</div>";
     else {
       var list = sortAlarms(m.alarms.filter(function (a) { return S.showHidden || !a.hidden; }));
@@ -478,7 +481,7 @@
   function cntTxt(list) { var ok = list.filter(function (x) { return x.level === "ok"; }).length; return '<span class="n">' + ok + "/" + list.length + " OK</span>"; }
   function renderHw(m) {
     var hd = '<div class="ss-h"><h3>Hardware</h3><span class="sp"></span><span class="hint">DSP BRD · nome do LST RRU</span></div>';
-    if (!m) { $("ssHwSec").innerHTML = hd + '<div class="ss-empty">Aguardando leitura…</div>'; return; }
+    if (!m) { $("ssHwSec").innerHTML = hd + waitBox(); return; }
     $("ssHwSec").innerHTML = hd +
       '<div class="sub">BBU · placas ' + cntTxt(m.bbu) + "</div>" + (m.bbu.length ? hwTable(m.bbu, false) : '<div class="na-note">Nenhuma placa lida.</div>') +
       '<div class="sub">Rádios · RRU / RFU / AAU ' + cntTxt(m.rf) + "</div>" + (m.rf.length ? hwTable(m.rf, true) : '<div class="na-note">Nenhum rádio lido.</div>') +
@@ -486,7 +489,7 @@
   }
   function renderCells(m) {
     var hd = '<div class="ss-h"><h3>Células</h3><span class="sp"></span><span class="hint">ID · Name · estado</span></div>';
-    if (!m) { $("ssCellSec").innerHTML = hd + '<div class="ss-empty">Aguardando leitura…</div>'; return; }
+    if (!m) { $("ssCellSec").innerHTML = hd + waitBox(); return; }
     var T = [["LTE", "4G", "Cell instance state"], ["UMTS", "3G", "Local Cell Status"], ["NR", "5G", "Cell State (CU · DU)"]];
     var html = T.map(function (x) {
       var list = m.cells[x[0]]; if (!list.length) return "";
@@ -517,7 +520,7 @@
       '<button class="ghost sm" type="button" id="ssVswrRun"' + (job ? " disabled" : "") + ' title="Roda ' + VSWR_CMD + ' no site (pede confirmação)">▶ Testar VSWR</button></div>';
     var st = S.vswrMsg ? '<div class="vmsg ' + (S.vswrMsg.c || "") + '">' + S.vswrMsg.t + "</div>" : "";
     if (job) st = '<div class="vbar"><i style="width:' + (S.vswrPct || 2) + '%"></i></div>' + st;
-    if (!m) { $("ssVswrSec").innerHTML = hd + st + '<div class="ss-empty">Aguardando leitura…</div>'; return; }
+    if (!m) { $("ssVswrSec").innerHTML = hd + st + waitBox(); return; }
     var tmap = {}; if (t && t.site === S.site) t.rows.forEach(function (r) { tmap[r.key + "/" + r.tx] = r; });
     var body = !m.vswr.length ? '<div class="ss-empty">' + (m.cmd.vswr.st === "na" ? "DSP VSWR não se aplica a este site." : "Sem resultado de VSWR — rode ▶ Testar VSWR.") + "</div>"
       : '<table class="tb"><thead><tr><th></th><th>RRU</th><th>RRU Name</th><th>TX</th><th>VSWR</th><th>Teste em</th>' + (t && t.site === S.site ? "<th>Último STR</th>" : "") + "</tr></thead><tbody>" +
@@ -595,7 +598,7 @@
   function coord(v) { return v == null ? "—" : v.toFixed(6); }
   function renderSync(m) {
     var hd = '<div class="ss-h"><h3>Sincronismo</h3><span class="sp"></span><span class="hint">DSP CLKSTAT · DSP GNSS</span></div>';
-    if (!m) { $("ssSyncSec").innerHTML = hd + '<div class="ss-empty">Aguardando leitura…</div>'; return; }
+    if (!m) { $("ssSyncSec").innerHTML = hd + waitBox(); return; }
     var y = m.sync;
     if (!y.src && !y.pll.v) { $("ssSyncSec").innerHTML = hd + '<div class="ss-empty">' + (m.cmd.clk.st === "ok" ? "Sem dados de relógio." : "DSP CLKSTAT ainda não leu (a 1ª leitura descobre o slot da placa de controle).") + "</div>"; return; }
     var row = function (k, v) { return "<tr><td class=\"sk\">" + k + "</td><td>" + v + "</td></tr>"; };
@@ -615,7 +618,7 @@
   }
   function renderRet(m) {
     var hd = '<div class="ss-h"><h3>RET</h3>' + (m ? cntTxt(m.rets) : "") + '<span class="sp"></span><span class="hint">DSP RET · DSP RETSUBUNIT</span></div>';
-    if (!m) { $("ssRetSec").innerHTML = hd + '<div class="ss-empty">Aguardando leitura…</div>'; return; }
+    if (!m) { $("ssRetSec").innerHTML = hd + waitBox(); return; }
     $("ssRetSec").innerHTML = hd + (!m.rets.length ? '<div class="ss-empty">' + (m.cmd.ret.st === "na" ? "DSP RET não se aplica a este site." : "Nenhum RET cadastrado.") + "</div>"
       : '<table class="tb"><thead><tr><th></th><th>ID</th><th>Device Name</th><th>Status</th></tr></thead><tbody>' +
         m.rets.map(function (r) {
