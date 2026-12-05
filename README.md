@@ -96,7 +96,8 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
 - **Hardware (DSP BRD):** Cab / Sub / Slot, Config Type, Availability Status e Alarm Status, separado em placas da
   BBU e rádios (RRU/RFU/AAU, com o **RRU Name** do `LST RRU`). Fora = Operational State Disabled ou
   Availability Status com falha (Failed, Communication lost, Not installed…); atenção = Alarm Status diferente de
-  Normal ou placa bloqueada. ⚠ n = alarmes do LST ALMAF com local naquela placa/rádio.
+  Normal ou placa bloqueada. ⚠ n = alarmes do LST ALMAF com local naquela placa/rádio — clique no ⚠ n para
+  rolar até a tabela de alarmes e piscar (em amarelo) os alarmes daquela placa/rádio.
 - **Células:** ID, Name e o estado — 4G `Cell instance state` (Normal = no ar; motivo no mouse), 3G
   `Local Cell Status` (nome do `LST ULOCELL`), 5G `Cell Available State` + `NR Cell State` (DSP NRCELL) e
   `NR DU Cell State` (DSP NRDUCELL) — tudo OK mostra "Normal" (detalhe no mouse). Ao lado do estado, **usuários

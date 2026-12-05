@@ -199,7 +199,10 @@
     P + ".pos{font:700 13.5px var(--mono)!important;white-space:nowrap}" + P + ".pos i{font-style:normal;color:#c0c6d0;margin:0 3px;font-weight:400}",
     P + ".ty{font-weight:700;letter-spacing:.02em}",
     P + ".nm{font-family:var(--mono)!important;font-size:12.5px}",
-    P + ".ab{display:inline-block;margin-left:6px;font:700 10.5px var(--font);background:var(--dn);color:#fff;border-radius:9px;padding:1px 6px;cursor:help}",
+    P + ".ab{display:inline-block;margin-left:6px;font:700 10.5px var(--font);background:var(--dn);color:#fff;border-radius:9px;padding:1px 6px;cursor:pointer;transition:transform .12s}" + P + ".ab:hover{transform:scale(1.12)}",
+    "@keyframes ssFlash{0%,50%,100%{background:transparent}25%,75%{background:#ffe08a}}",
+    P + ".at tr.flash td{animation:ssFlash 1.25s ease-in-out 2}" + P + ".at tr.flash td:first-child{box-shadow:inset 4px 0 0 #e0a100}",
+    "@media (prefers-reduced-motion:reduce){" + P + ".at tr.flash td{animation:none;background:#ffe08a}}",
     P + ".tech{font:800 11px var(--font);color:#fff;border-radius:5px;padding:2px 7px;letter-spacing:.04em}",
     P + ".tech.LTE{background:#3F5FBF}" + P + ".tech.UMTS{background:#B03A6F}" + P + ".tech.NR{background:#1C7C72}",
     P + ".na-note{font-size:12.5px;color:var(--c-muted);padding:10px 0 0}",
@@ -448,7 +451,8 @@
           }).join("") + '<th>' + (customCols ? '<a id="ssColReset" title="Voltar a ordem e a ordenação padrão">padrão</a>' : "") + "</th></tr></thead><tbody>" +
           list.map(function (a, i) {
             var open = !!S.openAlm[a.uid];
-            return '<tr class="ar' + (a.hidden ? " hid" : "") + (open ? " open" : "") + '" data-alm="' + esc(a.uid) + '" title="Clique para ver os campos completos">' +
+            var fl = S.flash && Date.now() < S.flash.until && S.flash.uids.indexOf(a.uid) >= 0;
+            return '<tr class="ar' + (a.hidden ? " hid" : "") + (open ? " open" : "") + (fl ? " flash" : "") + '" data-alm="' + esc(a.uid) + '" title="Clique para ver os campos completos">' +
               cols.map(function (c) { return cell(a, c.k); }).join("") +
               '<td><div class="act">' + (a.csn ? '<button type="button" class="clr" data-clr="' + i + '" title="Limpar este alarme no site (RMV ALMFLT:CSN=' + esc(a.csn) + ';)">' + ERASER + "</button>" : "") +
                 (a.hidden ? "" : '<button type="button" class="hide" data-hide="' + i + '" title="Criar filtro pelo ID ' + esc(a.id) + ' (não mostrar mais)">ocultar</button>') + "</div></td></tr>" +
@@ -461,7 +465,7 @@
   }
   function pos(h) { return '<span class="pos">' + esc(h.cab) + "<i>/</i>" + esc(h.srn) + "<i>/</i>" + esc(h.slot) + "</span>"; }
   function hwRow(h, rf) {
-    var ab = h.alarms && h.alarms.length ? '<span class="ab" title="' + esc(h.alarms.map(function (a) { return a.name + " (" + a.id + ")"; }).join("\n")) + '">⚠ ' + h.alarms.length + "</span>" : "";
+    var ab = h.alarms && h.alarms.length ? '<span class="ab" data-hwalm="' + esc(h.key) + '" title="' + esc(h.alarms.map(function (a) { return a.name + " (" + a.id + ")"; }).join("\n") + "\n\nClique para mostrar na tabela de alarmes") + '">⚠ ' + h.alarms.length + "</span>" : "";
     var extra = [h.op.v && h.op.l !== "ok" ? "Operational State: " + h.op.v : "", h.blocked ? "Administrative State: " + h.admin : ""].concat(h.rruSt.filter(function (s) { return s.l !== "ok"; }).map(function (s) { return s.k + ": " + s.v; })).filter(Boolean);
     return '<tr class="' + (h.level === "ok" ? "" : h.level) + (S.changed["hw:" + h.key] ? " chg" : "") + '"' + (extra.length ? ' title="' + esc(extra.join("\n")) + '"' : "") + ">" +
       '<td class="led-c">' + led(h.level) + "</td><td>" + pos(h) + '</td><td class="ty">' + esc(h.type || "—") + ab + "</td>" +
@@ -657,8 +661,22 @@
     try { localStorage.setItem(LS_P, S.paused ? "1" : "0"); } catch (e) {}
     if (S.paused) { S.nextAt = 0; paintClock(); } else refresh(false);
   });
+  // ⚠ N no Hardware: clique → rola até a tabela de alarmes e pisca os alarmes daquela placa/rádio
+  function flashHw(key) {
+    var h = S.model && S.model.hw.filter(function (x) { return x.key === key; })[0];
+    if (!h || !h.alarms || !h.alarms.length) return;
+    S.flash = { uids: h.alarms.map(function (a) { return a.uid; }), until: Date.now() + 2600 };
+    renderAlarms(S.model);
+    var rows = [].filter.call(pane.querySelectorAll("tr.ar[data-alm]"), function (r) { return S.flash.uids.indexOf(r.getAttribute("data-alm")) >= 0; });
+    if (rows.length) rows[0].scrollIntoView({ behavior: "smooth", block: "center" });
+    else $("ssAlmSec").scrollIntoView({ behavior: "smooth", block: "start" });
+    clearTimeout(S.flashT);
+    S.flashT = setTimeout(function () { S.flash = null; pane.querySelectorAll("tr.ar.flash").forEach(function (r) { r.classList.remove("flash"); }); }, 2600);
+  }
   pane.addEventListener("click", function (e) {
     var id = e.target.id;
+    var hk = e.target.closest("[data-hwalm]");
+    if (hk) { flashHw(hk.getAttribute("data-hwalm")); return; }
     if (id === "ssBack") { setSite(loadedSite(), true); refresh(true); return; }
     if (id === "ssFltBtn") { S.filtersOpen = !S.filtersOpen; renderAlarms(S.model); return; }
     if (id === "ssFltAdd") { S.filters.push({ f: "any", t: "", on: true }); saveFilters(); renderAlarms(S.model); var ins = pane.querySelectorAll(".flt input[type=text]"); if (ins.length) ins[ins.length - 1].focus(); return; }
