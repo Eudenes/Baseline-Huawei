@@ -150,6 +150,7 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
 - **📋 Copiar** em cada quadro (só o site, a hora e o conteúdo do quadro) e **📋 Copiar tudo** na barra do site (com OK/Atenção/Falha): copia como texto. Tabelas vão num bloco ```` ``` ```` (fonte fixa
   no WhatsApp) com as colunas alinhadas pelo maior valor; alarmes vão em lista (🔴 Critical · 🟠 Major · 🟡 Minor · 🔵 Warning).
 - Selecionar linhas de uma tabela com o mouse e dar Ctrl+C também copia já alinhado (só as linhas marcadas, com o cabeçalho).
+- **VSWR** copiado leva só RRU, RRU Name, porta TX e VSWR — o limiar, a hora do teste e o *Último STR* ficam só na tela (v7.10).
 
 ## Inter-Freq & CA (aba 4) — blocos
 

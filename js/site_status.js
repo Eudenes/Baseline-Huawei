@@ -529,14 +529,14 @@
     if (!m) { $("ssVswrSec").innerHTML = hd + st + waitBox(); return; }
     var tmap = {}; if (t && t.site === S.site) t.rows.forEach(function (r) { tmap[r.key + "/" + r.tx] = r; });
     var body = !m.vswr.length ? '<div class="ss-empty">' + (m.cmd.vswr.st === "na" ? "DSP VSWR não se aplica a este site." : "Sem resultado de VSWR — rode ▶ Testar VSWR.") + "</div>"
-      : '<table class="tb"><thead><tr><th></th><th>RRU</th><th>RRU Name</th><th>TX</th><th>VSWR</th><th>Teste em</th>' + (t && t.site === S.site ? "<th>Último STR</th>" : "") + "</tr></thead><tbody>" +
+      : '<table class="tb"><thead><tr><th></th><th>RRU</th><th>RRU Name</th><th>TX</th><th>VSWR</th><th class="ncp">Teste em</th>' + (t && t.site === S.site ? '<th class="ncp">Último STR</th>' : "") + "</tr></thead><tbody>" +
         m.vswr.map(function (v) {
           var p = v.key.split("/"), tr = tmap[v.key + "/" + v.tx];
           return '<tr class="' + (v.level === "ok" ? "" : v.level) + '"><td class="led-c">' + led(v.level) + "</td><td>" + pos({ cab: p[0], srn: p[1], slot: p[2] }) + "</td>" +
             '<td class="nm">' + esc(v.name || "—") + '</td><td class="pos">' + esc(v.tx) + "</td>" +
-            '<td><span class="vw ' + v.level + '">' + nf(v.v, 2) + '</span><span class="lim">limiar ' + nf(v.lim, 1) + "</span></td>" +
-            '<td title="' + esc(fmtT(v.time) + " · " + age(v.time)) + '">' + shortT(v.time) + "</td>" +
-            (t && t.site === S.site ? "<td>" + (tr ? nf(tr.v, 2) + ' <span class="pl ' + (/success/i.test(tr.res) ? "ok" : "down") + '">' + esc(tr.res) + "</span>" : "—") + "</td>" : "") + "</tr>";
+            '<td><span class="vw ' + v.level + '">' + nf(v.v, 2) + '</span><span class="lim ncp">limiar ' + nf(v.lim, 1) + "</span></td>" +
+            '<td class="ncp" title="' + esc(fmtT(v.time) + " · " + age(v.time)) + '">' + shortT(v.time) + "</td>" +
+            (t && t.site === S.site ? '<td class="ncp">' + (tr ? nf(tr.v, 2) + ' <span class="pl ' + (/success/i.test(tr.res) ? "ok" : "down") + '">' + esc(tr.res) + "</span>" : "—") + "</td>" : "") + "</tr>";
         }).join("") + "</tbody></table>";
     $("ssVswrSec").innerHTML = hd + st + body;
   }
@@ -761,15 +761,18 @@
   var HALIAS = { "cab / sub / slot": "Slot", "config type": "Tipo", "rru name": "Nome", "availability status": "Disponível", "alarm status": "Alarme",
     "cell instance state": "Estado", "local cell status": "Estado", "cell state (cu · du)": "Estado" };
   var SEVICO = { critical: "🔴", major: "🟠", minor: "🟡", warning: "🔵" };
-  function plain(el) { return (el.innerText || el.textContent || "").replace(/[▲▼]/g, "").replace(/\s*\n+\s*/g, " · ").replace(/\s+/g, " ").trim(); }
+  // .ncp = não copiar (ex.: limiar e data do teste no VSWR)
+  function plain(el) { if (el.querySelector && el.querySelector(".ncp")) { el = el.cloneNode(true); [].forEach.call(el.querySelectorAll(".ncp"), function (x) { x.remove(); }); }
+    return (el.innerText || el.textContent || "").replace(/[▲▼]/g, "").replace(/\s*\n+\s*/g, " · ").replace(/\s+/g, " ").trim(); }
   function tableText(tb, onlyRows) {
-    var head = [].map.call(tb.querySelectorAll("thead th"), function (th) { var t = plain(th); return HALIAS[t.toLowerCase()] || t; });
+    var ths = tb.querySelectorAll("thead th"), skip = [].map.call(ths, function (th) { return th.classList.contains("ncp"); });
+    var head = [].map.call(ths, function (th) { var t = plain(th); return HALIAS[t.toLowerCase()] || t; });
     var rows = [].filter.call(tb.querySelectorAll("tbody tr"), function (tr) { return tr.children.length > 1 && (!onlyRows || onlyRows.indexOf(tr) >= 0); })
       .map(function (tr) { return [].map.call(tr.children, plain); });
     if (!rows.length) return "";
     var n = Math.max(head.length, rows[0].length);
     var keep = [];
-    for (var c = 0; c < n; c++) { var any = (head[c] || "") !== "" && !/^padrão$/i.test(head[c] || "") || rows.some(function (r) { return (r[c] || "") !== ""; }); if (any && !(head[c] === "" && rows.every(function (r) { return /^(ocultar)?$/i.test(r[c] || ""); }))) keep.push(c); }
+    for (var c = 0; c < n; c++) { if (skip[c]) continue; var any = (head[c] || "") !== "" && !/^padrão$/i.test(head[c] || "") || rows.some(function (r) { return (r[c] || "") !== ""; }); if (any && !(head[c] === "" && rows.every(function (r) { return /^(ocultar)?$/i.test(r[c] || ""); }))) keep.push(c); }
     var all = [keep.map(function (c) { return head[c] || ""; })].concat(rows.map(function (r) { return keep.map(function (c) { return r[c] || ""; }); }));
     var w = keep.map(function (_, i) { return Math.max.apply(null, all.map(function (r) { return r[i].length; })); });
     var line = function (r) { return r.map(function (v, i) { return i === r.length - 1 ? v : v + new Array(w[i] - v.length + 3).join(" "); }).join("").replace(/\s+$/, ""); };
