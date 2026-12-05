@@ -662,7 +662,7 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
 /* Versão do site — a cada publicação suba SITE_VERSION aqui E o "v" do version.json, sempre iguais.
    A página confere o version.json do servidor; se for mais nova, o selo fica laranja e um clique recarrega. */
 (function () {
-  var SITE_VERSION = "6.5";
+  var SITE_VERSION = "6.6";
   window.SITE_VERSION = SITE_VERSION;
   var el;
   function iniciar() {
@@ -6726,7 +6726,9 @@ pre.cj-on, textarea.cj-on{ cursor: pointer; }
 /* ===== Clique no comando → vai para a resposta dele na caixa de respostas ===== */
 (function(){
 'use strict';
-var PAIRS=[['uniCmds','uniIn'],['cmdsRound2','in2'],['irQ','irIn']];
+// [caixa de comandos, caixa de respostas] — para nova aba com leitura, basta acrescentar o par aqui
+// (caixas criadas depois, como as do RS_4G, são ligadas sozinhas quando aparecem)
+var PAIRS=[['uniCmds','uniIn'],['cmdsRound2','in2'],['irQ','irIn'],['r4Cmds','r4Read'],['r4TxCmds','r4TxRead']];
 var $=function(id){return document.getElementById(id);};
 function nrm(s){return String(s||'').replace(/\s+/g,'').replace(/;+$/,'').toUpperCase();}
 function lineAt(text,pos){var a=text.lastIndexOf('\n',pos-1)+1,b=text.indexOf('\n',pos);if(b<0)b=text.length;return {a:a,b:b,s:text.slice(a,b)};}
@@ -6768,17 +6770,21 @@ function offsetInPre(pre,ev){var n,o;
   else if(document.caretPositionFromPoint){var p=document.caretPositionFromPoint(ev.clientX,ev.clientY);if(!p)return -1;n=p.offsetNode;o=p.offset;}else return -1;
   if(!pre.contains(n))return -1;var rr=document.createRange();rr.setStart(pre,0);rr.setEnd(n,o);return rr.toString().length;}
 function hasResp(dst){return dst&&!dst.disabled&&/\S/.test(dst.value||'');}
-PAIRS.forEach(function(p){var src=$(p[0]),dst=$(p[1]);if(!src||!dst)return;
+function bind(p){var src=$(p[0]),dst=$(p[1]);if(!src||!dst)return;
+  src.classList.toggle('cj-on',hasResp(dst));
+  if(src._cj)return;src._cj=1;
   src.title='Clique num comando para ir até a resposta dele na caixa de respostas';
   var upd=function(){src.classList.toggle('cj-on',hasResp(dst));};
-  ['input','change'].forEach(function(e){dst.addEventListener(e,upd);});setInterval(upd,1500);upd();
-  src.addEventListener('click',function(ev){
+  ['input','change'].forEach(function(e){dst.addEventListener(e,upd);});
+  src.addEventListener('click',function(ev){dst=$(p[1])||dst;
     var sel=window.getSelection&&window.getSelection();
     if(src.tagName==='TEXTAREA'){if(src.selectionStart!==src.selectionEnd)return;var t=src.value,L=lineAt(t,src.selectionStart);if(!/\S/.test(L.s))return;go(src,dst,L.s,ev,L.a,L.b);return;}
     if(sel&&!sel.isCollapsed&&String(sel).length)return; // seleção manual: não interfere
     var off=offsetInPre(src,ev);if(off<0)return;var t2=src.textContent,L2=lineAt(t2,off);if(!/\S/.test(L2.s))return;go(src,dst,L2.s,ev,L2.a,L2.b);
   });
-});
+}
+function bindAll(){PAIRS.forEach(bind);}
+bindAll();document.addEventListener('DOMContentLoaded',bindAll);setInterval(bindAll,1500);
 })();
 </script>
 <script src="mae_bridge.js?v=20261203b"></script>
