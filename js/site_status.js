@@ -58,7 +58,6 @@
   // ---- filtros compartilhados: planilha do histórico (Apps Script, aba "alm_filtros") — valem para todo mundo
   var SH = { st: "loading", at: "", busy: false, t: null, lastGet: 0 };
   function hUrl() { return window.TB_HIST_URL || ""; }
-  var TBH = function () { return window.TB_HIST || { q: function () { return ""; }, body: function (o) { return o; }, check: function (d) { return d; } }; };
   function me() { try { return (window.MAE && window.MAE.state().user) || ""; } catch (e) { return ""; } }
   function applyShared(list) {
     var editing = S.filters.filter(function (f) { return !String(f.t || "").trim(); });
@@ -69,8 +68,7 @@
     var u = hUrl(); if (!u) { SH.st = "off"; return; }
     if (!force && Date.now() - SH.lastGet < 60000) return;
     SH.lastGet = Date.now();
-    fetch(u + "?a=alm_flt" + TBH().q() + "&t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
-      TBH().check(d);
+    fetch(u + "?a=alm_flt&t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
       if (!d || !d.ok || !Array.isArray(d.filters)) { SH.st = "old"; renderAlarms(S.model); return; }
       SH.st = "ok"; SH.at = d.at || "";
       if (!d.at && !d.filters.length) { pushFilters(); return; }          // planilha nova: sobe os filtros deste navegador
@@ -85,9 +83,8 @@
     SH.t = setTimeout(function () {
       SH.busy = true; renderFltState();
       fetch(u, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(TBH().body({ a: "alm_flt", by: me(), filters: S.filters.filter(function (f) { return String(f.t || "").trim(); }) })) })
+        body: JSON.stringify({ a: "alm_flt", by: me(), filters: S.filters.filter(function (f) { return String(f.t || "").trim(); }) }) })
         .then(function (r) { return r.json(); }).then(function (d) {
-          TBH().check(d);
           SH.busy = false;
           if (!d || !d.ok || !Array.isArray(d.filters)) { SH.st = "old"; renderAlarms(S.model); return; }
           SH.st = "ok"; SH.at = d.at || ""; SH.lastGet = Date.now();

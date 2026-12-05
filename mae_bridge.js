@@ -13,7 +13,7 @@
     neTypes: /BTS3900|BTS5900|DBS|NODEB|GNODEB/i,
     poll: 10000,
     minVersion: 2.1,                           // helper mais antigo = lento (espera 1,5 s por comando)
-    latest: 3.6,                               // versão do helper publicada em tools/ (suba junto com VERSION do mml_helper_v2.py)
+    latest: 3.5,                               // versão do helper publicada em tools/ (suba junto com VERSION do mml_helper_v2.py)
     installer: "tools/Instalar_Helper_MML.bat"
   };
   var WRITE_RE = /^\s*(ADD|MOD|RMV|SET|ACT|DLD|RST|BLK|UBL|STR|STP)\s/i;

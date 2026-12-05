@@ -14,7 +14,6 @@
 # v3.4 = aba "BKP, CFGFILE e SW": comandos longos (DLD/ACT/BKP) so terminam com "Status = Success";
 #        passos especiais de backup (#NODEINFO, #COLLECT, #FSPREP, #FSFETCH, #SAVE), /job/file,
 #        /local/check e /local/find (pasta do OneDrive sincronizada neste PC), /local/pick (janela "Procurar pasta")
-# v3.6 = seguranca: origem "null" (file:// ou iframe com sandbox) deixa de ser aceita
 import argparse, base64, datetime as dt, gzip, io, json, os, re, socket, stat, sys, threading, time
 from urllib.parse import urlparse, parse_qs
 import xml.etree.ElementTree as ET
@@ -24,7 +23,7 @@ MAE_IP, MAE_PORT = os.environ.get("MAE_IP", "10.220.30.9"), int(os.environ.get("
 EOL = b"\r\n"
 LOCAL_PORT = 8765
 END = "---    END"
-VERSION = "3.6"
+VERSION = "3.5"
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOG_FILE = os.path.join(HERE, "helper.log")
 PM_ROOT = "/opt/oss/server/var/fileint/pmneexport"
@@ -49,9 +48,7 @@ def logf(msg):
 # recusado (evita que uma pagina estranha mande comandos ao MAE).
 ALLOWED_ORIGINS = {
     "https://eudenes.github.io",
-    # "null" foi retirado: qualquer pagina pode se passar por "null" (iframe com sandbox)
-    # e mandar comandos ao MAE. Para usar o index.html do disco, abra por
-    # http://localhost (ex.: python -m http.server) em vez de file://.
+    "null",                         # index.html aberto direto do disco (file://)
 }
 LOCAL_ORIGIN = re.compile(r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$")
 
