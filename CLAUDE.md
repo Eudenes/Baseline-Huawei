@@ -199,3 +199,11 @@ python -m py_compile tools/mml_helper_v2.py
 - Nomes de site: `SR-XXXX01` (SRAN), prefixos `SN-`, `4G-`, `3G-`… Versões: RAN18 SPC220, RAN19 SPC260, RAN20 SPC270.
 - Pastas de trabalho: OneDrive da empresa (pasta 2026 › `<SITE>`), servidor de arquivos `10.220.30.9`
   (`/ftproot/ronaldinho/BKP/`, `/ftproot/ROSA/Software/`).
+
+## Versão do site (regra fixa)
+
+- O selo no rodapé (abaixo do ©) mostra a versão (`SITE_VERSION` no `<script>` logo após o `</header>` do index.html).
+- **Toda publicação** sobe a versão em +0.1 (6.5 → 6.6 …) em DOIS lugares, sempre iguais:
+  `SITE_VERSION` no index.html e `"v"` no `version.json`. Diga à Mayra o número novo ao publicar.
+- A página confere o `version.json` (ao abrir, a cada 5 min e ao voltar para a aba); se houver versão
+  mais nova, o selo fica laranja ("v6.5 → v6.6 ⟳") e um clique recarrega.

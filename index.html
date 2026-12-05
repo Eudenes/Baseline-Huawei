@@ -31,6 +31,8 @@ body{font-family:var(--font);background:var(--c-bg);color:var(--c-text);font-siz
 .app-logo{height:42px;width:auto;background:#fff;border-radius:6px;padding:3px 6px}
 .app-title h1{margin:0;font-size:18px;font-weight:600}
 .app-title span{color:#cfd5e2;font-size:12px}
+.app-foot .app-ver{font-size:11px;color:#aaa;cursor:default}
+.app-foot .app-ver.novo{display:inline-block;margin-top:2px;padding:1px 8px;border-radius:10px;background:#e08a00;color:#fff;font-weight:600;cursor:pointer}
 .app-ne{margin-left:auto;display:flex;align-items:center;gap:10px;color:#cfd5e2;font-size:12px;font-family:var(--mono)}
 .app-ne select{max-width:260px;background:#2a303f;color:#fff;border:1px solid #4a5163;border-radius:6px;padding:4px 6px;font:12px var(--font)}
 .app-tabs{display:flex;gap:4px;padding:0 20px;max-width:1800px;margin:0 auto;overflow-x:auto}
@@ -656,6 +658,36 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
     <button type="button" id="sideToggle" title="Recolher / expandir as abas"><span class="sti">«</span><span class="stl">Recolher abas</span></button>
   </nav>
 </header>
+<script>
+/* Versão do site — a cada publicação suba SITE_VERSION aqui E o "v" do version.json, sempre iguais.
+   A página confere o version.json do servidor; se for mais nova, o selo fica laranja e um clique recarrega. */
+(function () {
+  var SITE_VERSION = "6.5";
+  window.SITE_VERSION = SITE_VERSION;
+  var el;
+  function iniciar() {
+  el = document.getElementById("appVer");
+  if (!el) return;
+  el.textContent = "v" + SITE_VERSION;
+  function num(v) { return String(v).split(".").map(Number); }
+  function maior(a, b) { a = num(a); b = num(b); for (var i = 0; i < Math.max(a.length, b.length); i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); } return false; }
+  function conferir() {
+    if (!/^https?:/.test(location.protocol)) return;
+    fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      if (!d || !d.v || !maior(d.v, SITE_VERSION)) return;
+      el.classList.add("novo");
+      el.textContent = "v" + SITE_VERSION + " → v" + d.v + " ⟳";
+      el.title = "Tem versão nova (v" + d.v + "). Clique para atualizar a página.";
+    }).catch(function () {});
+  }
+  el.addEventListener("click", function () { if (el.classList.contains("novo")) location.reload(); });
+  conferir();
+  setInterval(conferir, 5 * 60 * 1000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) conferir(); });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
+})();
+</script>
 <script>
 /* Abas na lateral: põe o nome de cada aba num <span class="tl"> (some no modo recolhido, vira dica ao passar o mouse),
    acompanha a altura do cabeçalho (--head-h) e lembra recolhido/expandido neste navegador. */
@@ -1855,7 +1887,8 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
     <div>
       <strong>Desenvolvido por Eudenes Jr.</strong><br>
       <span>Ferramenta criada para automatização de Baseline da rede Huawei.</span><br>
-      <span style="font-size:12px;color:#999">© <span id="ano"></span> Eudenes Jr. — Todos os direitos reservados.</span>
+      <span style="font-size:12px;color:#999">© <span id="ano"></span> Eudenes Jr. — Todos os direitos reservados.</span><br>
+      <span class="app-ver" id="appVer" title="Versão do site em uso">v6.5</span>
     </div>
     <div style="display:flex;align-items:center;gap:16px">
       <img src="https://logonoid.com/images/huawei-logo.png" alt="Huawei Logo" height="28" onerror="this.style.display='none'">
