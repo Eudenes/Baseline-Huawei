@@ -520,6 +520,8 @@
   // ---------------------------------------------------------------- VSWR (DSP VSWR + STR VSWRTEST)
   var VSWR_CMD = "STR VSWRTEST:TMODE=SINGLE_ARFCN;", VSWR_MINV = 3.4;
   function nf(v, d) { return v == null ? "—" : v.toFixed(d).replace(".", ","); }
+  // porta TX em letra, como está escrito na RRU em campo: 0 → A, 1 → B … 7 → H (o DSP VSWR traz número)
+  function txLetra(tx) { var n = parseInt(tx, 10); return isNaN(n) || n < 0 || n > 25 ? String(tx) : String.fromCharCode(65 + n); }
   function renderVswr(m) {
     var job = S.vswrJob, t = S.vswrTest;
     var hd = '<div class="ss-h"><h3>VSWR</h3>' + (m ? cntTxt(m.vswr) : "") + '<span class="sp"></span>' +
@@ -533,7 +535,7 @@
         m.vswr.map(function (v) {
           var p = v.key.split("/"), tr = tmap[v.key + "/" + v.tx];
           return '<tr class="' + (v.level === "ok" ? "" : v.level) + '"><td class="led-c">' + led(v.level) + "</td><td>" + pos({ cab: p[0], srn: p[1], slot: p[2] }) + "</td>" +
-            '<td class="nm">' + esc(v.name || "—") + '</td><td class="pos">' + esc(v.tx) + "</td>" +
+            '<td class="nm">' + esc(v.name || "—") + '</td><td class="pos" title="TX ' + esc(v.tx) + ' no DSP VSWR">' + esc(txLetra(v.tx)) + "</td>" +
             '<td><span class="vw ' + v.level + '">' + nf(v.v, 2) + '</span><span class="lim ncp">limiar ' + nf(v.lim, 1) + "</span></td>" +
             '<td class="ncp" title="' + esc(fmtT(v.time) + " · " + age(v.time)) + '">' + shortT(v.time) + "</td>" +
             (t && t.site === S.site ? '<td class="ncp">' + (tr ? nf(tr.v, 2) + ' <span class="pl ' + (/success/i.test(tr.res) ? "ok" : "down") + '">' + esc(tr.res) + "</span>" : "—") + "</td>" : "") + "</tr>";

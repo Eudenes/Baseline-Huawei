@@ -121,7 +121,7 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
   e, nas BTS5900, 65214 a 65232 (ar-condicionado 02, AC em concentrador/LVD/FCC, bateria de lítio, GMG, fusível CC, incêndio, 65232 Falha no PLC…).
   ID fora da lista: usa o User Label da porta (se houver) ou mostra "Extend Alarm (ID n)". Tabela em `EXT_ALARMS` de
   `js/site_status_core.js`.
-- **VSWR (DSP VSWR):** RRU (Cab/Sub/Slot + RRU Name), canal TX, VSWR (vermelho a partir do limiar `VSWR alarm
+- **VSWR (DSP VSWR):** RRU (Cab/Sub/Slot + RRU Name), porta TX em letra, como está na RRU em campo (TX 0 = A, 1 = B … 7 = H; v7.12), VSWR (vermelho a partir do limiar `VSWR alarm
   threshold` do LST RRU — padrão 1,5; amarelo 0,1 abaixo) e hora do teste. **▶ Testar VSWR** roda
   `STR VSWRTEST:TMODE=SINGLE_ARFCN;` (pede confirmação; tarefa no helper ≥ 3.4, espera `Status = Success`, 1–2 min),
   mostra o progresso e o resultado (coluna *Último STR*) e relê o DSP VSWR. Durante o teste a atualização automática para.
