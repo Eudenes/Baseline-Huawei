@@ -372,11 +372,25 @@ licença → Mauricio Parussini · log → Marco Fiorani · CDD + BULKLOAD → V
    - **Células e tráfego** e **Alarmes ativos** saem no visual da nossa plataforma, com a logo da Telebit (usuários no canto direito; alarmes com os mesmos filtros da aba 2).
    - **Licença** sai no visual da tela do MAE (por enquanto).
    - Sem MAE: **Ler do TXT de logs** (células e alarmes) e cole a licença na caixa “Colar a resposta manualmente”.
-3. Ajuste o comentário do alarme e, se quiser, o texto na prévia.
+3. Ajuste o comentário do alarme e, se quiser, o texto na prévia (para guardar o texto para as próximas vezes, veja abaixo).
 4. **📋 Copiar e-mail** → no Outlook, abra o e-mail recebido → *Responder a todos* → Ctrl+V. Se um print não colar, use **Copiar imagem** no quadro dele.
 5. **⬇ Baixar anexos** baixa CDD, BULKLOAD e Logs (faltando algum, oferece gerar pelo card 4) → arraste para a resposta.
 
-Nova regional = nova entrada em `REGIONAIS` no `js/doc_mail.js` (para, cc e quem é marcado em cada bloco).
+### Regionais e texto padrão (v7.13)
+- **✏️ Editar regional** / **+ Nova regional**: nome, **Para** e **Cc** (um por linha, `Nome <e-mail>`; dá para colar direto
+  do Outlook), quem é marcado em cada bloco (licença, log, CDD + BULKLOAD, tráfego), **fonte** e **tamanho da letra**
+  do e-mail → **💾 Salvar regional**. **Excluir regional** apaga (precisa ficar pelo menos uma).
+- **💾 Salvar este texto como padrão da regional**: o texto da prévia (como está, com as suas mudanças) vira o modelo
+  dos próximos e-mails dessa regional. Saudação, pessoas marcadas, prints e comentário do alarme continuam entrando
+  sozinhos (no modelo ficam como `[[saudacao]]`, `[[@lic]]`, `[[print:lic]]`, `[[comentario]]`…).
+  **Voltar ao texto original** apaga o modelo salvo.
+- Tudo fica na planilha do histórico (aba `mail_regionais`) e vale para **todos** os computadores; cópia no navegador
+  (`docMail.regs.v1`) se a planilha estiver fora. As regionais do código (`REGIONAIS` em `js/doc_mail.js`) são só o
+  ponto de partida.
+  **Instalação (uma vez):** no Apps Script da planilha, crie o arquivo `MailRegionais.gs` com o conteúdo de
+  `google-apps-script/MailRegionais.gs`, atualize o `Historico.gs` (2 linhas `mail_`) e publique em
+  **Implantar › Gerenciar implantações › ✎ › Versão: Nova versão › Implantar**. Antes disso, o card avisa
+  "ainda não guarda as regionais" e tudo vale só no navegador.
 
 ## Abas na lateral
 

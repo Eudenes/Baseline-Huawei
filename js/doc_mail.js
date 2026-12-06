@@ -30,6 +30,15 @@
       papel: { lic: "mparussini@timbrasil.com.br", log: "marco.fiorani@telebitbrasil.com", doc: "validationhub@telebitbrasil.com", traf: "esmartins@timbrasil.com.br" }
     }
   };
+  // Regionais editáveis (✏️ Editar regional / + Nova regional): ficam na planilha do histórico (aba "mail_regionais",
+  // MailRegionais.gs) para valer em todos os PCs, com cópia neste navegador. As de cima são só o ponto de partida.
+  // Campos extras: fonte, tam (pt) e tpl = texto padrão salvo da prévia, com marcadores [[saudacao]] [[@lic]] [[print:lic]] [[comentario]].
+  var LS_REGS = "docMail.regs.v1", FONTES = ["Aptos", "Calibri", "Arial", "Segoe UI", "Verdana", "Tahoma", "Times New Roman", "Georgia"], TAMS = [9, 10, 11, 12, 13, 14];
+  var PAPEIS = [["lic", "Licença"], ["log", "Log"], ["doc", "CDD + BULKLOAD"], ["traf", "Tráfego"]];
+  var REGS = JSON.parse(JSON.stringify(REGIONAIS));
+  try { var lsr = JSON.parse(localStorage.getItem(LS_REGS) || "null"); if (lsr && typeof lsr === "object" && Object.keys(lsr).length) REGS = lsr; } catch (e) {}
+  var SH = { st: "", at: "", busy: false };
+  function fontCss(r) { return "font-family:" + (r.fonte && r.fonte !== "Aptos" ? "'" + r.fonte + "'," : "") + "Aptos,Calibri,Arial,sans-serif;font-size:" + (r.tam || 11) + "pt"; }
   function who(reg, mail) { return reg.to.concat(reg.cc).filter(function (p) { return p.e === mail; })[0] || P(mail, mail); }
 
   // ------------------------------------------------------------ estado
@@ -57,13 +66,19 @@
     '#docMail .dm-att span a{margin-left:6px;cursor:pointer;color:inherit;text-decoration:none}' +
     '#docMail .dm-prev{border:1px solid var(--c-border,#ddd);border-radius:8px;padding:12px 14px;background:#fff;color:#000;max-height:520px;overflow:auto;' +
     'font-family:Aptos,Calibri,Arial,sans-serif;font-size:11pt}#docMail .dm-prev img{max-width:100%;height:auto}' +
+    '#docMail .dm-ed{border:1px solid var(--c-accent,#c7000b);border-radius:8px;padding:10px 12px;margin:8px 0;background:var(--c-surface,#fff)}' +
+    '#docMail .dm-ed label{display:block;font-size:12.5px;color:var(--c-muted,#666);margin:6px 0 3px}#docMail .dm-ed textarea{width:100%;min-height:90px;font-size:12.5px}' +
+    '#docMail .dm-ed .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}#docMail .dm-ed select,#docMail .dm-ed input{width:100%}' +
+    '#docMail .dm-sh{font-size:12px;color:var(--c-muted,#888);margin:2px 0 6px}#docMail .dm-sh.warn{color:var(--c-warn,#b54708)}' +
     '#docMail .dm-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}#docMail textarea.alm{width:100%;min-height:44px}';
   host.innerHTML = '<style>' + css + '</style>' +
     '<h2><span class="n">5</span>E-mail de resposta</h2>' +
     '<p class="muted">Resposta padrão do e-mail de REUSO / TECH LINE: licença, log, CDD + BULKLOAD, tráfego e alarme, com os prints e as pessoas da regional já marcadas. ' +
     'Gere o card 4 antes (os arquivos entram aqui sozinhos), leia os prints e use um dos botões no fim.</p>' +
     '<div class="dm-row"><div class="f"><label for="dmReg">Regional</label><select id="dmReg"></select></div>' +
-    '<div class="f"><label for="dmHi">Saudação</label><select id="dmHi"><option>Bom dia</option><option>Boa tarde</option><option>Boa noite</option></select></div></div>' +
+    '<div class="f"><label for="dmHi">Saudação</label><select id="dmHi"><option>Bom dia</option><option>Boa tarde</option><option>Boa noite</option></select></div>' +
+    '<div><button class="ghost sm" type="button" id="dmEdit">✏️ Editar regional</button> <button class="ghost sm" type="button" id="dmNew">+ Nova regional</button></div></div>' +
+    '<div class="dm-ed" id="dmEd" hidden></div><div class="dm-sh" id="dmSh"></div>' +
     '<div class="dm-rcp" id="dmRcp"></div>' +
     '<div class="dm-act"><button class="ghost sm" type="button" id="dmCpTo">Copiar Para</button><button class="ghost sm" type="button" id="dmCpCc">Copiar Cc</button></div>' +
     '<h3 style="margin:14px 0 4px;font-size:14px">Prints</h3>' +
@@ -80,6 +95,8 @@
     '<div class="dm-prev" id="dmPrev" contenteditable="true"></div>' +
     '<div class="dm-act"><button class="primary" type="button" id="dmCopy">📋 Copiar e-mail (texto + prints)</button>' +
     '<button class="primary" type="button" id="dmDlAtt">⬇ Baixar anexos (CDD, BULKLOAD e Logs)</button><button class="ghost" type="button" id="dmRedo">↺ Refazer texto</button></div>' +
+    '<div class="dm-act"><button class="ghost" type="button" id="dmSaveTpl" title="Os próximos e-mails desta regional saem com este texto (vale para todos os PCs)">💾 Salvar este texto como padrão da regional</button>' +
+    '<button class="ghost" type="button" id="dmResetTpl" title="Esquece o texto salvo e volta ao texto original da ferramenta">Voltar ao texto original</button></div>' +
     '<div id="dmOut" class="doc-status" aria-live="polite"></div>' +
     '<p class="muted" style="font-size:12.5px;margin:6px 0 0">No Outlook, abra o e-mail recebido → <i>Responder a todos</i> → Ctrl+V. ' +
     'O navegador não copia arquivos junto: baixe os 3 anexos e arraste para a resposta.</p>';
@@ -90,10 +107,14 @@
       '<details><summary>Colar a resposta manualmente</summary><textarea data-raw="' + k + '" placeholder="' + (k === "lic" ? "Cole a resposta do CHK DATA2LIC:;" : k === "ue" ? "Cole DSP CELL:; + DSP CELLUECNT:;" : "Cole o LST ALMAF:;") + '"></textarea></details></div>';
   }
 
-  Object.keys(REGIONAIS).forEach(function (k) { var o = document.createElement("option"); o.value = k; o.textContent = REGIONAIS[k].nome; $("dmReg").appendChild(o); });
-  if (cfg.reg && REGIONAIS[cfg.reg]) $("dmReg").value = cfg.reg;
+  function fillRegs() {
+    var sel = $("dmReg"), cur = sel.value || cfg.reg; sel.innerHTML = "";
+    Object.keys(REGS).sort(function (a, b) { return String(REGS[a].nome).localeCompare(REGS[b].nome); }).forEach(function (k) { var o = document.createElement("option"); o.value = k; o.textContent = REGS[k].nome || k; sel.appendChild(o); });
+    if (cur && REGS[cur]) sel.value = cur;
+  }
+  fillRegs();
   $("dmHi").value = greet();
-  function reg() { return REGIONAIS[$("dmReg").value] || REGIONAIS.SUL; }
+  function reg() { return REGS[$("dmReg").value] || REGS[Object.keys(REGS)[0]] || REGIONAIS.SUL; }
 
   function addrTxt(list) { return list.map(function (p) { return p.n + " <" + p.e + ">"; }).join("; "); }
   function drawRcp() {
@@ -364,23 +385,43 @@
   }
 
   // ------------------------------------------------------------ corpo do e-mail
-  function mention(reg, mail) { var p = who(reg, mail); return '<a href="mailto:' + esc(p.e) + '" style="color:#0563c1">@' + esc(p.n) + '</a>'; }
-  function img(k) { var s = S.shots[k]; return s ? '<p><img data-shot="' + k + '" src="' + s.url + '" width="' + s.w + '" height="' + s.h + '" style="border:0"></p>' : '<p style="color:#c00">[print ' + k + ' pendente]</p>'; }
+  function mention(reg, mail, k) { var p = who(reg, mail); return '<a href="mailto:' + esc(p.e) + '"' + (k ? ' data-t="@' + k + '"' : "") + ' style="color:#0563c1">@' + esc(p.n) + '</a>'; }
+  function imgTag(k) { var s = S.shots[k]; return s ? '<img data-shot="' + k + '" src="' + s.url + '" width="' + s.w + '" height="' + s.h + '" style="border:0">' : '<span data-shot="' + k + '" style="color:#c00">[print ' + k + ' pendente]</span>'; }
+  function img(k) { return "<p>" + imgTag(k) + "</p>"; }
+  function hiTag() { return '<span data-t="saudacao">' + esc($("dmHi").value) + "</span>"; }
+  function almTag() { var alm = $("dmAlm").value.trim(); return '<div data-t="comentario">' + (alm ? alm.split(/\n/).map(function (l) { return "<p>" + esc(l) + "</p>"; }).join("") : "") + "</div>"; }
+  // texto salvo (marcadores) → HTML do e-mail
+  function fromTpl(r) {
+    var p = r.papel || {};
+    return r.tpl.replace(/\[\[saudacao\]\]/g, hiTag).replace(/\[\[comentario\]\]/g, almTag)
+      .replace(/\[\[@(lic|log|doc|traf)\]\]/g, function (_, k) { return p[k] ? mention(r, p[k], k) : ""; })
+      .replace(/\[\[print:(lic|ue|alm)\]\]/g, function (_, k) { return imgTag(k); });
+  }
+  // prévia (editada) → texto salvo com marcadores
+  function toTpl() {
+    var d = document.createElement("div"); d.innerHTML = $("dmPrev").innerHTML;
+    var w = d.firstElementChild && d.children.length === 1 && d.firstElementChild.tagName === "DIV" && /font-family/.test(d.firstElementChild.getAttribute("style") || "") ? d.firstElementChild : d;
+    w.querySelectorAll("[data-t]").forEach(function (el) { el.replaceWith(document.createTextNode("[[" + el.getAttribute("data-t") + "]]")); });
+    w.querySelectorAll("[data-shot]").forEach(function (el) { el.replaceWith(document.createTextNode("[[print:" + el.getAttribute("data-shot") + "]]")); });
+    return w.innerHTML;
+  }
   function body() {
-    var r = reg(), p = r.papel, br = "<p>&nbsp;</p>", alm = $("dmAlm").value.trim();
-    return '<div style="font-family:Aptos,Calibri,Arial,sans-serif;font-size:11pt">' +
-      "<p>" + esc($("dmHi").value) + ",</p>" + br +
-      "<p>" + mention(r, p.lic) + " , licença executada sem pendência:</p>" + img("lic") + br +
-      "<p>" + mention(r, p.log) + " , anexo o log.</p>" + br +
-      "<p>" + mention(r, p.doc) + " , anexo CDD e Bulkload.</p>" + br +
-      "<p>" + mention(r, p.traf) + " , segue print com tráfego:</p>" + img("ue") + br +
-      "<p><b>Alarme:</b></p>" + img("alm") +
-      (alm ? alm.split(/\n/).map(function (l) { return "<p>" + esc(l) + "</p>"; }).join("") : "") + "</div>";
+    var r = reg(), p = r.papel, br = "<p>&nbsp;</p>";
+    $("dmPrev").style.cssText = fontCss(r).replace(/;/g, " !important;") + " !important";
+    if (r.tpl) return '<div style="' + fontCss(r) + '">' + fromTpl(r) + "</div>";
+    return '<div style="' + fontCss(r) + '">' +
+      "<p>" + hiTag() + ",</p>" + br +
+      "<p>" + mention(r, p.lic, "lic") + " , licença executada sem pendência:</p>" + img("lic") + br +
+      "<p>" + mention(r, p.log, "log") + " , anexo o log.</p>" + br +
+      "<p>" + mention(r, p.doc, "doc") + " , anexo CDD e Bulkload.</p>" + br +
+      "<p>" + mention(r, p.traf, "traf") + " , segue print com tráfego:</p>" + img("ue") + br +
+      "<p><b>Alarme:</b></p>" + img("alm") + almTag() + "</div>";
   }
   function redo() { $("dmPrev").innerHTML = body(); }
   function finalHtml() {                     // prévia (editada) com as imagens atuais
     var d = document.createElement("div"); d.innerHTML = $("dmPrev").innerHTML;
     d.querySelectorAll("img[data-shot]").forEach(function (im) { var s = S.shots[im.getAttribute("data-shot")]; if (s) im.src = s.url; });
+    d.querySelectorAll("[data-t]").forEach(function (el) { el.removeAttribute("data-t"); });
     return d.innerHTML;
   }
   function plain(html) { var d = document.createElement("div"); d.innerHTML = html.replace(/<\/p>/g, "</p>\n"); return d.textContent.replace(/\n{3,}/g, "\n\n").trim(); }
@@ -425,6 +466,108 @@
     (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { say("dmOut", "ok", what + " copiado."); }, function () { prompt("Copie (Ctrl+C):", t); });
   }
 
+  // ------------------------------------------------------------ regionais: editar, salvar, compartilhar
+  function parseAddr(t) {
+    var out = [], seen = {}, re = /([^;<>\n,]*?)\s*<\s*([^<>\s]+@[^<>\s]+)\s*>|([^\s;<>,]+@[^\s;<>,]+)/g, m;
+    while ((m = re.exec(String(t || "")))) {
+      var e = (m[2] || m[3] || "").trim().toLowerCase(), n = (m[1] || "").replace(/^["'\s]+|["'\s]+$/g, "").trim();
+      if (!e || seen[e]) continue; seen[e] = 1; out.push(P(n || e.split("@")[0], e));
+    }
+    return out;
+  }
+  function addrLines(l) { return (l || []).map(function (p) { return p.n + " <" + p.e + ">"; }).join("\n"); }
+  var ED = { id: null };
+  function papelSel(k, list, cur) {
+    return '<select data-papel="' + k + '"><option value="">— ninguém —</option>' + list.map(function (p) { return '<option value="' + esc(p.e) + '"' + (p.e === cur ? " selected" : "") + ">" + esc(p.n) + "</option>"; }).join("") + "</select>";
+  }
+  function drawPapeis(papel) {
+    var list = parseAddr($("dmEdTo").value + "\n" + $("dmEdCc").value);
+    $("dmEdPap").innerHTML = PAPEIS.map(function (x) { return "<div><label>Marcado em: " + x[1] + "</label>" + papelSel(x[0], list, (papel || {})[x[0]]) + "</div>"; }).join("");
+  }
+  function curPapel() { var o = {}; $("dmEdPap").querySelectorAll("[data-papel]").forEach(function (s) { o[s.getAttribute("data-papel")] = s.value; }); return o; }
+  function openEd(novo) {
+    var r = novo ? { nome: "", to: [], cc: [], papel: {}, fonte: "Aptos", tam: 11 } : reg();
+    ED.id = novo ? null : $("dmReg").value;
+    var ed = $("dmEd"); ed.hidden = false;
+    ed.innerHTML = "<b>" + (novo ? "Nova regional" : "Editar regional · " + esc(r.nome)) + "</b>" +
+      '<div class="g"><div><label for="dmEdNome">Nome da regional</label><input id="dmEdNome" value="' + esc(r.nome) + '" placeholder="Ex.: Nordeste"></div>' +
+      '<div><label for="dmEdFonte">Fonte do e-mail</label><select id="dmEdFonte">' + FONTES.map(function (f) { return "<option" + (f === (r.fonte || "Aptos") ? " selected" : "") + ">" + f + "</option>"; }).join("") + "</select></div>" +
+      '<div><label for="dmEdTam">Tamanho da letra</label><select id="dmEdTam">' + TAMS.map(function (n) { return '<option value="' + n + '"' + (n === (+r.tam || 11) ? " selected" : "") + ">" + n + "</option>"; }).join("") + "</select></div></div>" +
+      '<label for="dmEdTo">Para — um por linha (Nome &lt;e-mail&gt;). Dá para colar direto do Outlook.</label><textarea id="dmEdTo">' + esc(addrLines(r.to)) + "</textarea>" +
+      '<label for="dmEdCc">Cc — um por linha</label><textarea id="dmEdCc">' + esc(addrLines(r.cc)) + "</textarea>" +
+      '<div class="g" id="dmEdPap"></div>' +
+      '<div class="dm-act"><button class="primary" type="button" id="dmEdSave">💾 Salvar regional</button>' +
+      (novo ? "" : '<button class="ghost danger" type="button" id="dmEdDel">Excluir regional</button>') +
+      '<button class="ghost" type="button" id="dmEdCancel">Cancelar</button></div>';
+    drawPapeis(r.papel);
+    $("dmEdTo").addEventListener("input", function () { drawPapeis(curPapel()); });
+    $("dmEdCc").addEventListener("input", function () { drawPapeis(curPapel()); });
+    $("dmEdNome").focus();
+  }
+  function closeEd() { var ed = $("dmEd"); if (ed) { ed.hidden = true; ed.innerHTML = ""; } ED.id = null; }
+  function slug(n) { return String(n).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 30) || "REG"; }
+  function saveEd() {
+    var nome = $("dmEdNome").value.trim(), to = parseAddr($("dmEdTo").value), cc = parseAddr($("dmEdCc").value);
+    if (!nome) return say("dmOut", "err", "Dê um nome para a regional.");
+    if (!to.length) return say("dmOut", "err", "Coloque pelo menos um e-mail no Para.");
+    var id = ED.id; if (!id) { id = slug(nome); var b = id, i = 2; while (REGS[id]) id = b + "_" + i++; }
+    var old = REGS[id] || {};
+    REGS[id] = { nome: nome, to: to, cc: cc, papel: curPapel(), fonte: $("dmEdFonte").value, tam: +$("dmEdTam").value, tpl: old.tpl || "" };
+    if (!REGS[id].tpl) delete REGS[id].tpl;
+    cfg.reg = id; saveCfg(); fillRegs(); $("dmReg").value = id; closeEd(); drawRcp(); redo();
+    storeRegs("Regional " + nome + " salva.");
+  }
+  function delReg() {
+    var id = ED.id; if (!id || !REGS[id]) return;
+    if (Object.keys(REGS).length < 2) return say("dmOut", "err", "Precisa ficar pelo menos uma regional.");
+    if (!confirm("Excluir a regional " + REGS[id].nome + "? Some para todos que usam a ferramenta.")) return;
+    var nome = REGS[id].nome; delete REGS[id]; closeEd(); fillRegs(); cfg.reg = $("dmReg").value; saveCfg(); drawRcp(); redo();
+    storeRegs("Regional " + nome + " excluída.");
+  }
+  function saveTpl() {
+    var id = $("dmReg").value, r = REGS[id]; if (!r) return;
+    if (!confirm("Salvar o texto da prévia como padrão da regional " + r.nome + "?\n\nOs próximos e-mails desta regional saem com este texto (prints, pessoas marcadas, saudação e comentário do alarme continuam entrando sozinhos).")) return;
+    r.tpl = toTpl(); redo(); storeRegs("Texto padrão da regional " + r.nome + " salvo.");
+  }
+  function resetTpl() {
+    var id = $("dmReg").value, r = REGS[id]; if (!r) return;
+    if (!r.tpl) { redo(); return say("dmOut", "ok", "Esta regional já usa o texto original."); }
+    if (!confirm("Voltar ao texto original da ferramenta na regional " + r.nome + "? O texto salvo é apagado para todos.")) return;
+    delete r.tpl; redo(); storeRegs("Regional " + r.nome + " voltou ao texto original.");
+  }
+  function hUrl() { return window.TB_HIST_URL || ""; }
+  function me() { try { return (window.MAE && window.MAE.state().user) || ""; } catch (e) { return ""; } }
+  function drawSh() {
+    var el = $("dmSh"); if (!el) return;
+    el.className = "dm-sh" + (SH.st === "old" || SH.st === "err" ? " warn" : "");
+    el.textContent = SH.busy ? "Salvando na planilha…" : SH.st === "ok" ? "✓ Regionais compartilhadas: valem para todos que usam a ferramenta" + (SH.at ? " · última alteração " + new Date(SH.at).toLocaleString("pt-BR") : "")
+      : SH.st === "old" ? "⚠ O Apps Script do histórico ainda não guarda as regionais — por enquanto valem só neste navegador (veja o README, MailRegionais.gs)."
+      : SH.st === "err" ? "⚠ Sem conexão com a planilha — as regionais ficaram salvas neste navegador e sobem na próxima gravação." : "";
+  }
+  function storeRegs(msg) {
+    try { localStorage.setItem(LS_REGS, JSON.stringify(REGS)); } catch (e) {}
+    say("dmOut", "ok", msg + (SH.st === "old" ? " (só neste navegador)" : ""));
+    var u = hUrl(); if (!u || SH.st === "old") return drawSh();
+    SH.busy = true; drawSh();
+    fetch(u, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ a: "mail_reg", by: me(), regs: REGS }) })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        SH.busy = false;
+        if (!d || !d.ok || !d.regs) { SH.st = "old"; return drawSh(); }
+        SH.st = "ok"; SH.at = d.at || ""; drawSh();
+      }).catch(function () { SH.busy = false; SH.st = "err"; drawSh(); });
+  }
+  function pullRegs() {
+    var u = hUrl(); if (!u) return;
+    fetch(u + "?a=mail_reg&t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.ok || !d.regs) { SH.st = "old"; return drawSh(); }
+      SH.st = "ok"; SH.at = d.at || "";
+      if (!Object.keys(d.regs).length) return storeRegs("Regionais enviadas para a planilha.");   // planilha nova: sobe as deste navegador
+      if (!$("dmEd").hidden) return drawSh();                                                       // não atrapalha quem está editando
+      REGS = d.regs; try { localStorage.setItem(LS_REGS, JSON.stringify(REGS)); } catch (e) {}
+      fillRegs(); drawRcp(); redo(); drawSh();
+    }).catch(function () { SH.st = "err"; drawSh(); });
+  }
+
   // ------------------------------------------------------------ eventos
   host.addEventListener("click", function (e) {
     var t = e.target, id = t.id;
@@ -433,6 +576,13 @@
     if (id === "dmCopy") return copyMail();
     if (id === "dmDlAtt") return dlAtt();
     if (id === "dmRedo") return redo();
+    if (id === "dmEdit") return openEd(false);
+    if (id === "dmNew") return openEd(true);
+    if (id === "dmEdSave") return saveEd();
+    if (id === "dmEdDel") return delReg();
+    if (id === "dmEdCancel") return closeEd();
+    if (id === "dmSaveTpl") return saveTpl();
+    if (id === "dmResetTpl") return resetTpl();
     if (id === "dmCpTo") return copyTxt(addrTxt(reg().to), "Para");
     if (id === "dmCpCc") return copyTxt(addrTxt(reg().cc), "Cc");
     if (t.getAttribute("data-cpimg")) return copyImg(t.getAttribute("data-cpimg"));
@@ -441,7 +591,7 @@
   });
   host.addEventListener("change", function (e) {
     var t = e.target;
-    if (t.id === "dmReg") { cfg.reg = t.value; saveCfg(); drawRcp(); redo(); }
+    if (t.id === "dmReg") { cfg.reg = t.value; saveCfg(); closeEd(); drawRcp(); redo(); }
     if (t.id === "dmHi") redo();
     if (t.id === "dmAlm") redo();
     if (t.getAttribute("data-raw") && t.value.trim()) {
@@ -468,7 +618,8 @@
   if ($("neLbl") && window.MutationObserver) new MutationObserver(function () { setTimeout(onSite, 200); }).observe($("neLbl"), { childList: true, characterData: true, subtree: true });
   S.site = loadedNe();
   drawRcp(); drawAtt(); redo();
+  setTimeout(pullRegs, 1500);
 
-  window.DOC_MAIL = { setFile: setFile, setLogs: setLogs, regionais: REGIONAIS,
-    _t: { S: S, consoleShot: consoleShot, cellsShot: cellsShot, alarmShot: alarmShot, logBlock: logBlock, respMap: respMap, fromResp: fromResp, body: body } };
+  window.DOC_MAIL = { setFile: setFile, setLogs: setLogs, regionais: function () { return REGS; },
+    _t: { S: S, consoleShot: consoleShot, cellsShot: cellsShot, alarmShot: alarmShot, logBlock: logBlock, respMap: respMap, fromResp: fromResp, body: body, toTpl: toTpl, parseAddr: parseAddr } };
 })();
