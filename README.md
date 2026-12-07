@@ -88,9 +88,14 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
 - **Site:** segue o site carregado na aba 1; clique no nome no topo para digitar outro (lista de NEs do MAE). Se o
   MAE estiver ocupado com outra tarefa, espera e tenta de novo em 3 s.
 - **Comandos a cada leitura:** `LST ALMAF:;` · `DSP BRD:;` · `DSP RRU:;` · `DSP CELL:;` · `DSP ULOCELL:;` ·
-  `DSP NRCELL:;` · `DSP NRDUCELL:;` · `DSP CELLUECNT:;` · `DSP NRCELLUENUMBER:;` · `DSP CLKSTAT:SRN=0,SN=<slot>;` · `DSP GNSS:;` · `DSP VSWR:;` · `DSP RET:;` · `DSP RETSUBUNIT:;`. **Só na 1ª leitura do site**
+  `DSP NRCELL:;` · `DSP NRDUCELL:;` · `DSP CELLUECNT:;` · `DSP NRCELLUENUMBER:;` · `DSP CLKSTAT:SRN=0,SN=<slot>;` · `DSP GNSS:;` · `DSP VSWR:;` · `DSP RET:;` · `DSP RETSUBUNIT:;` · `LST LICENSECTRL:FUNCTIONTYPE=eNodeB;`. **Só na 1ª leitura do site**
   (nomes): `LST RRU:;` · `LST ULOCELL:MODE=ALLLOCALCELL;` · `LST NRDUCELL:;` · `LST ALMPORT:CT=ALL;`. Comando que o site não suporta (ex.: 5G num site sem NR) é pulado nas atualizações automáticas.
   Lista em `CMDS` de `js/site_status_core.js`.
+- **Licença de emergência (LST LICENSECTRL:FUNCTIONTYPE=eNodeB;):** mostra `Emergency Switch State` (ON em laranja,
+  e entra na linha do topo como atenção), `Remaining Emergency Times` e `Remaining Emergency Days`.
+  **⚡ Ativar** roda `SET LICENSECTRL:FUNCTIONTYPE=eNodeB;` e **Desativar** roda `SET LICENSECTRL:SWITCH=OFF,FUNCTIONTYPE=eNodeB;`,
+  os dois com confirmação (a de ativar lembra quantas ativações restam, pois são limitadas). Ativar fica travado com o
+  switch já ON ou sem ativações restantes. Depois do SET a aba relê o status sozinha.
 - **Topo:** nome do site, selo *Site OK* / *Atenção* / *Falha* e uma linha com o que está errado
   (ex.: "3 rádio(s) fora · 9 célula(s) 4G fora · 2 placa(s) com alarme").
 - **Hardware (DSP BRD):** Cab / Sub / Slot, Config Type, Availability Status e Alarm Status, separado em placas da

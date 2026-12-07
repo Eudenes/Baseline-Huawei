@@ -246,7 +246,7 @@
     '<div id="ssMsg"></div>' +
     '<section class="ss-card" id="ssAlmSec"></section>' +
     '<div class="ss-grid"><section class="ss-card" id="ssHwSec"></section><section class="ss-card" id="ssCellSec"></section></div>' +
-    '<div class="ss-grid"><section class="ss-card" id="ssVswrSec"></section><div><section class="ss-card" id="ssSyncSec"></section><section class="ss-card" id="ssRetSec"></section></div></div>' +
+    '<div class="ss-grid"><section class="ss-card" id="ssVswrSec"></section><div><section class="ss-card" id="ssSyncSec"></section><section class="ss-card" id="ssRetSec"></section><section class="ss-card" id="ssLicSec"></section></div></div>' +
     '<div class="ss-grid"><details class="ss-card" id="ssEvSec"></details><details class="ss-card" id="ssRawSec"></details></div>';
 
   // ---------------------------------------------------------------- utilidades
@@ -310,7 +310,7 @@
     ne = String(ne || "").trim();
     var hit = window.MAE ? (window.MAE.neList() || []).filter(function (n) { return n.name.toUpperCase() === ne.toUpperCase(); })[0] : null;
     if (hit) ne = hit.name;
-    if (ne !== S.site) { S.site = ne; S.model = S.resp = null; S.events = []; S.changed = {}; renderAll(); }
+    if (ne !== S.site) { S.site = ne; S.model = S.resp = null; S.licMsg = null; S.events = []; S.changed = {}; renderAll(); }
     S.followLoaded = !!follow; $("ssSite").value = ne; paintFollow();
   }
   function paintFollow() {
@@ -339,7 +339,7 @@
     if (!stt.online) { msg(snapNote() + "Helper offline. Ligue o helper" + LINK, S.snap ? "info" : "warn"); return schedule(EVERY, "blocked"); }
     if (!stt.logged) { msg(snapNote() + "Faça login no MAE" + LINK, S.snap ? "info" : "warn"); return schedule(EVERY, "blocked"); }
     if (!S.site) { msg("Escolha o site (clique no nome no topo) ou carregue um site na aba 1."); return schedule(EVERY, "blocked"); }
-    if (S.vswrJob || S.clearing) { return schedule(BUSY_RETRY, "busy"); }
+    if (S.vswrJob || S.clearing || S.licBusy) { return schedule(BUSY_RETRY, "busy"); }
     if (stt.busy) { msg("O MAE está executando outra tarefa. A leitura roda assim que ele liberar."); return schedule(BUSY_RETRY, "busy"); }
     var site = S.site, cache = S.cfg[site] || (S.cfg[site] = {});
     var cmds = C.CMDS.filter(function (c) {
@@ -396,7 +396,7 @@
   // ---------------------------------------------------------------- desenho
   // enquanto a 1ª leitura do site roda: skeleton (brilho passando) no lugar de "Aguardando leitura…"
   function waitBox() { return S.running ? '<div class="skel" role="status" aria-label="Lendo no MAE…"><i></i><i></i><i></i><i></i></div>' : '<div class="ss-empty">Aguardando leitura…</div>'; }
-  function renderAll() { var m = S.model; renderBar(m); renderAlarms(m); renderHw(m); renderCells(m); renderVswr(m); renderRet(m); renderSync(m); renderEvents(); renderRaw(m); badge(m); }
+  function renderAll() { var m = S.model; renderBar(m); renderAlarms(m); renderHw(m); renderCells(m); renderVswr(m); renderRet(m); renderSync(m); renderLic(m); renderEvents(); renderRaw(m); badge(m); }
   function badge(m) {
     var b = $("bdg-st"); if (!b) return;
     if (!m || m.verdict === "na") { b.textContent = ""; b.style.background = b.style.color = ""; return; }
@@ -634,6 +634,51 @@
             "<td>" + pill({ v: r.status, l: r.level }, r.subs.map(function (x) { return "Subunit " + x.sub + ": " + x.on + (x.tilt ? " · tilt " + (x.tilt / 10).toFixed(1) + "°" : ""); }).join("\n")) + "</td></tr>";
         }).join("") + "</tbody></table>");
   }
+  // ---------------------------------------------------------------- licença de emergência (LST/SET LICENSECTRL)
+  var LIC_ON = "SET LICENSECTRL:FUNCTIONTYPE=eNodeB;", LIC_OFF = "SET LICENSECTRL:SWITCH=OFF,FUNCTIONTYPE=eNodeB;";
+  function renderLic(m) {
+    var L = m && m.lic, busy = S.licBusy || S.running || S.vswrJob || S.clearing;
+    var onDis = busy || !L || L.on || L.times === 0, offDis = busy || !L || !L.on;
+    var hd = '<div class="ss-h"><h3>Licença de emergência</h3><span class="sp"></span>' +
+      '<button class="primary sm" type="button" id="ssLicOn"' + (onDis ? " disabled" : "") + ' title="' + esc(LIC_ON + (L && L.times === 0 ? " — sem ativações restantes" : " (pede confirmação; ativações limitadas)")) + '">⚡ Ativar</button>' +
+      '<button class="ghost sm" type="button" id="ssLicOff"' + (offDis ? " disabled" : "") + ' title="' + esc(LIC_OFF + " (pede confirmação)") + '">Desativar</button></div>';
+    var st = S.licMsg ? '<div class="vmsg ' + (S.licMsg.c || "") + '">' + S.licMsg.t + "</div>" : "";
+    if (!m) { $("ssLicSec").innerHTML = hd + st + waitBox(); return; }
+    if (!L) { $("ssLicSec").innerHTML = hd + st + '<div class="ss-empty">' + (m.cmd.lic.st === "na" ? "LST LICENSECTRL não se aplica a este site (sem eNodeB?)." : m.cmd.lic.st === "skip" ? "LST LICENSECTRL ainda não leu." : "Sem resposta do LST LICENSECTRL.") + "</div>"; return; }
+    var row = function (k, v) { return '<tr><td class="sk">' + k + "</td><td>" + v + "</td></tr>"; };
+    var tl = L.times == null ? "na" : L.times === 0 ? "down" : L.times === 1 ? "warn" : "ok";
+    $("ssLicSec").innerHTML = hd + st + '<table class="tb sy"><tbody>' +
+      row("Emergency Switch State", pill({ v: L.state || "—", l: L.on ? "warn" : L.state ? "ok" : "na" }) + (L.on ? ' <span class="muted">· licença de emergência ativa</span>' : "")) +
+      row("Remaining Emergency Times", '<span class="vw ' + tl + '">' + (L.times == null ? "—" : L.times) + "</span>") +
+      row("Remaining Emergency Days", '<span class="vw">' + (L.days == null ? "—" : L.days) + "</span>") + "</tbody></table>";
+  }
+  async function licSwitch(on) {
+    var M = window.MAE, site = S.site, L = S.model && S.model.lic, cmd = on ? LIC_ON : LIC_OFF;
+    if (!M || !site || !L) return;
+    var stt = M.state();
+    if (!stt.online || !stt.logged) { S.licMsg = { c: "er", t: "Conecte no MAE na aba 1 primeiro." }; return renderLic(S.model); }
+    if (S.running || S.vswrJob || S.clearing || stt.busy) { S.licMsg = { c: "er", t: "O MAE está ocupado — tente de novo em alguns segundos." }; return renderLic(S.model); }
+    if (on && L.times === 0) { S.licMsg = { c: "er", t: "Sem ativações de emergência restantes neste site." }; return renderLic(S.model); }
+    var q = on
+      ? "ATIVAR a licença de emergência em " + site + "?\n\nA ativação é LIMITADA: restam " + (L.times == null ? "?" : L.times) + " ativação(ões)" + (L.days != null ? " · " + L.days + " dia(s) de emergência" : "") + ".\nDepois de usada, a ativação não volta.\n\n" + cmd
+      : "DESATIVAR a licença de emergência em " + site + "?\n\n" + cmd;
+    if (!confirm(q)) return;
+    S.licBusy = true; S.licMsg = { t: (on ? "Ativando" : "Desativando") + " a licença de emergência em " + esc(site) + "…" }; renderLic(S.model);
+    M.log("Licença de emergência: " + cmd + " em " + site, "in");
+    try {
+      var r = await M.api("/run", { ne: site, cmds: [cmd], stopOnError: true });
+      var x = (r || []).filter(function (y) { return !/^REG NE/.test(y.cmd); })[0] || {}, ri = C.retInfo(x.resp);
+      if (ri && ri.code === 0) {
+        S.licMsg = { c: "ok", t: "✔ Licença de emergência " + (on ? "ativada" : "desativada") + ". Relendo o status…" };
+        M.log("Licença de emergência " + (on ? "ativada" : "desativada") + " em " + site, "ok");
+        S.events.unshift({ at: Date.now(), l: on ? "warn" : "ok", t: "Licença de emergência " + (on ? "ATIVADA" : "desativada") + " (" + cmd + ")" });
+      } else {
+        S.licMsg = { c: "er", t: "✖ O site recusou: " + esc(ri ? ri.text : String(x.resp || "sem resposta").trim().split("\n").pop()) };
+        M.log("SET LICENSECTRL falhou em " + site, "er");
+      }
+    } catch (e) { S.licMsg = { c: "er", t: "✖ Falha: " + esc(e.message) }; }
+    finally { S.licBusy = false; renderLic(S.model); setTimeout(function () { refresh(false); }, 300); }
+  }
   function renderEvents() {
     var open = $("ssEvSec").open;
     $("ssEvSec").innerHTML = '<summary>Eventos desta sessão <span class="n">' + S.events.length + "</span></summary><div>" +
@@ -657,6 +702,8 @@
   $("ssNow").addEventListener("click", function () { refresh(true); });
   pane.addEventListener("click", function (e) {
     if (e.target.id === "ssVswrRun") return runVswr();
+    if (e.target.id === "ssLicOn") return licSwitch(true);
+    if (e.target.id === "ssLicOff") return licSwitch(false);
     var b = e.target.closest && e.target.closest("button[data-clr]");
     if (b && S._list && S._list[+b.getAttribute("data-clr")]) { e.stopPropagation(); clearAlarm(S._list[+b.getAttribute("data-clr")]); }
   });
@@ -802,7 +849,7 @@
     });
     return out.length ? "*" + title + "*\n" + out.join("\n") : "";
   }
-  var SECS = ["ssAlmSec", "ssHwSec", "ssCellSec", "ssVswrSec", "ssSyncSec", "ssRetSec"];
+  var SECS = ["ssAlmSec", "ssHwSec", "ssCellSec", "ssVswrSec", "ssSyncSec", "ssRetSec", "ssLicSec"];
   // verdict = true só no "Copiar tudo"; o 📋 de cada quadro leva só o site e a hora (o conteúdo é o do quadro)
   function headTxt(verdict) {
     var m = S.model, v = m ? m.verdict : "na";

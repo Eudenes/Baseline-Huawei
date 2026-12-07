@@ -28,7 +28,8 @@
     { key: "ret", cmd: "DSP RET:;" },
     { key: "retsub", cmd: "DSP RETSUBUNIT:;" },
     { key: "lnrdu", cmd: "LST NRDUCELL:;", cfg: true },
-    { key: "almport", cmd: "LST ALMPORT:CT=ALL;", cfg: true }
+    { key: "almport", cmd: "LST ALMPORT:CT=ALL;", cfg: true },
+    { key: "lic", cmd: "LST LICENSECTRL:FUNCTIONTYPE=eNodeB;" }   // licença de emergência (Emergency Switch State)
   ];
 
   // Filtro padrão: tudo que fala de X2 (X2 Interface Fault, gNodeB X2 Interface Fault, SCTP com Service Type=X2-AP).
@@ -456,11 +457,19 @@
     if (sync.pll.v && sync.pll.l !== "ok") issues.push({ l: sync.pll.l, t: "Sincronismo: PLL " + sync.pll.v });
     else if (sync.srcSt.v && sync.srcSt.l !== "ok") issues.push({ l: "warn", t: "Sincronismo: fonte " + sync.src + " " + sync.srcSt.v });
     if (sync.isGnss && sync.gnss && sync.gnss.gpsN != null && sync.gnss.satN < 4) issues.push({ l: "warn", t: "GNSS com " + sync.gnss.satN + " satélite(s)" });
+    // Licença de emergência (LST LICENSECTRL:FUNCTIONTYPE=eNodeB;) — formato vertical "Campo = valor"
+    var lic = null;
+    if (cmd.lic.st === "ok") {
+      var lt = normalize(cmd.lic.text), lg = function (re) { var mm = lt.match(re); return mm ? mm[1].trim() : ""; };
+      lic = { state: lg(/Emergency Switch State\s*=\s*(\S+)/i).toUpperCase(), times: num(lg(/Remaining Emergency Times\s*=\s*(\S+)/i)), days: num(lg(/Remaining Emergency Days\s*=\s*(\S+)/i)) };
+      lic.on = lic.state === "ON"; lic.level = lic.on ? "warn" : lic.state ? "ok" : "na";
+      if (lic.on) issues.push({ l: "warn", t: "Licença de emergência ATIVA" + (lic.days != null ? " (" + lic.days + " dia(s) restante(s))" : "") });
+    }
     var rd = rets.filter(function (o) { return o.level !== "ok"; }).length; if (rd) issues.push({ l: "warn", t: rd + " RET com falha/indisponível" });
     var verdict = "ok"; issues.forEach(function (i) { verdict = worst(verdict, i.l); });
     if (!hw.length && !cells.LTE.length && !cells.UMTS.length && !cells.NR.length && cmd.alm.st !== "ok" && !sync.pll.v) verdict = "na";
     issues.sort(function (a, b) { return RANK[b.l] - RANK[a.l]; });
-    return { cmd: cmd, hw: hw, bbu: bbu, rf: rf, cells: cells, vswr: vswr, rets: rets, sync: sync, ports: ports, alarms: alarms, visible: vis, almCount: ac, hiddenCount: alarms.length - vis.length, issues: issues, verdict: verdict };
+    return { cmd: cmd, hw: hw, bbu: bbu, rf: rf, cells: cells, vswr: vswr, rets: rets, sync: sync, lic: lic, ports: ports, alarms: alarms, visible: vis, almCount: ac, hiddenCount: alarms.length - vis.length, issues: issues, verdict: verdict };
   }
 
   // ------------------------------------------------------------------ diferenças entre leituras
