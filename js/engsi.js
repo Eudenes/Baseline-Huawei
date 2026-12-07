@@ -581,7 +581,7 @@
   }
   function cardRevisao(V) {
     var rev = V.filter(function (r) { return r.cur && r.status === "Revisar"; });
-    var h = '<section class="card"><h2><span class="n">3</span>Revisão' + (rev.length ? ' <span class="pill" style="background:#fff3dc;color:#8a5a00">' + rev.length + "</span>" : "") + "</h2>";
+    var h = '<section class="card"><h2><span class="n">4</span>Revisão' + (rev.length ? ' <span class="pill" style="background:#fff3dc;color:#8a5a00">' + rev.length + "</span>" : "") + "</h2>";
     if (!rev.length) return h + '<p class="muted" style="margin:0">Nada para revisar.</p>' + rulesList() + "</section>";
     h += '<p class="muted" style="margin:0 0 8px;font-size:12.5px">Itens que o leitor não teve certeza. Corrija o valor (fica salvo no banco para todos) ou ensine a operadora do bloco — os próximos arquivos com o mesmo bloco já vêm certos.</p>';
     rev.slice(0, S.showRev).forEach(function (r) {
@@ -604,7 +604,7 @@
       if (af.st && st !== af.st && !(af.st === "novo" && x.state === "mudou")) return false;
       return !q || String(x.name).toUpperCase().indexOf(q) >= 0;
     });
-    var h = '<section class="card"><h2><span class="n">4</span>Arquivos lidos</h2><div class="eng-bar"><input type="search" id="engAQ" placeholder="Buscar arquivo" value="' + esc(af.q) + '">' +
+    var h = '<section class="card"><h2><span class="n">3</span>Arquivos lidos</h2><div class="eng-bar"><input type="search" id="engAQ" placeholder="Buscar arquivo" value="' + esc(af.q) + '">' +
       '<select id="engASt"><option value="">Estado: todos</option>' + [["novo", "Novo / mudou"], ["lido", "Lido"], ["antigo", "Versão antiga"], ["duplicado", "Duplicado"], ["sem-ip", "Sem IP 4G/5G"], ["ignorado", "Ignorado"], ["erro", "Erro"]]
         .map(function (o) { return '<option value="' + o[0] + '"' + (af.st === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></div>";
     if (!rows.length) return h + '<div class="empty-pane">' + (FR.length ? "Nenhum arquivo com esses filtros." : "Nenhum arquivo ainda — clique em <b>Consultar a pasta</b>.") + "</div></section>";
@@ -633,7 +633,7 @@
     var foc = document.activeElement && pane.contains(document.activeElement) ? document.activeElement.id : "", selS = foc && $(foc) && $(foc).selectionStart;
     var V = view(), FR = fileRows(), kp = kpis(V, FR), rows = filt(V);
     var keepF = $("engCfgF") ? $("engCfgF").value : null, keepK = $("engCfgK") ? $("engCfgK").value : null;   // não perde o que está sendo digitado
-    pane.innerHTML = cardFonte(kp) + cardIps(V, rows) + cardRevisao(V) + cardArquivos(FR);
+    pane.innerHTML = cardFonte(kp) + cardIps(V, rows) + cardArquivos(FR) + cardRevisao(V);
     if (keepF != null && $("engCfgF")) { $("engCfgF").value = keepF; $("engCfgK").value = keepK; }
     var w = pane.querySelector(".eng-wrap"); if (w) w.scrollTop = keepScroll;
     if (foc && $(foc)) { $(foc).focus(); try { if (selS != null) $(foc).setSelectionRange(selS, selS); } catch (e) {} }

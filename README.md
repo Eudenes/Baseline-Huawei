@@ -336,6 +336,7 @@ Baseline (aba 15) ──API do Google Drive + chave──► lista/baixa só o q
   e divergência vira **Revisar**. Formato antigo 2G/3G (RAT/OMCH/CPUP) e blocos NodeB são ignorados.
 - **Sites e IPs**: filtros (operadora, regional, tecnologia, status, só VIVO, versões antigas), busca por
   site/IP/VLAN/ENG-SI, detalhe com a célula de origem de cada valor, copiar, exportar .xlsx.
+- **Ordem dos blocos**: 1 Arquivos ENG-SI, 2 Sites e IPs, 3 Arquivos lidos, 4 Revisão.
 - **Revisão**: corrigir valores (salvos no banco para todos, aba `engsi_ajustes`) ou ensinar a operadora de um
   tipo de bloco (aba `engsi_regras`; o arquivo é relido na hora).
 - **Link para o original**: nome/nº da ENG-SI abre o arquivo no Google Drive (tabela, detalhe, revisão, arquivos).
