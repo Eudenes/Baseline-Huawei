@@ -1781,6 +1781,7 @@
   function rncSaveP() { if (S.site) lsSet(LS_RNC + "p." + core(S.site), rncP()); }
   function rncLoad() { var st = lsGet(LS_RNC + core(S.site), null); S.rnc.t = st ? st.t : ""; S.rnc.at = st ? st.at : ""; S.rnc.dirty = false; if ($("r4RncRead")) $("r4RncRead").value = S.rnc.t; }
   function rncSave() { if (S.site) lsSet(LS_RNC + core(S.site), { t: S.rnc.t, at: S.rnc.at }); }
+  function decOf(v) { v = sv(v); var m = /\((\d+)\)\s*$/.exec(v); if (m) return m[1]; m = /^H'([0-9A-F]+)$/i.exec(v); return m ? String(parseInt(m[1], 16)) : v; }
   function mncOf(plmn) { var m = /^\s*\d{3}-(\d{2,3})/.exec(plmn || ""); return m ? m[1] : ""; }
   function rncModel() {
     var R3 = MOU3 ? plan3Of(S.site).rows : [], p = rncP(), K = { warn: [], block: [], info: [] };
@@ -1788,31 +1789,39 @@
     var d = { rnc: pick("rnc"), nodeb: pick("nodeb"), lac: pick("lac"), plmnTom: pick("plmnTom"), plmnCed: pick("plmnCed"), nbid: "", cnop: "", grp: "" };
     K.R3 = R3;
     // leitura da RNC
-    var R = readAll(S.rnc.t), lic = {}, licRead = false;
+    var R = readAll(S.rnc.t), lic = {}, licOn = {}, licRead = false;
     blocks(S.rnc.t).forEach(function (b) {
       var m = /^LST\s+UCELLLICENSE\s*:.*CELLID\s*=\s*(\d+)/i.exec(b.cmd || ""); if (!m) return;
-      licRead = true; lic[m[1]] = parseBody(b.body).length > 0 && !/RETCODE\s*=\s*[1-9]/.test(b.body);
+      licRead = true;
+      // a resposta vem em 2 ecos (o nosso %%/*0*/ e o do MAE): conta se QUALQUER um trouxe a tabela
+      var has = /List Cell License/i.test(b.body) && !/RETCODE\s*=\s*[1-9]/.test(b.body);
+      lic[m[1]] = lic[m[1]] === true || has;
+      if (has && /MOCN Introduce Pack Switch\s*::\s*ON/i.test(b.body)) licOn[m[1]] = true;
     });
-    var nbs = rowsOf(R, "LST UNODEB").map(function (r) { return { id: g(r, "NodeB ID"), name: g(r, "NodeB Name"), share: g(r, "Sharing Type", "Sharing type of the NodeB", "NodeB Sharing Type") }; });
+    var nbs = rowsOf(R, "LST UNODEB").map(function (r) { return { id: g(r, "NodeB ID"), name: g(r, "NodeB Name"), share: g(r, "Sharing Type", "Sharing type of the NodeB", "NodeB Sharing Type") }; })
+      .filter(function (x, i, A) { return x.name && A.findIndex(function (y) { return y.name === x.name; }) === i; });   // LST UNODEB traz várias tabelas (células, SCTP, IP path…)
     var nb = nbs.filter(function (x) { return d.nodeb && x.name.toUpperCase() === d.nodeb.toUpperCase(); })[0] || (nbs.length === 1 ? nbs[0] : null);
+    if (!d.rnc) { var hm = /^\+\+\+\s+(\S+)/m.exec(normText(S.rnc.t)); if (hm) d.rnc = hm[1]; }   // RNC do cabeçalho "+++    AMGA04"
     if (nb) { d.nbid = nb.id; K.share = nb.share; if (!d.nodeb) d.nodeb = nb.name; }
-    var ops = rowsOf(R, "LST UCNOPERATOR").map(function (r) { return { idx: g(r, "Operator Index", "CN Operator Index", "CNOPINDEX"), name: g(r, "Operator Name", "CN Operator Name"), mnc: g(r, "Mobile Network Code", "MNC"), mcc: g(r, "Mobile Country Code", "MCC") }; }).filter(function (o) { return o.idx !== ""; });
+    var ops = rowsOf(R, "LST UCNOPERATOR").map(function (r) { return { idx: g(r, "Operator Index", "CN Operator Index", "CNOPINDEX"), name: g(r, "Operator Name", "CN Operator Name"), mnc: g(r, "Mobile Network Code", "MNC"), mcc: g(r, "Mobile Country Code", "MCC"), type: g(r, "Operator Type") }; }).filter(function (o) { return o.idx !== ""; });
     var vMnc = mncOf(d.plmnTom), tMnc = mncOf(d.plmnCed);
     var vo = ops.filter(function (o) { return vMnc && +o.mnc === +vMnc; })[0] || ops.filter(function (o) { return /vivo/i.test(o.name); })[0];
-    var to = ops.filter(function (o) { return tMnc && +o.mnc === +tMnc; })[0] || ops.filter(function (o) { return /tim/i.test(o.name); })[0];
+    var to = ops.filter(function (o) { return tMnc && +o.mnc === +tMnc; })[0] || ops.filter(function (o) { return /tim/i.test(o.name); })[0] || ops.filter(function (o) { return /primary/i.test(o.type) && o !== vo; })[0];
     if (vo) d.cnop = vo.idx;
     K.ops = ops; K.vo = vo; K.to = to;
     var grps = rowsOf(R, "LST UCNOPERGROUP").map(function (r) {
       var o = { idx: g(r, "Operator Group Index", "CN Operator Group Index", "CNOPGRPINDEX"), name: g(r, "Operator Group Name", "CN Operator Group Name"), mem: [] };
-      Object.keys(r).forEach(function (k) { if (/operator/i.test(k) && /index/i.test(k) && !/group/i.test(k)) { var v = val(r[k]); if (/^\d+$/.test(v)) o.mem.push(v); } });
+      Object.keys(r).forEach(function (k) { if (/operator/i.test(k) && /index/i.test(k) && !/group|common/i.test(k)) { var v = val(r[k]); if (/^\d+$/.test(v)) o.mem.push(v); } });
       return o;
     }).filter(function (o) { return o.idx !== ""; });
-    var gr = grps.filter(function (x) { return vo && to && x.mem.indexOf(vo.idx) >= 0 && x.mem.indexOf(to.idx) >= 0; })[0] || grps.filter(function (x) { return vo && x.mem.indexOf(vo.idx) >= 0; })[0];
+    var both = function (x) { return vo && to && x.mem.indexOf(vo.idx) >= 0 && x.mem.indexOf(to.idx) >= 0; };
+    var gr = grps.filter(function (x) { return both(x) && x.mem.length === 2; })[0] || grps.filter(both)[0] || grps.filter(function (x) { return vo && x.mem.indexOf(vo.idx) >= 0; })[0];
     if (gr) d.grp = gr.idx;
     K.grps = grps;
     // células: da RNC (LST UCELL do NodeB) ou, sem leitura, da planilha
-    var rc = rowsOf(R, "LST UCELL").map(function (r) { return { cid: g(r, "Cell ID"), name: g(r, "Cell Name"), lac: g(r, "Location Area Code", "LAC"), nb: g(r, "NodeB Name") }; }).filter(function (c) { return /^\d+$/.test(c.cid); });
+    var rc = rowsOf(R, "LST UCELL").map(function (r) { return { cid: g(r, "Cell ID"), name: g(r, "Cell Name"), lac: decOf(g(r, "Location Area Code", "LAC")), nb: g(r, "NodeB Name"), grp: g(r, "Cn Operator Group Index", "CNOPGRPINDEX") }; }).filter(function (c) { return /^\d+$/.test(c.cid); });
     if (d.nodeb) { var rn = rc.filter(function (c) { return !c.nb || c.nb.toUpperCase() === d.nodeb.toUpperCase(); }); if (rn.length) rc = rn; }
+    if (!d.lac && rc.length) d.lac = most(rc.map(function (c) { return c.lac; }));
     var planC = R3.map(function (r) { return r.cid; }).filter(function (x) { return /^\d+$/.test(x); });
     K.fromRnc = rc.length > 0;
     var cells = K.fromRnc ? rc : planC.map(function (c) { return { cid: c, lac: "" }; });
@@ -1825,7 +1834,7 @@
     // valores finais (editáveis)
     K.def = d; K.p = {};
     ["rnc", "nodeb", "nbid", "cnop", "grp", "lac"].forEach(function (k) { K.p[k] = p[k] != null && String(p[k]).trim() !== "" ? String(p[k]).trim() : d[k]; });
-    K.cells = cells; K.lic = lic; K.licRead = licRead;
+    K.cells = cells; K.lic = lic; K.licOn = licOn; K.licRead = licRead;
     K.hasRead = !!S.rnc.t.trim();
     if (!R3.length && !K.fromRnc) K.block.push("Sem células 3G: carregue a planilha MOU 3G (seção 1) ou leia a RNC.");
     if (!K.p.rnc) K.block.push("RNC não identificada — preencha.");
@@ -1859,13 +1868,17 @@
     ids.forEach(function (c) { add("ADD USAC:CNOPINDEX=" + P.cnop + ",LAC=" + P.lac + ",SAC=" + c + ";"); });
     var lacFix = K.cells.filter(function (c) { return c.lac && c.lac !== P.lac; });
     if (lacFix.length) { add("", "// 4) LAC diferente do da planilha (" + P.lac + ")"); lacFix.forEach(function (c) { add("MOD UCELLACINFO:CELLID=" + c.cid + ",LAC=" + P.lac + ";   // hoje " + c.lac); }); }
-    add("", "// 5) Desativa → CN operator group TIM+VIVO → ativa");
-    ids.forEach(function (c) { add("DEA UCELL:CELLID=" + c + ";"); });
-    ids.forEach(function (c) { add("MOD UCELLSETUP:CELLID=" + c + ",CNOPGRPINDEX=" + P.grp + ";"); });
-    ids.forEach(function (c) { add("ACT UCELL:CELLID=" + c + ";"); });
+    var gIds = K.cells.filter(function (c) { return !c.grp || c.grp !== P.grp; }).map(function (c) { return c.cid; });
+    add("", "// 5) Desativa → CN operator group TIM+VIVO → ativa" + (gIds.length < ids.length ? " (" + (ids.length - gIds.length) + " célula(s) já no grupo " + P.grp + " ficam de fora)" : ""));
+    if (!gIds.length) add("// todas as células já estão no grupo " + P.grp);
+    gIds.forEach(function (c) { add("DEA UCELL:CELLID=" + c + ";"); });
+    gIds.forEach(function (c) { add("MOD UCELLSETUP:CELLID=" + c + ",CNOPGRPINDEX=" + P.grp + ";"); });
+    gIds.forEach(function (c) { add("ACT UCELL:CELLID=" + c + ";"); });
     add("", "// 6) Licenças MOCN (MOD para quem já tem licença, ADD para quem não tem; célula sem leitura: os dois — um falha)");
     var full = "FUNCSWITCH1=DYN_CQI_ADJUST-1&DYN_BLER_PS-1&MOCN_INTRODUCE_PACK_SWITCH-1&HSUPA_LOWRATE_FLEXPC-1,FUNCSWITCH2=LOAD_BASED_PCPICH_PWR_ADJ-1&FACH_TRAFF_STEER_AND_LOAD_SHARE_SWITCH-1&HSUPA_TTI_2MS_COVER_IMP-1;";
-    var mods = ids.filter(function (c) { return !K.licRead || K.lic[c] !== false; }), adds = ids.filter(function (c) { return !K.licRead || K.lic[c] !== true; });
+    var lOn = ids.filter(function (c) { return K.licOn[c]; });
+    if (lOn.length) add("// já com MOCN Introduce Pack ON (fora): " + lOn.join(", "));
+    var mods = ids.filter(function (c) { return !K.licOn[c] && (!K.licRead || K.lic[c] !== false); }), adds = ids.filter(function (c) { return !K.licRead || K.lic[c] !== true; });
     mods.forEach(function (c) { add("MOD UCELLLICENSE:CELLID=" + c + ",FUNCSWITCH1=MOCN_INTRODUCE_PACK_SWITCH-1;"); });
     adds.forEach(function (c) { add("ADD UCELLLICENSE:CELLID=" + c + "," + full); });
     if (K.pw.length) {
