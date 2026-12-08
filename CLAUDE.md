@@ -25,11 +25,12 @@ monta tabelas, diagramas e **scripts MML** (ADD/MOD/RMV…) e, pelo helper local
 | `mae_exec.js` | 589 | Botões **▶ Executar no site** ao lado dos campos de script (lista `FIELDS`) |
 | `js/site_status_core.js` | ~330 | Aba 2 Status do site — núcleo sem DOM: parser MML (colunas com linha em branco após o cabeçalho, `Campo = valor`, partes "To be continued"), LST ALMAF (cabeçalho `ALARM <CSN> <tipo> <sev> <domínio> <ID> <categoria>`), hardware/células, VSWR, RET, Extend Alarm → nome por ID (`EXT_ALARMS`), filtros, veredito, diff. `CMDS` (`cfg:true` = lido só na 1ª leitura). Teste de VSWR (`STR VSWRTEST`) vai por `/job` |
 | `js/site_status.js` | ~500 | Aba 2 Status do site — tela, refresh 15 s (só com a aba visível), filtros de alarme compartilhados (planilha, aba `alm_filtros`; cópia em `localStorage` `siteStatus.filtros.v2`), tabela de alarmes com ordenação e colunas arrastáveis (`siteStatus.ordem`/`siteStatus.colunas`). `window.SITE_STATUS` |
-| `js/rs_4g.js` | 1.8k | Aba 11 RS_4G (RAN Sharing 4G + etapa 0 TX VIVO). `window.RS4G` |
+| `js/rs_4g.js` | 2.2k | Aba 11 RS_4G (etapa 0 TX VIVO, MOU 4G + 3G, 7 script LTE, 8 novas células 3G (reservado), 9 RNC RAN Sharing 3G). `window.RS4G` |
 | `js/ret_ald.js` | 857 | Caixa RET/AISG na aba 6 Conexão física. `window.RETALD` |
 | `js/sw_cfgfile.js` | 1.3k | Aba 3 BKP, CFGFILE e SW. `window.SW_TAB` (inclui `backupXml`, `collectLogs`) |
 | `js/doc_mail.js` | ~600 | Aba 9 › card 5 E-mail de resposta: regionais editáveis (Para/Cc/marcados/fonte/texto padrão, planilha aba `mail_regionais` via `MailRegionais.gs`), prints em PNG (licença no estilo MAE; células/tráfego e alarmes no estilo da aba 2 com logo Telebit, via `SITE_STATUS_CORE.build`), anexos do card 4, copiar HTML para responder no Outlook. `REGIONAIS`, `window.DOC_MAIL` |
 | `js/kpi_mae.js` | 223 | Painel KPIs MAE (SFTP) no topo da aba 10 |
+| `js/pw_umts.js` | ~150 | Aba 7 Potência › card 4 · 3G (UMTS): MAXPWR por portadora (MOD ULOCELL), `window.PW_UMTS` (RNC usa `changes(site)`) |
 | `js/pw_hw.js` | 258 | Tabela de limites de potência da doc Huawei (79 modelos). `window.PW_HW` |
 | `js/sran20.js` | 1.4k · 1,6 MB | Aba 12 New Site (template SRAN20, eRPD + ENG-SI). Núcleo `SRAN20Core` |
 | `js/sran_conv.js` | 745 · 265 KB | Aba 14 › 4G puro → SRAN. Núcleo `SRANCONV` |
@@ -199,6 +200,10 @@ python -m py_compile tools/mml_helper_v2.py
 - Nomes de site: `SR-XXXX01` (SRAN), prefixos `SN-`, `4G-`, `3G-`… Versões: RAN18 SPC220, RAN19 SPC260, RAN20 SPC270.
 - Pastas de trabalho: OneDrive da empresa (pasta 2026 › `<SITE>`), servidor de arquivos `10.220.30.9`
   (`/ftproot/ronaldinho/BKP/`, `/ftproot/ROSA/Software/`).
+
+## Cache dos .js (regra fixa)
+
+- Os `<script src>` do fim do index.html têm `?v=AAAAMMDDx`. **Mudou um .js? Suba o `?v=` dele** — senão o navegador continua com o arquivo velho mesmo com a versão nova no selo.
 
 ## Versão do site (regra fixa)
 

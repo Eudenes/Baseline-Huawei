@@ -25,6 +25,7 @@
     { id: "output",   after: "copy",       name: "Baseline · saída gerada", retry: true },
     { id: "rs4Out",   after: "rs4Copy",    name: "RS_4G · script", guard: true, askOnFail: true, site: rs4Site },
     { id: "r4TxOut",  after: "r4TxCopy",   name: "RS_4G · TX VIVO", guard: "tx", askOnFail: true, site: rs4Site },
+    { id: "r4RncOut", after: "r4RncCopy", name: "RS_3G · RNC", askOnFail: true, own: "Informe a RNC na seção 9 do RS_4G (vem da planilha MOU 3G).", site: function () { return window.RS4G && window.RS4G.rncName ? window.RS4G.rncName() : ""; }, label: "▶ Executar na RNC" },
     { id: "r4TxPingOut", after: "mx-r4TxOut", name: "RS_4G · só PING VIVO", guard: "tx", askOnFail: true, site: rs4Site, pingOnly: true, label: "▶ Testar só os PINGs com o core VIVO" }
   ];
   var BATCH = 5;
@@ -565,10 +566,10 @@
     if (running) { showOv(); return; }
     var s = window.MAE.state();
     if (!s.online || !s.logged) { alert("Para executar no site, conecte primeiro no painel \"Executar no MAE\" da aba Entrada (usuário e senha do MAE)."); return; }
-    if (f.pingOnly) {                                // só PING (leitura): vale o site escolhido no RS_4G, sem exigir a Rodada 1 da Entrada
-      if (!(f.site && f.site())) { alert("Escolha o site na etapa 0 do RS_4G e rode o “Ler TX do MAE” antes."); return; }
+    if (f.pingOnly || f.own) {                       // só PING / NE próprio (ex.: RNC): vale o NE do campo, sem exigir a Rodada 1 da Entrada
+      if (!(f.site && f.site())) { alert(f.own || "Escolha o site na etapa 0 do RS_4G e rode o “Ler TX do MAE” antes."); return; }
     } else if (!siteName()) { alert("Nenhum site carregado. Carregue o site na aba Entrada (Rodada 1)."); return; }
-    var r1 = f.pingOnly ? "" : siteFromR1();
+    var r1 = f.pingOnly || f.own ? "" : siteFromR1();
     if (r1 && r1.toUpperCase() !== siteName().toUpperCase()) {
       alert("Por segurança, não vou executar: o site carregado (" + siteName() + ") é diferente do site das respostas da Rodada 1 (" + r1 + ").\n\nRode de novo a Rodada 1 do site certo na aba Entrada.");
       return;

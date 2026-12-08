@@ -241,6 +241,24 @@ Na seção 2, abaixo do resumo do 4G, aparece o **3G no mesmo site físico**: as
 das linhas do 4G (de reserva, NE Single RAN = site), com NodeB, RNC/RNCID, LAC/RAC, PLMNs e, por célula, setor, sigla,
 Cell ID, PSC, UARFCN, portadora/banda (atual → projeção), LAI/RAI VIVO e status. `RS4G.plan3g(site)` devolve essas linhas.
 
+## RS_4G — seções 7, 8 e 9 (LTE, novas células e RNC)
+
+- **7 · Script LTE**: RAN Sharing 4G no site (como antes).
+- **8 · Novas células no site (3G)**: reservado; o modelo do script de criação vem depois (hoje é um campo livre).
+- **9 · RNC — RAN Sharing 3G**: roda na RNC da planilha MOU 3G. Parâmetros editáveis (RNC, NodeB, NodeB ID, CNOPINDEX VIVO,
+  CNOPGRPINDEX TIM+VIVO, LAC). **Ler da RNC** roda `LST UNODEB`, `LST UCELL` do NodeB, `LST UCNOPERATOR`, `LST UCNOPERGROUP` e
+  `LST UCELLLICENSE` por célula (2ª passada para as células que vierem da RNC). O script: `MOD UNODEB … SHARINGTYPE=MOCN` (pula se já
+  é MOCN) → `ADD USAC` (SAC = Cell ID) → `MOD UCELLACINFO` só se o LAC da RNC difere da planilha → `DEA UCELL` → `MOD UCELLSETUP
+  CNOPGRPINDEX` → `ACT UCELL` → licença (`MOD UCELLLICENSE` MOCN para quem tem, `ADD UCELLLICENSE` completo para quem não tem) →
+  `MOD UCELL MAXTXPOWER` se a aba Potência (card 4) sugerir/ajustar. **▶ Executar na RNC** roda no NE da RNC.
+
+## Potência — card 4 · 3G (UMTS)
+
+Células UMTS da Entrada agrupadas por RRU e banda. Portadoras = maior entre o site e a planilha MOU 3G (UARFCN distintos na banda).
+Sugere **baixar** o `MAXPWR` quando a banda ganha portadora ou passa do limite por canal da doc (`PW_HW`: W/canal ÷ portadoras;
+sem doc: divide a potência atual); nunca sobe sozinho. Valor editável (0,1 dBm, `localStorage` `pwU3.<site>`). Gera `MOD ULOCELL …
+LOCELLTYPE=NORMAL_CELL,MAXPWR=` + rollback; os mesmos valores saem na RNC (seção 9). Ao baixar: RNC antes do site.
+
 ## RS_4G — etapa 0: TX VIVO (configurar e testar)
 
 Antes do RAN Sharing, a seção **0** da aba RS_4G monta e testa a transmissão da VIVO

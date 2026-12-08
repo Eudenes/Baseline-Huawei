@@ -1241,12 +1241,28 @@
     '<section class="card"><h2><span class="n">4</span>Conferência site × planilha</h2><div id="r4Chk"></div></section>' +
     '<section class="card"><h2><span class="n">5</span>Células</h2><div id="r4Cells"></div><div id="r4New"></div></section>' +
     '<section class="card"><h2><span class="n">6</span>Conectividade VIVO e IDs</h2><div id="r4Par"></div></section>' +
-    '<section class="card"><h2><span class="n">7</span>Script</h2>' +
+    '<section class="card"><h2><span class="n">7</span>Script LTE (RAN Sharing 4G — no site)</h2>' +
     '<div class="r4-blk" id="r4Blk"></div><div id="r4Warn"></div>' +
     '<textarea id="rs4Out" class="r4-out" spellcheck="false"></textarea>' +
     '<div class="row"><button class="primary" type="button" id="rs4Copy">Copiar script</button><button class="ghost" type="button" id="r4Dl">Baixar .txt</button>' +
     '<button class="ghost" type="button" id="r4Regen">↺ Regerar</button><span id="r4OutSt" class="muted" style="font-size:12.5px"></span></div>' +
-    '<p class="muted" style="font-size:12.5px;margin:6px 0 0">Comentários (<code>//</code>) não são enviados ao site. <code>#WAIT</code> é a espera do helper depois do <code>RST APP</code>. No <b>Executar no site</b>, o <code>CFM CB</code> e o <code>DSP APP</code> são vigiados (novo NAME / espera o eNodeB ficar Available). Se editar o script à mão, use <b>Regerar</b> para voltar ao calculado.</p></section>';
+    '<p class="muted" style="font-size:12.5px;margin:6px 0 0">Comentários (<code>//</code>) não são enviados ao site. <code>#WAIT</code> é a espera do helper depois do <code>RST APP</code>. No <b>Executar no site</b>, o <code>CFM CB</code> e o <code>DSP APP</code> são vigiados (novo NAME / espera o eNodeB ficar Available). Se editar o script à mão, use <b>Regerar</b> para voltar ao calculado.</p></section>' +
+    '<section class="card"><h2><span class="n">8</span>Novas células no site (3G)</h2>' +
+    '<p class="muted" style="margin:0">Reservado para a criação de células novas no site (expansão de portadora 3G). O modelo do script ainda vai chegar — por enquanto, cole aqui o que for rodar no site.</p>' +
+    '<textarea id="r4NewOut" class="r4-out" spellcheck="false" style="height:120px" placeholder="(em breve: gerado a partir da planilha MOU 3G)"></textarea>' +
+    '<div class="row"><button class="ghost" type="button" id="r4NewCopy">Copiar</button></div></section>' +
+    '<section class="card"><h2><span class="n">9</span>RNC — RAN Sharing 3G</h2>' +
+    '<p class="muted" style="margin:0 0 6px">Roda na <b>RNC</b> (não no site): MOCN no NodeB, USAC do CN operator VIVO, DEA → CN operator group → ACT das células, licenças MOCN e, se a aba Potência sugerir, MAXTXPOWER. RNC, NodeB e LAC vêm da planilha MOU 3G (seção 1); os índices vêm da leitura da RNC.</p>' +
+    '<div class="r4-par" id="r4RncPar"></div>' +
+    '<div class="r4-two" style="margin-top:8px"><div class="cmd-block"><pre id="r4RncCmds"></pre><button class="copy-btn" type="button" id="r4RncCmdsCopy">Copiar</button></div>' +
+    '<div><textarea id="r4RncRead" class="r4-dropta" placeholder="Cole aqui as respostas da RNC (ou use Ler da RNC)"></textarea>' +
+    '<div class="row"><button class="primary" type="button" id="r4RncReadMae">▶ Ler da RNC</button><button class="ghost" type="button" id="r4RncReadGo">Processar colado</button>' +
+    '<button class="ghost" type="button" id="r4RncReadClr">Limpar</button><span id="r4RncReadSt" class="muted" style="font-size:12.5px"></span></div></div></div>' +
+    '<div id="r4RncInfo"></div>' +
+    '<textarea id="r4RncOut" class="r4-out" spellcheck="false"></textarea>' +
+    '<div class="row"><button class="primary" type="button" id="r4RncCopy">Copiar script RNC</button><button class="ghost" type="button" id="r4RncDl">Baixar .txt</button>' +
+    '<button class="ghost" type="button" id="r4RncRegen">↺ Regerar</button><span id="r4RncOutSt" class="muted" style="font-size:12.5px"></span></div>' +
+    '<p class="muted" style="font-size:12.5px;margin:6px 0 0">O <b>Executar</b> deste bloco roda na RNC indicada acima. Se a USAC ou a licença já existirem, o ADD falha — siga (o Executar pergunta). Licença: com a leitura, sai MOD para quem já tem e ADD para quem não tem; sem leitura saem os dois (um deles falha).</p></section>';
 
   $("r4Cmds").textContent = READ_CMDS.join("\n");
   $("r4TxCmds").textContent = TX_READ.join("\n");
@@ -1341,7 +1357,7 @@
     var R = M.R, sum = READ_CMDS.map(function (c) { var k = ckey(c), e = R[k]; return chip(e ? (e.rows.length ? "ok" : "wa") : "er", k.replace(/^LST /, "") + (e ? " " + e.rows.length : " —")); });
     $("r4ReadSum").innerHTML = '<div class="row" style="margin-top:8px">' + sum.join(" ") + "</div>" +
       (M.cellsFrom ? '<p class="muted" style="font-size:12px;margin:2px 0 0">Células lidas de: ' + esc(M.cellsFrom) + " (" + M.cells.length + ")</p>" : "");
-    render3g(); renderTx(); renderChk(); renderCells(); renderPar(); renderBlk();
+    render3g(); renderRnc(); renderTx(); renderChk(); renderCells(); renderPar(); renderBlk();
     out();
   }
 
@@ -1706,7 +1722,7 @@
       S.readText = st ? st.t : ""; S.readAt = st ? st.at : "";
       $("r4Read").value = S.readText;
       $("r4ReadSt").textContent = st ? "leitura salva de " + st.at : "";
-      loadTxRead();
+      loadTxRead(); rncLoad();
     }
     $("r4TxEngTxt").value = txP().engTxt || "";
     $("r4SiteSt").innerHTML = "";
@@ -1757,6 +1773,172 @@
     } catch (e) { st.textContent = entMsg + "✖ " + e.message; }
     finally { await call("/unreg", {}).catch(function () {}); window.MAE.setBusy(false); btn.disabled = false; }
   });
+
+  // ================================================================ BLOCO 9 — RNC (RAN Sharing 3G)
+  var LS_RNC = "rs4g.rnc.";
+  S.rnc = { t: "", at: "", dirty: false, auto: "" };
+  function rncP() { var u = U(); return u.rnc || (u.rnc = lsGet(LS_RNC + "p." + core(S.site), {})); }
+  function rncSaveP() { if (S.site) lsSet(LS_RNC + "p." + core(S.site), rncP()); }
+  function rncLoad() { var st = lsGet(LS_RNC + core(S.site), null); S.rnc.t = st ? st.t : ""; S.rnc.at = st ? st.at : ""; S.rnc.dirty = false; if ($("r4RncRead")) $("r4RncRead").value = S.rnc.t; }
+  function rncSave() { if (S.site) lsSet(LS_RNC + core(S.site), { t: S.rnc.t, at: S.rnc.at }); }
+  function mncOf(plmn) { var m = /^\s*\d{3}-(\d{2,3})/.exec(plmn || ""); return m ? m[1] : ""; }
+  function rncModel() {
+    var R3 = MOU3 ? plan3Of(S.site).rows : [], p = rncP(), K = { warn: [], block: [], info: [] };
+    var pick = function (f) { return most(R3.map(function (r) { return r[f]; })); };
+    var d = { rnc: pick("rnc"), nodeb: pick("nodeb"), lac: pick("lac"), plmnTom: pick("plmnTom"), plmnCed: pick("plmnCed"), nbid: "", cnop: "", grp: "" };
+    K.R3 = R3;
+    // leitura da RNC
+    var R = readAll(S.rnc.t), lic = {}, licRead = false;
+    blocks(S.rnc.t).forEach(function (b) {
+      var m = /^LST\s+UCELLLICENSE\s*:.*CELLID\s*=\s*(\d+)/i.exec(b.cmd || ""); if (!m) return;
+      licRead = true; lic[m[1]] = parseBody(b.body).length > 0 && !/RETCODE\s*=\s*[1-9]/.test(b.body);
+    });
+    var nbs = rowsOf(R, "LST UNODEB").map(function (r) { return { id: g(r, "NodeB ID"), name: g(r, "NodeB Name"), share: g(r, "Sharing Type", "Sharing type of the NodeB", "NodeB Sharing Type") }; });
+    var nb = nbs.filter(function (x) { return d.nodeb && x.name.toUpperCase() === d.nodeb.toUpperCase(); })[0] || (nbs.length === 1 ? nbs[0] : null);
+    if (nb) { d.nbid = nb.id; K.share = nb.share; if (!d.nodeb) d.nodeb = nb.name; }
+    var ops = rowsOf(R, "LST UCNOPERATOR").map(function (r) { return { idx: g(r, "Operator Index", "CN Operator Index", "CNOPINDEX"), name: g(r, "Operator Name", "CN Operator Name"), mnc: g(r, "Mobile Network Code", "MNC"), mcc: g(r, "Mobile Country Code", "MCC") }; }).filter(function (o) { return o.idx !== ""; });
+    var vMnc = mncOf(d.plmnTom), tMnc = mncOf(d.plmnCed);
+    var vo = ops.filter(function (o) { return vMnc && +o.mnc === +vMnc; })[0] || ops.filter(function (o) { return /vivo/i.test(o.name); })[0];
+    var to = ops.filter(function (o) { return tMnc && +o.mnc === +tMnc; })[0] || ops.filter(function (o) { return /tim/i.test(o.name); })[0];
+    if (vo) d.cnop = vo.idx;
+    K.ops = ops; K.vo = vo; K.to = to;
+    var grps = rowsOf(R, "LST UCNOPERGROUP").map(function (r) {
+      var o = { idx: g(r, "Operator Group Index", "CN Operator Group Index", "CNOPGRPINDEX"), name: g(r, "Operator Group Name", "CN Operator Group Name"), mem: [] };
+      Object.keys(r).forEach(function (k) { if (/operator/i.test(k) && /index/i.test(k) && !/group/i.test(k)) { var v = val(r[k]); if (/^\d+$/.test(v)) o.mem.push(v); } });
+      return o;
+    }).filter(function (o) { return o.idx !== ""; });
+    var gr = grps.filter(function (x) { return vo && to && x.mem.indexOf(vo.idx) >= 0 && x.mem.indexOf(to.idx) >= 0; })[0] || grps.filter(function (x) { return vo && x.mem.indexOf(vo.idx) >= 0; })[0];
+    if (gr) d.grp = gr.idx;
+    K.grps = grps;
+    // células: da RNC (LST UCELL do NodeB) ou, sem leitura, da planilha
+    var rc = rowsOf(R, "LST UCELL").map(function (r) { return { cid: g(r, "Cell ID"), name: g(r, "Cell Name"), lac: g(r, "Location Area Code", "LAC"), nb: g(r, "NodeB Name") }; }).filter(function (c) { return /^\d+$/.test(c.cid); });
+    if (d.nodeb) { var rn = rc.filter(function (c) { return !c.nb || c.nb.toUpperCase() === d.nodeb.toUpperCase(); }); if (rn.length) rc = rn; }
+    var planC = R3.map(function (r) { return r.cid; }).filter(function (x) { return /^\d+$/.test(x); });
+    K.fromRnc = rc.length > 0;
+    var cells = K.fromRnc ? rc : planC.map(function (c) { return { cid: c, lac: "" }; });
+    if (K.fromRnc) {
+      var inR = {}; rc.forEach(function (c) { inR[c.cid] = 1; });
+      var miss = planC.filter(function (c) { return !inR[c]; }), extra = rc.filter(function (c) { return planC.length && planC.indexOf(c.cid) < 0; }).map(function (c) { return c.cid; });
+      if (miss.length) K.warn.push("Na planilha e não na RNC: " + miss.join(", ") + " (células novas? → seção 8)");
+      if (extra.length) K.warn.push("Na RNC e não na planilha: " + extra.join(", ") + " — entram no script; tire à mão se não forem do RS.");
+    }
+    // valores finais (editáveis)
+    K.def = d; K.p = {};
+    ["rnc", "nodeb", "nbid", "cnop", "grp", "lac"].forEach(function (k) { K.p[k] = p[k] != null && String(p[k]).trim() !== "" ? String(p[k]).trim() : d[k]; });
+    K.cells = cells; K.lic = lic; K.licRead = licRead;
+    K.hasRead = !!S.rnc.t.trim();
+    if (!R3.length && !K.fromRnc) K.block.push("Sem células 3G: carregue a planilha MOU 3G (seção 1) ou leia a RNC.");
+    if (!K.p.rnc) K.block.push("RNC não identificada — preencha.");
+    if (!K.p.nodeb) K.block.push("NodeB não identificado — preencha.");
+    if (!/^\d+$/.test(K.p.cnop)) K.block.push("Índice do CN operator VIVO (CNOPINDEX) desconhecido — leia a RNC (LST UCNOPERATOR) ou preencha.");
+    if (!/^\d+$/.test(K.p.grp)) K.block.push("Grupo de CN operators TIM+VIVO (CNOPGRPINDEX) desconhecido — leia a RNC (LST UCNOPERGROUP) ou preencha.");
+    if (!/^\d+$/.test(K.p.lac)) K.block.push("LAC desconhecido — preencha.");
+    if (K.hasRead && !nb && d.nodeb) K.warn.push("LST UNODEB não trouxe o NodeB " + d.nodeb + " — confira o nome.");
+    if (K.hasRead && !vo) K.warn.push("CN operator VIVO (MNC " + (vMnc || "?") + ") não achado no LST UCNOPERATOR.");
+    K.pw = window.PW_UMTS ? window.PW_UMTS.changes(loadedSite() && core(loadedSite()) === core(S.site) ? loadedSite() : "") : [];
+    return K;
+  }
+  function rncRead() {
+    var K = rncModel(), nb = K.p.nodeb || "<NODEB>";
+    var L = ['LST UNODEB:LSTTYPE=ByNodeBName,NODEBNAME="' + nb + '";', 'LST UCELL:NODEBNAME="' + nb + '";', "LST UCNOPERATOR:;", "LST UCNOPERGROUP:;"];
+    var ids = K.cells.map(function (c) { return c.cid; });
+    ids.forEach(function (c) { L.push("LST UCELLLICENSE:CELLID=" + c + ";"); });
+    return L;
+  }
+  function rncScript(K) {
+    var P = K.p, L = [], add = function () { for (var i = 0; i < arguments.length; i++) L.push(arguments[i]); }, hr = "// " + new Array(86).join("=");
+    var ids = K.cells.map(function (c) { return c.cid; });
+    add(hr, "// RAN SHARING 3G — RNC " + (P.rnc || "?") + " · NodeB " + (P.nodeb || "?") + " · site " + S.site + " · gerado em " + now() + " · TELEBIT RAN",
+      "// CN operator VIVO = " + (P.cnop || "?") + " · grupo TIM+VIVO = " + (P.grp || "?") + " · LAC " + (P.lac || "?") + " · " + ids.length + " célula(s) " + (K.fromRnc ? "(da RNC)" : "(da planilha)"), hr, "");
+    if (K.block.length) { add("// ⚠ SCRIPT NÃO GERADO — resolva antes:"); K.block.forEach(function (x) { add("//   - " + x); }); return L.join("\n"); }
+    add("// 1) NodeB em MOCN", 'LST UNODEB:LSTTYPE=ByNodeBName,NODEBNAME="' + P.nodeb + '";');
+    if (/MOCN/i.test(K.share || "")) add("// NodeB já está em MOCN (" + K.share + ")");
+    else add(/^\d+$/.test(P.nbid) ? "MOD UNODEB:IDTYPE=BYID,NODEBID=" + P.nbid + ",SHARINGTYPE=MOCN;" : 'MOD UNODEB:IDTYPE=BYNAME,NODEBNAME="' + P.nodeb + '",SHARINGTYPE=MOCN;');
+    add("", "// 2) Conferência", 'LST UCELL:NODEBNAME="' + P.nodeb + '";', "LST UCNOPERATOR:;", "LST UCNOPERGROUP:;");
+    add("", "// 3) USAC do CN operator VIVO (SAC = Cell ID)");
+    ids.forEach(function (c) { add("ADD USAC:CNOPINDEX=" + P.cnop + ",LAC=" + P.lac + ",SAC=" + c + ";"); });
+    var lacFix = K.cells.filter(function (c) { return c.lac && c.lac !== P.lac; });
+    if (lacFix.length) { add("", "// 4) LAC diferente do da planilha (" + P.lac + ")"); lacFix.forEach(function (c) { add("MOD UCELLACINFO:CELLID=" + c.cid + ",LAC=" + P.lac + ";   // hoje " + c.lac); }); }
+    add("", "// 5) Desativa → CN operator group TIM+VIVO → ativa");
+    ids.forEach(function (c) { add("DEA UCELL:CELLID=" + c + ";"); });
+    ids.forEach(function (c) { add("MOD UCELLSETUP:CELLID=" + c + ",CNOPGRPINDEX=" + P.grp + ";"); });
+    ids.forEach(function (c) { add("ACT UCELL:CELLID=" + c + ";"); });
+    add("", "// 6) Licenças MOCN (MOD para quem já tem licença, ADD para quem não tem; célula sem leitura: os dois — um falha)");
+    var full = "FUNCSWITCH1=DYN_CQI_ADJUST-1&DYN_BLER_PS-1&MOCN_INTRODUCE_PACK_SWITCH-1&HSUPA_LOWRATE_FLEXPC-1,FUNCSWITCH2=LOAD_BASED_PCPICH_PWR_ADJ-1&FACH_TRAFF_STEER_AND_LOAD_SHARE_SWITCH-1&HSUPA_TTI_2MS_COVER_IMP-1;";
+    var mods = ids.filter(function (c) { return !K.licRead || K.lic[c] !== false; }), adds = ids.filter(function (c) { return !K.licRead || K.lic[c] !== true; });
+    mods.forEach(function (c) { add("MOD UCELLLICENSE:CELLID=" + c + ",FUNCSWITCH1=MOCN_INTRODUCE_PACK_SWITCH-1;"); });
+    adds.forEach(function (c) { add("ADD UCELLLICENSE:CELLID=" + c + "," + full); });
+    if (K.pw.length) {
+      add("", "// 7) Potência na RNC (sugerida/ajustada na aba Potência · card 4) — ao BAIXAR, rode isto ANTES do MOD ULOCELL no site");
+      add('LST UCELL:NODEBNAME="' + P.nodeb + '";');
+      K.pw.slice().sort(function (a, b) { return (a.to - a.from) - (b.to - b.from); }).forEach(function (x) { add("MOD UCELL:CELLID=" + x.id + ",MAXTXPOWER=" + x.to + ";   // " + x.from + " → " + x.to); });
+    } else add("", "// 7) Potência: sem mudança sugerida na aba Potência (card 4) para este site");
+    add("", "// Depois: LST UCELL do NodeB e conferir células ativas", 'LST UCELL:NODEBNAME="' + P.nodeb + '";');
+    return L.join("\n");
+  }
+  var RNC_PAR = [["rnc", "RNC (NE no MAE)"], ["nodeb", "NodeB"], ["nbid", "NodeB ID"], ["cnop", "CNOPINDEX VIVO"], ["grp", "CNOPGRPINDEX TIM+VIVO"], ["lac", "LAC"]];
+  function renderRnc() {
+    if (!$("r4RncPar")) return;
+    if (!S.site) { $("r4RncPar").innerHTML = ""; $("r4RncInfo").innerHTML = ""; $("r4RncCmds").textContent = ""; if (!S.rnc.dirty) $("r4RncOut").value = "// Informe o site na seção 2."; return; }
+    var K = rncModel(); M.rnc = K;
+    var p = rncP();
+    $("r4RncPar").innerHTML = RNC_PAR.map(function (x) {
+      var k = x[0], chg = p[k] != null && String(p[k]).trim() !== "" && String(p[k]).trim() !== K.def[k];
+      return "<label>" + esc(x[1]) + '<input data-rncp="' + k + '" value="' + esc(K.p[k] || "") + '"' + (chg ? ' class="chg" title="editado (calculado: ' + esc(K.def[k] || "—") + ')"' : "") + "></label>";
+    }).join("");
+    $("r4RncCmds").textContent = rncRead().join("\n");
+    $("r4RncReadSt").textContent = S.rnc.at ? "leitura de " + S.rnc.at : "";
+    $("r4RncInfo").innerHTML =
+      (K.hasRead ? '<div class="row" style="margin-top:6px">' + [chip(K.ops.length ? "ok" : "wa", "CN operators " + K.ops.length), chip(K.vo ? "ok" : "er", "VIVO " + (K.vo ? "idx " + K.vo.idx : "?")), chip(K.grps.length ? "ok" : "wa", "grupos " + K.grps.length),
+        chip(K.fromRnc ? "ok" : "wa", "células " + K.cells.length + (K.fromRnc ? " (RNC)" : " (planilha)")), chip(K.licRead ? "ok" : "wa", K.licRead ? "licenças lidas" : "licenças não lidas"), K.share ? chip(/MOCN/i.test(K.share) ? "ok" : "in", "Sharing " + K.share) : ""].join(" ") + "</div>" : "") +
+      (K.block.length ? '<div class="r4-msg er"><b>Antes de gerar:</b><ul>' + K.block.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>" : "") +
+      (K.warn.length ? '<div class="r4-msg wa"><b>Atenção</b><ul>' + K.warn.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>" : "") +
+      (K.pw.length ? '<div class="r4-msg in">Potência 3G: ' + K.pw.length + " célula(s) com MAXTXPOWER novo (aba Potência · card 4) — entram no fim do script.</div>" : "");
+    var txt = rncScript(K); S.rnc.auto = txt;
+    if (!S.rnc.dirty) $("r4RncOut").value = txt;
+    $("r4RncOutSt").textContent = S.rnc.dirty ? "script editado à mão — Regerar para atualizar" : "";
+  }
+  $("r4RncPar").addEventListener("change", function (e) { var k = e.target.getAttribute("data-rncp"); if (!k) return; rncP()[k] = e.target.value.trim(); rncSaveP(); render(); });
+  $("r4RncCmdsCopy").addEventListener("click", function () { copyText($("r4RncCmds").textContent, this); });
+  $("r4RncReadGo").addEventListener("click", function () { S.rnc.t = $("r4RncRead").value; S.rnc.at = now(); rncSave(); render(); });
+  $("r4RncReadClr").addEventListener("click", function () { $("r4RncRead").value = ""; S.rnc.t = ""; S.rnc.at = ""; rncSave(); render(); });
+  $("r4RncOut").addEventListener("input", function () { S.rnc.dirty = this.value !== S.rnc.auto; $("r4RncOutSt").textContent = S.rnc.dirty ? "script editado à mão — Regerar para atualizar" : ""; });
+  $("r4RncRegen").addEventListener("click", function () { S.rnc.dirty = false; render(); });
+  $("r4RncCopy").addEventListener("click", function () { copyText($("r4RncOut").value, this); });
+  $("r4NewCopy").addEventListener("click", function () { copyText($("r4NewOut").value, this); });
+  $("r4RncDl").addEventListener("click", function () {
+    var a = document.createElement("a"), b = new Blob([$("r4RncOut").value.replace(/\n/g, "\r\n")], { type: "text/plain" });
+    a.href = URL.createObjectURL(b); a.download = "RS_3G_RNC_" + (S.site || "site") + ".txt"; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
+  });
+  $("r4RncReadMae").addEventListener("click", async function () {
+    var btn = this, st = $("r4RncReadSt"), K = M && M.rnc, ne = K && K.p.rnc;
+    if (!ne) { st.textContent = "Informe a RNC (planilha MOU 3G ou campo acima)."; return; }
+    if (!window.MAE) { st.textContent = "Painel do MAE não carregado."; return; }
+    var s = window.MAE.state();
+    if (!s.online || !s.logged) { st.textContent = "Conecte no MAE (aba Entrada → Executar no MAE)."; return; }
+    if (s.busy) { st.textContent = "O painel do MAE está ocupado — tente em instantes."; return; }
+    btn.disabled = true; var cmds = rncRead();
+    st.textContent = "lendo a RNC " + ne + " (" + cmds.length + " comandos)…";
+    window.MAE.setBusy(true, "a leitura da RNC (aba RS_4G)");
+    try {
+      var r = await call("/run", { ne: ne, cmds: cmds });
+      if (r.status !== 200 || !Array.isArray(r.j)) throw new Error((r.j && (r.j.message || r.j.error)) || ("erro HTTP " + r.status));
+      if (r.j[0] && /^REG NE/i.test(r.j[0].cmd || "") && !r.j[0].ok) throw new Error("REG NE falhou para " + ne);
+      var txt = r.j.filter(function (y) { return !/^(REG|UNREG) NE/i.test(y.cmd || ""); }).map(function (y) { return "%%/*0*/" + (y.cmd || "") + "%%\n" + (y.resp || ""); }).join("\n");
+      $("r4RncRead").value = txt; S.rnc.t = txt; S.rnc.at = now(); rncSave(); S.rnc.dirty = false; render();
+      // 2ª passada: com as células da RNC, lê as licenças que faltaram
+      var K2 = M.rnc, falta = K2.cells.filter(function (c) { return K2.lic[c.cid] === undefined; }).map(function (c) { return "LST UCELLLICENSE:CELLID=" + c.cid + ";"; });
+      if (falta.length) {
+        st.textContent = "lendo licenças de " + falta.length + " célula(s)…";
+        var r2 = await call("/run", { ne: ne, cmds: falta });
+        if (r2.status === 200 && Array.isArray(r2.j)) { txt += "\n" + r2.j.filter(function (y) { return !/^(REG|UNREG) NE/i.test(y.cmd || ""); }).map(function (y) { return "%%/*0*/" + (y.cmd || "") + "%%\n" + (y.resp || ""); }).join("\n"); $("r4RncRead").value = txt; S.rnc.t = txt; rncSave(); render(); }
+      }
+      st.textContent = "RNC lida " + S.rnc.at;
+    } catch (e) { st.textContent = "✖ " + e.message; }
+    finally { await call("/unreg", {}).catch(function () {}); window.MAE.setBusy(false); btn.disabled = false; }
+  });
+  window.addEventListener("pwumts:change", function () { if (S.site) renderRnc(); });
 
   // ---------- planilha MOU 3G (aba "Consolidação Lógicos Cedente") — cruzada com o 4G pelo SITE FÍSICO
   // colunas repetidas (Portadora 3G, Banda 3G…): a 1ª é a atual, a 2ª a projeção (sufixo "P")
@@ -1861,6 +2043,7 @@
   // ---------------------------------------------------------------- API
   window.RS4G = {
     plan3g: function (site) { return plan3Of(site || S.site).rows; },
+    rncName: function () { return (M && M.rnc && M.rnc.p.rnc) || ""; },
     onShow: function () { if (!S.site && loadedSite()) setSite(loadedSite()); else render(); },
     ready: function () { return !!MOU; },
     siteInfo: function (name) {
