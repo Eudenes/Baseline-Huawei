@@ -682,7 +682,7 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
 /* Versão do site — a cada publicação suba SITE_VERSION aqui E o "v" do version.json, sempre iguais.
    A página confere o version.json do servidor; se for mais nova, o selo fica laranja e um clique recarrega. */
 (function () {
-  var SITE_VERSION = "7.17";
+  var SITE_VERSION = "7.18";
   window.SITE_VERSION = SITE_VERSION;
   var el;
   function iniciar() {
@@ -6014,8 +6014,22 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
   function hLoad() { try { return JSON.parse(localStorage.getItem(HKEY) || "[]"); } catch (e) { return []; } }
   function hWrite(list) {
     try { localStorage.setItem(HKEY, JSON.stringify(list)); return true; }
-    catch (e) { histMsg("Não foi possível salvar no histórico deste navegador (armazenamento cheio ou bloqueado)." + (ghOn() ? " O site continua sendo enviado ao histórico compartilhado." : " Exporte o histórico e apague sites antigos."), "warn"); return false; }
+    catch (e) {
+      // armazenamento do navegador cheio (r1 + r2 de muitos sites): tira daqui as coletas mais antigas que já estão
+      // na nuvem — elas continuam no histórico compartilhado (abrem pelo "Abrir") — e tenta de novo
+      if (typeof remote !== "undefined" && remote.length) {
+        var rm = {}; remote.forEach(function (r) { rm[r.id] = r; });
+        var old = list.filter(function (x) { return x.id !== cur.id && rm[x.id] && (rm[x.id].updated || 0) >= (x.updated || 0); })
+          .sort(function (a, b) { return (a.updated || 0) - (b.updated || 0); });
+        while (old.length) {
+          var x = old.shift(); list.splice(list.indexOf(x), 1);
+          try { localStorage.setItem(HKEY, JSON.stringify(list)); histMsg("Armazenamento deste navegador cheio: coletas antigas já compartilhadas ficaram só na nuvem (abrem normalmente pelo histórico).", "warn"); return true; } catch (e2) {}
+        }
+      }
+      histMsg("Não foi possível salvar no histórico deste navegador (armazenamento cheio ou bloqueado)." + (ghOn() ? " O site continua sendo enviado ao histórico compartilhado." : " Exporte o histórico e apague sites antigos."), "warn"); return false;
+    }
   }
+
   function histMsg(t, type) { var el = $("histMsg"); el.textContent = t || ""; el.className = t ? "msg " + (type || "ok") : "msg"; }
   function neFrom(text) {
     var n = window.CA_TOOL.ne(); if (n) return n;
@@ -6095,7 +6109,8 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
   function ghPush(id) {
     return ghRun(function () {
       delete ghPend[id];
-      var e = hLoad().filter(function (x) { return x.id === id; })[0] || ghLocalCopy[id];
+      var e = hLoad().filter(function (x) { return x.id === id; })[0], lc = ghLocalCopy[id];
+      if (lc && (!e || (lc.updated || 0) > (e.updated || 0))) e = lc;            // salvar local falhou (navegador cheio): vale a cópia em memória
       if (!e || !e.r1) return;
       var rs = remote.filter(function (x) { return x.id === id; })[0];
       if (rs && (rs.updated || 0) >= (e.updated || 0)) return; // a nuvem já tem esta versão
@@ -6150,6 +6165,7 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
   function allEntries() {
     var m = {};
     hLoad().forEach(function (e) { m[e.id] = e; });
+    Object.keys(ghLocalCopy).forEach(function (id) { var c = ghLocalCopy[id]; if (!m[id] || (c.updated || 0) > (m[id].updated || 0)) m[id] = c; });
     remote.forEach(function (s) {
       var l = m[s.id];
       if (!l || (s.updated || 0) > (l.updated || 0)) m[s.id] = s;

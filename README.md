@@ -83,6 +83,8 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
   `DSP CELLUECNT`, `DSP VSWR`, `DSP CLKSTAT`, `DSP GNSS`, `LST ALMPORT`…). Ao terminar a coleta, a aba já mostra a
   **foto do site na hora da coleta** (aviso azul e "Foto da coleta · data" no topo) e essa foto vai junto para o histórico.
 - **Sem VPN / sem MAE** (ex.: abrindo o histórico em outro computador): a aba mostra a foto da última coleta salva.
+- **Navegador cheio** (histórico local grande): a Rodada 2 não se perde — as coletas antigas que já estão na nuvem saem
+  só deste navegador (continuam abrindo pelo histórico) e a coleta atual, com a Rodada 2, é salva e enviada.
   Com o helper e o MAE ligados, a leitura ao vivo substitui a foto. Coletas antigas (antes da v7.1) só têm alarmes e células.
 - **Ao terminar a Rodada 2** na aba 1 (colada à mão ou pelo *Executar no MAE*), a tela vai sozinha para esta aba.
 - **Site:** segue o site carregado na aba 1; clique no nome no topo para digitar outro (lista de NEs do MAE). Se o
