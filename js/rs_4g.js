@@ -223,6 +223,7 @@
   function bits2mask(b) { return n2ip(b ? (0xFFFFFFFF << (32 - b)) >>> 0 : 0); }
   function netOf(ip, b) { return b ? (ip2n(ip) & ((0xFFFFFFFF << (32 - b)) >>> 0)) >>> 0 : 0; }
   function overlap(a, ab, b, bb) { var m = Math.min(ab, bb); return m >= 0 && netOf(a, m) === netOf(b, m); }
+  function nip(s) { s = sv(s); return /^\d{1,3}(\.\d{1,3}){3}$/.test(s) ? s.split(".").map(function (x) { return String(+x); }).join(".") : s; }   // 010.069.0.0 → 10.69.0.0
   function inNet(ip, net, b) { return ipOk(ip) && ipOk(net) && b >= 0 && netOf(ip, b) === netOf(net, b); }
   function ipsIn(row) { var o = []; Object.keys(row || {}).forEach(function (k) { var v = sv(row[k]); if (ipOk(v) && o.indexOf(v) < 0) o.push(v); }); return o; }
   function ptCode(t) { return /ethernet\s*port/i.test(t) ? "ETH" : /loopback/i.test(t) ? "LOOPINT" : /trunk/i.test(t) ? "ETHTRK" : ""; }
@@ -443,7 +444,18 @@
     }).filter(function (d) { return ipOk(d.ip); });
     var devBy = {}; T.dev.forEach(function (d) { devBy[d.ip] = d; });
     T.vm = rowsOf(R, "LST VLANMAP").map(function (r) { return { nh: g(r, "Next Hop IP", "Next Hop"), vlan: g(r, "VLAN ID"), mask: g(r, "Mask") }; }).filter(function (x) { return ipOk(x.nh); });
-    T.rts = rowsOf(R, "LST IPRT").map(function (r) { return { idx: g(r, "Route Index"), dst: g(r, "Destination IP"), mask: g(r, "Destination Mask"), nh: g(r, "Next Hop IP", "Next Hop"), desc: g(r, "Description") }; }).filter(function (x) { return x.idx !== ""; });
+    // LST IPRT: o cabeçalho muda conforme a versão ("Destination Mask" ou só "Mask", "Next Hop IP" ou "Next Hop IP Address"…)
+    T.rts = rowsOf(R, "LST IPRT").map(function (r) {
+      var mk = g(r, "Destination Mask", "Destination IP Mask", "DSTMASK", "Mask");
+      if (!ipOk(nip(mk)) && maskBits(mk) < 0) Object.keys(r).forEach(function (k) { if (/mask/i.test(k) && maskBits(sv(r[k])) >= 0) mk = sv(r[k]); });
+      return { idx: g(r, "Route Index", "RTIDX"), dst: nip(g(r, "Destination IP", "Destination IP Address", "DSTIP")), mask: nip(mk),
+        nh: nip(g(r, "Next Hop IP", "Next Hop IP Address", "NEXTHOP", "Next Hop")), desc: g(r, "Description", "DESCRI") };
+    }).filter(function (x) { return x.idx !== ""; });
+    if (T.hasRead) {                                               // sem IPRT lido eu recriaria rotas que já existem
+      var ipr = R["LST IPRT"];
+      if (!ipr) T.block.push("Falta o LST IPRT na leitura TX — sem ele não sei quais rotas já existem. Rode “Ler TX do MAE” de novo.");
+      else if (!T.rts.length && /\d+\.\d+\.\d+\.\d+/.test(ipr.raw.join("\n"))) T.block.push("Não consegui ler a tabela do LST IPRT (formato diferente) — confira a resposta e me mande para ajustar; nenhuma rota gerada.");
+    }
     T.hosts = rowsOf(R, "LST SCTPHOST").map(function (r) {
       var port = ""; Object.keys(r).forEach(function (k) { if (!port && /port/i.test(k) && /^\d{3,5}$/.test(sv(r[k]))) port = sv(r[k]); });
       return { id: g(r, "SCTP Host ID"), ips: ipsIn(r), port: port, label: g(r, "User Label") };
@@ -584,8 +596,10 @@
       if (seenR[dst]) { seenR[dst].names.push(x[0]); return; }
       var o = { dst: dst, mask: "255.255.0.0", names: [x[0]], desc: x[0] + "_VIVO" };
       var same = T.rts.filter(function (r) { return r.dst === dst && maskBits(r.mask) === 16; });
-      var cov = T.rts.filter(function (r) { var b = maskBits(r.mask); return r.nh === V.gw && b > 0 && inNet(x[1], r.dst, b); })[0];
-      if (cov) o.skip = "já roteado via " + V.gw + " (RTIDX " + cov.idx + " · " + cov.dst + "/" + maskBits(cov.mask) + (cov.desc ? " · " + cov.desc : "") + ")";
+      // já existe com o MESMO next hop: mesmo destino (qualquer máscara) ou rota que já cobre o IP do core → não recria
+      var cov = T.rts.filter(function (r) { return r.nh === nip(V.gw) && (r.dst === dst || r.dst === x[1]); })[0] ||
+        T.rts.filter(function (r) { var b = maskBits(r.mask); return r.nh === nip(V.gw) && b > 0 && inNet(x[1], r.dst, b); })[0];
+      if (cov) o.skip = "já existe no site via " + V.gw + " (RTIDX " + cov.idx + " · " + cov.dst + (maskBits(cov.mask) >= 0 ? "/" + maskBits(cov.mask) : "") + (cov.desc ? " · " + cov.desc : "") + ") — não recriada";
       else if (same.length) o.conflict = same[0];
       else {
         var wide = T.rts.filter(function (r) { var b = maskBits(r.mask); return b > 0 && b < 16 && inNet(dst, r.dst, b) && r.nh !== V.gw; })[0];   // rota default (0.0.0.0/0) é normal
@@ -1133,6 +1147,7 @@
     "#pane-rs4g .r4-msg{border-radius:8px;padding:8px 12px;margin:6px 0;font-size:13px}",
     "#pane-rs4g .r4-msg.wa{background:var(--c-warnbg,#fff3dc);color:var(--c-warn,#8a5a00)}#pane-rs4g .r4-msg.er{background:#fdecec;color:#9d0009}#pane-rs4g .r4-msg.ok{background:var(--c-okbg,#e3f6ea);color:var(--c-ok,#16613a)}",
     "#pane-rs4g .r4-msg ul{margin:4px 0 0 18px;padding:0}",
+    "#pane-rs4g .r4-pingonly{border:2px solid currentColor;padding:10px 14px;margin:8px 0 10px}#pane-rs4g .r4-pingonly .big{font-size:15px}#pane-rs4g .r4-pingonly button.mae-run{font-size:14px;padding:9px 16px;margin-left:0;margin-right:8px}",
     "#pane-rs4g .r4-msg.in{background:#f1f3ff;color:#2c3a9e}#pane-rs4g .r4-msg .chip{margin:2px 2px 0 0}",
     "#pane-rs4g .r4-blk{display:flex;gap:14px;flex-wrap:wrap;margin:4px 0 8px}#pane-rs4g .r4-blk label{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:600}",
     "#pane-rs4g .kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px 14px;margin:6px 0}",
@@ -1175,6 +1190,9 @@
     '<section class="card" id="r4TxCard"><h2><span class="n">0</span>TX VIVO — configurar e testar (antes do RAN Sharing)</h2>' +
     '<p class="muted" style="margin:0 0 4px">Cria a VLAN, o IP de serviço e o S1/X2 da VIVO, os hosts SCTP/UP, as rotas para o core VIVO e testa com PING, um por vez. ' +
     'Placa e ETHport vêm do <b>LST DEVIP</b>; IDs e RTIDX ocupados são pulados; o que já existe no site vira comentário. O RAN Sharing (seções 1 a 7) usa os MMEs e os hosts criados aqui.</p>' +
+    '<div id="r4TxPingOnly" class="r4-msg in r4-pingonly" hidden><div><b class="big" id="r4TxPingOnlyT">📡 Só testar PING com o core VIVO</b><div id="r4TxPingOnlyD" class="muted" style="font-size:12.5px"></div></div>' +
+    '<div class="row" style="margin:6px 0 0"><span id="r4TxPingAnchor"></span><span id="r4TxPingOnlySt" class="muted" style="font-size:12.5px"></span></div>' +
+    '<textarea id="r4TxPingOut" hidden readonly></textarea></div>' +
     '<div class="r4-tx3">' +
     '<div class="r4-box"><h3>a) Site e core VIVO — MME e SGW</h3>' +
     '<div class="row" style="margin-top:0"><input id="r4TxSite" list="r4TxSiteDl" placeholder="site (ex.: SR-CFLL03)" autocomplete="off" style="width:170px;font:13px Consolas,monospace"><datalist id="r4TxSiteDl"></datalist>' +
@@ -1201,10 +1219,6 @@
     '<div class="row"><button class="primary" type="button" id="r4TxCopy">Copiar script TX</button><button class="ghost" type="button" id="r4TxDl">Baixar .txt</button>' +
     '<button class="ghost" type="button" id="r4TxRegen">↺ Regerar</button><span id="r4TxOutSt" class="muted" style="font-size:12.5px"></span></div>' +
     '<p class="muted" style="font-size:12.5px;margin:6px 0 0">No <b>Executar no site</b>: para no 1º comando de configuração que falhar; cada <code>PING</code> roda sozinho e só depois sai o próximo (OK/NOK aparece abaixo); o <code>MOD DEVIP</code> de USERLABEL pede confirmação antes.</p>' +
-    '<div id="r4TxPingOnly" class="r4-msg ok" style="margin-top:10px" hidden><b>Rotas da VIVO já configuradas no site</b> — dá para testar só os PINGs com o core VIVO, sem rodar a configuração de TX. ' +
-    '<span class="muted" style="font-size:12.5px">Um PING por vez, origem S1/X2 VIVO; o resultado aparece na tabela abaixo.</span>' +
-    '<div class="row" style="margin-top:6px"><span id="r4TxPingAnchor"></span><span id="r4TxPingOnlySt" class="muted" style="font-size:12.5px"></span></div>' +
-    '<textarea id="r4TxPingOut" hidden readonly></textarea></div>' +
     '<div id="r4TxPing" style="margin-top:10px"></div></section>' +
     '<div class="r4-grid">' +
     '<section class="card"><h2><span class="n">1</span>Planilha MOU VIVO × TIM</h2>' +
@@ -1486,10 +1500,17 @@
       '<div class="tw"><table class="r4t"><thead><tr><th>Destino</th><th>IP</th><th>Resultado</th><th>Detalhe</th><th>Quando</th></tr></thead><tbody>' +
       T.pings.map(function (x) { var r = T.res[x.ip]; return "<tr><td><b>" + esc(x.nm) + '</b></td><td class="mono">' + esc(x.ip) + "</td><td>" + (r ? chip(r.ok ? "ok" : "er", r.ok ? "OK" : "NOK") : chip("", "não testado")) + '</td><td style="font-size:12px">' + esc(r ? r.msg : "") + '</td><td style="font-size:12px">' + esc(r ? r.at : "") + "</td></tr>"; }).join("") +
       "</tbody></table></div>" + (Object.keys(T.res).length ? '<div class="row"><button class="ghost" type="button" id="r4TxPingClr">Limpar resultados de PING</button></div>' : "") : "";
-    var po = S.site && txPingOnlyOk(T);
-    $("r4TxPingOnly").hidden = !po;
-    $("r4TxPingOut").value = po ? txPingScript(T) : "";
-    $("r4TxPingOnlySt").textContent = po ? T.pings.length + " PING(s): " + T.pings.map(function (x) { return x.nm; }).join(", ") : "";
+    // botão "só PING": sempre no topo da etapa 0 quando há site, S1/X2 VIVO e placa; verde quando o site já tem tudo
+    var pv = !!(S.site && T.pings.length && ipOk(V.s1x2) && T.p && T.p.sn), po = pv && txPingOnlyOk(T);
+    $("r4TxPingOnly").hidden = !pv;
+    $("r4TxPingOnly").className = "r4-msg r4-pingonly " + (po ? "ok" : "in");
+    $("r4TxPingOnlyT").textContent = po ? "✅ TX VIVO já configurada — só testar PING" : "📡 Só testar PING com o core VIVO (não configura nada)";
+    $("r4TxPingOnlyD").textContent = po ? "S1/X2 e rotas VIVO já existem no site. Roda só os PINGs, um por vez, origem " + V.s1x2 + "; o resultado aparece na tabela do fim desta seção." :
+      !T.hasRead ? "Sem leitura TX ainda — dá para pingar mesmo assim, mas rode “Ler TX do MAE” para eu conferir o que já existe." :
+      !T.skip || !T.skip.s1x2 ? "Atenção: o IP S1/X2 VIVO " + V.s1x2 + " ainda não está no site — o PING vai falhar até configurar o TX." :
+      "Ainda falta criar " + T.routes.filter(function (o) { return !o.skip; }).length + " rota(s) VIVO — os PINGs para esses destinos devem falhar.";
+    $("r4TxPingOut").value = pv ? txPingScript(T) : "";
+    $("r4TxPingOnlySt").textContent = pv ? T.pings.length + " PING(s): " + T.pings.map(function (x) { return x.nm; }).join(", ") : "";
     if ($("r4TxPingClr")) $("r4TxPingClr").addEventListener("click", function () { lsSet(LS_TXPING + core(S.site), {}); render(); });
     // script
     var txt = S.site ? txScript(T) : "// Informe o site na seção 2 (ou carregue na Entrada).";

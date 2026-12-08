@@ -248,6 +248,14 @@ UPHOST e RTIDX ocupados são pulados; o que já existe vira comentário; sub-red
 VLANMAP conflitante etc. bloqueiam a geração. IPs sem USER LABEL recebem sugestão, que só
 entra no script com "confirmo" (o Executar pede confirmação de novo).
 
+Rotas: se o LST IPRT já tem rota para o destino com o **mesmo next hop** (qualquer máscara, ou uma rota
+que já cobre o IP do MME/SGW), ela não é recriada. O cabeçalho do LST IPRT é lido nas variações
+"Destination Mask"/"Mask" e "Next Hop IP"/"Next Hop IP Address"; sem LST IPRT na leitura, a geração bloqueia.
+
+**Só testar PING**: quadro no topo da seção 0, botão **▶ Testar só os PINGs com o core VIVO** — roda só os
+PINGs (origem S1/X2 VIVO), sem configurar nada. Fica verde quando o site já tem S1/X2 e todas as rotas VIVO;
+se ainda falta algo, avisa que o PING deve falhar.
+
 No **Executar no site** do script TX: para no 1º comando de configuração que falhar; cada
 PING roda sozinho e o resultado (OK/NOK, recebidos, perda) aparece na tabela da seção 0.
 O RAN Sharing (seções 1–7) passa a usar os MMEs do grupo e os SCTPHOST/UPHOST VIVO da etapa 0.
