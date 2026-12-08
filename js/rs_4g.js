@@ -1176,6 +1176,7 @@
     "#pane-rs4g .big{font-size:15px;font-weight:700}",
     "#pane-rs4g .r4-drop{display:flex;flex-direction:column;align-items:center;gap:2px;border:2px dashed #9aa6e8;border-radius:10px;padding:14px 8px;background:#f4f6ff;color:#2c3a9e;cursor:pointer;margin-bottom:6px;text-align:center}",
     "#pane-rs4g .r4-drop.over{background:#e3e8ff;border-color:#4f63d8}",
+    "#pane-rs4g .r4-mou2{display:grid;grid-template-columns:1fr 1fr;gap:10px}#pane-rs4g .r4-mou2 .r4-mt{font-size:12px;color:var(--c-muted)}@media(max-width:820px){#pane-rs4g .r4-mou2{grid-template-columns:1fr}}",
     "#pane-rs4g .r4-drop.sm{flex-direction:row;justify-content:center;gap:8px;padding:8px;font-size:12.5px;margin:4px 0}",
     "#pane-rs4g textarea.r4-dropta.over{outline:2px dashed #4f63d8;outline-offset:-2px;background:#eef1ff}",
     "#pane-rs4g .r4-sitebig{font:700 16px Consolas,monospace;color:#1d2433}"
@@ -1220,8 +1221,10 @@
     '<div id="r4TxPing" style="margin-top:10px"></div></section>' +
     '<div class="r4-grid">' +
     '<section class="card"><h2><span class="n">1</span>Planilha MOU VIVO × TIM</h2>' +
-    '<p class="muted" style="margin:0 0 6px">Arquivo <i>MOU_VIVO_TIM_4G - Base de Dados</i> (.xlsb). Fica guardado neste navegador — carregue de novo quando sair versão nova.</p>' +
-    '<label id="r4MouDrop" class="r4-drop"><input type="file" id="r4MouFile" accept=".xlsb,.xlsx,.xlsm" hidden><span class="big">⬇ Arraste a planilha MOU aqui</span><span class="muted" style="font-size:12px">ou clique para escolher o arquivo (.xlsb, .xlsx, .xlsm)</span></label><div id="r4MouSt" class="muted" style="font-size:12.5px"></div></section>' +
+    '<div class="r4-mou2">' +
+    '<div><b class="r4-mt">4G</b><label id="r4MouDrop" class="r4-drop sm"><input type="file" id="r4MouFile" accept=".xlsb,.xlsx,.xlsm" hidden><b>⬇ Planilha MOU 4G</b><span class="muted">arraste ou clique</span></label><div id="r4MouSt" class="muted" style="font-size:12px"></div></div>' +
+    '<div><b class="r4-mt">3G</b><label id="r4Mou3Drop" class="r4-drop sm"><input type="file" id="r4Mou3File" accept=".xlsb,.xlsx,.xlsm" hidden><b>⬇ Planilha MOU 3G</b><span class="muted">arraste ou clique</span></label><div id="r4Mou3St" class="muted" style="font-size:12px"></div></div>' +
+    '</div><p class="muted" style="margin:4px 0 0;font-size:11.5px">Ficam guardadas neste navegador; carregue de novo quando sair versão nova (a nova substitui a anterior do mesmo tipo). A do 3G por enquanto só é guardada — a leitura dela vem a seguir.</p></section>' +
     '<section class="card"><h2><span class="n">2</span>Site</h2>' +
     '<div class="row"><input id="r4Site" list="r4SiteDl" placeholder="SR-XXXXXX" autocomplete="off" style="width:160px"><datalist id="r4SiteDl"></datalist><button class="ghost" type="button" id="r4Find">Buscar na planilha</button>' +
     '<button class="ghost" type="button" id="r4UseLoaded">Usar o site da Entrada</button><span id="r4SiteSt"></span></div>' +
@@ -1754,6 +1757,34 @@
     } catch (e) { st.textContent = entMsg + "✖ " + e.message; }
     finally { await call("/unreg", {}).catch(function () {}); window.MAE.setBusy(false); btn.disabled = false; }
   });
+
+  // ---------- planilha MOU 3G (por enquanto: guarda abas e cabeçalhos; a leitura das células 3G entra depois)
+  var MOU3 = null;
+  function mou3Status() {
+    $("r4Mou3St").innerHTML = MOU3 ? chip("ok", "guardada") + " " + esc(MOU3.file) + " · " + MOU3.sheets.length + " aba(s) · " + new Date(MOU3.at).toLocaleString("pt-BR") +
+      '<details><summary style="cursor:pointer">abas e cabeçalhos</summary>' + MOU3.sheets.map(function (x) { return "<div><b>" + esc(x.name) + "</b>: " + esc(x.head.filter(Boolean).join(" · ")) + "</div>"; }).join("") + "</details>"
+      : "nenhuma planilha 3G carregada";
+  }
+  function parseMou3(ab, fname) {
+    if (!window.XLSX) throw new Error("A biblioteca de planilhas (XLSX) não carregou — confira a internet e recarregue a página.");
+    var data = new Uint8Array(ab), names = XLSX.read(data, { type: "array", bookSheets: true }).SheetNames || [], out = [];
+    names.forEach(function (n) {
+      var wb = XLSX.read(data, { type: "array", sheets: [n], sheetRows: 15 }), rows = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: "", blankrows: false });
+      var best = rows.reduce(function (a, r) { var c = r.filter(function (v) { return String(v).trim(); }).length; return c > a[0] ? [c, r] : a; }, [0, []])[1];
+      out.push({ name: n, head: best.map(function (v) { return String(v).trim(); }) });
+    });
+    return { at: Date.now(), file: fname || "", sheets: out, raw: ab };
+  }
+  $("r4Mou3File").addEventListener("change", function () {
+    var f = this.files[0], inp = this; if (!f) return;
+    $("r4Mou3St").innerHTML = chip("in", "lendo…") + " " + esc(f.name);
+    f.arrayBuffer().then(function (ab) { return parseMou3(ab, f.name); }).then(function (m) {
+      MOU3 = m; mou3Status(); window.dispatchEvent(new Event("rs4g:mou3"));
+      return idbSet("mou3g", m).catch(function () { $("r4Mou3St").innerHTML += " " + chip("wa", "não consegui guardar no navegador"); });
+    }).catch(function (e) { $("r4Mou3St").innerHTML = chip("er", "erro") + " " + esc(e.message); }).then(function () { inp.value = ""; });
+  });
+  dropToInput("r4Mou3Drop", "r4Mou3File");
+  idbGet("mou3g").then(function (m) { if (m && m.sheets) MOU3 = m; mou3Status(); }).catch(function () { mou3Status(); });
 
   $("r4MouFile").addEventListener("change", function () {
     var f = this.files[0]; if (!f) return;

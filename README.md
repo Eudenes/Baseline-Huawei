@@ -233,6 +233,12 @@ Caixa **RET — antenas AISG** no fim da aba (`js/ret_ald.js`). Lê respostas em
 Um script só. No **▶ Executar no site**, os `DSP RET` / `DSP RETSUBUNIT` repetem a cada 8 s até os RET mexidos estarem
 conectados, `AVAILABLE` e no tilt pedido; no fim a leitura atualiza o bloco 1 e limpa os ajustes aplicados.
 
+## RS_4G — planilhas MOU (4G e 3G)
+
+A seção 1 tem dois espaços lado a lado: **Planilha MOU 4G** (lida e usada no script) e **Planilha MOU 3G**
+(por enquanto só guardada, com as abas e o cabeçalho de cada uma à mostra; a leitura do 3G vem a seguir).
+Cada uma fica no navegador e a nova substitui só a anterior do mesmo tipo.
+
 ## RS_4G — etapa 0: TX VIVO (configurar e testar)
 
 Antes do RAN Sharing, a seção **0** da aba RS_4G monta e testa a transmissão da VIVO
