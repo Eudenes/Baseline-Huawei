@@ -1216,9 +1216,7 @@
     '<div class="row"><button class="primary" type="button" id="r4TxCopy">Copiar script TX</button><button class="ghost" type="button" id="r4TxDl">Baixar .txt</button>' +
     '<button class="ghost" type="button" id="r4TxRegen">↺ Regerar</button><span id="r4TxOutSt" class="muted" style="font-size:12.5px"></span></div>' +
     '<p class="muted" style="font-size:12.5px;margin:6px 0 0">No <b>Executar no site</b>: para no 1º comando de configuração que falhar; cada <code>PING</code> roda sozinho e só depois sai o próximo (OK/NOK aparece abaixo); o <code>MOD DEVIP</code> de USERLABEL pede confirmação antes.</p>' +
-    '<div id="r4TxPingOnly" class="r4-msg in r4-pingonly" hidden><div><b class="big" id="r4TxPingOnlyT">📡 Só testar PING com o core VIVO</b><div id="r4TxPingOnlyD" class="muted" style="font-size:12.5px"></div></div>' +
-    '<div class="row" style="margin:6px 0 0"><span id="r4TxPingAnchor"></span><span id="r4TxPingOnlySt" class="muted" style="font-size:12.5px"></span></div>' +
-    '<textarea id="r4TxPingOut" hidden readonly></textarea></div>' +
+    '<textarea id="r4TxPingOut" hidden readonly></textarea><div id="r4TxPingOnlySt" class="muted" style="font-size:12.5px;margin-top:4px"></div>' +
     '<div id="r4TxPing" style="margin-top:10px"></div></section>' +
     '<div class="r4-grid">' +
     '<section class="card"><h2><span class="n">1</span>Planilha MOU VIVO × TIM</h2>' +
@@ -1500,17 +1498,15 @@
       '<div class="tw"><table class="r4t"><thead><tr><th>Destino</th><th>IP</th><th>Resultado</th><th>Detalhe</th><th>Quando</th></tr></thead><tbody>' +
       T.pings.map(function (x) { var r = T.res[x.ip]; return "<tr><td><b>" + esc(x.nm) + '</b></td><td class="mono">' + esc(x.ip) + "</td><td>" + (r ? chip(r.ok ? "ok" : "er", r.ok ? "OK" : "NOK") : chip("", "não testado")) + '</td><td style="font-size:12px">' + esc(r ? r.msg : "") + '</td><td style="font-size:12px">' + esc(r ? r.at : "") + "</td></tr>"; }).join("") +
       "</tbody></table></div>" + (Object.keys(T.res).length ? '<div class="row"><button class="ghost" type="button" id="r4TxPingClr">Limpar resultados de PING</button></div>' : "") : "";
-    // botão "só PING": sempre no topo da etapa 0 quando há site, S1/X2 VIVO e placa; verde quando o site já tem tudo
+    // botão "só PING" (ao lado do Executar no site do script TX): roda só os PINGs, sem configurar nada
     var pv = !!(S.site && T.pings.length && ipOk(V.s1x2) && T.p && T.p.sn), po = pv && txPingOnlyOk(T);
-    $("r4TxPingOnly").hidden = !pv;
-    $("r4TxPingOnly").className = "r4-msg r4-pingonly " + (po ? "ok" : "in");
-    $("r4TxPingOnlyT").textContent = po ? "✅ TX VIVO já configurada — só testar PING" : "📡 Só testar PING com o core VIVO (não configura nada)";
-    $("r4TxPingOnlyD").textContent = po ? "S1/X2 e rotas VIVO já existem no site. Roda só os PINGs, um por vez, origem " + V.s1x2 + "; o resultado aparece na tabela logo abaixo." :
-      !T.hasRead ? "Sem leitura TX ainda — dá para pingar mesmo assim, mas rode “Ler TX do MAE” para eu conferir o que já existe." :
-      !T.skip || !T.skip.s1x2 ? "Atenção: o IP S1/X2 VIVO " + V.s1x2 + " ainda não está no site — o PING vai falhar até configurar o TX." :
-      "Ainda falta criar " + T.routes.filter(function (o) { return !o.skip; }).length + " rota(s) VIVO — os PINGs para esses destinos devem falhar.";
     $("r4TxPingOut").value = pv ? txPingScript(T) : "";
-    $("r4TxPingOnlySt").textContent = pv ? T.pings.length + " PING(s): " + T.pings.map(function (x) { return x.nm; }).join(", ") : "";
+    var pb = $("mx-r4TxPingOut");
+    if (pb) { pb.disabled = !pv; pb.title = pv ? "Roda só os PINGs com o core VIVO, um por vez (origem " + V.s1x2 + "), sem configurar nada" : "Escolha o site e carregue a ENG-SI VIVO (S1/X2) para testar os PINGs"; }
+    $("r4TxPingOnlySt").textContent = !pv ? "" : po ? "✅ TX VIVO já configurada — use “Testar só os PINGs” (" + T.pings.length + " PING(s))." :
+      !T.hasRead ? "Testar só os PINGs: sem leitura TX ainda — rode “Ler TX do MAE” para eu conferir o que já existe." :
+      !T.skip || !T.skip.s1x2 ? "Testar só os PINGs: o IP S1/X2 VIVO " + V.s1x2 + " ainda não está no site — o PING vai falhar até configurar o TX." :
+      T.routes.some(function (o) { return !o.skip; }) ? "Testar só os PINGs: ainda falta criar " + T.routes.filter(function (o) { return !o.skip; }).length + " rota(s) VIVO — os PINGs para esses destinos devem falhar." : "";
     if ($("r4TxPingClr")) $("r4TxPingClr").addEventListener("click", function () { lsSet(LS_TXPING + core(S.site), {}); render(); });
     // script
     var txt = S.site ? txScript(T) : "// Informe o site na seção 2 (ou carregue na Entrada).";

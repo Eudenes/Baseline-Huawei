@@ -254,9 +254,9 @@ Rotas: se o LST IPRT já tem rota para o destino com o **mesmo next hop** (qualq
 que já cobre o IP do MME/SGW), ela não é recriada. O cabeçalho do LST IPRT é lido nas variações
 "Destination Mask"/"Mask" e "Next Hop IP"/"Next Hop IP Address"; sem LST IPRT na leitura, a geração bloqueia.
 
-**Só testar PING**: quadro no fim da seção 0 (abaixo do Executar no site, junto da tabela de PING), botão **▶ Testar só os PINGs com o core VIVO** — roda só os
-PINGs (origem S1/X2 VIVO), sem configurar nada. Fica verde quando o site já tem S1/X2 e todas as rotas VIVO;
-se ainda falta algo, avisa que o PING deve falhar.
+**Só testar PING**: botão **▶ Testar só os PINGs com o core VIVO** na linha do Copiar / Executar no site do script TX — roda só os
+PINGs (origem S1/X2 VIVO), sem configurar nada. Embaixo aparece se o TX já está todo configurado ou, se ainda falta
+algo, o aviso de que o PING deve falhar.
 
 No **Executar no site** do script TX: para no 1º comando de configuração que falhar; cada
 PING roda sozinho e o resultado (OK/NOK, recebidos, perda) aparece na tabela da seção 0.
