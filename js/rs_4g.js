@@ -1224,12 +1224,12 @@
     '<div class="r4-mou2">' +
     '<div><b class="r4-mt">4G</b><label id="r4MouDrop" class="r4-drop sm"><input type="file" id="r4MouFile" accept=".xlsb,.xlsx,.xlsm" hidden><b>⬇ Planilha MOU 4G</b><span class="muted">arraste ou clique</span></label><div id="r4MouSt" class="muted" style="font-size:12px"></div></div>' +
     '<div><b class="r4-mt">3G</b><label id="r4Mou3Drop" class="r4-drop sm"><input type="file" id="r4Mou3File" accept=".xlsb,.xlsx,.xlsm" hidden><b>⬇ Planilha MOU 3G</b><span class="muted">arraste ou clique</span></label><div id="r4Mou3St" class="muted" style="font-size:12px"></div></div>' +
-    '</div><p class="muted" style="margin:4px 0 0;font-size:11.5px">Ficam guardadas neste navegador; carregue de novo quando sair versão nova (a nova substitui a anterior do mesmo tipo). A do 3G por enquanto só é guardada — a leitura dela vem a seguir.</p></section>' +
+    '</div><p class="muted" style="margin:4px 0 0;font-size:11.5px">Ficam guardadas neste navegador; carregue de novo quando sair versão nova (a nova substitui a anterior do mesmo tipo). A do 3G é cruzada com a do 4G pelo SITE FÍSICO (seção 2).</p></section>' +
     '<section class="card"><h2><span class="n">2</span>Site</h2>' +
     '<div class="row"><input id="r4Site" list="r4SiteDl" placeholder="SR-XXXXXX" autocomplete="off" style="width:160px"><datalist id="r4SiteDl"></datalist><button class="ghost" type="button" id="r4Find">Buscar na planilha</button>' +
     '<button class="ghost" type="button" id="r4UseLoaded">Usar o site da Entrada</button><span id="r4SiteSt"></span></div>' +
     '<select id="r4SiteList" class="r4-list" size="8" title="Sites da planilha MOU — clique para escolher"></select><div id="r4ListInfo" class="r4-listinfo muted"></div>' +
-    '<div id="r4Plan"></div></section>' +
+    '<div id="r4Plan"></div><div id="r4Plan3g"></div></section>' +
     '</div>' +
     '<section class="card"><h2><span class="n">3</span>Leitura RS do site</h2>' +
     '<p class="muted" style="margin:0 0 6px">O botão <b>Ler do MAE</b> roda só os comandos ao lado e usa os dados que já estão na aba <b>Entrada</b> (células, setores e RRUs) — não roda a Entrada de novo. Se a Entrada estiver com outro site ou vazia, carregue o site lá antes. Também dá para colar a resposta.</p>' +
@@ -1341,7 +1341,7 @@
     var R = M.R, sum = READ_CMDS.map(function (c) { var k = ckey(c), e = R[k]; return chip(e ? (e.rows.length ? "ok" : "wa") : "er", k.replace(/^LST /, "") + (e ? " " + e.rows.length : " —")); });
     $("r4ReadSum").innerHTML = '<div class="row" style="margin-top:8px">' + sum.join(" ") + "</div>" +
       (M.cellsFrom ? '<p class="muted" style="font-size:12px;margin:2px 0 0">Células lidas de: ' + esc(M.cellsFrom) + " (" + M.cells.length + ")</p>" : "");
-    renderTx(); renderChk(); renderCells(); renderPar(); renderBlk();
+    render3g(); renderTx(); renderChk(); renderCells(); renderPar(); renderBlk();
     out();
   }
 
@@ -1758,33 +1758,81 @@
     finally { await call("/unreg", {}).catch(function () {}); window.MAE.setBusy(false); btn.disabled = false; }
   });
 
-  // ---------- planilha MOU 3G (por enquanto: guarda abas e cabeçalhos; a leitura das células 3G entra depois)
-  var MOU3 = null;
-  function mou3Status() {
-    $("r4Mou3St").innerHTML = MOU3 ? chip("ok", "guardada") + " " + esc(MOU3.file) + " · " + MOU3.sheets.length + " aba(s) · " + new Date(MOU3.at).toLocaleString("pt-BR") +
-      '<details><summary style="cursor:pointer">abas e cabeçalhos</summary>' + MOU3.sheets.map(function (x) { return "<div><b>" + esc(x.name) + "</b>: " + esc(x.head.filter(Boolean).join(" · ")) + "</div>"; }).join("") + "</details>"
-      : "nenhuma planilha 3G carregada";
-  }
+  // ---------- planilha MOU 3G (aba "Consolidação Lógicos Cedente") — cruzada com o 4G pelo SITE FÍSICO
+  // colunas repetidas (Portadora 3G, Banda 3G…): a 1ª é a atual, a 2ª a projeção (sufixo "P")
+  var KEYS3 = { sf: "sitefisico", status: "status", ced: "operadoracedenters", tom: "operadoratomadora", vendor: "vendor", uf: "uf", cn: "cn", mun: "municipio",
+    cell: "cellnameufsetor", rnc: "rnc", rncId: "rncid", t3212: "t3212h", setor: "setor", ne: "nesingleran", nodeb: "nodebname", sigla: "siglalogicadosetor",
+    port: "portadora3g", bw: "banda3gmhz", portP: "portadora3g#2", bwP: "banda3g", cid: "cellid", psc: "psc", uarfcn: "uarfcndl", plmnC: "plmncomum", mib: "mibplmnidentity",
+    lac: "lac", rac: "rac", multi: "enviamultipleplmnids", plmnCed: "plmnoperadoracedente", plmnTom: "plmnoperadoratomadora",
+    laiV: "laivivo", raiV: "raivivo", laiT: "laitim", raiT: "raitim", cgiV: "cgivivo", cgiT: "cgitim", mgcV: "mgcvivo", mgwV: "mgwvivo", mgcT: "mgctim", mgwT: "mgwtim", fase: "fasedoprojeto" };
+  var MOU3 = null, IDX3 = {};
   function parseMou3(ab, fname) {
     if (!window.XLSX) throw new Error("A biblioteca de planilhas (XLSX) não carregou — confira a internet e recarregue a página.");
-    var data = new Uint8Array(ab), names = XLSX.read(data, { type: "array", bookSheets: true }).SheetNames || [], out = [];
-    names.forEach(function (n) {
-      var wb = XLSX.read(data, { type: "array", sheets: [n], sheetRows: 15 }), rows = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: "", blankrows: false });
-      var best = rows.reduce(function (a, r) { var c = r.filter(function (v) { return String(v).trim(); }).length; return c > a[0] ? [c, r] : a; }, [0, []])[1];
-      out.push({ name: n, head: best.map(function (v) { return String(v).trim(); }) });
+    var data = new Uint8Array(ab), names = XLSX.read(data, { type: "array", bookSheets: true }).SheetNames || [];
+    var sh = names.filter(function (n) { return nk(n).indexOf("consolidacaologicoscedente") === 0; })[0];
+    if (!sh) throw new Error('Aba "Consolidação Lógicos Cedente" não encontrada — é a planilha MOU 3G?');
+    var rows = XLSX.utils.sheet_to_json(XLSX.read(data, { type: "array", sheets: [sh] }).Sheets[sh], { header: 1, raw: true, defval: null, blankrows: false });
+    var hi = -1;
+    for (var i = 0; i < Math.min(rows.length, 15); i++) { var h0 = (rows[i] || []).map(nk); if (h0.indexOf("sitefisico") >= 0 && h0.indexOf("nodebname") >= 0) { hi = i; break; } }
+    if (hi < 0) throw new Error('Cabeçalho (SITE FÍSICO / NODEBNAME) não encontrado na aba "' + sh + '".');
+    var seen = {}, head = rows[hi].map(function (h) { var k = nk(h); if (!k) return ""; seen[k] = (seen[k] || 0) + 1; return seen[k] > 1 ? k + "#" + seen[k] : k; });
+    var col = {}; Object.keys(KEYS3).forEach(function (k) { col[k] = head.indexOf(KEYS3[k]); });
+    if (col.bwP < 0) col.bwP = head.indexOf("banda3g#2");
+    var out = [];
+    for (var r = hi + 1; r < rows.length; r++) {
+      var a = rows[r] || [], o = {};
+      Object.keys(col).forEach(function (k) { var v = col[k] >= 0 ? sv(a[col[k]]) : ""; o[k] = v === "-" ? "" : v; });
+      if (!o.sf && !o.nodeb) continue;
+      out.push(o);
+    }
+    return { at: Date.now(), file: fname || "", sheet: sh, rows: out };
+  }
+  function indexMou3() {
+    IDX3 = {};
+    if (!MOU3) return;
+    MOU3.rows.forEach(function (r) {
+      [["sf:", r.sf], ["ne:", core(r.ne)], ["nb:", core(r.nodeb)]].forEach(function (x) { if (!x[1]) return; var k = x[0] + x[1].toUpperCase(); (IDX3[k] = IDX3[k] || []).push(r); });
     });
-    return { at: Date.now(), file: fname || "", sheets: out, raw: ab };
+  }
+  // 3G do mesmo site: pelo SITE FÍSICO das linhas do 4G e, de reserva, pelo NE (Single RAN) = site
+  function plan3Of(site) {
+    if (!MOU3 || !site) return { rows: [], by: [] };
+    var out = [], by = {}, add = function (k, why) { (IDX3[k] || []).forEach(function (r) { if (out.indexOf(r) < 0) { out.push(r); by[why] = 1; } }); };
+    planOf(site).forEach(function (r) { [r.sf, r.endId].forEach(function (x) { if (x) add("sf:" + String(x).toUpperCase(), "site físico " + x); }); });
+    add("ne:" + core(site), "NE " + site);
+    return { rows: out, by: Object.keys(by) };
+  }
+  function mou3Status() {
+    $("r4Mou3St").innerHTML = MOU3 ? chip("ok", "carregada") + " " + esc(MOU3.file) + " · " + MOU3.rows.length + " linhas · " + new Date(MOU3.at).toLocaleString("pt-BR") : "nenhuma planilha 3G carregada";
+  }
+  function render3g() {
+    var el = $("r4Plan3g"); if (!el) return;
+    if (!S.site) { el.innerHTML = ""; return; }
+    if (!MOU3) { el.innerHTML = '<p class="muted" style="font-size:12.5px;margin:8px 0 0">3G: carregue a planilha MOU 3G na seção 1.</p>'; return; }
+    var P = plan3Of(S.site), R = P.rows;
+    if (!R.length) { el.innerHTML = '<div class="r4-msg wa" style="margin-top:8px">3G: nada na planilha MOU 3G para o site físico ' + esc(M.sf || M.endId || "—") + " nem para o NE " + esc(S.site) + ".</div>"; return; }
+    var nbs = {}; R.forEach(function (r) { nbs[r.nodeb || "?"] = 1; });
+    var f = function (r, a, b) { return a === b || !b ? esc(a || "—") : esc(a || "—") + ' → <b class="chg">' + esc(b) + "</b>"; };
+    el.innerHTML = '<h3 style="font-size:14px;margin:12px 0 4px">3G no mesmo site físico · ' + R.length + " célula(s) · NodeB " + esc(Object.keys(nbs).join(", ")) + "</h3>" +
+      '<div class="kv">' + [["Achado por", P.by.join(" · ")], ["Cedente → Tomadora", most(R.map(function (r) { return r.ced; })) + " → " + most(R.map(function (r) { return r.tom; }))],
+        ["Vendor", most(R.map(function (r) { return r.vendor; }))], ["RNC / RNCID", most(R.map(function (r) { return r.rnc; })) + " / " + most(R.map(function (r) { return r.rncId; }))],
+        ["LAC · RAC", most(R.map(function (r) { return r.lac; })) + " · " + most(R.map(function (r) { return r.rac; }))], ["PLMN comum", most(R.map(function (r) { return r.plmnC; }))],
+        ["PLMN cedente / tomadora", most(R.map(function (r) { return r.plmnCed; })) + " / " + most(R.map(function (r) { return r.plmnTom; }))], ["T3212 (h)", most(R.map(function (r) { return r.t3212; }))]]
+        .map(function (x) { return "<div><b>" + esc(x[0]) + "</b>" + esc(x[1] || "—") + "</div>"; }).join("") + "</div>" +
+      '<div class="tw" style="margin-top:6px"><table class="r4t"><thead><tr><th>NodeB</th><th>Setor</th><th>Sigla</th><th>Cell ID</th><th>PSC</th><th>UARFCN DL</th><th>Portadora (atual → proj.)</th><th>Banda MHz</th><th>LAI VIVO</th><th>RAI VIVO</th><th>Status</th></tr></thead><tbody>' +
+      R.map(function (r) { return "<tr><td>" + esc(r.nodeb) + "</td><td>" + esc(r.setor) + '</td><td class="mono">' + esc(r.sigla) + '</td><td class="mono">' + esc(r.cid) + '</td><td class="mono">' + esc(r.psc) + '</td><td class="mono">' + esc(r.uarfcn) +
+        "</td><td>" + f(r, r.port, r.portP) + "</td><td>" + f(r, r.bw, r.bwP) + '</td><td class="mono">' + esc(r.laiV) + '</td><td class="mono">' + esc(r.raiV) + "</td><td>" + esc(r.status) + "</td></tr>"; }).join("") + "</tbody></table></div>";
   }
   $("r4Mou3File").addEventListener("change", function () {
     var f = this.files[0], inp = this; if (!f) return;
-    $("r4Mou3St").innerHTML = chip("in", "lendo…") + " " + esc(f.name);
-    f.arrayBuffer().then(function (ab) { return parseMou3(ab, f.name); }).then(function (m) {
-      MOU3 = m; mou3Status(); window.dispatchEvent(new Event("rs4g:mou3"));
-      return idbSet("mou3g", m).catch(function () { $("r4Mou3St").innerHTML += " " + chip("wa", "não consegui guardar no navegador"); });
+    $("r4Mou3St").innerHTML = chip("in", "lendo…") + " " + esc(f.name) + " (pode levar alguns segundos)";
+    f.arrayBuffer().then(function (ab) { return new Promise(function (res) { setTimeout(res, 30); }).then(function () { return parseMou3(ab, f.name); }); }).then(function (m) {
+      MOU3 = m; indexMou3(); mou3Status(); render(); window.dispatchEvent(new Event("rs4g:mou3"));
+      return idbSet("mou3g", m).catch(function () { $("r4Mou3St").innerHTML += " " + chip("wa", "não consegui guardar no navegador — carregue de novo na próxima vez"); });
     }).catch(function (e) { $("r4Mou3St").innerHTML = chip("er", "erro") + " " + esc(e.message); }).then(function () { inp.value = ""; });
   });
   dropToInput("r4Mou3Drop", "r4Mou3File");
-  idbGet("mou3g").then(function (m) { if (m && m.sheets) MOU3 = m; mou3Status(); }).catch(function () { mou3Status(); });
+  idbGet("mou3g").then(function (m) { if (m && m.rows) { MOU3 = m; indexMou3(); render(); } mou3Status(); }).catch(function () { mou3Status(); });
 
   $("r4MouFile").addEventListener("change", function () {
     var f = this.files[0]; if (!f) return;
@@ -1812,6 +1860,7 @@
 
   // ---------------------------------------------------------------- API
   window.RS4G = {
+    plan3g: function (site) { return plan3Of(site || S.site).rows; },
     onShow: function () { if (!S.site && loadedSite()) setSite(loadedSite()); else render(); },
     ready: function () { return !!MOU; },
     siteInfo: function (name) {

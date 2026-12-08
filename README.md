@@ -235,9 +235,11 @@ conectados, `AVAILABLE` e no tilt pedido; no fim a leitura atualiza o bloco 1 e 
 
 ## RS_4G — planilhas MOU (4G e 3G)
 
-A seção 1 tem dois espaços lado a lado: **Planilha MOU 4G** (lida e usada no script) e **Planilha MOU 3G**
-(por enquanto só guardada, com as abas e o cabeçalho de cada uma à mostra; a leitura do 3G vem a seguir).
-Cada uma fica no navegador e a nova substitui só a anterior do mesmo tipo.
+A seção 1 tem dois espaços lado a lado: **Planilha MOU 4G** e **Planilha MOU 3G** (aba "Consolidação Lógicos
+Cedente"). Cada uma fica no navegador e a nova substitui só a anterior do mesmo tipo.
+Na seção 2, abaixo do resumo do 4G, aparece o **3G no mesmo site físico**: as linhas do 3G com o mesmo SITE FÍSICO
+das linhas do 4G (de reserva, NE Single RAN = site), com NodeB, RNC/RNCID, LAC/RAC, PLMNs e, por célula, setor, sigla,
+Cell ID, PSC, UARFCN, portadora/banda (atual → projeção), LAI/RAI VIVO e status. `RS4G.plan3g(site)` devolve essas linhas.
 
 ## RS_4G — etapa 0: TX VIVO (configurar e testar)
 
