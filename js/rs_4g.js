@@ -1190,9 +1190,6 @@
     '<section class="card" id="r4TxCard"><h2><span class="n">0</span>TX VIVO — configurar e testar (antes do RAN Sharing)</h2>' +
     '<p class="muted" style="margin:0 0 4px">Cria a VLAN, o IP de serviço e o S1/X2 da VIVO, os hosts SCTP/UP, as rotas para o core VIVO e testa com PING, um por vez. ' +
     'Placa e ETHport vêm do <b>LST DEVIP</b>; IDs e RTIDX ocupados são pulados; o que já existe no site vira comentário. O RAN Sharing (seções 1 a 7) usa os MMEs e os hosts criados aqui.</p>' +
-    '<div id="r4TxPingOnly" class="r4-msg in r4-pingonly" hidden><div><b class="big" id="r4TxPingOnlyT">📡 Só testar PING com o core VIVO</b><div id="r4TxPingOnlyD" class="muted" style="font-size:12.5px"></div></div>' +
-    '<div class="row" style="margin:6px 0 0"><span id="r4TxPingAnchor"></span><span id="r4TxPingOnlySt" class="muted" style="font-size:12.5px"></span></div>' +
-    '<textarea id="r4TxPingOut" hidden readonly></textarea></div>' +
     '<div class="r4-tx3">' +
     '<div class="r4-box"><h3>a) Site e core VIVO — MME e SGW</h3>' +
     '<div class="row" style="margin-top:0"><input id="r4TxSite" list="r4TxSiteDl" placeholder="site (ex.: SR-CFLL03)" autocomplete="off" style="width:170px;font:13px Consolas,monospace"><datalist id="r4TxSiteDl"></datalist>' +
@@ -1219,6 +1216,9 @@
     '<div class="row"><button class="primary" type="button" id="r4TxCopy">Copiar script TX</button><button class="ghost" type="button" id="r4TxDl">Baixar .txt</button>' +
     '<button class="ghost" type="button" id="r4TxRegen">↺ Regerar</button><span id="r4TxOutSt" class="muted" style="font-size:12.5px"></span></div>' +
     '<p class="muted" style="font-size:12.5px;margin:6px 0 0">No <b>Executar no site</b>: para no 1º comando de configuração que falhar; cada <code>PING</code> roda sozinho e só depois sai o próximo (OK/NOK aparece abaixo); o <code>MOD DEVIP</code> de USERLABEL pede confirmação antes.</p>' +
+    '<div id="r4TxPingOnly" class="r4-msg in r4-pingonly" hidden><div><b class="big" id="r4TxPingOnlyT">📡 Só testar PING com o core VIVO</b><div id="r4TxPingOnlyD" class="muted" style="font-size:12.5px"></div></div>' +
+    '<div class="row" style="margin:6px 0 0"><span id="r4TxPingAnchor"></span><span id="r4TxPingOnlySt" class="muted" style="font-size:12.5px"></span></div>' +
+    '<textarea id="r4TxPingOut" hidden readonly></textarea></div>' +
     '<div id="r4TxPing" style="margin-top:10px"></div></section>' +
     '<div class="r4-grid">' +
     '<section class="card"><h2><span class="n">1</span>Planilha MOU VIVO × TIM</h2>' +
@@ -1505,7 +1505,7 @@
     $("r4TxPingOnly").hidden = !pv;
     $("r4TxPingOnly").className = "r4-msg r4-pingonly " + (po ? "ok" : "in");
     $("r4TxPingOnlyT").textContent = po ? "✅ TX VIVO já configurada — só testar PING" : "📡 Só testar PING com o core VIVO (não configura nada)";
-    $("r4TxPingOnlyD").textContent = po ? "S1/X2 e rotas VIVO já existem no site. Roda só os PINGs, um por vez, origem " + V.s1x2 + "; o resultado aparece na tabela do fim desta seção." :
+    $("r4TxPingOnlyD").textContent = po ? "S1/X2 e rotas VIVO já existem no site. Roda só os PINGs, um por vez, origem " + V.s1x2 + "; o resultado aparece na tabela logo abaixo." :
       !T.hasRead ? "Sem leitura TX ainda — dá para pingar mesmo assim, mas rode “Ler TX do MAE” para eu conferir o que já existe." :
       !T.skip || !T.skip.s1x2 ? "Atenção: o IP S1/X2 VIVO " + V.s1x2 + " ainda não está no site — o PING vai falhar até configurar o TX." :
       "Ainda falta criar " + T.routes.filter(function (o) { return !o.skip; }).length + " rota(s) VIVO — os PINGs para esses destinos devem falhar.";
