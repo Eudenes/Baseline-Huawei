@@ -257,12 +257,15 @@ A aba trocou de nome e de lugar com a 11 (Relatórios de RanSharing).
   `USERLABEL` e `BFMODE=NORMALBEAM`, `ADD BEAMCELLGROUPQUICK` (1º ID = nº de células 3G já em AAU, editável) e baseband
   nova em `DEM_4_CHAN`. Aviso: UMTS 4 canais conta em dobro na UBBP — conferir a aba 5 (Dimensionamento BBP).
   Script: `ADD ULOCELL …` (todas) → `ADD BEAMCELLGROUPQUICK` → `UBL ULOCELL`. **▶ Executar no site**.
+  Coluna **Criar** (checkbox): desmarque a célula que não vai ser criada agora — sai do script do site, do bloco A e da licença do B.
 - **9 · RNC**: leitura única (`LST UNODEB`, `LST UCELL` do NodeB, `LST UCNOPERATOR`, `LST UCNOPERGROUP`, licenças e, se houver
   célula nova, `LST UCELL:LSTTYPE=ByCellId` da célula modelo — posição lógica SRN/SN/SSN —, `LST UCELLRLPWR` e `LST ULOCELL`).
   - **A · Criar as células novas na RNC**: sequência da planilha "BASELINE VIZINHOS" por célula (USAC TIM e VIVO,
     `ADD ULOCELL` da RNC, `ADD UCELLSETUP` já no grupo TIM+VIVO, CAC/LDB/PUC/RLPWR/…/PRACH, `ACT UCELL`). Se a RNC pedir
     posição lógica, o Executar roda sozinho a linha `//SE FALHAR:` com `SRN/SN/SSN`. **▶ Executar na RNC** (separado do B).
   - **B · RAN Sharing (MOCN)**: como antes, nas células existentes; as novas (já no grupo) só entram na licença (ADD).
+    Lista de células com checkbox acima do script (**Marcar todas / Desmarcar todas**): só as marcadas entram (USAC, LAC,
+    DEA/MOD UCELLSETUP/ACT e licença). A marcação é a mesma da coluna **Criar** da seção 8 e fica salva por site.
 
 ## Potência — card 4 · 3G (UMTS)
 

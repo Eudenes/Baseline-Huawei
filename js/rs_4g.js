@@ -1176,7 +1176,8 @@
     "#pane-rs4g .big{font-size:15px;font-weight:700}",
     "#pane-rs4g .r4-drop{display:flex;flex-direction:column;align-items:center;gap:2px;border:2px dashed #9aa6e8;border-radius:10px;padding:14px 8px;background:#f4f6ff;color:#2c3a9e;cursor:pointer;margin-bottom:6px;text-align:center}",
     "#pane-rs4g .r4-drop.over{background:#e3e8ff;border-color:#4f63d8}",
-    "#pane-rs4g .r4-h3{font-size:14px;margin:12px 0 4px}#pane-rs4g .r4-nt input{width:64px;font:12px var(--mono,Consolas,monospace)}#pane-rs4g .r4-nt input.chg{background:#fff6d6}",
+    "#pane-rs4g .r4-h3{font-size:14px;margin:12px 0 4px}#pane-rs4g .r4-nt input{width:64px;font:12px var(--mono,Consolas,monospace)}#pane-rs4g .r4-nt input.chg{background:#fff6d6}#pane-rs4g .r4-nt input[type=checkbox],#pane-rs4g .r4-rc input[type=checkbox]{width:auto}",
+    "#pane-rs4g .r4-rc{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px}#pane-rs4g .r4-rc label{display:inline-flex;gap:5px;align-items:center;border:1px solid var(--c-border,#d0d5dd);border-radius:8px;padding:3px 8px;font-size:12.5px;cursor:pointer;background:var(--c-surface,#fff)}#pane-rs4g .r4-rc label.off{opacity:.5;text-decoration:line-through}#pane-rs4g .r4-rc label .mono{font-family:Consolas,monospace}",
     "#pane-rs4g .r4-mou2{display:grid;grid-template-columns:1fr 1fr;gap:10px}#pane-rs4g .r4-mou2 .r4-mt{font-size:12px;color:var(--c-muted)}@media(max-width:820px){#pane-rs4g .r4-mou2{grid-template-columns:1fr}}",
     "#pane-rs4g .r4-drop.sm{flex-direction:row;justify-content:center;gap:8px;padding:8px;font-size:12.5px;margin:4px 0}",
     "#pane-rs4g textarea.r4-dropta.over{outline:2px dashed #4f63d8;outline-offset:-2px;background:#eef1ff}",
@@ -1265,7 +1266,8 @@
     '<p class="muted" style="font-size:12.5px;margin:0 0 4px">Sequência da planilha de criação, célula por célula, já no grupo TIM+VIVO (USAC TIM e VIVO). Se a RNC pedir <b>posição lógica</b>, o Executar repete o <code>ADD UCELLSETUP</code> com <code>SRN/SN/SSN</code> da célula modelo sozinho (linha <code>//SE FALHAR:</code>).</p>' +
     '<textarea id="r4RncNewOut" class="r4-out" spellcheck="false" style="height:150px"></textarea>' +
     '<div class="row"><button class="primary" type="button" id="r4RncNewCopy">Copiar criação na RNC</button><button class="ghost" type="button" id="r4RncNewRegen">↺ Regerar</button><span id="r4RncNewSt" class="muted" style="font-size:12.5px"></span></div>' +
-    '<h3 class="r4-h3">B · RAN Sharing (MOCN) de todas as células</h3>' +
+    '<h3 class="r4-h3">B · RAN Sharing (MOCN) das células marcadas</h3>' +
+    '<div id="r4RncCells"></div>' +
     '<textarea id="r4RncOut" class="r4-out" spellcheck="false"></textarea>' +
     '<div class="row"><button class="primary" type="button" id="r4RncCopy">Copiar script RNC</button><button class="ghost" type="button" id="r4RncDl">Baixar .txt</button>' +
     '<button class="ghost" type="button" id="r4RncRegen">↺ Regerar</button><span id="r4RncOutSt" class="muted" style="font-size:12.5px"></span></div>' +
@@ -1803,7 +1805,7 @@
     out.siteKnown = !!PM && (PM.umts.length > 0 || PM.cells.length > 0);
     var rncC = {}; if (K && K.fromRnc) { K.cells.forEach(function (c) { rncC[c.cid] = c; }); out.rncKnown = true; }
     var pw = {}; (window.PW_UMTS && entOk ? window.PW_UMTS.rows(ent) : []).forEach(function (r) { pw[r.id] = r; });
-    var P = rncP(), ed = (P.nc = P.nc || {}), eg = (P.ncg = P.ncg || {});
+    var P = rncP(), ed = (P.nc = P.nc || {}), eg = (P.ncg = P.ncg || {}), OFF = P.off || {};
     var bk = function (c) { return HW ? HW.bandKey(c.freq, c.band) : String(c.freq || ""); };
     // baseband do 3G que já existe no site (regra: se já há 3G e a baseband está lá, usa a mesma)
     var bbU = most((PM ? PM.umts : []).map(function (u) { return u.bb[0] || ""; }).filter(Boolean));
@@ -1840,13 +1842,15 @@
       if (!c.edited.maxpwr) c.v.maxpwr = d.maxpwr;
       c.vam = "FALSE"; c.sec = c.v.sec; c.maxpwr = c.v.maxpwr; c.tcell = c.v.tcell;
       c.bbUl = c.v.bb; c.bbDl = c.v.bb === bbU ? bbD : c.v.bb;
+      c.off = !!OFF[r.cid];                                               // desmarcada na tabela: fica fora dos scripts
+      if (c.off) { out.cells.push(c); return; }
       if (!b) out.block.push(c.cid + ": UARFCN " + r.uarfcn + " fora das bandas conhecidas.");
       if (c.newSite && !/^\d+$/.test(c.sec)) out.blockSite.push(c.cid + " (" + c.name + "): sem 3G nem LTE " + bb + " no setor " + sec + " para sugerir o Sector Equipment — preencha SECTOREQMID.");
       if (!/^\d+$/.test(c.lac) || !/^\d+$/.test(c.rac) || !/^\d+$/.test(c.psc)) out.block.push(c.cid + ": LAC/RAC/PSC faltando na planilha.");
       out.cells.push(c);
     });
     // baseband nova (site sem 3G) e AAU
-    var ns = out.cells.filter(function (c) { return c.newSite; });
+    var ns = out.cells.filter(function (c) { return c.newSite && !c.off; });
     out.aau = ns.filter(function (c) { return c.aau; });
     out.needBb = ns.some(function (c) { return !c.bbUl; });
     var ids = (PM ? PM.bbs : []).map(function (x) { return +x.id; }).filter(function (x) { return isFinite(x); });
@@ -1878,8 +1882,8 @@
     return "AAU_" + bands.map(function (x) { return (x === band3g ? (lte[x] ? "UL" : "U") : "L") + x; }).join("_") + "_SEC" + (sector < 10 ? "0" : "") + sector;
   }
   function ncSiteScript(N) {
-    var UN = window.UMTS_NEW, L = [], cs = N.cells.filter(function (c) { return c.newSite; });
-    if (!cs.length) return "// Nenhuma célula 3G nova para criar no site " + (S.site || "") + (N.siteKnown ? "" : " (carregue o site na Entrada para conferir)") + ".";
+    var UN = window.UMTS_NEW, L = [], cs = N.cells.filter(function (c) { return c.newSite && !c.off; });
+    if (!cs.length) return N.cells.some(function (c) { return c.newSite; }) ? "// Todas as células novas estão desmarcadas na tabela — nada a criar no site." : "// Nenhuma célula 3G nova para criar no site " + (S.site || "") + (N.siteKnown ? "" : " (carregue o site na Entrada para conferir)") + ".";
     L.push("// " + new Array(86).join("="), "// CRIAR 3G NO SITE " + S.site + " (NodeB " + (cs[0].nodeb || "?") + ") · " + cs.length + " célula(s)" + (N.aau.length ? " · com AAU" : "") + " · gerado em " + now() + " · TELEBIT RAN", "// " + new Array(86).join("="));
     var bs = N.block.concat(N.blockSite);
     if (bs.length) { L.push("// ⚠ SCRIPT NÃO GERADO — resolva antes:"); bs.forEach(function (x) { L.push("//   - " + x); }); return L.join("\n"); }
@@ -1899,7 +1903,8 @@
     return L.join("\n");
   }
   function ncRncScript(N, K) {
-    var UN = window.UMTS_NEW, cs = N.cells.filter(function (c) { return c.newRnc; }), P = K.p, L = [];
+    var UN = window.UMTS_NEW, cs = N.cells.filter(function (c) { return c.newRnc && !c.off; }), P = K.p, L = [];
+    if (!cs.length && N.cells.some(function (c) { return c.newRnc; })) return "// Todas as células novas estão desmarcadas — nada a criar na RNC.";
     if (!cs.length) return "// Nenhuma célula 3G nova para criar na RNC" + (N.rncKnown ? "" : " (leia a RNC para conferir)") + ".";
     var bl = N.block.slice();
     if (!/^\d+$/.test(P.nbid)) bl.push("NodeB ID desconhecido — leia a RNC (LST UNODEB) ou preencha.");
@@ -1924,10 +1929,10 @@
         return "<label>" + esc(x[1]) + '<input data-ncg="' + k + '" value="' + esc(N.g[k]) + '"' + (chg ? ' class="chg" title="editado (calculado: ' + esc(N.gDef[k] || "—") + ')"' : "") + "></label>";
       }).join("") + "</div>" : "");
     $("r4NewTbl").innerHTML = !cs.length ? '<p class="muted" style="font-size:12.5px">' + (MOU3 ? "Nenhuma célula nova para este site." : "Carregue a planilha MOU 3G (seção 1).") + "</p>" :
-      '<div class="tw r4-nt"><table class="r4t"><thead><tr><th>Célula</th><th>Cell ID</th><th>Banda · setor</th><th>DL / UL</th><th>PSC</th><th>LAC / RAC</th><th>Setor sugerido por</th><th>Site</th><th>RNC</th>' +
+      '<div class="tw r4-nt"><table class="r4t"><thead><tr><th title="marque as células que vão ser criadas">Criar</th><th>Célula</th><th>Cell ID</th><th>Banda · setor</th><th>DL / UL</th><th>PSC</th><th>LAC / RAC</th><th>Setor sugerido por</th><th>Site</th><th>RNC</th>' +
       NC_PAR.map(function (x) { return "<th>" + esc(x[1]) + "</th>"; }).join("") + "</tr></thead><tbody>" +
       cs.map(function (c) {
-        return "<tr><td>" + esc(c.name) + '</td><td class="mono">' + esc(c.cid) + "</td><td>" + esc(c.band) + " · " + c.sector + (c.aau ? " " + chip("in", "AAU") : "") + '</td><td class="mono">' + esc(c.dl + " / " + c.ul) + '</td><td class="mono">' + esc(c.psc) + '</td><td class="mono">' + esc(c.lac + " / " + c.rac) +
+        return "<tr" + (c.off ? ' class="off"' : "") + '><td><input type="checkbox" data-rcoff="' + esc(c.cid) + '"' + (c.off ? "" : " checked") + ' title="criar esta célula (site, RNC A e licença no B)"></td><td>' + esc(c.name) + '</td><td class="mono">' + esc(c.cid) + "</td><td>" + esc(c.band) + " · " + c.sector + (c.aau ? " " + chip("in", "AAU") : "") + '</td><td class="mono">' + esc(c.dl + " / " + c.ul) + '</td><td class="mono">' + esc(c.psc) + '</td><td class="mono">' + esc(c.lac + " / " + c.rac) +
           "</td><td>" + esc(c.src || "—") + "</td><td>" + (c.newSite ? chip("in", "criar") : chip("ok", "já existe")) + "</td><td>" + (c.newRnc ? chip("in", "criar") : chip("ok", "já existe")) + "</td>" +
           NC_PAR.map(function (x) {
             var k = x[0], v = k === "bb" && c.bbNew ? c.bbUl : c.v[k];
@@ -1994,7 +1999,7 @@
       var inR = {}; rc.forEach(function (c) { inR[c.cid] = 1; });
       var miss = planC.filter(function (c) { return !inR[c]; }), extra = rc.filter(function (c) { return planC.length && planC.indexOf(c.cid) < 0; }).map(function (c) { return c.cid; });
       if (miss.length) K.warn.push("Na planilha e não na RNC: " + miss.join(", ") + " (células novas? → seção 8)");
-      if (extra.length) K.warn.push("Na RNC e não na planilha: " + extra.join(", ") + " — entram no script; tire à mão se não forem do RS.");
+      if (extra.length) K.warn.push("Na RNC e não na planilha: " + extra.join(", ") + " — entram no script; desmarque na lista do bloco B se não forem do RS.");
     }
     // valores finais (editáveis)
     d.pos = K.pos; K.def = d; K.p = {};
@@ -2030,12 +2035,15 @@
   }
   function rncScript(K) {
     var P = K.p, L = [], add = function () { for (var i = 0; i < arguments.length; i++) L.push(arguments[i]); }, hr = "// " + new Array(86).join("=");
-    var NEW = {}; (K.nc ? K.nc.cells : []).forEach(function (c) { if (c.newRnc) NEW[c.cid] = 1; });
-    var allIds = K.cells.map(function (c) { return c.cid; });
+    var OFF = rncP().off || {}, offL = [];
+    var NEW = {}; (K.nc ? K.nc.cells : []).forEach(function (c) { if (c.newRnc && !OFF[c.cid]) NEW[c.cid] = 1; });
+    var allIds = K.cells.map(function (c) { return c.cid; }).filter(function (c) { if (OFF[c]) { offL.push(c); return false; } return true; });
     Object.keys(NEW).forEach(function (c) { if (allIds.indexOf(c) < 0) allIds.push(c); });
     var ids = allIds.filter(function (c) { return !NEW[c]; });
     add(hr, "// RAN SHARING 3G — RNC " + (P.rnc || "?") + " · NodeB " + (P.nodeb || "?") + " · site " + S.site + " · gerado em " + now() + " · TELEBIT RAN",
       "// CN operator VIVO = " + (P.cnop || "?") + " · grupo TIM+VIVO = " + (P.grp || "?") + " · LAC " + (P.lac || "?") + " · " + ids.length + " célula(s) " + (K.fromRnc ? "(da RNC)" : "(da planilha)"), hr, "");
+    if (offL.length) add("// desmarcadas (fora deste script): " + offL.join(", "), "");
+    if (!allIds.length && !K.block.length) { add("// Nenhuma célula marcada — marque as células na lista acima."); return L.join("\n"); }
     if (K.block.length) { add("// ⚠ SCRIPT NÃO GERADO — resolva antes:"); K.block.forEach(function (x) { add("//   - " + x); }); return L.join("\n"); }
     add("// 1) NodeB em MOCN", 'LST UNODEB:LSTTYPE=ByNodeBName,NODEBNAME="' + P.nodeb + '";');
     if (/MOCN/i.test(K.share || "")) add("// NodeB já está em MOCN (" + K.share + ")");
@@ -2043,9 +2051,9 @@
     add("", "// 2) Conferência", 'LST UCELL:NODEBNAME="' + P.nodeb + '";', "LST UCNOPERATOR:;", "LST UCNOPERGROUP:;");
     add("", "// 3) USAC do CN operator VIVO (SAC = Cell ID)");
     ids.forEach(function (c) { add("ADD USAC:CNOPINDEX=" + P.cnop + ",LAC=" + P.lac + ",SAC=" + c + ";"); });
-    var lacFix = K.cells.filter(function (c) { return c.lac && c.lac !== P.lac; });
+    var lacFix = K.cells.filter(function (c) { return !OFF[c.cid] && c.lac && c.lac !== P.lac; });
     if (lacFix.length) { add("", "// 4) LAC diferente do da planilha (" + P.lac + ")"); lacFix.forEach(function (c) { add("MOD UCELLACINFO:CELLID=" + c.cid + ",LAC=" + P.lac + ";   // hoje " + c.lac); }); }
-    var gIds = K.cells.filter(function (c) { return !NEW[c.cid] && (!c.grp || c.grp !== P.grp); }).map(function (c) { return c.cid; });
+    var gIds = K.cells.filter(function (c) { return !NEW[c.cid] && !OFF[c.cid] && (!c.grp || c.grp !== P.grp); }).map(function (c) { return c.cid; });
     if (Object.keys(NEW).length) add("", "// células novas (" + Object.keys(NEW).join(", ") + "): criadas no bloco A já com USAC VIVO e no grupo " + P.grp + " — aqui só a licença");
     add("", "// 5) Desativa → CN operator group TIM+VIVO → ativa" + (gIds.length < ids.length ? " (" + (ids.length - gIds.length) + " célula(s) já no grupo " + P.grp + " ficam de fora)" : ""));
     if (!gIds.length) add("// todas as células já estão no grupo " + P.grp);
@@ -2068,6 +2076,29 @@
     add("", "// Depois: LST UCELL do NodeB e conferir células ativas", 'LST UCELL:NODEBNAME="' + P.nodeb + '";');
     return L.join("\n");
   }
+  // lista de células do bloco B: marcar/desmarcar quem entra (vale também para as novas da seção 8 e do bloco A)
+  function renderRncCells(K, N) {
+    var el = $("r4RncCells"); if (!el) return;
+    var OFF = rncP().off || {}, nm = {}, st = {}, ids = [];
+    (K.R3 || []).forEach(function (r) { if (r.cid && !nm[r.cid]) nm[r.cid] = r.sigla; });
+    K.cells.forEach(function (c) { if (ids.indexOf(c.cid) < 0) ids.push(c.cid); if (c.name) nm[c.cid] = c.name; st[c.cid] = c.grp && c.grp === K.p.grp ? "já no grupo " + c.grp : "alterar"; });
+    (N ? N.cells : []).forEach(function (c) { if (!c.newRnc) return; if (ids.indexOf(c.cid) < 0) ids.push(c.cid); st[c.cid] = "nova (bloco A)"; });
+    if (!ids.length) { el.innerHTML = ""; return; }
+    var on = ids.filter(function (c) { return !OFF[c]; }).length;
+    el.innerHTML = '<div class="r4-rc"><b style="font-size:12.5px">' + on + "/" + ids.length + ' marcada(s)</b><button class="ghost sm" type="button" data-rcall="1">Marcar todas</button><button class="ghost sm" type="button" data-rcall="0">Desmarcar todas</button></div>' +
+      '<div class="r4-rc">' + ids.map(function (c) {
+        return '<label' + (OFF[c] ? ' class="off"' : "") + ' title="' + esc(st[c] || "") + '"><input type="checkbox" data-rcoff="' + esc(c) + '"' + (OFF[c] ? "" : " checked") + '><span class="mono">' + esc(c) + "</span>" + (nm[c] ? " " + esc(nm[c]) : "") + ' <span class="muted">· ' + esc(st[c] || "") + "</span></label>";
+      }).join("") + "</div>";
+    el._ids = ids;
+  }
+  function rcToggle(e) {
+    var t = e.target, cid = t.getAttribute && t.getAttribute("data-rcoff"), all = t.getAttribute && t.getAttribute("data-rcall");
+    if (cid == null && all == null) return;
+    var P = rncP(), off = (P.off = P.off || {});
+    if (cid != null) { if (t.checked) delete off[cid]; else off[cid] = true; }
+    else (($("r4RncCells") || {})._ids || []).forEach(function (c) { if (all === "1") delete off[c]; else off[c] = true; });
+    rncSaveP(); S.nc.dirtyS = S.nc.dirtyR = false; S.rnc.dirty = false; render();
+  }
   var RNC_PAR = [["rnc", "RNC (NE no MAE)"], ["rncid", "RNC ID (LOGICRNCID)"], ["nodeb", "NodeB"], ["nbid", "NodeB ID"], ["cnop", "CNOPINDEX VIVO"], ["grp", "CNOPGRPINDEX TIM+VIVO"], ["lac", "LAC"], ["pos", "Posição lógica (SRN,SN,SSN)"]];
   S.nc = { autoS: "", autoR: "", dirtyS: false, dirtyR: false };
   function renderRnc() {
@@ -2078,7 +2109,8 @@
     var N = ncModel(K); K.nc = N; M.nc = N;
     renderNc(N);
     var t2 = ncRncScript(N, K); S.nc.autoR = t2; if (!S.nc.dirtyR) $("r4RncNewOut").value = t2;
-    var nN = N.cells.filter(function (c) { return c.newRnc; }).length;
+    var nN = N.cells.filter(function (c) { return c.newRnc && !c.off; }).length;
+    renderRncCells(K, N);
     $("r4RncNewCnt").textContent = nN ? "(" + nN + " célula(s))" : "(nenhuma)";
     $("r4RncNewSt").textContent = S.nc.dirtyR ? "script editado à mão — Regerar para atualizar" : "";
     var p = rncP();
@@ -2099,6 +2131,9 @@
     $("r4RncOutSt").textContent = S.rnc.dirty ? "script editado à mão — Regerar para atualizar" : "";
   }
   $("r4RncPar").addEventListener("change", function (e) { var k = e.target.getAttribute("data-rncp"); if (!k) return; rncP()[k] = e.target.value.trim(); rncSaveP(); render(); });
+  $("r4RncCells").addEventListener("change", rcToggle);
+  $("r4RncCells").addEventListener("click", function (e) { if (e.target.getAttribute && e.target.getAttribute("data-rcall") != null) rcToggle(e); });
+  $("r4NewTbl").addEventListener("change", function (e) { if (e.target.getAttribute && e.target.getAttribute("data-rcoff") != null) rcToggle(e); });
   $("r4RncCmdsCopy").addEventListener("click", function () { copyText($("r4RncCmds").textContent, this); });
   $("r4RncReadGo").addEventListener("click", function () { S.rnc.t = $("r4RncRead").value; S.rnc.at = now(); rncSave(); render(); });
   $("r4RncReadClr").addEventListener("click", function () { $("r4RncRead").value = ""; S.rnc.t = ""; S.rnc.at = ""; rncSave(); render(); });
