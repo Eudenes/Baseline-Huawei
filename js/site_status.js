@@ -13,7 +13,7 @@
   if (!pane) return;
   if (!C) { pane.innerHTML = '<div class="card"><p class="muted">Núcleo da aba (js/site_status_core.js) não carregado.</p></div>'; return; }
 
-  var LS_COL = "siteStatus.colunas", LS_ORD = "siteStatus.ordem";
+  var LS_COL = "siteStatus.colunas", LS_ORD = "siteStatus.ordem", LS_W = "siteStatus.larguras";
   var ACOLS = [
     { k: "sev", h: "Severity", w: "80px" }, { k: "id", h: "ID", w: "62px" }, { k: "name", h: "Alarm name", w: "22%" },
     { k: "time", h: "Alarm raised time", w: "124px" }, { k: "loc", h: "Location info", w: "" },
@@ -25,7 +25,7 @@
     phase: "idle", nextAt: 0, running: false, paused: false,
     lastAt: 0, lastDur: 0, model: null, resp: null, cfg: {},
     events: [], skip: {}, naMsg: {}, changed: {},
-    snap: false, showHidden: false, openAlm: {}, mainSlot: {}, ord: loadJSON(LS_ORD, null), filtersOpen: false, filters: loadFilters(), regd: false
+    snap: false, showHidden: false, openAlm: {}, mainSlot: {}, ord: loadJSON(LS_ORD, null), colW: loadJSON(LS_W, null) || {}, filtersOpen: false, filters: loadFilters(), regd: false
   };
   try { S.paused = localStorage.getItem(LS_P) === "1"; } catch (e) {}
   function loadJSON(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
@@ -174,6 +174,7 @@
     P + ".sv.critical{background:#e5484d;color:#fff}" + P + ".sv.major{background:#f97316}" + P + ".sv.minor{background:#facc15}" + P + ".sv.warning{background:#60a5fa;color:#fff}",
     P + ".at tr.ad td{white-space:normal;background:#fafbff;padding:8px 12px 10px}" + P + ".at tr.ad .al-f{margin:0}",
     P + ".at th[data-col]{cursor:pointer;user-select:none}" + P + ".at th[data-col]:hover{background:#eef1f6}" + P + ".at th.srt{color:#1d4ed8}",
+    P + ".at th .rz{position:absolute;top:0;right:0;width:8px;height:100%;cursor:col-resize;z-index:2;touch-action:none}" + P + ".at th .rz:hover," + P + ".at th .rz.on{background:linear-gradient(to right,transparent 5px,var(--c-accent) 5px,var(--c-accent) 7px,transparent 7px)}" + P + ".at.rsz,.at.rsz *{cursor:col-resize!important;user-select:none}" +
     P + ".at th.drg{opacity:.45}" + P + ".at th.dov{box-shadow:inset 3px 0 0 var(--c-accent)}" + P + "#ssColReset{font-weight:500;color:var(--c-accent);cursor:pointer;font-size:11px}",
     P + ".fr .by{font-size:11px;color:var(--c-muted);min-width:70px}" + P + ".fst{display:block;margin-top:4px;font-size:12px}" + P + ".fst.ok{color:var(--okfg)}" + P + ".fst.wr{color:var(--wrfg);font-weight:600}",
     P + ".sc{display:inline-flex;gap:4px}" + P + ".sc b{min-width:38px;text-align:center;font:700 12px var(--font);border-radius:3px;padding:2px 6px;border:1px solid rgba(0,0,0,.12)}",
@@ -443,13 +444,14 @@
     else {
       var list = sortAlarms(m.alarms.filter(function (a) { return S.showHidden || !a.hidden; }));
       var order = colOrder(), cols = order.map(function (k) { return ACOLS.filter(function (c) { return c.k === k; })[0]; });
-      var customCols = !!S.ord || order.join() !== ACOLS.map(function (c) { return c.k; }).join();
+      var customCols = !!S.ord || Object.keys(S.colW).length > 0 || order.join() !== ACOLS.map(function (c) { return c.k; }).join();
+      var wFix = cols.every(function (c) { return S.colW[c.k] > 0; });
       S._list = list;
       body = !list.length ? '<div class="ss-empty good">✓ Nenhum alarme ativo' + (m.hiddenCount ? " (fora " + m.hiddenCount + " filtrado" + (m.hiddenCount > 1 ? "s" : "") + ")" : "") + "</div>"
-        : '<div class="at-wrap"><table class="at"><colgroup>' + cols.map(function (c) { return "<col" + (c.w ? ' style="width:' + c.w + '"' : "") + ">"; }).join("") + '<col style="width:104px"></colgroup>' +
+        : '<div class="at-wrap"><table class="at"' + (wFix ? ' style="width:' + tableW(cols) + 'px;min-width:0"' : "") + '><colgroup>' + cols.map(function (c) { var w = S.colW[c.k] > 0 ? S.colW[c.k] + "px" : c.w; return '<col data-w="' + c.k + '"' + (w ? ' style="width:' + w + '"' : "") + ">"; }).join("") + '<col style="width:104px"></colgroup>' +
           "<thead><tr>" + cols.map(function (c) {
             var on = S.ord && S.ord.k === c.k;
-            return '<th draggable="true" data-col="' + c.k + '" title="Clique para ordenar · arraste para mudar a ordem"' + (on ? ' class="srt"' : "") + ">" + c.h + (on ? (S.ord.d === "desc" ? " ▼" : " ▲") : "") + "</th>";
+            return '<th draggable="true" data-col="' + c.k + '" title="Clique para ordenar · arraste para mudar a ordem · puxe a borda direita para alargar (duplo clique na borda ajusta ao texto)"' + (on ? ' class="srt"' : "") + ">" + c.h + (on ? (S.ord.d === "desc" ? " ▼" : " ▲") : "") + '<span class="rz" data-rz="' + c.k + '"></span></th>';
           }).join("") + '<th>' + (customCols ? '<a id="ssColReset" title="Voltar a ordem e a ordenação padrão">padrão</a>' : "") + "</th></tr></thead><tbody>" +
           list.map(function (a, i) {
             var open = !!S.openAlm[a.uid];
@@ -465,6 +467,7 @@
     $("ssAlmSec").innerHTML = hd + flt + body;
     renderFltState();
   }
+  function tableW(cols) { return cols.reduce(function (t, c) { return t + (S.colW[c.k] || 100); }, 0) + 104; }
   function pos(h) { return '<span class="pos">' + esc(h.cab) + "<i>/</i>" + esc(h.srn) + "<i>/</i>" + esc(h.slot) + "</span>"; }
   function hwRow(h, rf) {
     var ab = h.alarms && h.alarms.length ? '<span class="ab" data-hwalm="' + esc(h.key) + '" title="' + esc(h.alarms.map(function (a) { return a.name + " (" + a.id + ")"; }).join("\n") + "\n\nClique para mostrar na tabela de alarmes") + '">⚠ ' + h.alarms.length + "</span>" : "";
@@ -744,15 +747,60 @@
     }
   });
   pane.addEventListener("click", function (e) {
-    if (e.target.id === "ssColReset") { S.ord = null; try { localStorage.removeItem(LS_ORD); localStorage.removeItem(LS_COL); } catch (x) {} renderAlarms(S.model); return; }
+    if (e.target.id === "ssColReset") { S.ord = null; S.colW = {}; try { localStorage.removeItem(LS_ORD); localStorage.removeItem(LS_COL); localStorage.removeItem(LS_W); } catch (x) {} renderAlarms(S.model); return; }
+    if (e.target.closest && e.target.closest(".rz")) return;
+    if (Date.now() < rz.until) return;
     var th = e.target.closest("#pane-st th[data-col]"); if (!th) return;
     var k = th.getAttribute("data-col"), o = S.ord;
     S.ord = !o || o.k !== k ? { k: k, d: k === "time" ? "desc" : "asc" } : o.d === (k === "time" ? "desc" : "asc") ? { k: k, d: k === "time" ? "asc" : "desc" } : null;
     try { if (S.ord) localStorage.setItem(LS_ORD, JSON.stringify(S.ord)); else localStorage.removeItem(LS_ORD); } catch (x) {}
     renderAlarms(S.model);
   });
+  // Largura das colunas: puxar a borda direita do título (mouse ou toque); duplo clique = ajusta ao texto mais longo.
+  var rz = { k: null, x: 0, w: 0, until: 0, moved: false };
+  function rzTable() { return pane.querySelector("table.at"); }
+  function rzFreeze() {   // fixa em px a largura atual de todas as colunas (a partir daí a tabela cresce e rola na horizontal)
+    var t = rzTable(); if (!t) return;
+    [].forEach.call(t.querySelectorAll("th[data-col]"), function (th) { var k = th.getAttribute("data-col"); if (!(S.colW[k] > 0)) S.colW[k] = Math.round(th.getBoundingClientRect().width); });
+  }
+  function rzApply() {
+    var t = rzTable(); if (!t) return;
+    var cols = colOrder().map(function (k) { return { k: k }; });
+    [].forEach.call(t.querySelectorAll("col[data-w]"), function (c) { var w = S.colW[c.getAttribute("data-w")]; if (w > 0) c.style.width = w + "px"; });
+    t.style.width = tableW(cols) + "px"; t.style.minWidth = "0";
+  }
+  function rzSave() { try { localStorage.setItem(LS_W, JSON.stringify(S.colW)); } catch (x) {} }
+  pane.addEventListener("pointerdown", function (e) {
+    var h = e.target.closest && e.target.closest(".rz"); if (!h) return;
+    e.preventDefault(); e.stopPropagation();
+    rzFreeze();
+    rz.k = h.getAttribute("data-rz"); rz.x = e.clientX; rz.w = S.colW[rz.k] || 100; rz.moved = false;
+    h.classList.add("on"); var t = rzTable(); if (t) t.classList.add("rsz");
+    rzApply();
+  });
+  document.addEventListener("pointermove", function (e) {
+    if (!rz.k) return;
+    if (Math.abs(e.clientX - rz.x) > 2) rz.moved = true;
+    S.colW[rz.k] = Math.max(40, Math.min(1600, Math.round(rz.w + e.clientX - rz.x))); rzApply();
+  });
+  document.addEventListener("pointerup", function () {
+    if (!rz.k) return;
+    rz.k = null; rz.until = Date.now() + 300; rzSave();
+    var t = rzTable(); if (t) { t.classList.remove("rsz"); [].forEach.call(t.querySelectorAll(".rz.on"), function (x) { x.classList.remove("on"); }); }
+    if (rz.moved) renderAlarms(S.model);
+  });
+  pane.addEventListener("dblclick", function (e) {
+    var h = e.target.closest && e.target.closest(".rz"), t = rzTable(); if (!h || !t) return;
+    e.preventDefault(); rzFreeze();
+    var k = h.getAttribute("data-rz"), i = colOrder().indexOf(k), max = 60;
+    [].forEach.call(t.querySelectorAll("tbody tr.ar"), function (tr) { var td = tr.children[i]; if (td) max = Math.max(max, td.scrollWidth + 2); });
+    var th = h.parentNode; max = Math.max(max, th.scrollWidth + 14);
+    S.colW[k] = Math.min(1600, max); rz.until = Date.now() + 300; rzSave(); renderAlarms(S.model);
+  });
+
   var dragCol = null;
   pane.addEventListener("dragstart", function (e) {
+    if (rz.k || (e.target.closest && e.target.closest(".rz"))) { e.preventDefault(); return; }
     var th = e.target.closest && e.target.closest("th[data-col]"); if (!th) return;
     dragCol = th.getAttribute("data-col"); th.classList.add("drg");
     try { e.dataTransfer.setData("text/plain", dragCol); e.dataTransfer.effectAllowed = "move"; } catch (x) {}

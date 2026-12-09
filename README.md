@@ -119,7 +119,7 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
   time, Location info, Special info e Special info1, uma linha por alarme (texto longo cortado; data completa e há quanto
   tempo no mouse). Clique na linha para abrir os campos completos (e a categoria/CSN). Contadores Critical/Major/
   Minor/Warning no título. Campos `NULL` não aparecem. **Clique no título de uma coluna** para ordenar (de novo
-  inverte, a 3ª volta ao padrão: severidade e mais recente); **arraste o título** para mudar a ordem das colunas.
+  inverte, a 3ª volta ao padrão: severidade e mais recente); **arraste o título** para mudar a ordem das colunas. Para ver o detalhe cortado, **puxe a borda direita do título** para alargar a coluna (a tabela rola na horizontal) ou dê **duplo clique na borda** para ajustar ao texto mais longo; as larguras ficam salvas no navegador e "padrão" volta tudo.
   Ordem e ordenação ficam salvas neste navegador; **padrão** (no canto da tabela) desfaz.
 - **Alarmes externos (Extend Alarm):** o nome vira "Extend Alarm - <nome>" pelo ID da porta (o `LST ALMPORT` mostra
   o ID de cada porta): 65201 PORTA ABERTA · 65202 FALHA DE AC · 65203 BATERIA EM DESCARGA · 65204 FALHA DE RETIFICADOR ·
