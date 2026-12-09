@@ -1811,7 +1811,7 @@
     // RRU / AAU atrás de um Sector Equipment (pelas células 3G e LTE que já usam esse setor)
     var allC = PM ? PM.umts.concat(PM.cells) : [];
     function rruOfSec(se) { var c = allC.filter(function (x) { return x.secs.map(String).indexOf(String(se)) >= 0 && x.rrus.length; })[0]; return c ? PM.rrus[c.rrus[0]] : null; }
-    function isAau(r) { return !!r && /AAU/i.test([r.type, r.model, r.desc, r.name].join(" ")); }
+    function isAau(r) { return !!r && /AAU|AIRU/i.test([r.type, r.model, r.desc, r.name].join(" ")); }   // LST RRU mostra AAU como "AIRU"
     // LTE na mesma camada (banda): setores ordenados → setor 1, 2, 3…
     var lteSec = {};
     (PM ? PM.cells : []).filter(function (c) { return c.tech === "LTE" && c.secs.length; }).forEach(function (c) {
@@ -1850,7 +1850,9 @@
     out.aau = ns.filter(function (c) { return c.aau; });
     out.needBb = ns.some(function (c) { return !c.bbUl; });
     var ids = (PM ? PM.bbs : []).map(function (x) { return +x.id; }).filter(function (x) { return isFinite(x); });
-    var bbp = (PM ? PM.bbps : []).filter(function (x) { return /UBBP/i.test(x.type + " " + x.model); })[0] || (PM ? PM.bbps[0] : null);
+    // placa para a baseband nova: a UBBP com UMTS habilitado (LST BBP "Base Band Work Standard" UMTS:YES), senão a 1ª UBBP
+    var bbps = PM ? PM.bbps : [], bbp = bbps.filter(function (x) { return /UMTS:YES/i.test(x.std); })[0] || bbps.filter(function (x) { return /UBBP/i.test(x.type + " " + x.model); })[0] || bbps[0] || null;
+    if (out.needBb && bbps.length && !bbps.some(function (x) { return /UMTS:YES/i.test(x.std); })) out.warn.push("Nenhuma UBBP com UMTS habilitado (LST BBP · Base Band Work Standard) — habilite o UMTS na placa escolhida antes de criar a baseband.");
     // AAU que já leva 3G: não precisa de MOD RRU; os BEAMCELLGROUP 0..n-1 já estão usados pelas células 3G existentes
     var u3rru = {}, u3aau = 0; (PM ? PM.umts : []).forEach(function (u) { u.rrus.forEach(function (k) { u3rru[k] = 1; }); if (isAau(PM.rrus[u.rrus[0]])) u3aau++; });
     out.aau.forEach(function (c) { c.rruHas3g = !!(c.rru && u3rru[c.rru.k]); });

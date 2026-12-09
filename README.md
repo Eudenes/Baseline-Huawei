@@ -253,7 +253,7 @@ A aba trocou de nome e de lugar com a 11 (Relatórios de RanSharing).
   setores do LTE em ordem = setor 1, 2, 3). Baseband: a mesma do 3G que já existe no site; site sem 3G → baseband nova
   (`ADD BASEBANDEQM` UL + DL, ID livre seguinte, placa UBBP editável). MAXPWR do card 4 da Potência (padrão 430; AAU 460),
   com o valor em W ao lado. Tudo editável na tabela.
-  **AAU** (RRU do setor é AAU): `MOD RRU … RS=UL,RN="AAU_L1800_UL2100_SEC01"` (só se a AAU ainda não leva 3G), ULOCELL com
+  **AAU** (RRU do setor é AAU — no LST RRU aparece como `AIRU`): `MOD RRU … RS=UL,RN="AAU_L1800_UL2100_SEC01"` (só se a AAU ainda não leva 3G), ULOCELL com
   `USERLABEL` e `BFMODE=NORMALBEAM`, `ADD BEAMCELLGROUPQUICK` (1º ID = nº de células 3G já em AAU, editável) e baseband
   nova em `DEM_4_CHAN`. Aviso: UMTS 4 canais conta em dobro na UBBP — conferir a aba 5 (Dimensionamento BBP).
   Script: `ADD ULOCELL …` (todas) → `ADD BEAMCELLGROUPQUICK` → `UBL ULOCELL`. **▶ Executar no site**.
