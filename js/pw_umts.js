@@ -23,8 +23,8 @@
   function bandOf(freqOrPort) { var s = String(freqOrPort || ""); return /850/.test(s) ? "850" : /2100/.test(s) ? "2100" : /1900/.test(s) ? "1900" : /900/.test(s) ? "900" : s; }
 
   var st = document.createElement("style");
-  st.textContent = "#pwU3 table{border-collapse:collapse;width:100%;font-size:12.5px}#pwU3 th,#pwU3 td{border-bottom:1px solid var(--c-border,#e3e6ec);padding:4px 6px;text-align:left;vertical-align:top}" +
-    "#pwU3 input{width:70px;font:12.5px var(--mono,Consolas,monospace)}#pwU3 input.chg{background:#fff6d6}#pwU3 .dn{color:#9d0009;font-weight:600}#pwU3 .ok{color:#16613a}";
+  st.textContent = "#pwU3 table.pw td.why{white-space:normal;min-width:260px;font-size:11.5px;color:var(--c-muted)}#pwU3 table.pw td.new.dn{color:#b42318}" +
+    "#pwU3 .w{color:var(--c-muted);font-size:11px;margin-left:4px}#pwU3 table.pw input.ed{width:70px}#pwU3 .pw-tblwrap{margin-bottom:12px}";
   document.head.appendChild(st);
   var card = document.createElement("section");
   card.className = "pw-card"; card.id = "pwU3";
@@ -47,6 +47,11 @@
     var plan = (window.RS4G && window.RS4G.plan3g) ? window.RS4G.plan3g(ne) : [];
     var pb = {}; plan.forEach(function (r) { var b = bandOf(r.portP || r.port); if (!b) return; (pb[b] = pb[b] || {})[r.uarfcn || r.cid] = 1; });
     var ed = lsGet(LS + ne, {});
+    // potência 3G por portadora que o card de cima usa (AAU Massive MIMO: Typical Power Configuration da doc)
+    var topU = {};
+    try { var CP = window.PW_TOOL && window.PW_TOOL._compute ? window.PW_TOOL._compute() : null;
+      (CP && CP.rows || []).forEach(function (r) { if (r.mm && r.u3gW > 0) (r.c.rrus || []).forEach(function (k) { if (topU[k] == null) topU[k] = r.u3gW; }); });
+    } catch (x) {}
     var grp = {};
     U.forEach(function (u) {
       var b = HW ? HW.bandKey(u.freq, u.band) : bandOf(u.freq);
@@ -63,7 +68,8 @@
         var sug = cur, why = "mantém";
         if (cur != null) {
           var curW = mpW(cur), tgt = null, src = "";
-          if (hb && hb.w) { tgt = hb.w / N; src = "doc " + f.name + " " + b + ": " + fw(hb.w) + "/canal ÷ " + N + " portadora(s)"; }
+          if (topU[rk] != null) { tgt = topU[rk]; src = "card de cima (doc " + (f ? f.name : "AAU") + " com LTE + UMTS): " + fw(topU[rk]) + " por portadora 3G"; }
+          else if (hb && hb.w) { tgt = hb.w / N; src = "doc " + f.name + " " + b + ": " + fw(hb.w) + "/canal ÷ " + N + " portadora(s)"; }
           else if (N > nSite) { tgt = curW * nSite / N; src = "expansão " + nSite + "→" + N + " portadoras (sem doc da RRU: divide a potência atual)"; }
           if (tgt != null && curW > tgt * 1.001) { sug = wMpFloor(tgt); why = "baixar — " + src; }
           else if (tgt != null) why = "ok — " + src;
@@ -79,11 +85,13 @@
   function render() {
     var m = model(); last = { site: m.ne, rows: m.rows };
     if (!m.rows.length) { $("pwU3Tbl").innerHTML = '<p class="muted">' + esc(m.msg || "") + "</p>"; $("pwU3Script").textContent = "— nada para aplicar —"; $("pwU3Rb").textContent = ""; $("pwU3Cnt").textContent = ""; fire(); return; }
-    $("pwU3Tbl").innerHTML = '<div class="pw-tblwrap"><table><thead><tr><th>ULOCELL</th><th>Nome</th><th>Banda</th><th>RRU</th><th>Portadoras (site · planilha)</th><th>Atual</th><th>Sugerido</th><th>Aplicar (0,1 dBm)</th><th>Motivo</th></tr></thead><tbody>' +
+    function pv(v) { return v != null ? '<span class="mono">' + v + '</span><span class="w">' + fw(mpW(v)) + "</span>" : "—"; }
+    $("pwU3Tbl").innerHTML = '<div class="pw-tblwrap"><table class="pw"><thead><tr><th>ULOCELL</th><th>Nome</th><th>Banda</th><th>RRU</th><th title="site · planilha MOU 3G">Portadoras</th><th>Atual</th><th>Sugerido</th><th title="MAXPWR em 0,1 dBm (ex.: 447 = 44,7 dBm ≈ 30 W)">Aplicar</th><th>Motivo</th></tr></thead><tbody>' +
       m.rows.map(function (r) {
-        return "<tr><td>" + esc(r.id) + "</td><td>" + esc(r.name) + "</td><td>" + esc(r.band) + "</td><td>" + esc(r.rru.replace(/_/g, "-") + (r.model ? " · " + r.model : "")) + "</td><td>" + r.nSite + " · " + (r.nPlan || "—") +
-          "</td><td>" + (r.cur != null ? r.cur + " (" + fw(mpW(r.cur)) + ")" : "—") + '</td><td class="' + (r.sug != null && r.cur != null && r.sug < r.cur ? "dn" : "ok") + '">' + (r.sug != null ? r.sug + " (" + fw(mpW(r.sug)) + ")" : "—") +
-          '</td><td><input data-u3="' + esc(r.id) + '" value="' + esc(r.fin != null ? r.fin : "") + '"' + (r.edited ? ' class="chg" title="editado — apague para voltar ao sugerido"' : "") + '></td><td style="font-size:11.5px">' + esc(r.why) + "</td></tr>";
+        var dn = r.sug != null && r.cur != null && r.sug < r.cur, ch = r.cur != null && r.fin != null && r.fin !== r.cur;
+        return '<tr class="' + (r.cur == null ? "warn" : ch ? "ok" : "") + '"><td class="st mono">' + esc(r.id) + "</td><td>" + esc(r.name) + "</td><td>" + esc(r.band) + "</td><td>" + esc(r.rru.replace(/_/g, "-") + (r.model ? " · " + r.model : "")) + '</td><td class="mono">' + r.nSite + " · " + (r.nPlan || "—") +
+          '</td><td class="cur">' + pv(r.cur) + '</td><td class="new' + (dn ? " dn" : "") + '">' + pv(r.sug) +
+          '</td><td class="new' + (ch ? " chg" : "") + '"><input class="ed' + (r.edited ? " man" : "") + '" type="number" step="1" data-u3="' + esc(r.id) + '" value="' + esc(r.fin != null ? r.fin : "") + '"' + (r.edited ? ' title="editado — apague para voltar ao sugerido"' : ' title="MAXPWR em 0,1 dBm"') + '><span class="w">' + (r.fin != null ? fw(mpW(r.fin)) : "") + '</span></td><td class="why">' + esc(r.why) + "</td></tr>";
       }).join("") + "</tbody></table></div>";
     var chg = m.rows.filter(function (r) { return r.cur != null && r.fin != null && r.fin !== r.cur; });
     chg.sort(function (a, b) { return (a.fin - a.cur) - (b.fin - b.cur); });            // quem baixa primeiro

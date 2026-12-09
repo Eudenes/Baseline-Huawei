@@ -293,6 +293,9 @@ A aba trocou de nome e de lugar com a 11 (Relatórios de RanSharing).
 
 ## Potência — card 4 · 3G (UMTS)
 
+- **AAU com LTE + UMTS (Massive MIMO)**: o alvo por portadora 3G vem do card de cima (Typical Power Configuration da doc, a mesma potência 3G que ele usa), não do limite da banda sozinha — ex.: 30 W → MAXPWR **447** (0,1 dBm). Sem esse dado, continua pela doc da banda ÷ portadoras.
+- Tabela no mesmo padrão visual das outras da aba (Atual · Sugerido · Aplicar com os W ao lado).
+
 Células UMTS da Entrada agrupadas por RRU e banda. Portadoras = maior entre o site e a planilha MOU 3G (UARFCN distintos na banda).
 Sugere **baixar** o `MAXPWR` quando a banda ganha portadora ou passa do limite por canal da doc (`PW_HW`: W/canal ÷ portadoras;
 sem doc: divide a potência atual); nunca sobe sozinho. Valor editável (0,1 dBm, `localStorage` `pwU3.<site>`). Gera `MOD ULOCELL …
