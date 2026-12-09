@@ -16,6 +16,7 @@
     { id: "ir45Out",  after: "ir45Copy",   name: "Inter-Freq · 5 NRNFREQ 4G→5G (BTS)" },
     { id: "clOut",    after: "clCopy",     name: "Inter-Freq · 7 Clonar / Redeclarar" },
     { id: "ir43Out",  after: "ir43Copy",   name: "Inter-Freq · 6 UTRANNFREQ (BTS)" },
+    { id: "ir54Out",  after: "ir54Copy",   name: "Inter-Freq · 9 NRCELLEUTRANNFREQ 5G→4G (BTS)" },
     { id: "irOut",    after: "irDl",       name: "Inter-Freq · 8 vizinhança 3G (RNC)", askOnFail: true, own: "Informe a RNC no bloco 8.1 da aba Inter-Freq & CA (campo RNC).", site: function () { return window.IRAT_TOOL && window.IRAT_TOOL.rncName ? window.IRAT_TOOL.rncName() : ""; }, label: "▶ Executar na RNC" },
     { id: "modCmds",  after: "copyMod",    name: "Conexão física · comandos", askOnFail: true },
     { id: "retCmds",  after: "retCopy",    name: "Conexão física · RET", guard: "ret", askOnFail: true },

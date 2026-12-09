@@ -682,7 +682,7 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
 /* Versão do site — a cada publicação suba SITE_VERSION aqui E o "v" do version.json, sempre iguais.
    A página confere o version.json do servidor; se for mais nova, o selo fica laranja e um clique recarrega. */
 (function () {
-  var SITE_VERSION = "7.30";
+  var SITE_VERSION = "7.31";
   window.SITE_VERSION = SITE_VERSION;
   var el;
   function iniciar() {
@@ -1034,6 +1034,35 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
     </div>
     <textarea id="irOut" rows="16" readonly></textarea>
   </div>
+</section>
+<section id="irSec54">
+  <h2><span class="n">9</span> Vizinhança 5G → 4G — NRCELLEUTRANNFREQ <span class="mute" style="font-weight:400">(executar na <b>BTS</b> · células NR × DL EARFCN LTE)</span></h2>
+  <div id="ir54Info" class="mute" aria-live="polite" style="margin-bottom:6px"></div>
+  <div class="toolbar" id="ir54Add">
+    <div class="grp">
+      <label class="f">Outro DL EARFCN LTE<input type="number" id="ir54NewU" min="0" max="262143" style="width:100px" placeholder="ex: 525"></label>
+      <label class="f">Banda<select id="ir54NewBw"><option value="MBW25">5 MHz</option><option value="MBW50">10 MHz</option><option value="MBW75">15 MHz</option><option value="MBW100" selected>20 MHz</option><option value="MBW15">3 MHz</option><option value="MBW6">1.4 MHz</option></select></label>
+      <button type="button" id="ir54NewBtn">+ Coluna</button>
+      <span id="ir54NewInfo" class="mute" style="min-width:110px"></span>
+    </div>
+  </div>
+  <div class="legend" style="margin-bottom:8px">
+    <span class="lg"><i style="background:var(--keep);border-color:var(--keepb)"></i>Existente</span>
+    <span class="lg"><i style="background:var(--del);border-color:var(--delb)"></i>RMV</span>
+    <span class="lg"><i style="background:var(--add);border-color:var(--addb)"></i>ADD (EARFCN LTE do site)</span>
+    <span class="lg"><i style="background:var(--man);border-color:var(--manb)"></i>ADD manual</span>
+    <span class="lg"><i style="background:var(--miss);border-color:var(--missb)"></i>Do site, não adicionada</span>
+    <span class="lg"><i class="ir-modlg"></i>MOD</span>
+    <span class="mute">· Linhas = NR Cell ID (LST NRDUCELL) · Valor = limiares High/Low · <b>Clique</b>: alterna · <b>Duplo clique</b>/F2: editar limiares, MINIMUMRXLEVEL e prioridades · Parâmetros herdados do <code>LST NRCELLEUTRANNFREQ</code> da rodada 1 (mesmo EARFCN → mesma célula → qualquer); sem nada, o padrão 4/4/-60. MEASUREMENTBANDWIDTH = banda da célula LTE do site.</span>
+  </div>
+  <div class="cawrap"><table class="ca" id="ir54Mx"></table></div>
+  <div class="row" style="margin:8px 0 6px">
+    <button type="button" id="ir54Copy">Copiar</button>
+    <button type="button" class="sec" id="ir54Dl">Baixar .txt</button>
+    <button type="button" class="sec" id="ir54Rst">Restaurar padrão</button>
+    <span id="ir54Stat" class="mute"></span>
+  </div>
+  <textarea id="ir54Out" rows="10" readonly></textarea>
 </section>
 </div>
   <div id="tip"></div>
@@ -5995,7 +6024,7 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
       console.error("Baseline: aba 13 é proibida e foi removida.");
     }
   })();
-  var CA_CMDS = ["DSP CELL:;", "LST EUTRANINTERNFREQ:;", "LST UTRANNFREQ:;", "LST NRNFREQ:;", "LST EUTRANINTERFREQNCELL:;", "LST EUTRANEXTERNALCELL:;", "LST PCCFREQCFG:;", "LST SCCFREQCFG:;", "LST ENODEBFUNCTION:;", "LST GNODEBFUNCTION:;", "LST CNOPERATORTA:;", "LST GNBTRACKINGAREA:;"];
+  var CA_CMDS = ["DSP CELL:;", "LST EUTRANINTERNFREQ:;", "LST UTRANNFREQ:;", "LST NRNFREQ:;", "LST NRCELLEUTRANNFREQ:;", "LST EUTRANINTERFREQNCELL:;", "LST EUTRANEXTERNALCELL:;", "LST PCCFREQCFG:;", "LST SCCFREQCFG:;", "LST ENODEBFUNCTION:;", "LST GNODEBFUNCTION:;", "LST CNOPERATORTA:;", "LST GNBTRACKINGAREA:;"];
   var ALL_CMDS = (window.PL_TOOL.cmds || []).slice();
   CA_CMDS.concat(["LST ALMAF:;", "LST PDSCHCFG:;", "LST CELLDLPCPDSCHPA:;", "LST RET:;", "DSP RET:;", "DSP RETSUBUNIT:;", "LST RETDEVICEDATA:;", "DSP RETDEVICEDATA:;", "LST RETPORT:;", "DSP RETPORT:;",
     // aba 2 · Status do site (mesma lista de SITE_STATUS_CORE.CMDS): a coleta vira a "foto" do site e vai para o histórico
@@ -6565,7 +6594,7 @@ window.TB_ED={open:function(o){close();var bg=document.createElement('div');bg.c
 var $=function(id){return document.getElementById(id);};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
 var LS='TB_IRAT_RNC_',LSE='TB_IRAT_ED_',MAX34=8;
-var E={a43:{},m43:{},a34:{},c43:{},a45:{},m45:{},c45:{}};
+var E={a43:{},m43:{},a34:{},c43:{},a45:{},m45:{},c45:{},a54:{},m54:{},c54:{}};
 function norm(t){return String(t||'').replace(/<br\s*\/?>/gi,'\n').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/\r/g,'');}
 function siteName(){return (window.CA_TOOL&&window.CA_TOOL.ne&&window.CA_TOOL.ne())||'';}
 function cells(){var d=window.PL_TOOL&&window.PL_TOOL.exportData?window.PL_TOOL.exportData():{cells:[]};return d.cells||[];}
@@ -6578,7 +6607,7 @@ function sections(t,fn){var sec='',arg='';norm(t).split('\n').forEach(function(l
 function cont(s){return String(s||'').replace(/::ON/gi,'-1').replace(/::OFF/gi,'-0');}
 function snd(v){return /^send$/i.test(v)?'TRUE':'FALSE';}
 function saveE(){try{var s=siteName();if(s)localStorage.setItem(LSE+s,JSON.stringify(E));}catch(e){}}
-function loadE(){E={a43:{},m43:{},a34:{},c43:{},a45:{},m45:{},c45:{}};try{var s=siteName(),v=s&&localStorage.getItem(LSE+s);if(v){var o=JSON.parse(v);E.a43=o.a43||{};E.m43=o.m43||{};E.a34=o.a34||{};E.c43=o.c43||{};E.a45=o.a45||{};E.m45=o.m45||{};E.c45=o.c45||{};}}catch(e){}}
+function loadE(){E={a43:{},m43:{},a34:{},c43:{},a45:{},m45:{},c45:{},a54:{},m54:{},c54:{}};try{var s=siteName(),v=s&&localStorage.getItem(LSE+s);if(v){var o=JSON.parse(v);E.a43=o.a43||{};E.m43=o.m43||{};E.a34=o.a34||{};E.c43=o.c43||{};E.a45=o.a45||{};E.m45=o.m45||{};E.c45=o.c45||{};E.a54=o.a54||{};E.m54=o.m54||{};E.c54=o.c54||{};}}catch(e){}}
 function delayClick(tbl,fn,dbl){tbl.addEventListener('click',function(e){var td=e.target.closest('td.x');if(!td||td.classList.contains('serv'))return;var sh=e.shiftKey;clearTimeout(tbl._t);tbl._t=setTimeout(function(){fn(td,sh);},260);});
   tbl.addEventListener('keydown',function(e){var td=e.target.closest('td.x');if(!td)return;if(e.key==='Enter'||e.key===' '){e.preventDefault();fn(td,e.shiftKey);}else if(e.key==='F2'&&dbl){e.preventDefault();dbl(td);}});
   if(dbl)tbl.addEventListener('dblclick',function(e){var td=e.target.closest('td.x');if(!td)return;clearTimeout(tbl._t);e.preventDefault();dbl(td);});}
@@ -6831,7 +6860,87 @@ function buildRnc(){
 function copy(id,st){var t=$(id).value;var ok=function(){if(st)$(st).textContent='Copiado ✓';};function fb(){$(id).select();document.execCommand('copy');ok();}if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(ok,fb);else fb();}
 function dl(id,name){var b=new Blob([$(id).value.replace(/\n/g,'\r\n')],{type:'text/plain'});var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);}
 function loadSaved(){var s=siteName();loadE();try{showRncNe();}catch(e){}if(!s)return;try{$('irIn').value=localStorage.getItem(LS+s)||'';}catch(e){}}
-function refresh(){try{render45();}catch(e){console.error(e);}try{render43();buildQuery();buildRnc();}catch(e){console.error(e);}}
+/* ================= 5G → 4G (NRCELLEUTRANNFREQ) ================= */
+/* Lê "List Neighboring E-UTRAN Frequency of NR Cell" (tabela ou "Chave = valor"). Linhas = NR Cell ID; colunas = DL EARFCN LTE. */
+var EX54={thHigh:'4',thLow:'4',minRx:'-60',prio:'',conn:'',mbw:''},PK54=['thHigh','thLow','minRx','prio','conn'];
+var N54F={lc:'NR Cell ID',u:'Downlink EARFCN',thHigh:'E-UTRAN Frequency High Priority Resel Threshold(2dB)',thLow:'E-UTRAN Frequency Low Priority Resel Threshold(2dB)',prio:'E-UTRAN Frequency Resel Priority',mbw:'Measurement Bandwidth',minRx:'Minimum RX Level(2dBm)',conn:'Frequency Priority for Connected Mode'};
+function mbwOf(v){v=String(v||'').trim().toUpperCase();if(/^MBW\d+$/.test(v))return v;var n=parseFloat(v);return {1.4:'MBW6',3:'MBW15',5:'MBW25',10:'MBW50',15:'MBW75',20:'MBW100'}[n]||'';}
+function mbwTxt(m){return {MBW6:'1.4M',MBW15:'3M',MBW25:'5M',MBW50:'10M',MBW75:'15M',MBW100:'20M'}[m]||'?';}
+function parseNr2L(t){var L=norm(t).split('\n'),out=[],seen={};
+  function stop(x){return /^\(Number of results|^---\s+END|^To be continued|^%%|^RETCODE/i.test(x);}
+  function push(r){var o={};Object.keys(N54F).forEach(function(k){o[k]=String(r[N54F[k]]==null?'':r[N54F[k]]).trim();});
+    if(!/^\d+$/.test(o.lc)||!/^\d+$/.test(o.u))return;o.mbw=mbwOf(o.mbw);var k=o.lc+'|'+o.u;if(seen[k])return;seen[k]=1;out.push(o);}
+  for(var i=0;i<L.length;i++){if(L[i].trim()!=='List Neighboring E-UTRAN Frequency of NR Cell')continue;var j=i+1;
+    while(j<L.length&&!/^-{3,}$/.test(L[j].trim()))j++;j++;while(j<L.length&&!L[j].trim())j++;if(j>=L.length)break;
+    if(/\s=\s/.test(L[j])){var cur=null,first=null;
+      for(;j<L.length;j++){var tt=L[j].trim();if(!tt)continue;if(stop(tt))break;var m=L[j].match(/^\s*(.*?)\s*=\s*(.*)$/);if(!m)continue;var k=m[1].trim(),v=m[2].trim();
+        if(!k)continue;if(first===null)first=k;if(k===first){if(cur)push(cur);cur={};}cur[k]=v;}
+      if(cur)push(cur);}
+    else{var h=L[j].trim().split(/\s{2,}/);j++;
+      for(;j<L.length;j++){var t2=L[j].trim();if(!t2)continue;if(stop(t2))break;var c=t2.split(/\s{2,}/);if(c.length<h.length-2)break;var r={};h.forEach(function(x,n){r[x]=c[n]==null?'':c[n];});push(r);}}
+    i=j-1;}
+  return out;}
+var M54={};
+function model54(){
+  var cl=cells(),raw=$('uniIn')?$('uniIn').value:'',ex=parseNr2L(raw),exK={};ex.forEach(function(r){exK[r.lc+'|'+r.u]=r;});
+  var nr=cl.filter(function(c){return c.tech==='NR';}).map(function(c){return {id:String(c.cellId||c.localCellId),du:String(c.localCellId),name:c.cellName||''};});
+  var ids={};nr.forEach(function(c){ids[c.id]=1;});ex.forEach(function(r){if(!ids[r.lc]){ids[r.lc]=1;nr.push({id:r.lc,du:'',name:'(só no LST)'});}});
+  nr.sort(function(a,b){return num(a.id,b.id);});
+  var bw={},site=[];cl.filter(function(c){return c.tech==='LTE'&&c.dlArfcn;}).forEach(function(c){var u=String(c.dlArfcn);if(site.indexOf(u)<0)site.push(u);if(!bw[u])bw[u]=mbwOf(c.dlBandwidth);});
+  ex.forEach(function(r){if(!bw[r.u]&&r.mbw)bw[r.u]=r.mbw;});
+  var man=Object.keys(E.c54||{}).filter(function(u){return site.indexOf(u)<0;});man.forEach(function(u){if(!bw[u])bw[u]=E.c54[u]||'';});
+  var cols=uniq(site.concat(ex.map(function(r){return r.u;})).concat(man)).sort(num);
+  M54={nr:nr,site:site,ex:ex,exK:exK,cols:cols,man:man,bw:bw,has:/LST\s+NRCELLEUTRANNFREQ/i.test(raw)};
+}
+function isMan54(u){return (M54.man||[]).indexOf(String(u))>=0;}
+function st54(lc,u){var k=lc+'|'+u,a=E.a54[k];if(M54.exK[k])return a==='del'?'del':'keep';if(M54.site.indexOf(u)>=0)return a==='noadd'?'miss':'add';if(isMan54(u))return a==='noadd'?'none':'man';return a==='add'?'man':'none';}
+function base54(lc,u){var ex=M54.ex,same=ex.filter(function(r){return r.u===u;}),mine=ex.filter(function(r){return r.lc===String(lc);});
+  var kf=function(r){return PK54.map(function(k){return r[k];}).join();};
+  return (same.length&&mode(same,kf))||(mine.length&&mode(mine,kf))||(ex.length&&mode(ex,kf))||EX54;}
+var ED54=['thHigh','thLow','minRx','prio','conn'];
+function prm54(lc,u){var k=lc+'|'+u,b=M54.exK[k]||base54(lc,u),m=E.m54[k]||{},r={};PK54.forEach(function(x){r[x]=b[x];});ED54.forEach(function(x){if(m[x]!=null&&m[x]!=='')r[x]=String(m[x]);});r.mbw=(M54.exK[k]&&M54.exK[k].mbw)||M54.bw[u]||'';return r;}
+function mod54(lc,u){var k=lc+'|'+u,e=M54.exK[k];if(!e||!E.m54[k])return null;var p=prm54(lc,u);return ED54.some(function(x){return p[x]!==e[x];})?p:null;}
+function render54(){
+  model54();var L=M54.nr,C=M54.cols,info=[];
+  if(!L.length)info.push('Sem células NR (LST NRDUCELL na rodada 1).');if(!M54.site.length)info.push('Sem células LTE no site'+(M54.man.length?'.':' — adicione os EARFCN LTE vizinhos abaixo.'));
+  if(!M54.has)info.push('⚠ LST NRCELLEUTRANNFREQ:; não encontrado na rodada 1 — tudo tratado como ausente.');
+  $('ir54Info').textContent=info.join(' ')+(M54.ex.length?' Existentes lidos: '+M54.ex.length+'.':'');
+  if(!L.length||!C.length){$('ir54Mx').innerHTML='';$('ir54Out').value='// Nada a gerar.';$('ir54Stat').textContent='';return;}
+  var sb='<button type="button" class="sec" style="padding:1px 5px;font-size:11px" ',noBw=[];
+  var h='<thead><tr><th class="rh">NR Cell ID</th>'+C.map(function(u){var s=M54.site.indexOf(u)>=0,mn=!s&&isMan54(u);if(!M54.bw[u])noBw.push(u);return '<th><div class="mono" style="font-size:13px;font-weight:700">'+u+'</div><div class="mute" style="font-size:10px">'+esc(M54.bw[u]?mbwTxt(M54.bw[u]):'banda ?')+'</div>'+(s?'<span class="tag t-site">SITE</span>':(mn?'<span class="tag t-ext">MAN</span>':'<span class="tag t-ext">EXT</span>'))+
+    (mn?'<div style="margin-top:3px;white-space:nowrap">'+sb+'data-all54="'+u+'" title="ADD em todas as células NR">todas</button> '+sb+'data-none54="'+u+'" title="Nenhum ADD nesta coluna">nenhuma</button> '+sb+'data-rm54="'+u+'" title="Tirar a coluna">✕</button></div>':'')+'</th>';}).join('')+'</tr></thead><tbody>';
+  var R=[],M=[],A=[];
+  L.forEach(function(c){var lc=c.id;h+='<tr><th class="rh">'+esc(lc)+(c.name?' · '+esc(c.name):'')+'</th>';
+    C.forEach(function(u){var s=st54(lc,u),p=prm54(lc,u),e=M54.exK[lc+'|'+u],mm=s==='keep'&&mod54(lc,u),t,cls='x '+s+(mm?' modc':'');
+      var tt='NR '+lc+' → EARFCN '+u+'\nHigh/Low '+p.thHigh+'/'+p.thLow+' · MINIMUMRXLEVEL '+p.minRx+(p.prio?' · Prio '+p.prio:'')+(p.conn?' · Conn '+p.conn:'')+' · '+(p.mbw||'banda ?')+(e&&mm?'\n(original: '+e.thHigh+'/'+e.thLow+' · '+e.minRx+' · Prio '+e.prio+' · Conn '+e.conn+')':'')+'\nDuplo clique: editar';
+      if(s==='keep'||s==='del')t=p.thHigh+'/'+p.thLow+'<small>'+(mm?'MOD':p.minRx)+'</small>';else if(s==='add'||s==='man')t=p.thHigh+'/'+p.thLow+'<small>ADD</small>';else if(s==='miss')t='falta';else t='+';
+      h+='<td class="'+cls+'" tabindex="0" data-a="'+lc+'" data-b="'+u+'" title="'+esc(tt)+'">'+t+'</td>';
+      if(s==='del')R.push('RMV NRCELLEUTRANNFREQ:NRCELLID='+lc+',DLEARFCN='+u+';');
+      if(mm){var mp=[];[['thHigh','EUTRANFREQHIGHPRIRESELTHLD'],['thLow','EUTRANFREQLOWPRIRESELTHLD'],['minRx','MINIMUMRXLEVEL'],['prio','EUTRANFREQRESELPRIORITY'],['conn','CONNFREQPRIORITY']].forEach(function(x){if(mm[x[0]]!==e[x[0]]&&mm[x[0]]!=='')mp.push(x[1]+'='+mm[x[0]]);});if(mp.length)M.push('MOD NRCELLEUTRANNFREQ:NRCELLID='+lc+',DLEARFCN='+u+','+mp.join(',')+';');}
+      if(s==='add'||s==='man')A.push('ADD NRCELLEUTRANNFREQ:NRCELLID='+lc+',DLEARFCN='+u+',EUTRANFREQHIGHPRIRESELTHLD='+p.thHigh+',EUTRANFREQLOWPRIRESELTHLD='+p.thLow+',MEASUREMENTBANDWIDTH='+(p.mbw||'<MBW?>')+',MINIMUMRXLEVEL='+p.minRx+(p.prio?',EUTRANFREQRESELPRIORITY='+p.prio:'')+(p.conn?',CONNFREQPRIORITY='+p.conn:'')+';');});
+    h+='</tr>';});
+  $('ir54Mx').innerHTML=h+'</tbody>';
+  var o=['// '+siteName()+' — 5G→4G NRCELLEUTRANNFREQ (BTS)'];
+  if(noBw.length)o.push('// ⚠ banda (MEASUREMENTBANDWIDTH) desconhecida para EARFCN '+noBw.join(', ')+' — troque <MBW?> antes de rodar');
+  if(R.length){o.push('','// ----- RMV -----');o=o.concat(R);}
+  if(M.length){o.push('','// ----- MOD -----');o=o.concat(M);}
+  if(A.length){o.push('','// ----- ADD -----');o=o.concat(A);}
+  if(R.length+M.length+A.length)o.push('','LST NRCELLEUTRANNFREQ:;');else o.push('// Nada a alterar.');
+  $('ir54Out').value=o.join('\n');$('ir54Stat').textContent=R.length+' RMV · '+M.length+' MOD · '+A.length+' ADD';
+}
+function tog54(td){var lc=td.getAttribute('data-a'),u=td.getAttribute('data-b'),k=lc+'|'+u,s=st54(lc,u),mc=isMan54(u);
+  if(s==='keep')E.a54[k]='del';else if(s==='del')delete E.a54[k];else if(s==='add')E.a54[k]='noadd';else if(s==='miss')delete E.a54[k];else if(s==='man'){if(mc)E.a54[k]='noadd';else delete E.a54[k];}else{if(mc)delete E.a54[k];else E.a54[k]='add';}
+  saveE();render54();focusCell($('ir54Mx'),lc,u);}
+function edit54(td){var lc=td.getAttribute('data-a'),u=td.getAttribute('data-b'),k=lc+'|'+u,s=st54(lc,u);
+  if(s==='none'){if(isMan54(u))delete E.a54[k];else E.a54[k]='add';}else if(s==='miss'||s==='del'){delete E.a54[k];}
+  saveE();render54();var p=prm54(lc,u),e=M54.exK[k];
+  window.TB_ED.open({title:'NRCELLEUTRANNFREQ · NR '+lc+' → EARFCN '+u+(e?' (existente → MOD)':' (ADD)'),
+    note:e?('Atual: High/Low '+e.thHigh+'/'+e.thLow+' · MINIMUMRXLEVEL '+e.minRx+' · Prio '+e.prio+' · Conn '+e.conn):'Valores usados no ADD (prioridades em branco = padrão do site).',
+    fields:[{k:'thHigh',label:'EUTRANFREQHIGHPRIRESELTHLD (2dB)',min:0,max:31,val:p.thHigh},{k:'thLow',label:'EUTRANFREQLOWPRIRESELTHLD (2dB)',min:0,max:31,val:p.thLow},{k:'minRx',label:'MINIMUMRXLEVEL (2dBm)',min:-70,max:-22,val:p.minRx},{k:'prio',label:'EUTRANFREQRESELPRIORITY',min:0,max:7,val:p.prio},{k:'conn',label:'CONNFREQPRIORITY',min:1,max:8,val:p.conn}],
+    onOk:function(v){E.m54[k]=v;if(e&&ED54.every(function(x){return String(e[x])===String(v[x]);}))delete E.m54[k];saveE();render54();focusCell($('ir54Mx'),lc,u);},
+    onReset:E.m54[k]?function(){delete E.m54[k];saveE();render54();}:null});}
+
+function refresh(){try{render45();}catch(e){console.error(e);}try{render54();}catch(e){console.error(e);}try{render43();buildQuery();buildRnc();}catch(e){console.error(e);}}
 delayClick($('ir45Mx'),tog45,edit45);
 $('ir45Rst').addEventListener('click',function(){E.a45={};E.m45={};E.c45={};saveE();render45();});
 function addCol45(v){var info=$('ir45NewInfo'),u=parseInt(v,10);
@@ -6848,6 +6957,23 @@ $('ir45Mx').addEventListener('click',function(e){var b=e.target.closest('[data-r
   if(b.hasAttribute('data-rm45')){delete E.c45[u];Object.keys(E.a45).forEach(function(k){if(k.split('|')[1]===u&&!M45.exK[k])delete E.a45[k];});$('ir45NewInfo').textContent='';}
   else M45.lte.forEach(function(c){var k=c.localCellId+'|'+u;if(M45.exK[k])return;if(b.hasAttribute('data-all45'))delete E.a45[k];else E.a45[k]='noadd';});
   saveE();render45();},true);
+delayClick($('ir54Mx'),tog54,edit54);
+$('ir54Rst').addEventListener('click',function(){E.a54={};E.m54={};E.c54={};saveE();render54();});
+function addCol54(v){var info=$('ir54NewInfo'),u=parseInt(v,10);
+  if(isNaN(u)||u<0||u>262143){info.innerHTML='<span style="color:#b42318">EARFCN inválido (0–262143)</span>';return;}
+  u=String(u);model54();
+  if(M54.cols.indexOf(u)>=0){info.innerHTML='<span style="color:#b42318">EARFCN '+u+' já está na matriz</span>';return;}
+  E.c54[u]=$('ir54NewBw').value;Object.keys(E.a54).forEach(function(k){if(k.split('|')[1]===u&&E.a54[k]==='noadd')delete E.a54[k];});
+  saveE();render54();info.textContent='EARFCN '+u+' adicionado ✓ (ADD nas células NR)';$('ir54NewU').value='';}
+$('ir54NewBtn').addEventListener('click',function(){addCol54($('ir54NewU').value);});
+$('ir54NewU').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();addCol54($('ir54NewU').value);}});
+$('ir54Mx').addEventListener('click',function(e){var b=e.target.closest('[data-rm54],[data-all54],[data-none54]');if(!b)return;e.stopPropagation();
+  var u=b.getAttribute('data-rm54')||b.getAttribute('data-all54')||b.getAttribute('data-none54');
+  if(b.hasAttribute('data-rm54')){delete E.c54[u];Object.keys(E.a54).forEach(function(k){if(k.split('|')[1]===u&&!M54.exK[k])delete E.a54[k];});$('ir54NewInfo').textContent='';}
+  else M54.nr.forEach(function(c){var k=c.id+'|'+u;if(M54.exK[k])return;if(b.hasAttribute('data-all54'))delete E.a54[k];else E.a54[k]='noadd';});
+  saveE();render54();},true);
+$('ir54Copy').addEventListener('click',function(){copy('ir54Out','ir54Stat');});
+$('ir54Dl').addEventListener('click',function(){dl('ir54Out',(siteName()||'site')+'_5G_4G_NRCELLEUTRANNFREQ_BTS.txt');});
 delayClick($('ir43Mx'),tog43,edit43);
 delayClick($('ir34Mx'),tog34,null);
 $('ir43Rst').addEventListener('click',function(){E.a43={};E.m43={};E.c43={};saveE();render43();});
@@ -6908,7 +7034,7 @@ var lastSite=null;
 function later(){setTimeout(function(){var s=siteName();if(s!==lastSite){lastSite=s;loadSaved();}refresh();},120);}
 ['uniGo','uniSample','btn2','tab-ca','uniReset'].forEach(function(id){var b=$(id);if(b)b.addEventListener('click',later);});
 var ht=$('histTbl');if(ht)ht.addEventListener('click',later);
-window.IRAT_TOOL={refresh:refresh,parseRnc:parseRnc,parseUtran:parseUtran,parseNr:parseNr,rncName:function(){return rncNe();}};
+window.IRAT_TOOL={refresh:refresh,parseRnc:parseRnc,parseUtran:parseUtran,parseNr:parseNr,parseNr2L:parseNr2L,rncName:function(){return rncNe();}};
 later();
 })();
 </script>
@@ -6996,7 +7122,7 @@ bindAll();document.addEventListener('DOMContentLoaded',bindAll);setInterval(bind
 <script src="js/rs_4g.js?v=20261209d"></script>
 <script src="js/pw_umts.js?v=20261209a"></script>
 <script src="js/ret_ald.js?v=20261203b"></script>
-<script src="mae_exec.js?v=20261209b"></script>
+<script src="mae_exec.js?v=20261209c"></script>
 <script src="js/kpi_mae.js?v=20261203b"></script>
 <script src="js/sw_cfgfile.js?v=20261205c"></script>
 <script src="js/doc_mail.js?v=20261204b"></script>

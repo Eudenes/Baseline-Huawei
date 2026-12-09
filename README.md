@@ -162,7 +162,17 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
 ## Inter-Freq & CA (aba 4) — blocos
 
 1 Matriz Célula × DL EARFCN · 2 Parâmetros dos ADD · 3 Script · 4 Carrier Aggregation ·
-**5 Vizinhança 4G → 5G (NRNFREQ)** · 6 Vizinhança 4G → 3G (UTRANNFREQ) · 7 Clonar / Redeclarar · 8 Comandos na RNC.
+**5 Vizinhança 4G → 5G (NRNFREQ)** · 6 Vizinhança 4G → 3G (UTRANNFREQ) · 7 Clonar / Redeclarar · 8 Comandos na RNC · **9 Vizinhança 5G → 4G (NRCELLEUTRANNFREQ)**.
+
+### 9 · Vizinhança 5G → 4G — NRCELLEUTRANNFREQ (executar na BTS)
+
+- Entrada: `LST NRCELLEUTRANNFREQ:;` entrou na Rodada 1 (tabela ou `Chave = valor`).
+- Matriz NR Cell ID (do `LST NRDUCELL`, coluna Cell ID) × DL EARFCN LTE: EARFCN das células LTE do site = ADD obrigatório
+  (SITE), os já declarados aparecem como existentes e outros entram por **+ Coluna** (com a banda).
+- ADD: `ADD NRCELLEUTRANNFREQ:NRCELLID=…,DLEARFCN=…,EUTRANFREQHIGHPRIRESELTHLD=…,EUTRANFREQLOWPRIRESELTHLD=…,MEASUREMENTBANDWIDTH=MBWxx,MINIMUMRXLEVEL=…`
+  (+ `EUTRANFREQRESELPRIORITY`/`CONNFREQPRIORITY` quando copiados do existente). Parâmetros herdados do existente (mesmo EARFCN →
+  mesma célula → qualquer); sem nada, 4/4/-60. MEASUREMENTBANDWIDTH = banda da célula LTE do site (5M=MBW25 … 20M=MBW100).
+- Clique alterna (RMV/ADD), duplo clique edita (MOD nos existentes). **▶ Executar no site**.
 
 ### 8 · Comandos na RNC (vizinhança 3G)
 
