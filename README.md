@@ -106,7 +106,7 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
   Normal ou placa bloqueada. ⚠ n = alarmes do LST ALMAF com local naquela placa/rádio — clique no ⚠ n para
   rolar até a tabela de alarmes e piscar (em amarelo) os alarmes daquela placa/rádio.
 - **Células:** ID, Name e o estado — 4G `Cell instance state` (Normal = no ar; motivo no mouse), 3G
-  `Local Cell Status` (frequência em MHz — 2100, 1900, 1800, 850, 900… — pela banda ou UARFCN do `LST ULOCELL`, no lugar do nome), 5G `Cell Available State` + `NR Cell State` (DSP NRCELL) e
+  `Local Cell Status` (frequência em MHz — 2100, 1900, 1800, 850, 900… — pelo `DL Frequency Channel Number` do `DSP ULOCELL`, no lugar do nome; **Cell ID NULL** = célula sem setup na RNC → vermelha "Fora da RNC", mesmo com `Local Cell Available`), 5G `Cell Available State` + `NR Cell State` (DSP NRCELL) e
   `NR DU Cell State` (DSP NRDUCELL) — tudo OK mostra "Normal" (detalhe no mouse). Ao lado do estado, **usuários
   agora**: 4G `Cell Total Counter` e `Cell CA Counter` (DSP CELLUECNT); 5G `Total RRC Number` (DSP NRCELLUENUMBER, tabela
   por célula). O título de cada tecnologia mostra a soma (👤). 3G não tem (a informação fica na RNC).

@@ -241,7 +241,10 @@
     return "";
   }
   function cellsUMTS(rows, cfg) {
-    var nm = {}; cfg.forEach(function (r) { var id = field(r, /^local cell id$/); if (id) nm[id] = umtsFreq(r); });
+    var nm = {}, cfgCid = {};
+    cfg.forEach(function (r) { var id = field(r, /^local cell id$/); if (id) { nm[id] = umtsFreq(r); cfgCid[id] = field(r, /^cell id$/); } });
+    // Cell ID NULL (DSP ULOCELL ou LST ULOCELL) = a célula não está montada na RNC → fora do ar, mesmo com "Local Cell Available"
+    function noCid(v) { return v !== undefined && (String(v).trim() === "" || /^null$/i.test(String(v).trim())); }
     var seen = {};
     var out = rows.map(function (r) {
       var id = field(r, /^local cell id$/); if (id === undefined || id === "") return null;
@@ -250,7 +253,9 @@
       var l = worst(a.v ? a.l : "na", o.v ? o.l : "na"), state = a.v || o.v;
       if (o.v && o.l !== "ok") state += " · " + o.v;
       if (/block/i.test(ad) && !/unblock/i.test(ad)) { l = worst(l === "na" ? "ok" : l, "warn"); state += " · " + ad; }
-      return { id: String(id), name: nm[id] || umtsFreq(r), state: state, level: l, reason: "" };
+      var cid = field(r, /^cell id$/), why = "";
+      if (noCid(cid) || (cid === undefined && noCid(cfgCid[id]))) { l = "down"; state += " · Cell ID NULL"; why = "Fora da RNC (Cell ID NULL)"; }
+      return { id: String(id), name: nm[id] || umtsFreq(r), state: state, level: l, reason: why ? "Cell ID NULL: célula sem setup na RNC (fora do ar)" : "", why: why };
     }).filter(Boolean);
     Object.keys(nm).forEach(function (id) { if (!seen[id] && rows.length) out.push({ id: id, name: nm[id], state: "sem status no DSP", level: "warn", reason: "" }); });
     return out.sort(sortById);
