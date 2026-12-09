@@ -4,6 +4,8 @@ Ferramenta publicada em https://eudenes.github.io/Baseline-Huawei/
 
 ## Executar no MAE (aba Entrada)
 
+- **DSP CLKSTAT (v7.40)**: saiu da Rodada 1 (sem parâmetro dá erro) e vai na **Rodada 2** como `DSP CLKSTAT:SRN=<srn>,SN=<slot>;` da placa de controle ativa (UMPT/LMPT/WMPT/GTMU/MDUC) lida no DSP BRD — o mesmo comando da aba 2 · Status do site.
+
 - **Tempo por comando (v7.39)**: cada linha do log mostra quanto o comando levou, e no fim de cada rodada sai "⏱ média s/comando · mais lentos". O tempo é da resposta do MAE/site; o helper só espera ~0,1 s depois do `--- END`. Média alta em todos = MAE/rede lentos; poucos comandos com muito tempo = esses comandos (ex.: DSP de RET/VSWR/GNSS em site com problema).
 
 O painel **Executar no MAE**, no topo da aba **Entrada & histórico**, roda os comandos da

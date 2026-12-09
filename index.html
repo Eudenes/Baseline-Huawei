@@ -682,7 +682,7 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
 /* Versão do site — a cada publicação suba SITE_VERSION aqui E o "v" do version.json, sempre iguais.
    A página confere o version.json do servidor; se for mais nova, o selo fica laranja e um clique recarrega. */
 (function () {
-  var SITE_VERSION = "7.39";
+  var SITE_VERSION = "7.40";
   window.SITE_VERSION = SITE_VERSION;
   var el;
   function iniciar() {
@@ -2871,11 +2871,15 @@ window.CA_TOOL={
     $("step1").classList.toggle("done", !missingReq.length && anyCells);
     det1Ready = true; det2Ready = false; $("det2Body").innerHTML = "";
     var ulCmds = sortedCells().filter(function (c) { return c.tech === "UMTS"; }).map(function (c) { return "LST ULOCELL:MODE=LOCALCELL,ULOCELLID=" + c.localCellId + ";"; });
-    round2Cmds = brdCmds.concat(bbCmds, ulCmds);
+    // DSP CLKSTAT precisa da placa de controle (sem parâmetro dá erro): vai na Rodada 2 com o slot lido no DSP BRD — igual à aba 2 · Status do site
+    var mpts = Object.keys(boards).map(function (k) { return boards[k]; }).filter(function (b) { return /MPT|GTMU|MDUC/i.test(b.configType || ""); });
+    var mpt = mpts.filter(function (b) { return /active/i.test(b.standbyStatus || "") && !/standby/i.test(b.standbyStatus || ""); })[0] || mpts[0];
+    var clkCmds = mpt ? ["DSP CLKSTAT:SRN=" + mpt.srn + ",SN=" + mpt.slot + ";"] : [];
+    round2Cmds = brdCmds.concat(bbCmds, ulCmds, clkCmds);
     round1Done = true;
     $("step2").classList.remove("locked");
     $("instr2").innerHTML = "Rode os <strong>" + round2Cmds.length + "</strong> comandos abaixo (" + brdCmds.length + " DSP BRDMFRINFO + " + bbCmds.length +
-      " LST BASEBANDEQM" + (ulCmds.length ? " + " + ulCmds.length + " LST ULOCELL" : "") + ") e cole <strong>todas as respostas juntas</strong>.";
+      " LST BASEBANDEQM" + (ulCmds.length ? " + " + ulCmds.length + " LST ULOCELL" : "") + (clkCmds.length ? " + DSP CLKSTAT" : "") + ") e cole <strong>todas as respostas juntas</strong>.";
     $("cmdsRound2").textContent = round2Cmds.join("\n");
     $("cmdsRound2Box").style.display = "";
     $("in2").disabled = false; $("btn2").disabled = false;
@@ -6049,7 +6053,7 @@ IHN5PTA7d2hpbGUoc3k8Y3YuaGVpZ2h0KXtjb25zdCBzaD1NYXRoLm1pbihjdi5oZWlnaHQtc3ksTWF0
   CA_CMDS.concat(["LST ALMAF:;", "LST PDSCHCFG:;", "LST CELLDLPCPDSCHPA:;", "LST RET:;", "DSP RET:;", "DSP RETSUBUNIT:;", "LST RETDEVICEDATA:;", "DSP RETDEVICEDATA:;", "LST RETPORT:;", "DSP RETPORT:;",
     // aba 2 · Status do site (mesma lista de SITE_STATUS_CORE.CMDS): a coleta vira a "foto" do site e vai para o histórico
     "DSP BRD:;", "DSP RRU:;", "DSP CELL:;", "DSP ULOCELL:;", "DSP NRCELL:;", "DSP NRDUCELL:;", "LST RRU:;", "LST ULOCELL:MODE=ALLLOCALCELL;",
-    "DSP CELLUECNT:;", "DSP NRCELLUENUMBER:;", "DSP VSWR:;", "DSP CLKSTAT:;", "DSP GNSS:;", "LST NRDUCELL:;", "LST ALMPORT:CT=ALL;", "LST LICENSECTRL:FUNCTIONTYPE=eNodeB;"]).forEach(function (c) { if (ALL_CMDS.indexOf(c) === -1) ALL_CMDS.push(c); });
+    "DSP CELLUECNT:;", "DSP NRCELLUENUMBER:;", "DSP VSWR:;", "DSP GNSS:;", "LST NRDUCELL:;", "LST ALMPORT:CT=ALL;", "LST LICENSECTRL:FUNCTIONTYPE=eNodeB;"]).forEach(function (c) { if (ALL_CMDS.indexOf(c) === -1) ALL_CMDS.push(c); });
   $("uniCmds").textContent = ALL_CMDS.join("\n");
 
   // ---------- abas ----------
