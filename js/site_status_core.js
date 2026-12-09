@@ -224,12 +224,13 @@
       return { id: String(id), name: field(r, /^cell name$/) || "", state: s.v, level: s.v ? s.l : "na", reason: rs, why: s.v && s.l !== "ok" ? shortReason(rs) : "" };
     }).filter(Boolean).sort(sortById);
   }
-  // 3G: frequência em MHz (2100, 1900, 1800, 1700, 850, 900) pela banda do LST ULOCELL ou, sem ela, pelo UARFCN de descida
+  // 3G: frequência em MHz (2100, 1900, 1800, 1700, 850, 900) pela banda ou, sem ela, pelo UARFCN de descida
+  // (DSP ULOCELL traz "DL Frequency Channel Number"; o LST ULOCELL:MODE=ALLLOCALCELL não traz banda nem UARFCN)
   var UBAND = { 1: "2100", 2: "1900", 3: "1800", 4: "1700", 5: "850", 6: "850", 8: "900", 19: "850" };
   function umtsFreq(r) {
     var b = String(field(r, /^(frequency band|band indicator|freq band)$/) || ""), m = b.match(/(\d+)/);
     if (m && UBAND[+m[1]]) return UBAND[+m[1]];
-    var dl = +(field(r, /^(downlink uarfcn|dl uarfcn|uarfcn downlink)$/) || 0);
+    var dl = +(field(r, /^(dl frequency channel number|downlink frequency channel number|downlink uarfcn|dl uarfcn|uarfcn downlink)$/) || 0);
     if (!dl) return "";
     if (dl >= 10562 && dl <= 10838) return "2100";
     if ((dl >= 9662 && dl <= 9938) || (dl >= 412 && dl <= 687)) return "1900";
