@@ -1251,6 +1251,8 @@
     '<p class="muted" style="font-size:12.5px;margin:6px 0 0">Comentários (<code>//</code>) não são enviados ao site. <code>#WAIT</code> é a espera do helper depois do <code>RST APP</code>. No <b>Executar no site</b>, o <code>CFM CB</code> e o <code>DSP APP</code> são vigiados (novo NAME / espera o eNodeB ficar Available). Se editar o script à mão, use <b>Regerar</b> para voltar ao calculado.</p></section>' +
     '<section class="card"><h2><span class="n">8</span>Novas células 3G no site (NodeB existente)</h2>' +
     '<p class="muted" style="margin:0 0 6px">Células da planilha MOU 3G que ainda não existem no site (<code>ULOCELL</code> da Entrada). Setor e banda pela sigla e pelo UARFCN; <b>Sector Equipment</b>, baseband e MAXPWR vêm da célula já existente no mesmo setor e banda (MAXPWR: card 4 da aba Potência). Corrija na tabela se precisar. Depois do site, crie na RNC (seção 9 · A).</p>' +
+    '<div class="row" style="margin:0 0 6px"><label class="muted" style="font-size:12.5px">3G em BBU separada — NE do 3G no MAE: <input id="r4Ne3g" placeholder="vazio = mesmo site" style="width:150px;text-transform:uppercase"></label>' +
+    '<button class="ghost sm" type="button" id="r4Ne3gLoad">Carregar na Entrada</button><span id="r4Ne3gSt" class="muted" style="font-size:12.5px"></span></div>' +
     '<div id="r4NewInfo"></div><div id="r4NewTbl"></div>' +
     '<textarea id="r4NewOut" class="r4-out" spellcheck="false" style="height:150px"></textarea>' +
     '<div class="row"><button class="primary" type="button" id="r4NewCopy">Copiar script do site</button><button class="ghost" type="button" id="r4NewRegen">↺ Regerar</button><span id="r4NewSt" class="muted" style="font-size:12.5px"></span></div></section>' +
@@ -1788,6 +1790,11 @@
   S.rnc = { t: "", at: "", dirty: false, auto: "" };
   function rncP() { var u = U(); return u.rnc || (u.rnc = lsGet(LS_RNC + "p." + core(S.site), {})); }
   function rncSaveP() { if (S.site) lsSet(LS_RNC + "p." + core(S.site), rncP()); }
+  // 3G em BBU separada: o NE do 3G (NodeB) é outro, ex.: SR-JSE33 (LTE) × NodeB própria do 3G.
+  // A seção 8 lê a Entrada desse NE e o ▶ Executar roda nele; LTE (seção 7) continua no site.
+  function ne3g() { return S.site ? String(rncP().ne3g || "").trim().toUpperCase() : ""; }
+  function site3g() { return ne3g() || S.site; }
+  function ent3gOk() { var e = loadedSite(); return !!e && !!site3g() && core(e) === core(site3g()); }
   function rncLoad() { var st = lsGet(LS_RNC + core(S.site), null); S.rnc.t = st ? st.t : ""; S.rnc.at = st ? st.at : ""; S.rnc.dirty = false; if ($("r4RncRead")) $("r4RncRead").value = S.rnc.t; }
   function rncSave() { if (S.site) lsSet(LS_RNC + core(S.site), { t: S.rnc.t, at: S.rnc.at }); }
   function decOf(v) { v = sv(v); var m = /\((\d+)\)\s*$/.exec(v); if (m) return m[1]; m = /^H'([0-9A-F]+)$/i.exec(v); return m ? String(parseInt(m[1], 16)) : v; }
@@ -1800,7 +1807,7 @@
     var UN = window.UMTS_NEW, HW = window.PW_HW, R3 = MOU3 ? plan3Of(S.site).rows : [];
     var out = { cells: [], warn: [], block: [], blockSite: [], info: [], siteKnown: false, rncKnown: false, g: {}, gDef: {}, needBb: false, aau: [] };
     if (!UN || !R3.length) return out;
-    var ent = loadedSite(), entOk = ent && core(ent) === core(S.site), PM = entOk && window.PL_TOOL && window.PL_TOOL.powerModel ? window.PL_TOOL.powerModel() : null;
+    var ent = loadedSite(), entOk = ent3gOk(), PM = entOk && window.PL_TOOL && window.PL_TOOL.powerModel ? window.PL_TOOL.powerModel() : null;
     var siteU = {}; (PM ? PM.umts : []).forEach(function (u) { siteU[String(u.id)] = u; });
     out.siteKnown = !!PM && (PM.umts.length > 0 || PM.cells.length > 0);
     var rncC = {}; if (K && K.fromRnc) { K.cells.forEach(function (c) { rncC[c.cid] = c; }); out.rncKnown = true; }
@@ -1883,8 +1890,8 @@
   }
   function ncSiteScript(N) {
     var UN = window.UMTS_NEW, L = [], cs = N.cells.filter(function (c) { return c.newSite && !c.off; });
-    if (!cs.length) return N.cells.some(function (c) { return c.newSite; }) ? "// Todas as células novas estão desmarcadas na tabela — nada a criar no site." : "// Nenhuma célula 3G nova para criar no site " + (S.site || "") + (N.siteKnown ? "" : " (carregue o site na Entrada para conferir)") + ".";
-    L.push("// " + new Array(86).join("="), "// CRIAR 3G NO SITE " + S.site + " (NodeB " + (cs[0].nodeb || "?") + ") · " + cs.length + " célula(s)" + (N.aau.length ? " · com AAU" : "") + " · gerado em " + now() + " · TELEBIT RAN", "// " + new Array(86).join("="));
+    if (!cs.length) return N.cells.some(function (c) { return c.newSite; }) ? "// Todas as células novas estão desmarcadas na tabela — nada a criar no site." : "// Nenhuma célula 3G nova para criar no site " + (site3g() || "") + (N.siteKnown ? "" : " (carregue o site na Entrada para conferir)") + ".";
+    L.push("// " + new Array(86).join("="), "// CRIAR 3G NO SITE " + site3g() + (ne3g() ? " (BBU do 3G separada de " + S.site + ")" : "") + " (NodeB " + (cs[0].nodeb || "?") + ") · " + cs.length + " célula(s)" + (N.aau.length ? " · com AAU" : "") + " · gerado em " + now() + " · TELEBIT RAN", "// " + new Array(86).join("="));
     var bs = N.block.concat(N.blockSite);
     if (bs.length) { L.push("// ⚠ SCRIPT NÃO GERADO — resolva antes:"); bs.forEach(function (x) { L.push("//   - " + x); }); return L.join("\n"); }
     L.push("LST ULOCELL:MODE=ALLLOCALCELL;");
@@ -1920,7 +1927,11 @@
     return L.join("\n");
   }
   function renderNc(N) {
-    var cs = N.cells;
+    var cs = N.cells, n3 = ne3g(), nb = (M.rnc && M.rnc.p && M.rnc.p.nodeb) || "", ent = loadedSite();
+    if (document.activeElement !== $("r4Ne3g")) $("r4Ne3g").value = n3;
+    var sep = nb && core(S.site) && core(nb).indexOf(core(S.site)) < 0 && core(S.site).indexOf(core(nb)) < 0 && core(nb) !== core(n3);
+    $("r4Ne3gSt").innerHTML = (n3 ? (ent3gOk() ? chip("ok", "Entrada com " + ent) : chip("wa", "carregue " + n3 + " na Entrada (Rodada 1 + 2) para ler as células 3G")) + " · ▶ Executar roda em " + esc(n3) : "") +
+      (sep ? ' <span class="r4-msg wa" style="display:inline-block;padding:2px 8px;margin:0">NodeB da planilha MOU 3G: <b>' + esc(nb) + '</b> — nome diferente do site; 3G em BBU separada? <button class="ghost sm" type="button" id="r4Ne3gUse" data-v="' + esc(nb) + '">Usar ' + esc(nb) + "</button></span>" : "");
     $("r4NewInfo").innerHTML = (N.block.length + N.blockSite.length ? '<div class="r4-msg er"><b>Antes de gerar:</b><ul>' + N.block.concat(N.blockSite).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>" : "") +
       (N.warn.length ? '<div class="r4-msg wa"><ul>' + N.warn.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>" : "") +
       (N.info.length ? '<div class="r4-msg in"><ul>' + N.info.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>" : "") +
@@ -2015,7 +2026,7 @@
     if (!/^\d+$/.test(K.p.lac)) K.block.push("LAC desconhecido — preencha.");
     if (K.hasRead && !nb && d.nodeb) K.warn.push("LST UNODEB não trouxe o NodeB " + d.nodeb + " — confira o nome.");
     if (K.hasRead && !vo) K.warn.push("CN operator VIVO (MNC " + (vMnc || "?") + ") não achado no LST UCNOPERATOR.");
-    K.pw = window.PW_UMTS ? window.PW_UMTS.changes(loadedSite() && core(loadedSite()) === core(S.site) ? loadedSite() : "") : [];
+    K.pw = window.PW_UMTS ? window.PW_UMTS.changes(ent3gOk() ? loadedSite() : "") : [];
     return K;
   }
   function rncRead() {
@@ -2145,6 +2156,14 @@
   $("r4NewOut").addEventListener("input", function () { S.nc.dirtyS = this.value !== S.nc.autoS; });
   $("r4RncNewOut").addEventListener("input", function () { S.nc.dirtyR = this.value !== S.nc.autoR; });
   $("r4NewRegen").addEventListener("click", function () { S.nc.dirtyS = false; render(); });
+  function setNe3g(v) { v = String(v || "").trim().toUpperCase(); if (core(v) === core(S.site)) v = ""; var p = rncP(); if (v) p.ne3g = v; else delete p.ne3g; rncSaveP(); S.nc.dirtyS = S.nc.dirtyR = false; render(); }
+  $("r4Ne3g").addEventListener("change", function () { setNe3g(this.value); });
+  $("r4Ne3gSt").addEventListener("click", function (e) { var v = e.target.getAttribute && e.target.getAttribute("data-v"); if (v) setNe3g(v); });
+  $("r4Ne3gLoad").addEventListener("click", function () {
+    var n = ne3g(); if (!n) { $("r4Ne3gSt").textContent = "Informe o NE do 3G."; return; }
+    if (!window.MAE || !window.MAE.loadSite) { $("r4Ne3gSt").textContent = "Painel do MAE não carregado."; return; }
+    window.MAE.loadSite(n);
+  });
   $("r4RncNewRegen").addEventListener("click", function () { S.nc.dirtyR = false; render(); });
   $("r4NewInfo").addEventListener("change", function (e) {
     var k = e.target.getAttribute && e.target.getAttribute("data-ncg"); if (!k) return;
@@ -2286,7 +2305,7 @@
   var lastLoaded = "";
   function onLoaded() {
     var n = loadedSite(); if (!n || n === lastLoaded) return;
-    var follow = !S.site || core(S.site) === core(lastLoaded);
+    var follow = (!S.site || core(S.site) === core(lastLoaded)) && !(ne3g() && core(n) === core(ne3g()));
     lastLoaded = n;
     if (follow) setSite(n); else render();
   }
@@ -2296,6 +2315,7 @@
   window.RS4G = {
     plan3g: function (site) { return plan3Of(site || S.site).rows; },
     rncName: function () { return (M && M.rnc && M.rnc.p.rnc) || ""; },
+    site3g: function () { return site3g(); },
     onShow: function () { if (!S.site && loadedSite()) setSite(loadedSite()); else render(); },
     ready: function () { return !!MOU; },
     siteInfo: function (name) {

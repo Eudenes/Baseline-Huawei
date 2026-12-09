@@ -27,7 +27,7 @@
     { id: "output",   after: "copy",       name: "Baseline · saída gerada", retry: true },
     { id: "rs4Out",   after: "rs4Copy",    name: "RanSharing · script", guard: true, askOnFail: true, site: rs4Site },
     { id: "r4TxOut",  after: "r4TxCopy",   name: "RanSharing · TX VIVO", guard: "tx", askOnFail: true, site: rs4Site },
-    { id: "r4NewOut", after: "r4NewCopy", name: "RanSharing · criar 3G no site", askOnFail: true, own: "Escolha o site na seção 2 da aba RanSharing.", site: rs4Site },
+    { id: "r4NewOut", after: "r4NewCopy", name: "RanSharing · criar 3G no site", askOnFail: true, own: "Escolha o site na seção 2 da aba RanSharing.", site: function () { return window.RS4G && window.RS4G.site3g ? window.RS4G.site3g() : rs4Site(); } },
     { id: "r4RncNewOut", after: "r4RncNewCopy", name: "RanSharing · criar 3G na RNC", askOnFail: true, own: "Informe a RNC na seção 9 da aba RanSharing (vem da planilha MOU 3G).", site: function () { return window.RS4G && window.RS4G.rncName ? window.RS4G.rncName() : ""; }, label: "▶ Executar na RNC" },
     { id: "r4RncOut", after: "r4RncCopy", name: "RS_3G · RNC", askOnFail: true, own: "Informe a RNC na seção 9 da aba RanSharing (vem da planilha MOU 3G).", site: function () { return window.RS4G && window.RS4G.rncName ? window.RS4G.rncName() : ""; }, label: "▶ Executar na RNC" },
     { id: "r4TxPingOut", after: "mx-r4TxOut", name: "RanSharing · só PING VIVO", guard: "tx", askOnFail: true, site: rs4Site, pingOnly: true, label: "▶ Testar só os PINGs com o core VIVO" }

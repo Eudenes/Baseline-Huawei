@@ -263,6 +263,10 @@ Cell ID, PSC, UARFCN, portadora/banda (atual → projeção), LAI/RAI VIVO e sta
 A aba trocou de nome e de lugar com a 11 (Relatórios de RanSharing).
 
 - **7 · Script LTE**: RAN Sharing 4G no site (como antes).
+- **8 · 3G em BBU separada:** quando o 3G do site está em outra BBU/NE (ex.: SR-JECE33 com o 3G numa NodeB própria), informe o
+  **NE do 3G no MAE** no topo da seção 8 (fica salvo por site; se o NodeB da planilha MOU 3G tiver nome diferente do site, aparece a sugestão
+  **Usar …**). **Carregar na Entrada** carrega esse NE na aba 1 sem trocar o site do RanSharing; a seção 8 passa a ler as células 3G dele e o
+  **▶ Executar no site** roda no NE do 3G. O script LTE (seção 7) continua no site.
 - **8 · Novas células 3G no site** (NodeB existente): células da planilha MOU 3G que não existem no site (`ULOCELL` da
   Entrada; sem Entrada, as com status Rollout ou ausentes na RNC). Setor pela sigla (A/E/I/M = 1, B/F/J/N = 2…), banda e
   UARFCN UL pelo DL (Band 1: UL = DL − 950; Band 5: UL = DL − 225). Sector Equipment e baseband copiados da célula já
