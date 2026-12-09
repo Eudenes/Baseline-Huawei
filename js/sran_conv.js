@@ -123,10 +123,16 @@ var SRANCONV = (function () {
     if (!top) throw new Error("Arquivo não parece um backup de configuração Huawei (não achei <spec:BACKUPCFG>).");
     var fh = kid(top, "spec:fileHeader") || { at: {} };
     var pt = fh.at.producttype || fh.at.productType || "";
-    if (pt === "118") rep.warn.push("O arquivo já está no formato SRAN (producttype 118) — foi só normalizado.");
-    else if (pt && pt !== "3") rep.warn.push("producttype " + pt + " não é o esperado (3 = eNodeB). Confira a saída.");
     var secs = kids(top, "spec:syndata");
     if (!secs.length) throw new Error("Nenhum bloco <spec:syndata> no arquivo.");
+    var fts = secs.map(function (sd) { return sd.at.FunctionType || ""; });
+    if (pt === "126" || fts.indexOf("gNodeBFunction") >= 0 || fts.indexOf("NodeBFunction") >= 0)
+      throw new Error("Este backup já é SRAN (producttype " + (pt || "?") + ", " + fts.join(" + ") + ") — não é 4G puro e não deve ser convertido.");
+    if (pt === "118") rep.warn.push("O arquivo já está no formato SRAN (producttype 118) — foi só normalizado.");
+    else if (pt && pt !== "3") rep.warn.push("producttype " + pt + " não é o esperado (3 = eNodeB). Confira a saída.");
+    // BBU5900 (nenrmversion 5900LTEDATA…) vira BTS5900 = producttype 126; BBU3900 vira BTS3900 = 118
+    var PT = /^5900/i.test(fh.at.nenrmversion || "") ? "126" : "118";
+    if (PT === "126") rep.info.push("BBU5900: producttype de saída 126 (BTS5900), não 118 (BTS3900).");
 
     // site
     var site = "";
@@ -203,7 +209,7 @@ var SRANCONV = (function () {
       // ---------- ajustes específicos
       if (s.ft === "NODE") {
         (res.NODE || []).forEach(function (m) {
-          setA(m, "PRODUCTTYPE", "118"); setA(m, "NODENAME", site); setA(m, "WM", "0"); setA(m, "WMEXTENSION", "0");
+          setA(m, "PRODUCTTYPE", PT); setA(m, "NODENAME", site); setA(m, "WM", "0"); setA(m, "WMEXTENSION", "0");
         });
         (res.APPLICATION || []).forEach(function (m) { if (m.map.AT === "3" && m.map.AN !== "eNodeB") { rep.info.push("APPLICATION AN \"" + m.map.AN + "\" → \"eNodeB\""); setA(m, "AN", "eNodeB"); } });
         if (res.UDT) {
@@ -281,7 +287,7 @@ var SRANCONV = (function () {
     L.push('<?xml version="1.0" encoding="ISO-8859-1"?>');
     L.push('<spec:backupcfg xmlns:spec="1.0.0">');
     L.push(' <spec:fileHeader fileformatversion="' + (fh.at.fileFormatVersion || fh.at.fileformatversion || "1.2.0") + '" nenrmversion="' +
-      nerm.replace(/LTEDATA/i, "BTSDATA") + '" neversion="' + (fh.at.neversion || "") + '" producttype="118" syntype="synall" FID="' + (opt.fid || fid()) + '"/>');
+      nerm.replace(/LTEDATA/i, "BTSDATA") + '" neversion="' + (fh.at.neversion || "") + '" producttype="' + PT + '" syntype="synall" FID="' + (opt.fid || fid()) + '"/>');
     out.forEach(function (s) {
       var id = s.ft === "NODE" ? "NODENAME=" + site : (s.at.Id || "");
       L.push(' <spec:syndata FunctionType="' + s.ft + '" Id="' + id + '" nermversion="' + (s.at.nermversion || "") + '" productversion="' + (s.at.productversion || "") + '">');
@@ -449,7 +455,7 @@ var SRANCONV = (function () {
     '</nav><div id="s4Mode3g"></div><div id="s4Mode4g" hidden>' +
     '<section class="card s4-hero"><div><h2>4G puro → SRAN — conversão do backup da BBU</h2>' +
     '<p class="muted">Transforma o backup de configuração do site no formato <b>4G puro</b> (eNodeB só LTE: <code>ENBCFG.XML</code>, producttype 3, <code>3900LTEDATA</code>) ' +
-    'no formato <b>SRAN</b> (producttype 118, <code>3900BTSDATA</code>) — o mesmo arquivo que o MAE gerava antes de a Huawei descontinuar a função. ' +
+    'no formato <b>SRAN</b> (producttype 118 <code>3900BTSDATA</code> na BBU3900; 126 <code>5900BTSDATA</code> na BBU5900) — o mesmo arquivo que o MAE gerava antes de a Huawei descontinuar a função. ' +
     'Com o SRAN carregado (<b>DLD CFGFILE</b>), o site passa a trabalhar no modelo SRAN (multimodo). Tudo roda neste navegador; nenhum arquivo sai do computador.</p></div>' +
     '<div class="chips" id="s4Chips"></div></section>' +
 
@@ -461,7 +467,7 @@ var SRANCONV = (function () {
     '<div class="s4-drop" id="s4Drop" tabindex="0" role="button" aria-label="Escolher ou arrastar os backups">' +
       '<div class="ic">🗜️</div><b>Arraste aqui os backups (vários de uma vez)</b>' +
       '<span>Aceita o pacote do backup <code>…BKPFileOf_swmengine…tar.gz</code>, o <code>ENBCFG.XML.gz</code>, o <code>ENBCFG.XML</code> ou um <code>.zip</code> com eles. ' +
-      'Se soltar junto um SRAN já feito pelo MAE (mesmo site), a aba compara os dois.</span>' +
+      'Se soltar junto um SRAN já feito pelo MAE (mesmo site), a aba compara os dois. Um <code>CFGDATA.XML</code> que já é SRAN (5900, 5G, LampSite) não é convertido: aparece no card ★ com as diferenças e os comandos equivalentes.</span>' +
       '<input type="file" id="s4File" multiple hidden accept=".gz,.tgz,.tar,.xml,.XML,.zip">' +
     '</div>' +
     '<div class="opt">' +
@@ -477,6 +483,9 @@ var SRANCONV = (function () {
     '<p class="muted" style="font-size:12.5px;margin:8px 0 0">O nome do arquivo gerado é o NE (<code>NENAME</code>) + <code>.xml</code>, como no MAE. ' +
     '<b>Enviar p/ CFGFILE</b> abre a aba <b>2 · BKP, CFGFILE e SW → CFGFILE</b> com o XML já escolhido para o upload e o <code>DLD CFGFILE</code>.</p></section>' +
 
+    '<section class="card" id="s4InspCard" hidden><h2><span class="n">★</span>Backup que já é SRAN — o que tem de diferente e comandos equivalentes</h2>' +
+    '<p class="muted" style="font-size:12.5px;margin:0 0 8px">Arquivo SRAN (BTS3900 118 / BTS5900 126, com 5G, LampSite…) não é convertido: a aba lê o que ele tem, aponta o que foge do site macro e dá os <b>LST</b> para conferir no site e o <b>MML equivalente</b> dos MOs.</p>' +
+    '<div id="s4Insp"></div></section>' +
     '<section class="card"><h2><span class="n">3</span>O que a conversão faz</h2><div class="rules" id="s4Rules"></div></section></div>';
   (function () {
     var b3 = $("s4Nav3g"), b4 = $("s4Nav4g");
@@ -492,14 +501,14 @@ var SRANCONV = (function () {
     var dropN = 0; Object.keys(R.learn.dropAttrs).forEach(function (k) { dropN += R.learn.dropAttrs[k].length; });
     $("s4Rules").innerHTML =
       "<ul>" +
-      "<li><b>Cabeçalho</b>: <code>producttype</code> 3 → <code>118</code>, <code>nenrmversion</code> <code>3900LTEDATA…</code> → <code>3900BTSDATA…</code>, sai <code>synlabel</code>/<code>eNodeBSpec</code>/<code>compatibleNrmVersionList</code>; " +
+      "<li><b>Cabeçalho</b>: <code>producttype</code> 3 → <code>118</code> (BBU3900) ou <code>126</code> (BBU5900), <code>nenrmversion</code> <code>3900LTEDATA…</code> → <code>3900BTSDATA…</code>, sai <code>synlabel</code>/<code>eNodeBSpec</code>/<code>compatibleNrmVersionList</code>; " +
       "bloco <code>NODE</code> passa a se chamar <code>NODENAME=&lt;site&gt;</code>; no fim entram o <code>inventoryData</code> vazio e o <code>CRC</code> (SHA-256 do arquivo).</li>" +
       "<li><b>Limpeza</b>: o backup lista todas as classes, inclusive vazias — MO sem parâmetro não vai; parâmetro vazio não vai; comentários e <code>objId</code> saem; " +
       "datas ficam <code>AAAA-MM-DD</code>; IPv6 por extenso em minúsculas (<code>fe80:0:0:0:…</code>); listas (<code>element</code>) em ordem.</li>" +
       "<li><b>Classes que o SRAN não leva</b>: " + R.dropClasses.map(function (c) { return "<code>" + c + "</code>"; }).join(", ") + ".</li>" +
       "<li><b>" + dropN + " parâmetros</b> só de leitura/versão (ex.: <code>NODE.SWVERSION</code>, <code>APPLICATION.AV</code>, <code>TASM.DATE</code>, <code>RRU.ST</code>) saem.</li>" +
       "<li><b>Dependências</b> (o parâmetro só fica quando vale):<ul><li>" + cond.join("</li><li>") + "</li></ul></li>" +
-      "<li><b>NODE</b>: <code>PRODUCTTYPE=118</code>, <code>NODENAME=&lt;site&gt;</code>, <code>WM=0</code>, <code>WMEXTENSION=0</code>. <b>APPLICATION</b>: <code>AN</code> “default” → “eNodeB”.</li>" +
+      "<li><b>NODE</b>: <code>PRODUCTTYPE=118</code> (5900: <code>126</code>), <code>NODENAME=&lt;site&gt;</code>, <code>WM=0</code>, <code>WMEXTENSION=0</code>. <b>APPLICATION</b>: <code>AN</code> “default” → “eNodeB”.</li>" +
       "<li><b>Transmissão</b>: portas <code>ETHPORT</code> 2 e 3 da UMPT (<code>PORTID = SN×10+PN</code>, PA/SPEED/DUPLEX=255, ARPPROXY=0) e os <code>RSCGRP</code> 126 delas; " +
       "rota por túnel (<code>IPRT</code> SBT=4, IFT=8) ganha o <code>RSCGRP</code> do túnel (SBT=4, PT=15).</li>" +
       "<li><b>Classes novas</b>: <code>CPSWITCH</code> (ES=0), <code>UDPPING</code> (5000 ms, 3, DSCP 48) e, até o RAN19, <code>SINGLEIPSWITCH</code> (0). " +
@@ -510,7 +519,34 @@ var SRANCONV = (function () {
   })();
 
   // ---------------------------------------------------------------- leitura dos arquivos (zip / tar.gz / gz / xml)
-  var items = [], refs = [], seq = 0;
+  var items = [], refs = [], seq = 0, insp = [];
+  // ---------------------------------------------------------------- SRAN pronto: leitura + equivalências (núcleo CFG_INSPECT)
+  function drawInsp() {
+    var card = $("s4InspCard"); if (!card) return;
+    card.hidden = !insp.length;
+    $("s4Insp").innerHTML = insp.map(function (o, i) {
+      var R = o.R;
+      var hw = R.boards.map(function (b) { return b.type + " slot " + b.sn + (b.ws ? " (" + b.ws + ")" : ""); }).join(" · ");
+      var rr = R.rrus.map(function (u) { return "<tr><td>" + esc(u.cn + "/" + u.srn + "/" + u.sn) + "</td><td>" + esc(u.type) + "</td><td>" + esc(u.mode) + "</td><td>" + esc(u.tx + "T" + u.rx + "R") + "</td><td>" + esc(u.name) + "</td><td>" + esc(u.chain) + (u.viaRhub ? " (RHUB " + esc(u.head) + ")" : " (" + esc(u.head) + ")") + "</td></tr>"; }).join("");
+      var lc = R.lte.map(function (c) { return "<tr><td>LTE</td><td>" + esc(c.id) + "</td><td>" + esc(c.name) + "</td><td>B" + esc(c.band) + " " + esc(c.freq) + " · " + esc(c.earfcn) + " · " + esc(c.bw) + "</td><td>" + esc(c.pci) + "</td><td>" + esc(c.txrx) + "</td><td>" + (c.bind === "GRUPO" ? "grupo " + esc(c.grp.join(",")) + " → SECEQM " : "SECEQM ") + esc(c.secs.join(",")) + " · BB " + esc(c.bb.join(",")) + "</td><td>" + (c.rs !== "" ? (c.rs / 10).toFixed(1) + " dBm" : "") + "</td></tr>"; }).join("") +
+        R.nr.map(function (c) { return "<tr><td>NR</td><td>" + esc(c.id) + "</td><td>" + esc(c.name) + "</td><td>" + esc(c.band) + " · " + esc(c.dl) + " (SSB " + esc(c.ssb) + ") · " + esc(c.scs) + "</td><td>" + esc(c.pci) + "</td><td>" + esc(c.txrx) + "</td><td>TRP " + esc(c.trp) + " → SECEQM " + esc(c.secs.join(",")) + " · BB " + esc(c.bb === "255" ? "auto" : c.bb) + "</td><td>" + (c.pwr ? (c.pwr / 10).toFixed(1) + " dBm" : "") + "</td></tr>"; }).join("");
+      return '<div class="s4-insp"><h3 style="margin:6px 0">' + esc(R.site) + ' <span class="muted" style="font-weight:400;font-size:12.5px">' + esc(R.product + " · producttype " + R.producttype + " · " + R.version + " · " + R.functions.join(" + ") + (R.lampsite ? " · LampSite" : "")) + "</span></h3>" +
+        '<div class="muted" style="font-size:12.5px">' + esc(R.bbu) + " · " + esc(hw) + " · origem: " + esc(o.src) + "</div>" +
+        "<h4 style=\"margin:10px 0 4px\">O que tem de diferente</h4><ul>" + R.diffs.map(function (x) { return "<li><b>" + esc(x.t) + "</b>: " + esc(x.x) + "</li>"; }).join("") + "</ul>" +
+        (R.checks.length ? "<h4 style=\"margin:10px 0 4px\">Conferências</h4><ul>" + R.checks.map(function (x) { return '<li class="' + (x.ok ? (x.info ? "" : "ok") : "er") + '">' + (x.ok ? (x.info ? "ℹ " : "✓ ") : "✗ ") + esc(x.x) + "</li>"; }).join("") + "</ul>" : "") +
+        '<div class="tw"><table class="s4t"><thead><tr><th>RRU / pRRU</th><th>Tipo</th><th>Modo</th><th>TxRx</th><th>Nome</th><th>Chain</th></tr></thead><tbody>' + rr + "</tbody></table></div>" +
+        '<div class="tw" style="margin-top:8px"><table class="s4t"><thead><tr><th>RAT</th><th>Local</th><th>Célula</th><th>Banda · ARFCN · BW</th><th>PCI</th><th>TxRx</th><th>Ligação</th><th>Potência</th></tr></thead><tbody>' + lc + "</tbody></table></div>" +
+        '<div class="row" style="margin-top:10px"><button class="ghost sm" type="button" data-icopy="lst" data-i="' + i + '">Copiar LST (conferir no site)</button><button class="ghost sm" type="button" data-icopy="add" data-i="' + i + '">Copiar MML equivalente</button><button class="ghost sm" type="button" data-icopy="all" data-i="' + i + '">Baixar relatório .txt</button></div>' +
+        '<pre class="mono" style="font-size:11.5px;max-height:260px;overflow:auto;background:var(--c-bg);border:1px solid var(--c-border);padding:8px;border-radius:6px">' + esc(R.lst.join("\n") + "\n\n" + R.add.join("\n")) + "</pre></div>";
+    }).join('<hr style="border:0;border-top:1px solid var(--c-border);margin:14px 0">');
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-icopy]"); if (!b) return;
+    var o = insp[+b.dataset.i]; if (!o) return;
+    var k = b.dataset.icopy, t = k === "lst" ? o.R.lst.join("\n") : k === "add" ? o.R.add.join("\n") : CFG_INSPECT.report(o.R);
+    if (k === "all") { var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([t], { type: "text/plain" })); a.download = o.R.site + "_diferencas.txt"; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 1000); return; }
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { var x = b.textContent; b.textContent = "✓ copiado"; setTimeout(function () { b.textContent = x; }, 1200); }, function () {});
+  });
   async function gunzip(u8) {
     if (typeof DecompressionStream === "undefined") throw new Error("Este navegador não descompacta .gz — use Chrome ou Edge atualizado.");
     var ab = await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
@@ -567,7 +603,11 @@ var SRANCONV = (function () {
       if (!xs.length) { errs.push(f.name + ": não achei backup de configuração (ENBCFG.XML) dentro."); continue; }
       for (var k = 0; k < xs.length; k++) {
         var x = xs[k], pt = (/producttype="(\d+)"/i.exec(x.text.slice(0, 3000)) || [])[1];
-        if (pt === "118") { addRef(x, f); continue; }
+        if (pt === "118" || pt === "126" || /FunctionType="gNodeBFunction"/.test(x.text.slice(0, 2000000))) {
+          addRef(x, f);
+          if (typeof CFG_INSPECT !== "undefined") { try { insp = insp.filter(function (o) { return o.src !== srcLabel(f, x.name); }); insp.push({ src: srcLabel(f, x.name), R: CFG_INSPECT.inspect(x.text) }); } catch (e) { errs.push(f.name + ": " + (e.message || e)); } }
+          continue;
+        }
         await new Promise(function (r) { setTimeout(r, 0); });                 // deixa a tela respirar entre os sites
         var it = { id: ++seq, src: srcLabel(f, x.name) };
         try {
@@ -581,7 +621,8 @@ var SRANCONV = (function () {
       }
     }
     items.forEach(compareRef);
-    $("s4Msg").innerHTML = (n ? '<div class="s4-msg ok">' + n + " backup(s) convertido(s)" + (refs.length ? " · " + refs.length + " SRAN de referência carregado(s)" : "") + ".</div>" : "") +
+    drawInsp();
+    $("s4Msg").innerHTML = (insp.length ? '<div class="s4-msg ok">' + insp.length + " backup(s) que já é(são) SRAN: veja o card ★ abaixo (diferenças + comandos).</div>" : "") + (n ? '<div class="s4-msg ok">' + n + " backup(s) convertido(s)" + (refs.length ? " · " + refs.length + " SRAN de referência carregado(s)" : "") + ".</div>" : "") +
       (errs.length ? '<div class="s4-msg er"><b>Não convertidos:</b><ul style="margin:4px 0 0 18px;padding:0">' + errs.map(function (e) { return "<li>" + esc(e) + "</li>"; }).join("") + "</ul></div>" : "");
     draw();
   }
@@ -697,7 +738,7 @@ var SRANCONV = (function () {
     var d = new Date(), stamp = d.getFullYear() + ("0" + (d.getMonth() + 1)).slice(-2) + ("0" + d.getDate()).slice(-2);
     save(await z.generateAsync({ type: "blob", compression: "DEFLATE" }), "SRAN_" + stamp + "_" + ok.length + "sites.zip");
   });
-  $("s4Clear").addEventListener("click", function () { items = []; refs = []; $("s4Msg").innerHTML = ""; draw(); });
+  $("s4Clear").addEventListener("click", function () { items = []; refs = []; insp = []; drawInsp(); $("s4Msg").innerHTML = ""; draw(); });
 
   // ---------------------------------------------------------------- arrastar / escolher
   var drop = $("s4Drop");

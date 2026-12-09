@@ -630,5 +630,28 @@ bate 100% com o SRAN do MAE):
   rota por túnel, `CPSWITCH`, `UDPPING`, `SINGLEIPSWITCH` (até RAN19) e a tabela `UDT` padrão do SRAN;
 - classes e parâmetros na ordem do SRAN do MAE da mesma versão.
 
+**BBU5900**: backup 4G puro com `nenrmversion` `5900LTEDATA…` sai com `producttype` **126** (BTS5900) — antes saía 118 por engano.
+
+### Backup que já é SRAN (card ★) — 5900, 5G, LampSite
+
+`CFGDATA.XML` que já é SRAN (producttype 118/126, ou com `gNodeBFunction`/`NodeBFunction`) **não é convertido**
+(antes virava um "SRAN" com producttype 118 e quebrava o 5900). A aba lê o arquivo (`CFG_INSPECT`, `js/cfg_inspect.js`,
+núcleo sem DOM) e mostra no card ★:
+
+- **o que tem de diferente** do site macro 3900: BBU5900 / BTS5900 (126); bloco 5G (`gNodeBFunction`, NSA/SA);
+  **LampSite** (RHUB + pRRU MPMU, RRUCHAIN com cabeça na RHUB); célula LTE ligada por **grupo de Sector Equipment**
+  (`EUSECTOREQMGROUP` + `EUSECEQMGRPITEM`, `MultiRruCellMode=MPRU_AGGREGATION`) em vez de `EUCELLSECTOREQM`;
+  RS do grupo 32767 → vale o `PDSCHCFG`; NR com `BasebandEqmId=255` (automático); ARFCN do **SSB** (do GSCN
+  `SsbFreqPos`) × `DlNarfcn` central — o `NRNFREQ` do LTE usa o do SSB (ex.: GSCN 7854 → 634080); nome de RRU
+  que não bate com o modo/setor (com o `MOD RRU:RN=` sugerido); transmissão mista (DEVIP/IPRT × SCTPHOST/EPGROUP);
+- **conferências** (NRNFREQ × SSB das células NR, célula sem Sector Equipment, NR sem cobertura);
+- tabelas de RRU/pRRU e células (LTE + NR) com ligação, baseband e potência;
+- **Copiar LST** (conferir no site), **Copiar MML equivalente** (ADD EUSECTOREQMGROUP/EUSECEQMGRPITEM,
+  MOD PDSCHCFG, ADD NRDUCELLTRP/NRDUCELLCOVERAGE…) e **Baixar relatório .txt**.
+
+Na Rodada 1 entraram `LST EUSECTOREQMGROUP`, `LST EUSECEQMGRPITEM` e `LST RHUB`: em LampSite as células LTE
+passam a aparecer ligadas ao Sector Equipment/baseband (aba 5) e, na Conexão física (aba 6), o pRRU liga na RHUB
+e a RHUB na BBP.
+
 O núcleo (`SRANCONV` em `js/sran_conv.js`) não usa DOM e roda também no node:
 `node -e "const C=require('./js/sran_conv.js'); const r=C.convert(require('fs').readFileSync('ENBCFG.XML','latin1')); require('fs').writeFileSync(r.fileName, Buffer.from(C.finish(r.body).bytes))"`

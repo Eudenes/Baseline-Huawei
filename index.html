@@ -682,7 +682,7 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
 /* Versão do site — a cada publicação suba SITE_VERSION aqui E o "v" do version.json, sempre iguais.
    A página confere o version.json do servidor; se for mais nova, o selo fica laranja e um clique recarrega. */
 (function () {
-  var SITE_VERSION = "7.26";
+  var SITE_VERSION = "7.27";
   window.SITE_VERSION = SITE_VERSION;
   var el;
   function iniciar() {
@@ -2445,7 +2445,11 @@ window.CA_TOOL={
     { key: "seceq", cmd: "LST SECTOREQM:;",                 title: "List Sector Equipment Configuration",   required: false },
     { key: "nrcell",cmd: "LST NRDUCELL:;",                  byCmd: true,                                    required: false },
     { key: "nrtrp", cmd: "LST NRDUCELLTRP:;",               byCmd: true,                                    required: false },
-    { key: "nrcov", cmd: "LST NRDUCELLCOVERAGE:;",          byCmd: true,                                    required: false }
+    { key: "nrcov", cmd: "LST NRDUCELLCOVERAGE:;",          byCmd: true,                                    required: false },
+    // LampSite (RHUB + pRRU): a célula LTE liga em grupo de Sector Equipment (não existe EUCELLSECTOREQM)
+    { key: "eugrp", cmd: "LST EUSECTOREQMGROUP:;",          byCmd: true,                                    required: false },
+    { key: "eugri", cmd: "LST EUSECEQMGRPITEM:;",           byCmd: true,                                    required: false },
+    { key: "rhub",  cmd: "LST RHUB:;",                      byCmd: true,                                    required: false }
   ];
   var ROUND1_CMDS = ROUND1_SECTIONS.map(function (s) { return s.cmd; });
   var LTE_BAND_FREQ = {
@@ -2717,6 +2721,28 @@ window.CA_TOOL={
       var c = getCell(id, "LTE");
       c.links.push({ src: "PRB", prb: col(r, "PRB ID"), sec: col(r, "Sector Equipment ID"), bb: col(r, "Baseband Equipment ID"), rs: col(r, "Reference Signal Power(0.1dBm)") });
       refreshCell(c);
+    });
+    // LampSite: EUSECTOREQMGROUP (baseband/RS do grupo) + EUSECEQMGRPITEM (Sector Equipment de cada grupo)
+    var eqGrp = {};
+    (found.eugrp || []).forEach(function (r) {
+      var id = colAny(r, ["Local cell ID"]), g = colAny(r, ["Sector equipment group ID"]);
+      if (id === undefined || id === "") return;
+      var rs = nn(colAny(r, ["Reference signal power(0.1dBm)"]));
+      eqGrp[id + "_" + g] = { bb: nn(colAny(r, ["Baseband equipment ID"])), rs: rs === "32767" ? "" : rs, used: false };
+    });
+    (found.eugri || []).forEach(function (r) {
+      var id = colAny(r, ["Local cell ID"]), g = colAny(r, ["Sector equipment group ID"]), se = nn(colAny(r, ["Sector equipment ID"]));
+      if (id === undefined || id === "" || se === "") return;
+      var gi = eqGrp[id + "_" + g] || {}, c = getCell(id, "LTE");
+      gi.used = true;
+      c.links.push({ src: "GRP", grp: g, sec: se, bb: gi.bb || "", rs: gi.rs || "" });
+      c.sectorGroup = true;
+      refreshCell(c);
+    });
+    Object.keys(eqGrp).forEach(function (k) {                       // grupo sem item lido: liga só a baseband
+      if (eqGrp[k].used) return;
+      var c = getCell(k.split("_")[0], "LTE");
+      c.links.push({ src: "GRP", grp: k.split("_")[1], bb: eqGrp[k].bb, rs: eqGrp[k].rs }); c.sectorGroup = true; refreshCell(c);
     });
     (found.uloc || []).forEach(function (r) {
       var id = col(r, "Local Cell ID");
@@ -3591,6 +3617,14 @@ window.CA_TOOL={
         type: col(r, "RRU type"), mode: col(r, "RF Unit Working Mode"), rx: col(r, "Number of RX channels"), tx: col(r, "Number of TX channels"),
         name: nn(col(r, "RRU Name")), admin: col(r, "Administrative State"), ports: [] };
     });
+    // RHUB (LampSite): entra como nó da cadeia — a BBP liga na RHUB e as RRUCHAIN dos pRRU têm a RHUB como cabeça
+    (found.rhub || []).forEach(function (r) {
+      var cab = colAny(r, ["Cabinet No."]), srn = colAny(r, ["Subrack No."]), slot = colAny(r, ["Slot No."]);
+      if (srn === undefined) return;
+      var k = rkey(cab, srn, slot);
+      phys.rrus[k] = { k: k, cab: cab, srn: srn, slot: slot || "0", chain: colAny(r, ["RHUB Chain No.", "Chain No.", "RRU Chain No."]), pos: colAny(r, ["RHUB Position", "Position"]) || "0",
+        type: "RHUB", mode: "", rx: "0", tx: "0", name: nn(colAny(r, ["RHUB Name", "Name"])), admin: colAny(r, ["Administrative State"]), ports: [], isRhub: true };
+    });
     function addPort(k, ch) { var u = phys.rrus[k]; if (u && ch && u.ports.indexOf(ch) === -1) u.ports.push(ch); }
     (found.sector || []).forEach(function (r) {
       var id = col(r, "Sector ID"); if (id === undefined) return;
@@ -4058,6 +4092,7 @@ window.CA_TOOL={
     }
     effChainNos().forEach(function (no) {
       var c = chainOf(no), k = rkey(c.cab, c.srn, c.slot);
+      if (phys.rrus[k] && phys.rrus[k].isRhub) return;                // cabeça = RHUB (LampSite): liga na RHUB, não numa placa
       var b = M.nodes["B:" + k] || node("B:" + k, { t: "B", k: k, cab: c.cab, srn: c.srn, slot: c.slot, ports: {} });
       b.ports[c.port] = c;
     });
@@ -4082,6 +4117,11 @@ window.CA_TOOL={
         if (i === 0) {
           if (!c) return;
           var bk = rkey(c.cab, c.srn, c.slot);
+          if (phys.rrus[bk] && phys.rrus[bk].isRhub) {                     // pRRU pendurado na RHUB
+            edge("R:" + bk, "R:" + u.k, "ro:" + bk, "ri:" + u.k, "fo casc");
+            M.edges[M.edges.length - 1].chain = no;
+            return;
+          }
           edge("B:" + bk, "R:" + u.k, "bp:" + bk + "_" + c.port, "ri:" + u.k, "fo");
           M.edges[M.edges.length - 1].chain = no;
         } else {
@@ -6892,7 +6932,8 @@ bindAll();document.addEventListener('DOMContentLoaded',bindAll);setInterval(bind
 <script src="js/doc_mail.js?v=20261204b"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="js/sran20.js?v=20261205a"></script>
-<script src="js/sran_conv.js"></script>
+<script src="js/cfg_inspect.js?v=20261209a"></script>
+<script src="js/sran_conv.js?v=20261209a"></script>
 <script src="js/sran_3g_model.js"></script>
 <script src="js/sran_3g.js?v=20261205a"></script>
 <script src="js/engsi_core.js?v=20261205a"></script>
