@@ -164,6 +164,13 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
 1 Matriz Célula × DL EARFCN · 2 Parâmetros dos ADD · 3 Script · 4 Carrier Aggregation ·
 **5 Vizinhança 4G → 5G (NRNFREQ)** · 6 Vizinhança 4G → 3G (UTRANNFREQ) · 7 Clonar / Redeclarar · 8 Comandos na RNC.
 
+### 8 · Comandos na RNC (vizinhança 3G)
+
+- Campo **RNC** (NE no MAE): vem da planilha MOU 3G da aba RanSharing (placeholder); digitado, fica salvo por site.
+- **▶ Ler da RNC**: roda a consulta 8.1 (`LST NODE`, `LST UCELLNFREQPRIOINFO`, `LST UINTRAFREQNCELL`, `LST UINTERFREQNCELL`)
+  na RNC pelo MAE, cola o retorno em 8.2 e processa. Clique numa linha da consulta para ir até a resposta dela.
+- Script 8.5: **▶ Executar na RNC** (roda no NE do campo RNC, sem exigir a Entrada; RMV/ADD pedem confirmação).
+
 ### 5 · Vizinhança 4G → 5G — NRNFREQ (executar na BTS)
 
 - Entrada: `LST NRNFREQ:;` faz parte da Rodada 1. Lê a resposta em tabela e também no formato

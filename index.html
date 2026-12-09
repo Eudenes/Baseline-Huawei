@@ -682,7 +682,7 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
 /* Versão do site — a cada publicação suba SITE_VERSION aqui E o "v" do version.json, sempre iguais.
    A página confere o version.json do servidor; se for mais nova, o selo fica laranja e um clique recarrega. */
 (function () {
-  var SITE_VERSION = "7.29";
+  var SITE_VERSION = "7.30";
   window.SITE_VERSION = SITE_VERSION;
   var el;
   function iniciar() {
@@ -998,7 +998,7 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
   <div class="grid2" style="grid-template-columns:1fr 1.3fr">
     <div>
       <div class="ir-sub">8.1 Consulta — rodar na RNC</div>
-      <div class="row" style="margin-bottom:6px"><button type="button" id="irQCopy">Copiar consulta</button><span id="irQStat" class="mute"></span></div>
+      <div class="row" style="margin-bottom:6px"><label class="f" title="NE da RNC no MAE (vem da planilha MOU 3G da aba RanSharing; pode digitar)">RNC<input id="irRncNe" placeholder="ex.: AMGA04" style="width:110px;text-transform:uppercase"></label><button type="button" class="primary" id="irReadMae" title="Roda a consulta 8.1 na RNC pelo MAE, cola o retorno em 8.2 e processa">▶ Ler da RNC</button><button type="button" id="irQCopy">Copiar consulta</button><span id="irQStat" class="mute"></span></div>
       <textarea id="irQ" rows="9" readonly></textarea>
     </div>
     <div>
@@ -6830,7 +6830,7 @@ function buildRnc(){
 }
 function copy(id,st){var t=$(id).value;var ok=function(){if(st)$(st).textContent='Copiado ✓';};function fb(){$(id).select();document.execCommand('copy');ok();}if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(ok,fb);else fb();}
 function dl(id,name){var b=new Blob([$(id).value.replace(/\n/g,'\r\n')],{type:'text/plain'});var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);}
-function loadSaved(){var s=siteName();loadE();if(!s)return;try{$('irIn').value=localStorage.getItem(LS+s)||'';}catch(e){}}
+function loadSaved(){var s=siteName();loadE();try{showRncNe();}catch(e){}if(!s)return;try{$('irIn').value=localStorage.getItem(LS+s)||'';}catch(e){}}
 function refresh(){try{render45();}catch(e){console.error(e);}try{render43();buildQuery();buildRnc();}catch(e){console.error(e);}}
 delayClick($('ir45Mx'),tog45,edit45);
 $('ir45Rst').addEventListener('click',function(){E.a45={};E.m45={};E.c45={};saveE();render45();});
@@ -6875,13 +6875,40 @@ $('ir45Dl').addEventListener('click',function(){dl('ir45Out',(siteName()||'site'
 $('ir43Copy').addEventListener('click',function(){copy('ir43Out','ir43Stat');});
 $('ir43Dl').addEventListener('click',function(){dl('ir43Out',(siteName()||'site')+'_4G_3G_UTRANNFREQ_BTS.txt');});
 $('irQCopy').addEventListener('click',function(){copy('irQ','irQStat');});
+/* ---- RNC no MAE: nome do NE (salvo por site; padrão = planilha MOU 3G do RanSharing) e leitura direta ---- */
+var LSN='TB_IRAT_RNCNE_';
+function rncFromPlan(){try{var s=siteName(),R=s&&window.RS4G&&window.RS4G.plan3g?window.RS4G.plan3g(s):[];var r=mode(R.filter(function(x){return x.rnc;}),function(x){return x.rnc;});return r?String(r.rnc).toUpperCase():'';}catch(e){return '';}}
+function rncNe(){var v=($('irRncNe').value||'').trim().toUpperCase();return v||rncFromPlan();}
+function showRncNe(){var s=siteName(),v='';try{v=s?localStorage.getItem(LSN+s)||'':'';}catch(e){}$('irRncNe').value=v;$('irRncNe').placeholder=rncFromPlan()||'ex.: AMGA04';}
+$('irRncNe').addEventListener('change',function(){var s=siteName(),v=this.value.trim().toUpperCase();this.value=v;try{if(s){if(v)localStorage.setItem(LSN+s,v);else localStorage.removeItem(LSN+s);}}catch(e){}});
+$('irReadMae').addEventListener('click',async function(){
+  var btn=this,st=$('irQStat'),ne=rncNe(),cmds=($('irQ').value||'').split('\n').map(function(l){return l.trim();}).filter(function(l){return /^LST\s/i.test(l);});
+  if(!cmds.length){st.textContent='Sem consulta — carregue as células 3G do site (rodada 1).';return;}
+  if(!ne){st.textContent='Informe a RNC (NE no MAE).';$('irRncNe').focus();return;}
+  if(!window.MAE){st.textContent='Painel do MAE não carregado.';return;}
+  var ms=window.MAE.state();
+  if(!ms.online||!ms.logged){st.textContent='Conecte no MAE (aba Entrada → Executar no MAE).';return;}
+  if(ms.busy){st.textContent='O painel do MAE está ocupado — tente em instantes.';return;}
+  btn.disabled=true;st.textContent='lendo a RNC '+ne+' ('+cmds.length+' comandos)…';
+  window.MAE.setBusy(true,'a leitura da RNC (Inter-Freq · bloco 8)');
+  try{
+    var r=await window.MAE.api('/run',{ne:ne,cmds:cmds});
+    if(!Array.isArray(r))throw new Error('resposta inválida do helper');
+    if(r[0]&&/^REG NE/i.test(r[0].cmd||'')&&!r[0].ok)throw new Error('REG NE falhou para '+ne);
+    $('irIn').value=r.filter(function(y){return !/^(REG|UNREG) NE/i.test(y.cmd||'');}).map(function(y){return '%%/*0*/'+(y.cmd||'')+'%%\n'+(y.resp||'');}).join('\n');
+    $('irIn').dispatchEvent(new Event('input'));
+    $('irGo').click();
+    st.textContent='RNC '+ne+' lida '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' ✓';
+  }catch(e){st.textContent='✖ '+e.message;}
+  finally{await window.MAE.api('/unreg',{}).catch(function(){});window.MAE.setBusy(false);btn.disabled=false;}
+});
 $('irCopy').addEventListener('click',function(){copy('irOut','irStat');});
 $('irDl').addEventListener('click',function(){dl('irOut',(siteName()||'site')+'_RNC_vizinhanca_3G.txt');});
 var lastSite=null;
 function later(){setTimeout(function(){var s=siteName();if(s!==lastSite){lastSite=s;loadSaved();}refresh();},120);}
 ['uniGo','uniSample','btn2','tab-ca','uniReset'].forEach(function(id){var b=$(id);if(b)b.addEventListener('click',later);});
 var ht=$('histTbl');if(ht)ht.addEventListener('click',later);
-window.IRAT_TOOL={refresh:refresh,parseRnc:parseRnc,parseUtran:parseUtran,parseNr:parseNr};
+window.IRAT_TOOL={refresh:refresh,parseRnc:parseRnc,parseUtran:parseUtran,parseNr:parseNr,rncName:function(){return rncNe();}};
 later();
 })();
 </script>
@@ -6969,7 +6996,7 @@ bindAll();document.addEventListener('DOMContentLoaded',bindAll);setInterval(bind
 <script src="js/rs_4g.js?v=20261209d"></script>
 <script src="js/pw_umts.js?v=20261209a"></script>
 <script src="js/ret_ald.js?v=20261203b"></script>
-<script src="mae_exec.js?v=20261209a"></script>
+<script src="mae_exec.js?v=20261209b"></script>
 <script src="js/kpi_mae.js?v=20261203b"></script>
 <script src="js/sw_cfgfile.js?v=20261205c"></script>
 <script src="js/doc_mail.js?v=20261204b"></script>
