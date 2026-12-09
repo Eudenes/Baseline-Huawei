@@ -1,10 +1,10 @@
 /* =====================================================================
    Aba 7 Potência — card "4 · 3G (UMTS): potência por portadora"
    Lê as células UMTS da Entrada (PL_TOOL.powerModel: ULOCELL, RRU, banda, Max Output Power)
-   e, com a planilha MOU 3G do RS_4G (RS4G.plan3g), conta as portadoras por banda (site × planilha).
+   e, com a planilha MOU 3G do RanSharing (RS4G.plan3g), conta as portadoras por banda (site × planilha).
    Sugere o MAXPWR (0,1 dBm) por portadora só para BAIXAR quando a banda ganha portadora (expansão)
    ou quando passa do limite por canal da doc Huawei (PW_HW); nunca sobe sozinho.
-   Gera MOD ULOCELL (site) + rollback; a RNC (MOD UCELL MAXTXPOWER) sai na seção 9 do RS_4G.
+   Gera MOD ULOCELL (site) + rollback; a RNC (MOD UCELL MAXTXPOWER) sai na seção 9 do RanSharing.
    Exposto como window.PW_UMTS.
    ===================================================================== */
 (function () {
@@ -29,9 +29,9 @@
   var card = document.createElement("section");
   card.className = "pw-card"; card.id = "pwU3";
   card.innerHTML = '<div class="pw-scripthead"><h3 class="pw-h">4 · 3G (UMTS) — potência por portadora</h3><button class="pw-btn ghost" type="button" id="pwU3Re">↻ Recalcular</button></div>' +
-    '<p class="pw-note" style="margin-top:0">Portadoras por banda = o maior entre o site (células UMTS na mesma RRU e banda) e a planilha MOU 3G (UARFCN distintos na banda, RS_4G). ' +
+    '<p class="pw-note" style="margin-top:0">Portadoras por banda = o maior entre o site (células UMTS na mesma RRU e banda) e a planilha MOU 3G (UARFCN distintos na banda, RanSharing). ' +
     'Sugere <b>baixar</b> o MAXPWR quando a banda ganha portadora (expansão) ou passa do limite por canal da doc Huawei — nunca sobe sozinho. Edite o valor (0,1 dBm) se quiser outro. ' +
-    'A RNC (<code>MOD UCELL:MAXTXPOWER</code>) sai na seção 9 do RS_4G com os mesmos valores — ao baixar, rode a RNC <b>antes</b> do site.</p>' +
+    'A RNC (<code>MOD UCELL:MAXTXPOWER</code>) sai na seção 9 do RanSharing com os mesmos valores — ao baixar, rode a RNC <b>antes</b> do site.</p>' +
     '<div id="pwU3Tbl"></div>' +
     '<div class="pw-scripts"><div><div class="pw-sl">Aplicar no site <span id="pwU3Cnt" class="muted"></span></div><pre class="pw-pre" id="pwU3Script"></pre>' +
     '<div class="pw-row"><button class="pw-btn primary" type="button" id="pwU3Copy">Copiar script 3G</button></div></div>' +
@@ -88,7 +88,7 @@
     var chg = m.rows.filter(function (r) { return r.cur != null && r.fin != null && r.fin !== r.cur; });
     chg.sort(function (a, b) { return (a.fin - a.cur) - (b.fin - b.cur); });            // quem baixa primeiro
     var L = chg.map(function (r) { return "MOD ULOCELL:ULOCELLID=" + r.id + ",LOCELLTYPE=NORMAL_CELL,MAXPWR=" + r.fin + ";   // " + r.cur + " → " + r.fin + " (" + fw(mpW(r.fin)) + ")"; });
-    $("pwU3Script").textContent = L.length ? "// Potência 3G (site) — " + m.ne + "\n// Ao BAIXAR: rode antes o MOD UCELL:MAXTXPOWER na RNC (RS_4G · seção 9)\n" + L.join("\n") : "— nada para aplicar —";
+    $("pwU3Script").textContent = L.length ? "// Potência 3G (site) — " + m.ne + "\n// Ao BAIXAR: rode antes o MOD UCELL:MAXTXPOWER na RNC (RanSharing · seção 9)\n" + L.join("\n") : "— nada para aplicar —";
     $("pwU3Rb").textContent = chg.length ? chg.map(function (r) { return "MOD ULOCELL:ULOCELLID=" + r.id + ",LOCELLTYPE=NORMAL_CELL,MAXPWR=" + r.cur + ";"; }).join("\n") : "";
     $("pwU3Cnt").textContent = chg.length ? "(" + chg.length + " célula(s))" : "";
     fire();
@@ -115,6 +115,8 @@
 
   window.PW_UMTS = {
     render: render,
+    // todas as células 3G do último cálculo (id, band, rru, cur, sug, fin) — usado pela criação de células novas
+    rows: function (ne) { return ne && last.site.toUpperCase() === String(ne).toUpperCase() ? last.rows.slice() : []; },
     // mudanças de potência 3G do site (mesmos valores para a RNC: Cell ID = ULOCELLID)
     changes: function (ne) { if (!ne || last.site.toUpperCase() !== String(ne).toUpperCase()) return [];
       return last.rows.filter(function (r) { return r.cur != null && r.fin != null && r.fin !== r.cur; }).map(function (r) { return { id: r.id, from: r.cur, to: r.fin, band: r.band }; }); }

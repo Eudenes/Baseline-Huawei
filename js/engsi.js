@@ -8,7 +8,7 @@
      viram "duplicado"), extrai os IPs com o ENGSI_CORE (js/engsi_core.js) e grava no banco (planilha, aba engsi);
    · plano B: "Carregar do PC" (arquivos escolhidos à mão).
    Mostra os IPs com filtros, origem de cada valor (aba!célula), versões, revisão (corrigir valor, ensinar operadora)
-   e exporta .xlsx. Exporta window.ENGSI (usado pela etapa 0 do RS_4G). */
+   e exporta .xlsx. Exporta window.ENGSI (usado pela etapa 0 do RanSharing). */
 (function () {
   "use strict";
   var TAB_NUM = 15;
@@ -460,7 +460,7 @@
       h += '<div class="muted" style="font-size:12px;margin-top:4px">Também em: ' + outros.map(function (x) { return esc(x.eng + " v" + x.ver) + " (" + esc(x.infraIp || x.s1Ip) + ")"; }).join(" · ") + "</div>";
     }
     h += '<div class="eng-bar" style="margin:8px 0 0"><button class="ghost sm" type="button" data-copy="' + esc(r.k) + '">Copiar IPs</button>' +
-      '<button class="ghost sm" type="button" data-rs4g="' + esc(r.site) + '">Usar no RS_4G (etapa 0)</button>' +
+      '<button class="ghost sm" type="button" data-rs4g="' + esc(r.site) + '">Usar no RanSharing (etapa 0)</button>' +
       '<button class="ghost sm" type="button" data-fixopen="' + esc(r.k) + '">Corrigir valores</button>' +
       '<button class="ghost sm" type="button" data-view="' + esc(r.k) + '">🔍 Mostrar a planilha e ensinar</button></div>';
     if (S.fixOpen === r.k) h += fixForm(r);
@@ -789,7 +789,7 @@
     tab: TAB_NUM,
     find: rowsFor,
     has: function (site) { return rowsFor(site).length > 0; },
-    // formato que a etapa 0 do RS_4G já entende (tabela com cabeçalho + coluna Operadora)
+    // formato que a etapa 0 do RanSharing já entende (tabela com cabeçalho + coluna Operadora)
     asEngBook: function (site) {
       var R = rowsFor(site); if (!R.length) return null;
       var H = ["Site ID", "Operadora", "Tecnologia", "VLAN", "IP de Infra do site", "Gateway de Infra do site", "Máscara de Infra", "IP Serviço S1&X2", "Máscara de Serviço", "IP O&M"];

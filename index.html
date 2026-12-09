@@ -656,7 +656,7 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
 <header class="app-head">
   <div class="app-top">
     <img class="app-logo" src="https://i.imgur.com/S6EvitM.png" alt="RF Team by Telebit" onerror="this.style.display='none'">
-    <div class="app-title"><h1>TELEBIT RAN - Ferramenta Huawei</h1><span>Status do site · Inter-Freq &amp; CA · Placas &amp; Células · Dimensionamento BBP · Conexão física · Baseline · Potência · Relatórios de RanSharing · BKP, CFGFILE e SW · RS_4G · New Site · 3G/4G puro → SRAN · ENG-SI</span></div>
+    <div class="app-title"><h1>TELEBIT RAN - Ferramenta Huawei</h1><span>Status do site · Inter-Freq &amp; CA · Placas &amp; Células · Dimensionamento BBP · Conexão física · Baseline · Potência · RanSharing · Relatórios de RanSharing · BKP, CFGFILE e SW · New Site · 3G/4G puro → SRAN · ENG-SI</span></div>
     <div class="app-ne"><label for="histQuick" class="muted" style="color:#cfd5e2">Site:</label><select id="histQuick" aria-label="Abrir site do histórico"><option value="">— histórico —</option></select><span id="neLbl"></span></div>
   </div>
   <nav class="app-tabs" role="tablist" aria-label="Ferramentas">
@@ -669,8 +669,8 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
     <button type="button" class="app-tab" role="tab" id="tab-pw" aria-controls="pane-pw" aria-selected="false"><span class="tn">7</span>Potência<span class="bdg" id="bdg-pw"></span></button>
     <button type="button" class="app-tab" role="tab" id="tab-bl" aria-controls="pane-bl" aria-selected="false"><span class="tn">8</span>Baseline (templates)<span class="bdg" id="bdg-bl"></span></button>
     <button type="button" class="app-tab" role="tab" id="tab-doc" aria-controls="pane-doc" aria-selected="false"><span class="tn">9</span>Documentação lógica<span class="bdg" id="bdg-doc"></span></button>
-    <button type="button" class="app-tab" role="tab" id="tab-rs" aria-controls="pane-rs" aria-selected="false"><span class="tn">10</span>Relatórios de RanSharing<span class="bdg" id="bdg-rs"></span></button>
-    <button type="button" class="app-tab" role="tab" id="tab-rs4g" aria-controls="pane-rs4g" aria-selected="false"><span class="tn">11</span>RS_4G<span class="bdg" id="bdg-rs4g"></span></button>
+    <button type="button" class="app-tab" role="tab" id="tab-rs4g" aria-controls="pane-rs4g" aria-selected="false"><span class="tn">10</span>RanSharing<span class="bdg" id="bdg-rs4g"></span></button>
+    <button type="button" class="app-tab" role="tab" id="tab-rs" aria-controls="pane-rs" aria-selected="false"><span class="tn">11</span>Relatórios de RanSharing<span class="bdg" id="bdg-rs"></span></button>
     <button type="button" class="app-tab" role="tab" id="tab-s20" aria-controls="pane-s20" aria-selected="false"><span class="tn">12</span>New Site<span class="bdg" id="bdg-s20"></span></button>
     <!-- NÃO EXISTE ABA 13: a numeração pula do 12 para o 14 (regra fixa; o código bloqueia qualquer aba 13). -->
     <button type="button" class="app-tab" role="tab" id="tab-s4g" aria-controls="pane-s4g" aria-selected="false"><span class="tn">14</span>3G/4G puro → SRAN<span class="bdg" id="bdg-s4g"></span></button>
@@ -682,7 +682,7 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
 /* Versão do site — a cada publicação suba SITE_VERSION aqui E o "v" do version.json, sempre iguais.
    A página confere o version.json do servidor; se for mais nova, o selo fica laranja e um clique recarrega. */
 (function () {
-  var SITE_VERSION = "7.23";
+  var SITE_VERSION = "7.24";
   window.SITE_VERSION = SITE_VERSION;
   var el;
   function iniciar() {
@@ -1888,7 +1888,7 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
 <!-- ================= ABA 3 — BKP, CFGFILE e SW (conteúdo montado por js/sw_cfgfile.js) ================= -->
 <div class="pane scB" id="pane-sw" role="tabpanel" aria-labelledby="tab-sw" hidden></div>
 
-<!-- ================= ABA 10 — RS_4G (conteúdo montado por js/rs_4g.js) ================= -->
+<!-- ================= ABA 10 — RanSharing (conteúdo montado por js/rs_4g.js) ================= -->
 <div class="pane scB" id="pane-rs4g" role="tabpanel" aria-labelledby="tab-rs4g" hidden></div>
 
 <!-- ================= ABA 11 — PLANILHA SRAN20 (conteúdo montado por js/sran20.js) ================= -->
@@ -4684,7 +4684,7 @@ window.CA_TOOL={
       };
     };
   // ================= EXPORT PARA A ABA POTÊNCIA =================
-  // usado pela aba RS_4G (js/rs_4g.js): células com Sector Equipment/baseband + setores, Sector Equipment e RRUs
+  // usado pela aba RanSharing (js/rs_4g.js): células com Sector Equipment/baseband + setores, Sector Equipment e RRUs
   window.PL_TOOL.rsModel = function () {
     var P = phys || { sectors: {}, secEqs: {}, rrus: {} };
     return JSON.parse(JSON.stringify({
@@ -4732,6 +4732,8 @@ window.CA_TOOL={
       if (t === "UMTS") {
         o.locMp = c.locMaxPower || "";
         o.mp = {}; c.links.forEach(function (l) { if (l.src === "ULSEC" && l.sec !== undefined) o.mp[String(l.sec)] = l.maxPower; });
+        o.bb = []; c.links.forEach(function (l) { if (l.src === "ULOCELL" && l.bb != null && l.bb !== "" && o.bb.indexOf(String(l.bb)) < 0) o.bb.push(String(l.bb)); });   // UL baseband (aba RanSharing · criar célula)
+        o.ul = c.ulUarfcn || ""; o.dlbb = c.dlBbId != null ? String(c.dlBbId) : "";
         out.umts.push(o);
       } else out.cells.push(o);
     });
@@ -6804,7 +6806,7 @@ pre.cj-on, textarea.cj-on{ cursor: pointer; }
 (function(){
 'use strict';
 // [caixa de comandos, caixa de respostas] — para nova aba com leitura, basta acrescentar o par aqui
-// (caixas criadas depois, como as do RS_4G, são ligadas sozinhas quando aparecem)
+// (caixas criadas depois, como as do RanSharing, são ligadas sozinhas quando aparecem)
 var PAIRS=[['uniCmds','uniIn'],['cmdsRound2','in2'],['irQ','irIn'],['r4Cmds','r4Read'],['r4TxCmds','r4TxRead'],['r4RncCmds','r4RncRead']];
 var $=function(id){return document.getElementById(id);};
 function nrm(s){return String(s||'').replace(/\s+/g,'').replace(/;+$/,'').toUpperCase();}
@@ -6870,13 +6872,14 @@ function bindAll(){PAIRS.forEach(bind);autoPairs().forEach(bind);}
 bindAll();document.addEventListener('DOMContentLoaded',bindAll);setInterval(bindAll,1500);
 })();
 </script>
-<script src="mae_bridge.js?v=20261205a"></script>
+<script src="mae_bridge.js?v=20261209a"></script>
 <script src="js/site_status_core.js?v=20261207a"></script>
 <script src="js/site_status.js?v=20261207a"></script>
-<script src="js/rs_4g.js?v=20261208b"></script>
-<script src="js/pw_umts.js?v=20261208a"></script>
+<script src="js/umts_new.js?v=20261209a"></script>
+<script src="js/rs_4g.js?v=20261209a"></script>
+<script src="js/pw_umts.js?v=20261209a"></script>
 <script src="js/ret_ald.js?v=20261203b"></script>
-<script src="mae_exec.js?v=20261208a"></script>
+<script src="mae_exec.js?v=20261209a"></script>
 <script src="js/kpi_mae.js?v=20261203b"></script>
 <script src="js/sw_cfgfile.js?v=20261205c"></script>
 <script src="js/doc_mail.js?v=20261204b"></script>
@@ -6886,6 +6889,6 @@ bindAll();document.addEventListener('DOMContentLoaded',bindAll);setInterval(bind
 <script src="js/sran_3g_model.js"></script>
 <script src="js/sran_3g.js?v=20261205a"></script>
 <script src="js/engsi_core.js?v=20261205a"></script>
-<script src="js/engsi.js?v=20261207a"></script>
+<script src="js/engsi.js?v=20261209a"></script>
 </body>
 </html>

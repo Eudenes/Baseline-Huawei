@@ -23,10 +23,12 @@
     { id: "pwScript", after: "pwCopy",     name: "Potência · script" },
     { id: "pwRb",     after: "pwCopyRb",   name: "Potência · rollback", label: "▶ Executar rollback" },
     { id: "output",   after: "copy",       name: "Baseline · saída gerada", retry: true },
-    { id: "rs4Out",   after: "rs4Copy",    name: "RS_4G · script", guard: true, askOnFail: true, site: rs4Site },
-    { id: "r4TxOut",  after: "r4TxCopy",   name: "RS_4G · TX VIVO", guard: "tx", askOnFail: true, site: rs4Site },
-    { id: "r4RncOut", after: "r4RncCopy", name: "RS_3G · RNC", askOnFail: true, own: "Informe a RNC na seção 9 do RS_4G (vem da planilha MOU 3G).", site: function () { return window.RS4G && window.RS4G.rncName ? window.RS4G.rncName() : ""; }, label: "▶ Executar na RNC" },
-    { id: "r4TxPingOut", after: "mx-r4TxOut", name: "RS_4G · só PING VIVO", guard: "tx", askOnFail: true, site: rs4Site, pingOnly: true, label: "▶ Testar só os PINGs com o core VIVO" }
+    { id: "rs4Out",   after: "rs4Copy",    name: "RanSharing · script", guard: true, askOnFail: true, site: rs4Site },
+    { id: "r4TxOut",  after: "r4TxCopy",   name: "RanSharing · TX VIVO", guard: "tx", askOnFail: true, site: rs4Site },
+    { id: "r4NewOut", after: "r4NewCopy", name: "RanSharing · criar 3G no site", askOnFail: true, own: "Escolha o site na seção 2 da aba RanSharing.", site: rs4Site },
+    { id: "r4RncNewOut", after: "r4RncNewCopy", name: "RanSharing · criar 3G na RNC", askOnFail: true, own: "Informe a RNC na seção 9 da aba RanSharing (vem da planilha MOU 3G).", site: function () { return window.RS4G && window.RS4G.rncName ? window.RS4G.rncName() : ""; }, label: "▶ Executar na RNC" },
+    { id: "r4RncOut", after: "r4RncCopy", name: "RS_3G · RNC", askOnFail: true, own: "Informe a RNC na seção 9 da aba RanSharing (vem da planilha MOU 3G).", site: function () { return window.RS4G && window.RS4G.rncName ? window.RS4G.rncName() : ""; }, label: "▶ Executar na RNC" },
+    { id: "r4TxPingOut", after: "mx-r4TxOut", name: "RanSharing · só PING VIVO", guard: "tx", askOnFail: true, site: rs4Site, pingOnly: true, label: "▶ Testar só os PINGs com o core VIVO" }
   ];
   var BATCH = 5;
   var MML_RE = /^(?:[A-Z][A-Z0-9]*\s+[A-Z0-9_]+|PING)\s*:.*;$/i;       // PING não tem objeto ("PING:SN=...;")
@@ -79,6 +81,9 @@
     var cmds = [], skipped = [];
     String(txt || "").split(/\r?\n/).forEach(function (raw, n) {
       var l = raw.trim();
+      // "//SE FALHAR: CMD;" logo abaixo de um comando = alternativa automática se ele falhar (ex.: ADD UCELLSETUP com posição lógica)
+      var alt = /^\/\/\s*SE\s+FALHAR\s*:\s*(.+;)\s*$/i.exec(l);
+      if (alt && cmds.length && MML_RE.test(alt[1].trim())) { cmds[cmds.length - 1].alt = alt[1].trim(); return; }
       if (!l || /^(\/\/|\/\*|\*|--|;)/.test(l)) return;               // vazio ou comentário
       if (PSEUDO_RE.test(l)) { cmds.push({ line: n + 1, cmd: l }); return; }
       l = l.replace(/;\s*\/\/.*$/, ";").replace(/;\s*\/\*.*\*\/\s*$/, ";").trim(); // comentário no fim da linha
@@ -87,7 +92,7 @@
     });
     return { cmds: cmds, skipped: skipped };
   }
-  // RS_4G: roda no site escolhido na própria aba (não no da Entrada)
+  // RanSharing: roda no site escolhido na própria aba (não no da Entrada)
   function rs4Site() { try { return (window.RS4G && window.RS4G._t.state.site) || ""; } catch (e) { return ""; } }
   function siteName() { return (($("neLbl") && $("neLbl").textContent) || "").trim(); }
   // nome do NE no cabeçalho "+++    NOME   data" das respostas da Rodada 1 (ignora "NMS SERVER")
@@ -112,7 +117,7 @@
   var ov = null, items = [], abort = false, running = false, field = null, ne = "", stopMsg = "", lastAid = "", labelOk = null, stopAt = null, askRes = null, endTxt = "";
   function openScreen(f, cmds, skipped) {
     field = f; ne = (f.site && f.site()) || siteName(); abort = false;
-    items = cmds.map(function (c, i) { return { idx: i, line: c.line, cmd: c.cmd, st: "pd", msg: "", msg1: "", resp: "" }; });
+    items = cmds.map(function (c, i) { return { idx: i, line: c.line, cmd: c.cmd, alt: c.alt || "", st: "pd", msg: "", msg1: "", resp: "" }; });
     if (ov) ov.remove();
     endTxt = ""; stopAt = null;
     ov = document.createElement("div"); ov.id = "mxOv";
@@ -195,7 +200,7 @@
     m.title = "Abrir a janela da execução";
   }
 
-  // ---------- comandos vigiados (só no script RS_4G: field.guard) ----------
+  // ---------- comandos vigiados (só no script RanSharing: field.guard) ----------
   // CFM CB: não pode falhar → 2ª tentativa com outro NAME → se falhar de novo, pergunta antes de seguir.
   // DSP APP: só segue com o Application State do eNodeB = Available; senão espera 20 s e consulta de novo.
   // TX VIVO (field.guard "tx"): PING roda sozinho e só depois sai o próximo (OK/NOK pela resposta);
@@ -203,6 +208,7 @@
   function isPing(it) { return /^PING\s*:/i.test(it.cmd); }
   function isLabel(it) { return /^MOD\s+DEVIP\s*:.*USERLABEL\s*=/i.test(it.cmd); }
   function isGuard(it) {
+    if (it.alt) return true;
     if (!field || !field.guard) return false;
     if (field.guard === "tx") return isPing(it) || isLabel(it) || /^CFM\s+CB\s*:/i.test(it.cmd);
     if (field.guard === "ret") return isRetWait(it);
@@ -284,6 +290,21 @@
     return r[0] || { ok: false, resp: "sem resposta do helper" };
   }
   function stamp() { var d = new Date(), p = function (n) { return (n < 10 ? "0" : "") + n; }; return p(d.getDate()) + p(d.getMonth() + 1) + "_" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()); }
+  // comando com alternativa ("//SE FALHAR:" na linha de baixo): tenta o 1º; se falhar, roda a alternativa
+  async function guardAlt(it) {
+    var x = await runOne(it.cmd);
+    it.resp += x.resp || "";
+    if (x.ok) { it.st = "ok"; setRow(it); return true; }
+    var m1 = retMsg(x.resp);
+    it.msg = "1ª falhou (" + m1 + ") · tentando a alternativa"; setRow(it);
+    var x2 = await runOne(it.alt);
+    it.resp += "\n----- alternativa: " + it.alt + " -----\n" + (x2.resp || "");
+    var tr = $("mxr" + it.idx); if (tr) tr.children[2].textContent = it.alt;
+    if (x2.ok) { it.cmd = it.alt; it.msg1 = m1; it.st = "rt"; setRow(it); window.MAE.log("1º comando falhou (" + m1 + "), ok com a alternativa: " + it.alt, "in"); return true; }
+    it.st = "er2"; it.msg = retMsg(x2.resp) + " (1ª: " + m1 + ")"; setRow(it);
+    if (field.askOnFail) return await recover(it);
+    return false;
+  }
   async function guardCfm(it) {
     var x = await runOne(it.cmd);
     it.resp += x.resp || "";
@@ -349,7 +370,7 @@
     }
   }
 
-  // RS_4G: comando com erro → pergunta: executar de novo (e seguir daqui se der certo), pular ou parar
+  // RanSharing: comando com erro → pergunta: executar de novo (e seguir daqui se der certo), pular ou parar
   function ask(it) {
     return new Promise(function (res) {
       showOv();
@@ -390,7 +411,7 @@
       if (phase === 1 && isGuard(list[i])) {
         var g = list[i]; g.st = "run"; setRow(g);
         var tg = $("mxr" + g.idx); if (tg && !$("mxOnlyFail").checked) tg.scrollIntoView({ block: "nearest" });
-        var go = field.guard === "ret" ? await guardRet(g) : isPing(g) && field.guard === "tx" ? await guardPing(g) : isLabel(g) && field.guard === "tx" ? await guardLabel(g) : /^CFM/i.test(g.cmd) ? await guardCfm(g) : await guardApp(g);
+        var go = g.alt ? await guardAlt(g) : field.guard === "ret" ? await guardRet(g) : isPing(g) && field.guard === "tx" ? await guardPing(g) : isLabel(g) && field.guard === "tx" ? await guardLabel(g) : /^CFM/i.test(g.cmd) ? await guardCfm(g) : await guardApp(g);
         i++; stats(phase, i, list.length);
         if (!go) { if (g.st !== "ok" && g.st !== "rt" && stopAt == null) stopAt = g.idx; abort = true; return false; }
         continue;
@@ -567,7 +588,7 @@
     var s = window.MAE.state();
     if (!s.online || !s.logged) { alert("Para executar no site, conecte primeiro no painel \"Executar no MAE\" da aba Entrada (usuário e senha do MAE)."); return; }
     if (f.pingOnly || f.own) {                       // só PING / NE próprio (ex.: RNC): vale o NE do campo, sem exigir a Rodada 1 da Entrada
-      if (!(f.site && f.site())) { alert(f.own || "Escolha o site na etapa 0 do RS_4G e rode o “Ler TX do MAE” antes."); return; }
+      if (!(f.site && f.site())) { alert(f.own || "Escolha o site na etapa 0 do RanSharing e rode o “Ler TX do MAE” antes."); return; }
     } else if (!siteName()) { alert("Nenhum site carregado. Carregue o site na aba Entrada (Rodada 1)."); return; }
     var r1 = f.pingOnly || f.own ? "" : siteFromR1();
     if (r1 && r1.toUpperCase() !== siteName().toUpperCase()) {

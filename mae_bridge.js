@@ -239,7 +239,7 @@
     } catch (e) {}
   }
 
-  // neArg: site vindo de outra aba (ex.: RS_4G). Retorna { ok, error } para quem chamou.
+  // neArg: site vindo de outra aba (ex.: RanSharing). Retorna { ok, error } para quem chamou.
   async function go(both, neArg) {
     if (neArg) $("maeSite").value = String(neArg).trim();
     var ne = $("maeSite").value.trim();
@@ -364,7 +364,7 @@
     installer: CFG.installer,
     neList: function () { return neList; },
     setBusy: function (v, who) { busy = !!v; busyWho = busy ? String(who || "") : ""; refresh(); },
-    // carrega o site na aba Entrada (Rodada 1 + Rodada 2) — usado pela aba RS_4G
+    // carrega o site na aba Entrada (Rodada 1 + Rodada 2) — usado pela aba RanSharing
     loadSite: function (ne, both) { return go(both !== false, ne); },
     log: log
   };

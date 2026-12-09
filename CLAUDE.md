@@ -25,7 +25,8 @@ monta tabelas, diagramas e **scripts MML** (ADD/MOD/RMV…) e, pelo helper local
 | `mae_exec.js` | 589 | Botões **▶ Executar no site** ao lado dos campos de script (lista `FIELDS`) |
 | `js/site_status_core.js` | ~330 | Aba 2 Status do site — núcleo sem DOM: parser MML (colunas com linha em branco após o cabeçalho, `Campo = valor`, partes "To be continued"), LST ALMAF (cabeçalho `ALARM <CSN> <tipo> <sev> <domínio> <ID> <categoria>`), hardware/células, VSWR, RET, Extend Alarm → nome por ID (`EXT_ALARMS`), filtros, veredito, diff. `CMDS` (`cfg:true` = lido só na 1ª leitura). Teste de VSWR (`STR VSWRTEST`) vai por `/job` |
 | `js/site_status.js` | ~500 | Aba 2 Status do site — tela, refresh 15 s (só com a aba visível), filtros de alarme compartilhados (planilha, aba `alm_filtros`; cópia em `localStorage` `siteStatus.filtros.v2`), tabela de alarmes com ordenação e colunas arrastáveis (`siteStatus.ordem`/`siteStatus.colunas`). `window.SITE_STATUS` |
-| `js/rs_4g.js` | 2.2k | Aba 11 RS_4G (etapa 0 TX VIVO, MOU 4G + 3G, 7 script LTE, 8 novas células 3G (reservado), 9 RNC RAN Sharing 3G). `window.RS4G` |
+| `js/rs_4g.js` | 2.4k | Aba 10 RanSharing (id `rs4g`; etapa 0 TX VIVO, MOU 4G + 3G, 7 script LTE, 8 criar 3G no site, 9 RNC: A criar 3G, B MOCN). `window.RS4G` |
+| `js/umts_new.js` | ~110 | Núcleo sem DOM: comandos para criar célula 3G em NodeB existente (site `ADD ULOCELL`/`UBL`; RNC: sequência da planilha "BASELINE VIZINHOS", `ADD UCELLSETUP` com alternativa `//SE FALHAR:` + SRN/SN/SSN). `UMTS_NEW` |
 | `js/ret_ald.js` | 857 | Caixa RET/AISG na aba 6 Conexão física. `window.RETALD` |
 | `js/sw_cfgfile.js` | 1.3k | Aba 3 BKP, CFGFILE e SW. `window.SW_TAB` (inclui `backupXml`, `collectLogs`) |
 | `js/doc_mail.js` | ~600 | Aba 9 › card 5 E-mail de resposta: regionais editáveis (Para/Cc/marcados/fonte/texto padrão, planilha aba `mail_regionais` via `MailRegionais.gs`), prints em PNG (licença no estilo MAE; células/tráfego e alarmes no estilo da aba 2 com logo Telebit, via `SITE_STATUS_CORE.build`), anexos do card 4, copiar HTML para responder no Outlook. `REGIONAIS`, `window.DOC_MAIL` |
@@ -74,8 +75,8 @@ números antigos e não batem com a tela** — vale o `<span class="tn">` do bot
 | 7 | `pw` | Potência (RS/PA/PB) | inline ~4639 (`PW_TOOL`) + `js/pw_hw.js` |
 | 8 | `bl` | Baseline (templates) | inline ~957–1626 + script ~4506 |
 | 9 | `doc` | Documentação lógica (BULKLOAD + CDD) | inline ~5824 (`TB_ED` = editor modal) |
-| 10 | `rs` | Relatórios de RanSharing | iframe com `rsSrc` (`RS_TAB`) + `js/kpi_mae.js` |
-| 11 | `rs4g` | RS_4G | `js/rs_4g.js` |
+| 10 | `rs4g` | RanSharing (antes RS_4G; 4G + 3G: TX VIVO, MOU 4G/3G, 7 LTE, 8 criar 3G no site, 9 RNC: A criar 3G + B MOCN) | `js/rs_4g.js` + `js/umts_new.js` |
+| 11 | `rs` | Relatórios de RanSharing | iframe com `rsSrc` (`RS_TAB`) + `js/kpi_mae.js` |
 | 12 | `s20` | New Site (planilha SRAN20) | `js/sran20.js` |
 | 14 | `s4g` | 3G/4G puro → SRAN | `js/sran_conv.js` + `js/sran_3g.js` |
 | 15 | `eng` | ENG-SI | `js/engsi_core.js` + `js/engsi.js` |
@@ -124,7 +125,8 @@ Página (GitHub Pages) --HTTP--> helper 127.0.0.1:8765 --TCP 31114--> MAE 10.220
 - `ALLOWED_ORIGINS` do helper: `https://eudenes.github.io`, `null` (file://) e localhost.
 - Para um script novo ganhar **▶ Executar no site**, inclua o campo em `FIELDS` do `mae_exec.js`
   (`id` do textarea/pre, `after` = id do botão Copiar, `name`; opções `guard`, `askOnFail`,
-  `retry`, `site`, `label`, `pingOnly`).
+  `retry`, `site`, `label`, `pingOnly`, `own` = roda no NE de `site()` sem exigir a Entrada, ex.: RNC).
+- Linha `//SE FALHAR: CMD;` logo abaixo de um comando = alternativa automática se ele falhar (`guardAlt`).
 
 ## 6. Regras de segurança e de operação (não quebrar)
 

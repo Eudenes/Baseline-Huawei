@@ -241,16 +241,22 @@ Na seção 2, abaixo do resumo do 4G, aparece o **3G no mesmo site físico**: as
 das linhas do 4G (de reserva, NE Single RAN = site), com NodeB, RNC/RNCID, LAC/RAC, PLMNs e, por célula, setor, sigla,
 Cell ID, PSC, UARFCN, portadora/banda (atual → projeção), LAI/RAI VIVO e status. `RS4G.plan3g(site)` devolve essas linhas.
 
-## RS_4G — seções 7, 8 e 9 (LTE, novas células e RNC)
+## RanSharing (aba 10, antes "RS_4G") — seções 7, 8 e 9 (LTE, criar 3G e RNC)
+
+A aba trocou de nome e de lugar com a 11 (Relatórios de RanSharing).
 
 - **7 · Script LTE**: RAN Sharing 4G no site (como antes).
-- **8 · Novas células no site (3G)**: reservado; o modelo do script de criação vem depois (hoje é um campo livre).
-- **9 · RNC — RAN Sharing 3G**: roda na RNC da planilha MOU 3G. Parâmetros editáveis (RNC, NodeB, NodeB ID, CNOPINDEX VIVO,
-  CNOPGRPINDEX TIM+VIVO, LAC). **Ler da RNC** roda `LST UNODEB`, `LST UCELL` do NodeB, `LST UCNOPERATOR`, `LST UCNOPERGROUP` e
-  `LST UCELLLICENSE` por célula (2ª passada para as células que vierem da RNC). O script: `MOD UNODEB … SHARINGTYPE=MOCN` (pula se já
-  é MOCN) → `ADD USAC` (SAC = Cell ID) → `MOD UCELLACINFO` só se o LAC da RNC difere da planilha → `DEA UCELL` → `MOD UCELLSETUP
-  CNOPGRPINDEX` → `ACT UCELL` → licença (`MOD UCELLLICENSE` MOCN para quem tem, `ADD UCELLLICENSE` completo para quem não tem) →
-  `MOD UCELL MAXTXPOWER` se a aba Potência (card 4) sugerir/ajustar. **▶ Executar na RNC** roda no NE da RNC.
+- **8 · Novas células 3G no site** (NodeB existente): células da planilha MOU 3G que não existem no site (`ULOCELL` da
+  Entrada; sem Entrada, as com status Rollout ou ausentes na RNC). Setor pela sigla (A/E/I/M = 1, B/F/J/N = 2…), banda e
+  UARFCN UL pelo DL (Band 1: UL = DL − 950; Band 5: UL = DL − 225). Sector Equipment e baseband copiados da célula já
+  existente no mesmo setor e banda; MAXPWR do card 4 da Potência (padrão 430). Tudo editável na tabela.
+  Script: `ADD ULOCELL … MAXPWR …,HISPM=FALSE,…` + `UBL ULOCELL`. **▶ Executar no site**.
+- **9 · RNC**: leitura única (`LST UNODEB`, `LST UCELL` do NodeB, `LST UCNOPERATOR`, `LST UCNOPERGROUP`, licenças e, se houver
+  célula nova, `LST UCELL:LSTTYPE=ByCellId` da célula modelo — posição lógica SRN/SN/SSN —, `LST UCELLRLPWR` e `LST ULOCELL`).
+  - **A · Criar as células novas na RNC**: sequência da planilha "BASELINE VIZINHOS" por célula (USAC TIM e VIVO,
+    `ADD ULOCELL` da RNC, `ADD UCELLSETUP` já no grupo TIM+VIVO, CAC/LDB/PUC/RLPWR/…/PRACH, `ACT UCELL`). Se a RNC pedir
+    posição lógica, o Executar roda sozinho a linha `//SE FALHAR:` com `SRN/SN/SSN`. **▶ Executar na RNC** (separado do B).
+  - **B · RAN Sharing (MOCN)**: como antes, nas células existentes; as novas (já no grupo) só entram na licença (ADD).
 
 ## Potência — card 4 · 3G (UMTS)
 
