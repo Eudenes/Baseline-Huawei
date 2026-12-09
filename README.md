@@ -162,6 +162,7 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
 ## Inter-Freq & CA (aba 4) — blocos
 
 - **Site só 3G** (sem `LST CELL`, só `LST/DSP ULOCELL`): a aba não fica mais vazia. Os blocos 1 a 7 (dependem das células LTE) ficam ocultos com um aviso, e o bloco **8** (vizinhança 3G na RNC: consulta, 3G→4G e 3G↔3G) funciona normalmente.
+- **8.3 · + Coluna (EARFCN 4G manual)**: informe o DL EARFCN da frequência de adjacência (e o EMEASBW, ou deixe "auto pela banda": 700 → D50, 1800/2600 → D100, 2100 → D75). A coluna entra marcada **MANUAL** com ADD em todas as células 3G; clique na célula para tirar/pôr, **todas**/**nenhuma** valem para a coluna inteira (nas existentes, "nenhuma" gera RMV) e **×** tira a coluna. Serve para site só 3G (sem LTE no site); em site 3G+4G as frequências do próprio site continuam entrando sozinhas. Fica salvo por site.
 
 1 Matriz Célula × DL EARFCN · 2 Parâmetros dos ADD · 3 Script · 4 Carrier Aggregation ·
 **5 Vizinhança 4G → 5G (NRNFREQ)** · 6 Vizinhança 4G → 3G (UTRANNFREQ) · 7 Clonar / Redeclarar · 8 Comandos na RNC · **9 Vizinhança 5G → 4G (NRCELLEUTRANNFREQ)**.
