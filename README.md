@@ -640,18 +640,25 @@ núcleo sem DOM) e mostra no card ★:
 
 - **o que tem de diferente** do site macro 3900: BBU5900 / BTS5900 (126); bloco 5G (`gNodeBFunction`, NSA/SA);
   **LampSite** (RHUB + pRRU MPMU, RRUCHAIN com cabeça na RHUB); célula LTE ligada por **grupo de Sector Equipment**
-  (`EUSECTOREQMGROUP` + `EUSECEQMGRPITEM`, `MultiRruCellMode=MPRU_AGGREGATION`) em vez de `EUCELLSECTOREQM`;
+  (`EUSECTOREQMGROUP` + `EUSECTOREQMID2GROUP`, `MultiRruCellMode=MPRU_AGGREGATION`) em vez de `EUCELLSECTOREQM`;
   RS do grupo 32767 → vale o `PDSCHCFG`; NR com `BasebandEqmId=255` (automático); ARFCN do **SSB** (do GSCN
   `SsbFreqPos`) × `DlNarfcn` central — o `NRNFREQ` do LTE usa o do SSB (ex.: GSCN 7854 → 634080); nome de RRU
   que não bate com o modo/setor (com o `MOD RRU:RN=` sugerido); transmissão mista (DEVIP/IPRT × SCTPHOST/EPGROUP);
 - **conferências** (NRNFREQ × SSB das células NR, célula sem Sector Equipment, NR sem cobertura);
 - tabelas de RRU/pRRU e células (LTE + NR) com ligação, baseband e potência;
-- **Copiar LST** (conferir no site), **Copiar MML equivalente** (ADD EUSECTOREQMGROUP/EUSECEQMGRPITEM,
+- **Copiar LST** (conferir no site), **Copiar MML equivalente** (ADD EUSECTOREQMGROUP/EUSECTOREQMID2GROUP,
   MOD PDSCHCFG, ADD NRDUCELLTRP/NRDUCELLCOVERAGE…) e **Baixar relatório .txt**.
 
-Na Rodada 1 entraram `LST EUSECTOREQMGROUP`, `LST EUSECEQMGRPITEM` e `LST RHUB`: em LampSite as células LTE
-passam a aparecer ligadas ao Sector Equipment/baseband (aba 5) e, na Conexão física (aba 6), o pRRU liga na RHUB
-e a RHUB na BBP.
+**LampSite na Rodada 1 / abas 5, 6 e 7.** Entraram `LST EUSECTOREQMGROUP` (grupo: baseband e RS; RS 32767 = não
+configurado) e `LST EUSECTOREQMID2GROUP` (Sector Equipment de cada grupo) — é por eles que a célula LTE do LampSite liga
+no setor, já que não existe `EUCELLSECTOREQM` —, e `LST RHUB` (formato `Campo = valor`).
+- Aba 5: as células LTE do LampSite ficam na baseband do grupo (ex.: BB 14 → UBBP slot 4); a NR com
+  `NRDUCELLTRP` BasebandEqmId **255** (automático) fica na BBP que trabalha em NR (`LST BBP` → `NR:YES`), mostrada como
+  “255 auto (NR)”; a RHUB e os pRRU aparecem como linhas próprias.
+- Aba 6: a RHUB é um cartão com as 8 portas **CPRI_E0–E7** (RJ45 + PoE); a BBP liga na RHUB e cada pRRU liga na porta
+  da RHUB que é a cabeça da sua RRUCHAIN (`Head Port No.`); o pRRU herda a cor da placa da RHUB.
+- Aba 7: com a célula ligada ao pRRU, a potência por canal sai da tabela da doc (pRRU em mW).
+- Respostas do MAE com linha em branco entre o título e a linha `-----` agora são lidas.
 
 O núcleo (`SRANCONV` em `js/sran_conv.js`) não usa DOM e roda também no node:
 `node -e "const C=require('./js/sran_conv.js'); const r=C.convert(require('fs').readFileSync('ENBCFG.XML','latin1')); require('fs').writeFileSync(r.fileName, Buffer.from(C.finish(r.body).bytes))"`

@@ -2448,7 +2448,7 @@ window.CA_TOOL={
     { key: "nrcov", cmd: "LST NRDUCELLCOVERAGE:;",          byCmd: true,                                    required: false },
     // LampSite (RHUB + pRRU): a célula LTE liga em grupo de Sector Equipment (não existe EUCELLSECTOREQM)
     { key: "eugrp", cmd: "LST EUSECTOREQMGROUP:;",          byCmd: true,                                    required: false },
-    { key: "eugri", cmd: "LST EUSECEQMGRPITEM:;",           byCmd: true,                                    required: false },
+    { key: "eugri", cmd: "LST EUSECTOREQMID2GROUP:;",           byCmd: true,                                    required: false },
     { key: "rhub",  cmd: "LST RHUB:;",                      byCmd: true,                                    required: false }
   ];
   var ROUND1_CMDS = ROUND1_SECTIONS.map(function (s) { return s.cmd; });
@@ -2503,6 +2503,16 @@ window.CA_TOOL={
     c.basebandIds = uniq(c.links.map(function (l) { return l.bb; }));
     c.prbIds = uniq(c.links.filter(function (l) { return l.src === "PRB"; }).map(function (l) { return l.prb; }));
     c.rsPower = uniq(c.links.map(function (l) { return l.rs; })).join(" | ");
+  }
+  // NR com NRDUCELLTRP BasebandEqmId = 255 (automático, comum em LampSite/5900): a célula usa as BBP que trabalham em NR
+  function autoNrBaseband() {
+    var auto = Object.keys(cells).some(function (k) { var c = cells[k]; return c.tech === "NR" && c.basebandIds.indexOf("255") >= 0; });
+    if (!auto) return;
+    Object.keys(boards).forEach(function (k) {
+      var b = boards[k];
+      if (!/(^|[&;,\s])NR\s*:\s*YES/i.test(String(b.bbpWorkStandard || ""))) return;
+      if (!b.basebandList.some(function (x) { return x.id === "255"; })) b.basebandList.push({ id: "255", type: "auto (NR)" });
+    });
   }
   function cellTech(c) {
     if (c.tech === "NR") return "NR";
@@ -2722,7 +2732,7 @@ window.CA_TOOL={
       c.links.push({ src: "PRB", prb: col(r, "PRB ID"), sec: col(r, "Sector Equipment ID"), bb: col(r, "Baseband Equipment ID"), rs: col(r, "Reference Signal Power(0.1dBm)") });
       refreshCell(c);
     });
-    // LampSite: EUSECTOREQMGROUP (baseband/RS do grupo) + EUSECEQMGRPITEM (Sector Equipment de cada grupo)
+    // LampSite: EUSECTOREQMGROUP (baseband/RS do grupo) + EUSECTOREQMID2GROUP (Sector Equipment de cada grupo)
     var eqGrp = {};
     (found.eugrp || []).forEach(function (r) {
       var id = colAny(r, ["Local cell ID"]), g = colAny(r, ["Sector equipment group ID"]);
@@ -2781,6 +2791,7 @@ window.CA_TOOL={
     });
     inferNbBands();
     parsePhys(found, lines); physDirty = true;
+    autoNrBaseband();
     Object.keys(phys.rrus).forEach(function (k) {
       var u = phys.rrus[k]; getOrCreate(u.cab, u.srn, u.slot);
       var c = "DSP BRDMFRINFO:CN=" + u.cab + ",SRN=" + u.srn + ",SN=" + u.slot + ";";
@@ -2914,6 +2925,7 @@ window.CA_TOOL={
         }
       } else ignored++;
     });
+    autoNrBaseband();
     if (!mfr && !bbPos.length && !ulPw) {
       showMsg("msg2", "Não reconheci nenhuma resposta de DSP BRDMFRINFO nem de LST BASEBANDEQM:BASEBANDEQMID=... Confira se colou os blocos completos, com as linhas %%/*...*/.", "warn");
       $("step2").classList.remove("done"); renderConsolidated(); return;
@@ -3593,7 +3605,11 @@ window.CA_TOOL={
       var c = extractCommand(b);
       if (!c || c.replace(/\s/g, "").toUpperCase() !== want) return;
       var ls = normalize(b).split(/\r?\n/), title = null;
-      for (var i = 0; i < ls.length - 1; i++) if (ls[i].trim() && /^-{3,}$/.test(ls[i + 1].trim())) { title = ls[i].trim(); break; }
+      // título = última linha com texto antes da linha de "-----" (a cópia do MAE às vezes põe linha em branco entre os dois)
+      for (var i = 0; i < ls.length && !title; i++) {
+        if (!/^-{3,}$/.test(ls[i].trim())) continue;
+        for (var q = i - 1; q >= 0; q--) { var tq = ls[q].trim(); if (!tq) continue; if (!/^(RETCODE|%%|\+\+\+|O&M)/.test(tq)) title = tq; break; }
+      }
       if (!title) return;
       var p = parseTitledTables(ls, title);
       if (p) { header = header || p.header; rows = rows.concat(p.rows); }
@@ -4118,7 +4134,7 @@ window.CA_TOOL={
           if (!c) return;
           var bk = rkey(c.cab, c.srn, c.slot);
           if (phys.rrus[bk] && phys.rrus[bk].isRhub) {                     // pRRU pendurado na RHUB
-            edge("R:" + bk, "R:" + u.k, "ro:" + bk, "ri:" + u.k, "fo casc");
+            edge("R:" + bk, "R:" + u.k, "hp:" + bk + "_" + c.port, "ri:" + u.k, "fo");
             M.edges[M.edges.length - 1].chain = no;
             return;
           }
@@ -4203,7 +4219,17 @@ window.CA_TOOL={
     return out;
   }
   function physColorForBoardKey(bk) { var i = physBoardKeys().indexOf(bk); return PALETTE[(i < 0 ? 0 : i) % PALETTE.length]; }
-  function physColorForRru(u) { var ch = phys && chainOf(u.chain); return physColorForBoardKey(ch ? rkey(ch.cab, ch.srn, ch.slot) : ""); }
+  function physColorForRru(u) {
+    var ch = phys && chainOf(u.chain), k = ch ? rkey(ch.cab, ch.srn, ch.slot) : "", h = phys && phys.rrus[k];
+    if (h && h.isRhub && h !== u) return physColorForRru(h);                 // pRRU: cor da placa onde a RHUB liga
+    return physColorForBoardKey(k);
+  }
+  // RHUB (LampSite): chains penduradas nela, por porta CPRI_E (Head Port No. da RRUCHAIN)
+  function rhubChains(k) {
+    var out = {};
+    effChainNos().forEach(function (no) { var c = chainOf(no); if (c && rkey(c.cab, c.srn, c.slot) === k) out[String(c.port)] = no; });
+    return out;
+  }
   function modCmds() {
     var out = chainCmdsOrdered().cmds.slice();
     Object.keys(rruEdits).forEach(function (k) {
@@ -4266,7 +4292,24 @@ window.CA_TOOL={
       var rn = M.nodes[id], u = rn.u, cur = rruEdits[u.k] !== undefined ? rruEdits[u.k] : u.name, ch = chainOf(u.chain), mdl = rruModel(u), tr = rruTR(u);
       var proto = ch ? (ch.proto === "eCPRI" ? "eCPRI" : "CPRI") : "";
       var prevU = rn.prev ? phys.rrus[rn.prev] : null, nextU = rn.next ? phys.rrus[rn.next] : null;
-      var inTxt = prevU ? "in · cascata ← Pos " + E(prevU.pos) + " (" + E(rruEdits[prevU.k] || prevU.name) + ")" : (ch ? "in · " + proto : "sem cadeia");
+      var hub = ch && phys.rrus[rkey(ch.cab, ch.srn, ch.slot)];
+      var inTxt = prevU ? "in · cascata ← Pos " + E(prevU.pos) + " (" + E(rruEdits[prevU.k] || prevU.name) + ")" :
+        hub && hub.isRhub ? "in · CPRI_E ← RHUB " + E(hub.srn) + " porta " + E(ch.port) : (ch ? "in · " + proto : "sem cadeia");
+      if (u.isRhub) {                                                      // RHUB: 8 portas CPRI_E (RJ45 com PoE) para os pRRU
+        var hc = rhubChains(u.k), np = Math.max(8, Object.keys(hc).reduce(function (m, x) { return Math.max(m, +x + 1); }, 0));
+        h.push('<div class="pcard" data-node="' + E(id) + '" style="border-left:5px solid ' + physColorForRru(u) + '"><div class="pport l" data-n="ri:' + E(u.k) + '">' + inTxt + "</div>" +
+          '<div class="pc-t">' + E(mdl || "RHUB") + ' <span class="pt">RHUB · LampSite</span></div>' +
+          '<div class="pc-s">CN' + E(u.cab) + "/SRN" + E(u.srn) + "/SLOT" + E(u.slot) + " · Chain " + E(u.chain) + " · " + np + " portas CPRI_E (RJ45 + PoE)" +
+          (mdl ? "" : '<br><span class="tag-warn">modelo: rode a rodada 2</span>') + "</div>" +
+          '<label class="pc-l">RHUB Name<input class="rn' + (cur !== u.name ? " edited" : "") + '" data-k="' + E(u.k) + '" value="' + E(cur) + '"></label>');
+        for (var hp = 0; hp < np; hp++) {
+          var cno = hc[String(hp)], pu = cno !== undefined ? chainRrus(cno)[0] : null;
+          h.push('<div class="pport r' + (cno !== undefined ? " out" : " free") + '" data-n="hp:' + E(u.k + "_" + hp) + '">CPRI_E' + hp +
+            (cno !== undefined ? ' <span class="pt">→ chain ' + E(cno) + (pu ? " · " + E(rruEdits[pu.k] || pu.name || pu.type) : "") + "</span>" : ' <span class="pt">livre</span>') + "</div>");
+        }
+        h.push("</div>");
+        return;
+      }
       h.push('<div class="pcard' + (prevU ? " cascaded" : "") + '" data-node="' + E(id) + '" style="border-left:5px solid ' + physColorForRru(u) + '"><div class="pport l' + (prevU ? " casc" : "") + '" data-n="ri:' + E(u.k) + '">' + inTxt + "</div>" +
         '<div class="pc-t">' + E(mdl || u.type || "RRU") + ' <span class="pt">' + E(u.type || "") + " · " + E(u.mode || "") + "</span></div>" +
         '<div class="pc-s">CN' + E(u.cab) + "/SRN" + E(u.srn) + "/SLOT" + E(u.slot) + " · Chain " + E(u.chain) + " · Pos " + E(u.pos) + " · " + (tr.src === "mfr" ? E(tr.t) + "T" + E(tr.r) + "R" : E(u.rx) + "RX/" + E(u.tx) + "TX") +

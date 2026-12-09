@@ -7,7 +7,7 @@
    5G NSA, transmissão nova) e os comandos MML equivalentes (LST para conferir no site e ADD para recriar).
 
    Equivalências XML → MML usadas (mesmo MO, nome da classe no XML × comando):
-     EuSectorEqmGroup (LocalCellId, SectorEqmGroupId, SectorEqmId, BaseBandEqmId) → ADD EUSECTOREQMGROUP + ADD EUSECEQMGRPITEM
+     EuSectorEqmGroup (LocalCellId, SectorEqmGroupId, SectorEqmId, BaseBandEqmId) → ADD EUSECTOREQMGROUP + ADD EUSECTOREQMID2GROUP
        (no LampSite a célula LTE liga em grupo de Sector Equipment; não existe EUCELLSECTOREQM)
      eUCommCellSectorEqmGrp → LST EUCOMMCELLSECEQMGRP (célula comum, mesma lógica)
      NRDUCellTrp / NRDUCellCoverage → LST NRDUCELLTRP / LST NRDUCELLCOVERAGE
@@ -142,7 +142,7 @@ var CFG_INSPECT = (function () {
     if (G) d.push({ t: "5G (gNodeBFunction)", x: "terceiro bloco além de NODE e eNodeB: " + R.nr.length + " célula(s) NR" + (R.nsa ? " em NSA (âncora LTE)" : "") + ", gNBId " + R.gnbId + ". No MML as células NR são NRCELL (CU) + NRDUCELL (DU) + NRDUCELLTRP (baseband) + NRDUCELLCOVERAGE (Sector Equipment)." });
     if (R.rhubs.length) d.push({ t: "LampSite: RHUB + pRRU", x: R.rhubs.length + " RHUB (" + R.rhubs.map(function (h) { return h.cn + "/" + h.srn + "/" + h.sn; }).join(", ") + ") ligada(s) na BBP; os pRRU (" + R.rrus.map(function (u) { return u.type; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(", ") + ") ficam em RRUCHAIN cuja cabeça é a RHUB (HSRN = SRN da RHUB), não uma placa da BBU." });
     var grpCells = R.lte.filter(function (c) { return c.bind === "GRUPO"; });
-    if (grpCells.length) d.push({ t: "Célula LTE em grupo de Sector Equipment", x: grpCells.map(function (c) { return c.name; }).join(", ") + ": a ligação célula → setor é EUSECTOREQMGROUP + EUSECEQMGRPITEM (não EUCELLSECTOREQM). " + (grpCells.some(function (c) { return /MPRU/i.test(c.multi); }) ? "MultiRruCellMode = MPRU_AGGREGATION (vários pRRU numa célula)." : "") });
+    if (grpCells.length) d.push({ t: "Célula LTE em grupo de Sector Equipment", x: grpCells.map(function (c) { return c.name; }).join(", ") + ": a ligação célula → setor é EUSECTOREQMGROUP + EUSECTOREQMID2GROUP (não EUCELLSECTOREQM). " + (grpCells.some(function (c) { return /MPRU/i.test(c.multi); }) ? "MultiRruCellMode = MPRU_AGGREGATION (vários pRRU numa célula)." : "") });
     var rsInv = grpCells.filter(function (c) { return c.grpRs.some(function (r) { return r === "32767"; }); });
     if (rsInv.length) d.push({ t: "Potência (RS) no LampSite", x: "o ReferenceSignalPwr do grupo está 32767 (= não configurado) → vale o do PDSCHCFG da célula: " + rsInv.map(function (c) { return c.name + " RS " + (c.rs !== "" ? (c.rs / 10).toFixed(1) + " dBm" : "?"); }).join(", ") + ". Mexer na potência = MOD PDSCHCFG (ou MOD EUSECTOREQMGROUP:REFERENCESIGNALPWR)." });
     var samePci = {}; R.lte.forEach(function (c) { (samePci[c.pci] = samePci[c.pci] || []).push(c); });
@@ -181,7 +181,7 @@ var CFG_INSPECT = (function () {
     L.push("LST SECTOR:;", "LST SECTOREQM:;");
     if (E) {
       L.push("LST CELL:;", "LST PDSCHCFG:;");
-      if (grpCells.length) L.push("LST EUSECTOREQMGROUP:;", "LST EUSECEQMGRPITEM:;");
+      if (grpCells.length) L.push("LST EUSECTOREQMGROUP:;", "LST EUSECTOREQMID2GROUP:;");
       if (R.lte.some(function (c) { return c.bind === "SECEQM"; })) L.push("LST EUCELLSECTOREQM:;");
       if (Object.keys(nrnf).length) L.push("LST NRNFREQ:;", "LST NRSCGFREQCONFIG:;");
     }
@@ -195,7 +195,7 @@ var CFG_INSPECT = (function () {
         var gs = {}; (grpItems[c.id] || []).forEach(function (x) { (gs[x.grp] = gs[x.grp] || { bb: x.bb, rs: x.rs, secs: [] }).secs.push(x.sec); });
         Object.keys(gs).forEach(function (g) {
           A.push("ADD EUSECTOREQMGROUP:LOCALCELLID=" + c.id + ",SECTOREQMGROUPID=" + g + (gs[g].rs !== "" && gs[g].rs !== "32767" ? ",REFERENCESIGNALPWR=" + gs[g].rs : "") + ",BASEBANDEQMID=" + gs[g].bb + "; // " + c.name);
-          gs[g].secs.forEach(function (s) { A.push("ADD EUSECEQMGRPITEM:LOCALCELLID=" + c.id + ",SECTOREQMGROUPID=" + g + ",SECTOREQMID=" + s + ";"); });
+          gs[g].secs.forEach(function (s) { A.push("ADD EUSECTOREQMID2GROUP:LOCALCELLID=" + c.id + ",SECTOREQMGROUPID=" + g + ",SECTOREQMID=" + s + ";"); });
         });
       } else if (c.bind === "SECEQM") {
         (cse[c.id] || []).forEach(function (x) { A.push("ADD EUCELLSECTOREQM:LOCALCELLID=" + c.id + ",SECTOREQMID=" + x.sec + (x.rs && x.rs !== "32767" ? ",REFERENCESIGNALPWR=" + x.rs : "") + ",BASEBANDEQMID=" + x.bb + "; // " + c.name); });
