@@ -4,6 +4,8 @@ Ferramenta publicada em https://eudenes.github.io/Baseline-Huawei/
 
 ## Executar no MAE (aba Entrada)
 
+- **Tempo por comando (v7.39)**: cada linha do log mostra quanto o comando levou, e no fim de cada rodada sai "⏱ média s/comando · mais lentos". O tempo é da resposta do MAE/site; o helper só espera ~0,1 s depois do `--- END`. Média alta em todos = MAE/rede lentos; poucos comandos com muito tempo = esses comandos (ex.: DSP de RET/VSWR/GNSS em site com problema).
+
 O painel **Executar no MAE**, no topo da aba **Entrada & histórico**, roda os comandos da
 Rodada 1 e da Rodada 2 direto no site, **um comando por vez** (cada um só sai depois que a
 resposta do anterior terminou), cola as respostas nas caixas e clica em processar sozinho.

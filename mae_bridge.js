@@ -9,7 +9,7 @@
   "use strict";
   var CFG = {
     helper: "http://127.0.0.1:8765",
-    batch: 8,                                  // comandos por chamada /run (permite "Parar" e mostra progresso)
+    batch: 1,                                  // comandos por chamada /run: 1 = mede o tempo de cada comando (localhost, custo desprezível) e o "Parar" responde na hora
     neTypes: /BTS3900|BTS5900|DBS|NODEB|GNODEB/i,
     poll: 10000,
     minVersion: 2.1,                           // helper mais antigo = lento (espera 1,5 s por comando)
@@ -210,10 +210,14 @@
     if (!cmds.length) throw new Error("Nenhum comando na " + label + ".");
     if (!confirmWrites(cmds, label)) throw new Error("Cancelado pelo usuário.");
     log(label + ": " + cmds.length + " comandos em " + ne + "…", "in");
-    var resp = [], okN = 0, erN = 0, tr = Date.now();
+    var resp = [], okN = 0, erN = 0, tr = Date.now(), tms = [], tReg = 0;
     for (var i = 0; i < cmds.length; i += CFG.batch) {
       if (abort) throw new Error("Interrompido pelo usuário (" + label + ", " + i + " de " + cmds.length + " comandos).");
+      var tc = performance.now();
       var r = await api("/run", { ne: ne, cmds: cmds.slice(i, i + CFG.batch), stopOnError: false });
+      var dt = (performance.now() - tc) / 1000;
+      if (Array.isArray(r) && r[0] && /^REG NE/.test(r[0].cmd)) tReg = dt;   // 1ª chamada inclui o REG NE
+      else if (CFG.batch === 1 && Array.isArray(r) && r[0]) tms.push({ cmd: r[0].cmd, s: dt });
       if (!Array.isArray(r)) throw new Error("Resposta inesperada do helper.");
       if (r[0] && /^REG NE/.test(r[0].cmd) && !r[0].ok) {
         throw new Error("REG NE falhou para " + ne + " — resposta do MAE:\n" + String(r[0].resp || "").trim().slice(-600));
@@ -222,10 +226,18 @@
         if (/^REG NE/.test(x.cmd)) return;
         transcript.push(x); resp.push(withSerial(x.resp));
         if (x.ok) okN++; else erN++;
-        log((x.ok ? "✔ " : "✖ ") + x.cmd, x.ok ? "ok" : "er");
+        log((x.ok ? "✔ " : "✖ ") + x.cmd + (CFG.batch === 1 && !/^REG NE/.test(r[0].cmd) ? "  · " + dt.toFixed(1).replace(".", ",") + " s" : ""), x.ok ? "ok" : "er");
       });
     }
     log(label + ": " + okN + " ok" + (erN ? ", " + erN + " com erro" : "") + " em " + Math.round((Date.now() - tr) / 1000) + " s.", erN ? "er" : "ok");
+    // diagnóstico de lentidão: média por comando e os mais demorados (o tempo é da resposta do MAE/site; o helper espera só ~0,1 s após o END)
+    if (tms.length) {
+      var tot = tms.reduce(function (a, x) { return a + x.s; }, 0), top = tms.slice().sort(function (a, b) { return b.s - a.s; }).slice(0, 5);
+      var f1 = function (v) { return v.toFixed(1).replace(".", ","); };
+      log("⏱ " + label + ": média " + f1(tot / tms.length) + " s/comando" + (tReg ? " · 1ª chamada (REG NE + 1º comando) " + f1(tReg) + " s" : "") + " · mais lentos: " +
+        top.map(function (x) { return x.cmd.replace(/:?;$/, "") + " " + f1(x.s) + " s"; }).join(" | ") +
+        " · os 5 somam " + Math.round(top.reduce(function (a, x) { return a + x.s; }, 0) * 100 / (tot || 1)) + "% do tempo.", "in");
+    }
     return resp.join("\n");
   }
 
