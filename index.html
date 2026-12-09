@@ -682,7 +682,7 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
 /* Versão do site — a cada publicação suba SITE_VERSION aqui E o "v" do version.json, sempre iguais.
    A página confere o version.json do servidor; se for mais nova, o selo fica laranja e um clique recarrega. */
 (function () {
-  var SITE_VERSION = "7.35";
+  var SITE_VERSION = "7.36";
   window.SITE_VERSION = SITE_VERSION;
   var el;
   function iniciar() {
@@ -810,6 +810,8 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
 <div class="pane scA" id="pane-ca" role="tabpanel" aria-labelledby="tab-ca" hidden>
   <div class="empty-pane" id="caEmpty">Nenhum dado carregado. Cole os retornos na aba <b>Entrada &amp; histórico</b> (obrigatórios: <b>LST CELL:;</b> e <b>LST EUTRANINTERNFREQ:;</b> · para CA: <b>LST PCCFREQCFG:;</b> e <b>LST SCCFREQCFG:;</b>).<br><button class="primary" type="button" data-goto="in">Ir para Entrada</button></div>
   <div id="work" class="hidden">
+<div class="ca3g-note">Site <b>só 3G</b> (sem LST CELL): os blocos 1 a 7 dependem das células LTE e ficam ocultos. Use o bloco <b>8</b> para a vizinhança 3G na RNC.</div>
+<style>#work .ca3g-note{display:none;margin:0 0 12px;padding:10px 14px;border:1px solid #f5c26b;background:#fffaeb;border-radius:10px;font-size:13px}#work.only3g .ca3g-note{display:block}#work.only3g>section:not(#irRncSec),#work.only3g>.grid2{display:none}</style>
 <section>
   <h2><span class="n">1</span> Matriz Célula × DL EARFCN — clique para editar</h2>
   <div class="toolbar">
@@ -2330,7 +2332,16 @@ function renderAll(){renderMatrix();renderAddList();renderBandDef();renderCa();b
 function process(){
   var txt=$('rawIn').value; if(!txt.trim()){$('parseMsg').textContent='Cole o retorno ou carregue o arquivo.';return;}
   var r=parse(txt);
-  if(!r.order.length){$('parseMsg').textContent='Nenhuma linha de LST CELL / LST EUTRANINTERNFREQ reconhecida.';$('work').classList.add('hidden');return;}
+  if(!r.order.length){
+    // Site só 3G (sem LST CELL): blocos LTE (1–7) ficam escondidos e o bloco 8 (vizinhança 3G na RNC) continua ativo
+    if(/\b(?:LST|DSP)\s+ULOCELL\b/i.test(txt)&&/^\s*\d+\s+\S/m.test(txt)){
+      S={ne:r.ne,only3g:true};hist=[];
+      $('parseMsg').innerHTML='<b>'+(r.ne||'NE')+'</b>: site só 3G (sem LST CELL) · Inter-Freq &amp; CA: só o bloco 8 (vizinhança 3G na RNC).';
+      $('neLbl').textContent=(r.ne||'')+' · '+new Date().toLocaleDateString('pt-BR');
+      $('work').classList.add('only3g');$('work').classList.remove('hidden');return;
+    }
+    S={};$('parseMsg').textContent='Nenhuma linha de LST CELL / LST EUTRANINTERNFREQ reconhecida.';$('work').classList.add('hidden');return;}
+  $('work').classList.remove('only3g');
   S={ne:r.ne,cells:r.cells,order:r.order,freqs:r.freqs,site:{},act:{},ovr:{},manCols:{},bandDef:{},pcc:r.pcc,scc:r.scc,caSeen:r.caSeen,caAct:{},pccPrm:{},clSel:{},clMap:{},mod:{}}; hist=[];
   r.order.forEach(function(id){var c=r.cells[id];if(c.dl&&!c.nb&&!S.site[c.dl])S.site[c.dl]={mbw:c.bw};});
   var nL=r.order.filter(isLte).length, noCell=!r.order.some(function(id){return !r.cells[id].unknown;});
@@ -2446,7 +2457,7 @@ window.CA_TOOL={
   ne:function(){return (S&&S.ne)||'';},
   getEdits:function(){if(!S||!S.cells)return null;var o={};EDIT_KEYS.forEach(function(k){o[k]=S[k]||{};});return JSON.parse(JSON.stringify(o));},
   setEdits:function(e){if(!e||!S||!S.cells)return;EDIT_KEYS.forEach(function(k){if(e[k])S[k]=e[k];});hist=[];renderAll();},
-  clear:function(){$('rawIn').value='';$('parseMsg').textContent='';$('neLbl').textContent='';$('work').classList.add('hidden');S={};hist=[];}
+  clear:function(){$('rawIn').value='';$('parseMsg').textContent='';$('neLbl').textContent='';$('work').classList.add('hidden');$('work').classList.remove('only3g');S={};hist=[];}
 };
 })();
 
