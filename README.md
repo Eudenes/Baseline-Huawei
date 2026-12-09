@@ -249,8 +249,14 @@ A aba trocou de nome e de lugar com a 11 (Relatórios de RanSharing).
 - **8 · Novas células 3G no site** (NodeB existente): células da planilha MOU 3G que não existem no site (`ULOCELL` da
   Entrada; sem Entrada, as com status Rollout ou ausentes na RNC). Setor pela sigla (A/E/I/M = 1, B/F/J/N = 2…), banda e
   UARFCN UL pelo DL (Band 1: UL = DL − 950; Band 5: UL = DL − 225). Sector Equipment e baseband copiados da célula já
-  existente no mesmo setor e banda; MAXPWR do card 4 da Potência (padrão 430). Tudo editável na tabela.
-  Script: `ADD ULOCELL … MAXPWR …,HISPM=FALSE,…` + `UBL ULOCELL`. **▶ Executar no site**.
+  existente no mesmo setor e banda; sem ela, o Sector Equipment do **LTE da mesma camada** (ex.: LTE 2100 para o 3G 2100,
+  setores do LTE em ordem = setor 1, 2, 3). Baseband: a mesma do 3G que já existe no site; site sem 3G → baseband nova
+  (`ADD BASEBANDEQM` UL + DL, ID livre seguinte, placa UBBP editável). MAXPWR do card 4 da Potência (padrão 430; AAU 460),
+  com o valor em W ao lado. Tudo editável na tabela.
+  **AAU** (RRU do setor é AAU): `MOD RRU … RS=UL,RN="AAU_L1800_UL2100_SEC01"` (só se a AAU ainda não leva 3G), ULOCELL com
+  `USERLABEL` e `BFMODE=NORMALBEAM`, `ADD BEAMCELLGROUPQUICK` (1º ID = nº de células 3G já em AAU, editável) e baseband
+  nova em `DEM_4_CHAN`. Aviso: UMTS 4 canais conta em dobro na UBBP — conferir a aba 5 (Dimensionamento BBP).
+  Script: `ADD ULOCELL …` (todas) → `ADD BEAMCELLGROUPQUICK` → `UBL ULOCELL`. **▶ Executar no site**.
 - **9 · RNC**: leitura única (`LST UNODEB`, `LST UCELL` do NodeB, `LST UCNOPERATOR`, `LST UCNOPERGROUP`, licenças e, se houver
   célula nova, `LST UCELL:LSTTYPE=ByCellId` da célula modelo — posição lógica SRN/SN/SSN —, `LST UCELLRLPWR` e `LST ULOCELL`).
   - **A · Criar as células novas na RNC**: sequência da planilha "BASELINE VIZINHOS" por célula (USAC TIM e VIVO,

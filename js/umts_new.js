@@ -102,13 +102,22 @@
     ];
   function fill(t, v) { return t.replace(/\{([A-Z]+)\}/g, function (m, k) { return v[k] != null && v[k] !== "" ? String(v[k]) : m; }); }
   // c: { cid, name, dl, ul, psc, lac, rac, maxpwr, sec, bbUl, bbDl, vam }
-  function siteCmds(c) {
+  // ADD ULOCELL do site. AAU (c.aau): USERLABEL + BFMODE=NORMALBEAM (modelo "3G NodeB com AAU")
+  function locellCmd(c) {
     var bb = c.bbUl !== "" && c.bbUl != null ? "ULBASEBANDEQMID=" + c.bbUl + ",DLBASEBANDEQMID=" + (c.bbDl !== "" && c.bbDl != null ? c.bbDl : c.bbUl) + "," : "";
-    return [
-      "ADD ULOCELL:ULOCELLID=" + c.cid + ",LOCELLTYPE=NORMAL_CELL," + bb + "SECTOREQMNUM=1,SECTOREQMID1=" + c.sec + ",TTW=FALSE,ULFREQ=" + (c.ul || ulOf(c.dl)) + ",DLFREQ=" + c.dl + ",MAXPWR=" + c.maxpwr + "," + fill(SITE_TAIL, { VAM: c.vam || "FALSE" }),
-      "UBL ULOCELL:ULOCELLID=" + c.cid + ";"
-    ];
+    var tail = c.aau ? "HISPM=FALSE,RMTCM=FALSE,VAM=" + (c.vam || "FALSE") + ",DL64QAM=TRUE,USERLABEL=\"" + c.name + "\",DLADAPTIVEBPFILTER=NOTSUPPORT,DLASYMFILTER=FALSE,BFMODE=NORMALBEAM,UL0BUFFERZONE=FALSE,DCHSDPASHAREDWITHGSM=NOTSUPPORT;"
+      : fill(SITE_TAIL, { VAM: c.vam || "FALSE" });
+    return "ADD ULOCELL:ULOCELLID=" + c.cid + ",LOCELLTYPE=NORMAL_CELL," + bb + "SECTOREQMNUM=1,SECTOREQMID1=" + c.sec + ",TTW=FALSE,ULFREQ=" + (c.ul || ulOf(c.dl)) + ",DLFREQ=" + c.dl + ",MAXPWR=" + c.maxpwr + "," + tail;
   }
+  function siteCmds(c) { return [locellCmd(c), "UBL ULOCELL:ULOCELLID=" + c.cid + ";"]; }
+  // baseband nova para o 3G: UL (demodulação 4 canais com AAU) + DL na mesma placa
+  function bbCmds(id, sn, dem4) {
+    return ["ADD BASEBANDEQM:BASEBANDEQMID=" + id + ",BASEBANDEQMTYPE=UL,UMTSDEMMODE=" + (dem4 ? "DEM_4_CHAN" : "DEM_2_CHAN") + ",SN1=" + sn + ";",
+      "ADD BASEBANDEQM:BASEBANDEQMID=" + id + ",BASEBANDEQMTYPE=DL,SN1=" + sn + ";"];
+  }
+  // AAU passa a transmitir UMTS: RS=UL (UMTS+LTE) e nome no padrão AAU_L1800_UL2100_SEC01
+  function rruCmd(r) { return "MOD RRU:CN=" + r.cab + ",SRN=" + r.srn + ",SN=" + r.slot + ",RS=UL" + (r.rn ? ",RN=\"" + r.rn + "\"" : "") + ";"; }
+  function beamCmd(gid, cid) { return "ADD BEAMCELLGROUPQUICK:BEAMCELLGROUPID=" + gid + ",BEAMCELLGROUPTYPE=NORMALBEAM,ULOCELLID=" + cid + ";"; }
   // ctx: { rncId, nbid, nodeb, grp, timOp, vivoOp, pos: "SRN=1,SN=14,SSN=4" }
   function rncCmds(c, ctx) {
     var b = bandOfDl(c.dl), v = { CID: c.cid, LAC: c.lac, NBID: ctx.nbid, RNCID: ctx.rncId, NAME: c.name, MAXTX: c.maxpwr, BAND: b ? b.ind : "", GRP: ctx.grp,
@@ -125,7 +134,7 @@
     });
     return out;
   }
-  var API = { BANDS: BANDS, bandOfDl: bandOfDl, ulOf: ulOf, sectorOf: sectorOf, TCELL: TCELL, RNC_TPL: RNC_TPL, siteCmds: siteCmds, rncCmds: rncCmds };
+  var API = { BANDS: BANDS, bandOfDl: bandOfDl, ulOf: ulOf, sectorOf: sectorOf, TCELL: TCELL, RNC_TPL: RNC_TPL, siteCmds: siteCmds, locellCmd: locellCmd, bbCmds: bbCmds, rruCmd: rruCmd, beamCmd: beamCmd, rncCmds: rncCmds };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   else root.UMTS_NEW = API;
 })(typeof window !== "undefined" ? window : this);

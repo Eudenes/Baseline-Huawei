@@ -1792,48 +1792,108 @@
   function mncOf(plmn) { var m = /^\s*\d{3}-(\d{2,3})/.exec(plmn || ""); return m ? m[1] : ""; }
   // ---------- células 3G novas (seção 8 site · seção 9A RNC) — comandos em js/umts_new.js
   var NC_PAR = [["sec", "SECTOREQMID"], ["bb", "Baseband"], ["maxpwr", "MAXPWR"], ["tcell", "TCELL"]];
+  var NCG_PAR = [["bbId", "Baseband nova (ID)"], ["bbSn", "Placa UBBP (SN1)"], ["beam0", "1º BEAMCELLGROUPID"]];
+  function ncW(mp) { var n = parseInt(mp, 10); return isFinite(n) && n > 0 ? (Math.round(Math.pow(10, n / 100) / 100) / 10).toString().replace(".", ",") + " W" : ""; }
   function ncModel(K) {
-    var UN = window.UMTS_NEW, R3 = MOU3 ? plan3Of(S.site).rows : [], out = { cells: [], warn: [], block: [], blockSite: [], siteKnown: false, rncKnown: false };
+    var UN = window.UMTS_NEW, HW = window.PW_HW, R3 = MOU3 ? plan3Of(S.site).rows : [];
+    var out = { cells: [], warn: [], block: [], blockSite: [], info: [], siteKnown: false, rncKnown: false, g: {}, gDef: {}, needBb: false, aau: [] };
     if (!UN || !R3.length) return out;
     var ent = loadedSite(), entOk = ent && core(ent) === core(S.site), PM = entOk && window.PL_TOOL && window.PL_TOOL.powerModel ? window.PL_TOOL.powerModel() : null;
     var siteU = {}; (PM ? PM.umts : []).forEach(function (u) { siteU[String(u.id)] = u; });
-    out.siteKnown = !!(PM && PM.umts.length);
+    out.siteKnown = !!PM && (PM.umts.length > 0 || PM.cells.length > 0);
     var rncC = {}; if (K && K.fromRnc) { K.cells.forEach(function (c) { rncC[c.cid] = c; }); out.rncKnown = true; }
     var pw = {}; (window.PW_UMTS && entOk ? window.PW_UMTS.rows(ent) : []).forEach(function (r) { pw[r.id] = r; });
-    var ed = (rncP().nc = rncP().nc || {});
+    var P = rncP(), ed = (P.nc = P.nc || {}), eg = (P.ncg = P.ncg || {});
+    var bk = function (c) { return HW ? HW.bandKey(c.freq, c.band) : String(c.freq || ""); };
+    // baseband do 3G que já existe no site (regra: se já há 3G e a baseband está lá, usa a mesma)
+    var bbU = most((PM ? PM.umts : []).map(function (u) { return u.bb[0] || ""; }).filter(Boolean));
+    var bbD = most((PM ? PM.umts : []).map(function (u) { return u.dlbb || ""; }).filter(Boolean)) || bbU;
+    // RRU / AAU atrás de um Sector Equipment (pelas células 3G e LTE que já usam esse setor)
+    var allC = PM ? PM.umts.concat(PM.cells) : [];
+    function rruOfSec(se) { var c = allC.filter(function (x) { return x.secs.map(String).indexOf(String(se)) >= 0 && x.rrus.length; })[0]; return c ? PM.rrus[c.rrus[0]] : null; }
+    function isAau(r) { return !!r && /AAU/i.test([r.type, r.model, r.desc, r.name].join(" ")); }
+    // LTE na mesma camada (banda): setores ordenados → setor 1, 2, 3…
+    var lteSec = {};
+    (PM ? PM.cells : []).filter(function (c) { return c.tech === "LTE" && c.secs.length; }).forEach(function (c) {
+      var b = bk(c); (lteSec[b] = lteSec[b] || {})[String(c.secs[0])] = lteSec[b][String(c.secs[0])] || c.id;
+    });
+    Object.keys(lteSec).forEach(function (b) { var o = lteSec[b]; lteSec[b] = Object.keys(o).sort(function (x, y) { return +x - +y; }).map(function (se) { return { se: se, cell: o[se] }; }); });
     var rows = R3.filter(function (r) { return /^\d+$/.test(r.cid) && /^\d+$/.test(r.uarfcn); });
     rows.forEach(function (r) {
       var inSite = !!siteU[r.cid], inRnc = !!rncC[r.cid];
-      var isNew = out.siteKnown ? !inSite : out.rncKnown ? !inRnc : /rollout/i.test(r.status);
+      var isNew = PM ? !inSite : out.rncKnown ? !inRnc : /rollout/i.test(r.status);
       if (!isNew && !(out.rncKnown && !inRnc)) return;
-      var b = UN.bandOfDl(r.uarfcn), sec = UN.sectorOf(r.sigla);
-      // irmã: célula existente no mesmo setor e banda (de preferência na Entrada)
-      var sib = rows.filter(function (x) { return x !== r && x.cid !== r.cid && UN.sectorOf(x.sigla) === sec && (UN.bandOfDl(x.uarfcn) || {}).b === (b || {}).b && (siteU[x.cid] || (!out.siteKnown && !/rollout/i.test(x.status))); })[0];
-      var su = sib ? siteU[sib.cid] : null, e = ed[r.cid] || {};
-      var d = { sec: su && su.secs.length ? String(su.secs[0]) : "", bb: su && su.bb.length ? su.bb[0] : "", maxpwr: "", tcell: UN.TCELL[sec] || "CHIP0" };
-      var pr = sib && pw[sib.cid]; d.maxpwr = pr && pr.fin != null ? String(pr.fin) : su ? String(parseInt(su.locMp, 10) || "") : "";
-      if (!/^\d+$/.test(d.maxpwr) || d.maxpwr === "65535") d.maxpwr = "430";
-      var c = { cid: r.cid, name: r.sigla, nodeb: r.nodeb, dl: r.uarfcn, ul: UN.ulOf(r.uarfcn), band: b ? b.b : "?", sector: sec, psc: r.psc, lac: r.lac, rac: r.rac, status: r.status,
-        sib: sib ? sib.cid : "", newSite: out.siteKnown ? !inSite : isNew, newRnc: out.rncKnown ? !inRnc : isNew, def: d, v: {}, edited: {} };
+      var b = UN.bandOfDl(r.uarfcn), bb = b ? b.b : "", sec = UN.sectorOf(r.sigla);
+      // 1º: 3G já existente no mesmo setor e banda · 2º: LTE da mesma camada (banda) no mesmo setor
+      var sib = rows.filter(function (x) { return x.cid !== r.cid && UN.sectorOf(x.sigla) === sec && (UN.bandOfDl(x.uarfcn) || {}).b === bb && (siteU[x.cid] || (!PM && !/rollout/i.test(x.status))); })[0];
+      var su = sib ? siteU[sib.cid] : null, se = "", src = "";
+      if (su && su.secs.length) { se = String(su.secs[0]); src = "3G " + sib.cid; }
+      else if (lteSec[bb] && lteSec[bb][sec - 1]) { se = lteSec[bb][sec - 1].se; src = "LTE " + bb + " (cél. " + lteSec[bb][sec - 1].cell + ")"; }
+      var e = ed[r.cid] || {}, d = { sec: se, bb: bbU || "", maxpwr: "", tcell: UN.TCELL[sec] || "CHIP0" };
+      var c = { cid: r.cid, name: r.sigla, nodeb: r.nodeb, dl: r.uarfcn, ul: UN.ulOf(r.uarfcn), band: bb || "?", sector: sec, psc: r.psc, lac: r.lac, rac: r.rac, status: r.status,
+        src: src, sib: sib ? sib.cid : "", newSite: PM ? !inSite : isNew, newRnc: out.rncKnown ? !inRnc : isNew, def: d, v: {}, edited: {} };
       NC_PAR.forEach(function (x) { var k = x[0]; c.edited[k] = e[k] != null && String(e[k]).trim() !== ""; c.v[k] = c.edited[k] ? String(e[k]).trim() : d[k]; });
-      c.vam = "FALSE"; c.bbUl = c.v.bb; c.bbDl = su && su.dlbb ? su.dlbb : c.v.bb; c.sec = c.v.sec; c.maxpwr = c.v.maxpwr; c.tcell = c.v.tcell;
+      var ru = /^\d+$/.test(c.v.sec) ? rruOfSec(c.v.sec) : null;
+      c.rru = ru; c.aau = isAau(ru);
+      var pr = sib && pw[sib.cid];
+      d.maxpwr = pr && pr.fin != null ? String(pr.fin) : su && parseInt(su.locMp, 10) && +su.locMp !== 65535 ? String(parseInt(su.locMp, 10)) : c.aau ? "460" : "430";
+      if (!c.edited.maxpwr) c.v.maxpwr = d.maxpwr;
+      c.vam = "FALSE"; c.sec = c.v.sec; c.maxpwr = c.v.maxpwr; c.tcell = c.v.tcell;
+      c.bbUl = c.v.bb; c.bbDl = c.v.bb === bbU ? bbD : c.v.bb;
       if (!b) out.block.push(c.cid + ": UARFCN " + r.uarfcn + " fora das bandas conhecidas.");
-      if (c.newSite && !/^\d+$/.test(c.sec)) out.blockSite.push(c.cid + " (" + c.name + "): sem célula da mesma banda no setor " + sec + " para copiar o Sector Equipment — preencha SECTOREQMID.");
+      if (c.newSite && !/^\d+$/.test(c.sec)) out.blockSite.push(c.cid + " (" + c.name + "): sem 3G nem LTE " + bb + " no setor " + sec + " para sugerir o Sector Equipment — preencha SECTOREQMID.");
       if (!/^\d+$/.test(c.lac) || !/^\d+$/.test(c.rac) || !/^\d+$/.test(c.psc)) out.block.push(c.cid + ": LAC/RAC/PSC faltando na planilha.");
       out.cells.push(c);
     });
-    if (!out.siteKnown && out.cells.length) out.warn.push("Sem a Entrada deste site (Rodada 1 + 2) não sei quais células já existem nem o Sector Equipment: considerei novas as linhas com status Rollout" + (out.rncKnown ? " / ausentes na RNC" : "") + ". Carregue o site na Entrada.");
+    // baseband nova (site sem 3G) e AAU
+    var ns = out.cells.filter(function (c) { return c.newSite; });
+    out.aau = ns.filter(function (c) { return c.aau; });
+    out.needBb = ns.some(function (c) { return !c.bbUl; });
+    var ids = (PM ? PM.bbs : []).map(function (x) { return +x.id; }).filter(function (x) { return isFinite(x); });
+    var bbp = (PM ? PM.bbps : []).filter(function (x) { return /UBBP/i.test(x.type + " " + x.model); })[0] || (PM ? PM.bbps[0] : null);
+    // AAU que já leva 3G: não precisa de MOD RRU; os BEAMCELLGROUP 0..n-1 já estão usados pelas células 3G existentes
+    var u3rru = {}, u3aau = 0; (PM ? PM.umts : []).forEach(function (u) { u.rrus.forEach(function (k) { u3rru[k] = 1; }); if (isAau(PM.rrus[u.rrus[0]])) u3aau++; });
+    out.aau.forEach(function (c) { c.rruHas3g = !!(c.rru && u3rru[c.rru.k]); });
+    out.gDef = { bbId: String(ids.length ? Math.max.apply(null, ids) + 1 : 6), bbSn: bbp ? String(bbp.slot) : "", beam0: String(u3aau) };
+    NCG_PAR.forEach(function (x) { var k = x[0]; out.g[k] = eg[k] != null && String(eg[k]).trim() !== "" ? String(eg[k]).trim() : out.gDef[k]; });
+    if (out.needBb) {
+      ns.forEach(function (c) { if (!c.bbUl) { c.bbUl = c.bbDl = out.g.bbId; c.bbNew = true; } });
+      if (!/^\d+$/.test(out.g.bbSn)) out.blockSite.push("Site sem 3G: preencha a placa UBBP (SN1) da baseband nova " + out.g.bbId + ".");
+      out.info.push("Site sem baseband 3G: cria a BASEBANDEQM " + out.g.bbId + " (UL " + (out.aau.length ? "DEM_4_CHAN — AAU" : "DEM_2_CHAN") + " + DL) na placa do slot " + (out.g.bbSn || "?") + ".");
+    }
+    var dem4 = out.aau.length || ns.some(function (c) { return !c.bbNew && (PM.bbs.filter(function (x) { return x.id === String(c.bbUl); })[0] || {}).demod >= 4; });
+    if (dem4) out.warn.push("UMTS com demodulação de 4 canais (DEM_4_CHAN / AAU) conta em dobro no limite de células 2R da UBBP — confira a aba 5 (Dimensionamento BBP); pode ser preciso remanejar setores entre placas.");
+    if (out.aau.length) out.info.push("AAU no setor: MOD RRU RS=UL, ULOCELL com USERLABEL e BFMODE=NORMALBEAM e BEAMCELLGROUP a partir do ID " + out.g.beam0 + " (confira os já usados no LST BEAMCELLGROUP).");
+    if (!PM && out.cells.length) out.warn.push("Sem a Entrada deste site (Rodada 1 + 2) não sei quais células já existem, o Sector Equipment, a baseband nem se é AAU: considerei novas as linhas com status Rollout" + (out.rncKnown ? " / ausentes na RNC" : "") + ". Carregue o site na Entrada.");
     return out;
+  }
+  // nome da AAU no padrão AAU_L1800_UL2100_SEC01 (L = só LTE, UL = UMTS+LTE, U = só UMTS)
+  function aauName(ru, band3g, sector) {
+    var PM = window.PL_TOOL && window.PL_TOOL.powerModel ? window.PL_TOOL.powerModel() : null, HW = window.PW_HW, lte = {};
+    (PM ? PM.cells : []).forEach(function (c) { if (c.tech === "LTE" && c.rrus.indexOf(ru.k) >= 0) lte[HW ? HW.bandKey(c.freq, c.band) : c.freq] = 1; });
+    var bands = Object.keys(lte); if (bands.indexOf(band3g) < 0) bands.push(band3g);
+    bands.sort(function (a, b) { return +a - +b; });
+    return "AAU_" + bands.map(function (x) { return (x === band3g ? (lte[x] ? "UL" : "U") : "L") + x; }).join("_") + "_SEC" + (sector < 10 ? "0" : "") + sector;
   }
   function ncSiteScript(N) {
     var UN = window.UMTS_NEW, L = [], cs = N.cells.filter(function (c) { return c.newSite; });
     if (!cs.length) return "// Nenhuma célula 3G nova para criar no site " + (S.site || "") + (N.siteKnown ? "" : " (carregue o site na Entrada para conferir)") + ".";
-    L.push("// " + new Array(86).join("="), "// CRIAR 3G NO SITE " + S.site + " (NodeB " + (cs[0].nodeb || "?") + ") · " + cs.length + " célula(s) · gerado em " + now() + " · TELEBIT RAN", "// " + new Array(86).join("="));
+    L.push("// " + new Array(86).join("="), "// CRIAR 3G NO SITE " + S.site + " (NodeB " + (cs[0].nodeb || "?") + ") · " + cs.length + " célula(s)" + (N.aau.length ? " · com AAU" : "") + " · gerado em " + now() + " · TELEBIT RAN", "// " + new Array(86).join("="));
     var bs = N.block.concat(N.blockSite);
     if (bs.length) { L.push("// ⚠ SCRIPT NÃO GERADO — resolva antes:"); bs.forEach(function (x) { L.push("//   - " + x); }); return L.join("\n"); }
-    L.push("LST ULOCELL:MODE=ALLLOCALCELL;", "");
-    cs.forEach(function (c) { L.push("// " + c.name + " · Cell " + c.cid + " · " + c.band + " MHz setor " + c.sector + " · DL " + c.dl + " / UL " + c.ul + (c.sib ? " · como a " + c.sib : "")); UN.siteCmds(c).forEach(function (x) { L.push(x); }); L.push(""); });
-    L.push("DSP ULOCELL:;");
+    L.push("LST ULOCELL:MODE=ALLLOCALCELL;");
+    if (N.aau.length) L.push("LST BEAMCELLGROUP:;");
+    if (N.needBb) { L.push("", "// baseband nova do 3G (placa slot " + N.g.bbSn + ")"); UN.bbCmds(N.g.bbId, N.g.bbSn, N.aau.length > 0).forEach(function (x) { L.push(x); }); }
+    if (N.aau.some(function (c) { return !c.rruHas3g; })) {
+      var seen = {}; L.push("", "// AAU passa a levar UMTS (RS=UL)");
+      N.aau.forEach(function (c) { var r = c.rru; if (!r || seen[r.k] || c.rruHas3g) return; seen[r.k] = 1; L.push(UN.rruCmd({ cab: r.cab, srn: r.srn, slot: r.slot, rn: aauName(r, c.band, c.sector) })); });
+    }
+    L.push("");
+    cs.forEach(function (c) { L.push("// " + c.name + " · Cell " + c.cid + " · " + c.band + " MHz setor " + c.sector + " · DL " + c.dl + " / UL " + c.ul + " · " + ncW(c.maxpwr) + (c.src ? " · setor como " + c.src : "") + (c.aau ? " · AAU" : ""), UN.locellCmd(c)); });
+    if (N.aau.length) { L.push(""); var gid = +N.g.beam0 || 0; N.aau.forEach(function (c) { L.push(UN.beamCmd(gid++, c.cid)); }); }
+    L.push("");
+    cs.forEach(function (c) { L.push("UBL ULOCELL:ULOCELLID=" + c.cid + ";"); });
+    L.push("", "DSP ULOCELL:;");
     return L.join("\n");
   }
   function ncRncScript(N, K) {
@@ -1855,14 +1915,23 @@
   function renderNc(N) {
     var cs = N.cells;
     $("r4NewInfo").innerHTML = (N.block.length + N.blockSite.length ? '<div class="r4-msg er"><b>Antes de gerar:</b><ul>' + N.block.concat(N.blockSite).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>" : "") +
-      (N.warn.length ? '<div class="r4-msg wa"><ul>' + N.warn.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>" : "");
+      (N.warn.length ? '<div class="r4-msg wa"><ul>' + N.warn.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>" : "") +
+      (N.info.length ? '<div class="r4-msg in"><ul>' + N.info.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>" : "") +
+      (N.needBb || N.aau.length ? '<div class="r4-par" style="margin:6px 0">' + NCG_PAR.filter(function (x) { return x[0] !== "beam0" || N.aau.length; }).filter(function (x) { return x[0] === "beam0" || N.needBb; }).map(function (x) {
+        var k = x[0], chg = N.g[k] !== N.gDef[k];
+        return "<label>" + esc(x[1]) + '<input data-ncg="' + k + '" value="' + esc(N.g[k]) + '"' + (chg ? ' class="chg" title="editado (calculado: ' + esc(N.gDef[k] || "—") + ')"' : "") + "></label>";
+      }).join("") + "</div>" : "");
     $("r4NewTbl").innerHTML = !cs.length ? '<p class="muted" style="font-size:12.5px">' + (MOU3 ? "Nenhuma célula nova para este site." : "Carregue a planilha MOU 3G (seção 1).") + "</p>" :
-      '<div class="tw r4-nt"><table class="r4t"><thead><tr><th>Célula</th><th>Cell ID</th><th>Banda · setor</th><th>DL / UL</th><th>PSC</th><th>LAC / RAC</th><th>Copia de</th><th>Site</th><th>RNC</th>' +
+      '<div class="tw r4-nt"><table class="r4t"><thead><tr><th>Célula</th><th>Cell ID</th><th>Banda · setor</th><th>DL / UL</th><th>PSC</th><th>LAC / RAC</th><th>Setor sugerido por</th><th>Site</th><th>RNC</th>' +
       NC_PAR.map(function (x) { return "<th>" + esc(x[1]) + "</th>"; }).join("") + "</tr></thead><tbody>" +
       cs.map(function (c) {
-        return "<tr><td>" + esc(c.name) + '</td><td class="mono">' + esc(c.cid) + "</td><td>" + esc(c.band) + " · " + c.sector + '</td><td class="mono">' + esc(c.dl + " / " + c.ul) + '</td><td class="mono">' + esc(c.psc) + '</td><td class="mono">' + esc(c.lac + " / " + c.rac) +
-          '</td><td class="mono">' + esc(c.sib || "—") + "</td><td>" + (c.newSite ? chip("in", "criar") : chip("ok", "já existe")) + "</td><td>" + (c.newRnc ? chip("in", "criar") : chip("ok", "já existe")) + "</td>" +
-          NC_PAR.map(function (x) { var k = x[0]; return '<td><input data-nc="' + esc(c.cid) + '" data-k="' + k + '" value="' + esc(c.v[k]) + '"' + (c.edited[k] ? ' class="chg" title="editado (calculado: ' + esc(c.def[k] || "—") + ')"' : "") + "></td>"; }).join("") + "</tr>";
+        return "<tr><td>" + esc(c.name) + '</td><td class="mono">' + esc(c.cid) + "</td><td>" + esc(c.band) + " · " + c.sector + (c.aau ? " " + chip("in", "AAU") : "") + '</td><td class="mono">' + esc(c.dl + " / " + c.ul) + '</td><td class="mono">' + esc(c.psc) + '</td><td class="mono">' + esc(c.lac + " / " + c.rac) +
+          "</td><td>" + esc(c.src || "—") + "</td><td>" + (c.newSite ? chip("in", "criar") : chip("ok", "já existe")) + "</td><td>" + (c.newRnc ? chip("in", "criar") : chip("ok", "já existe")) + "</td>" +
+          NC_PAR.map(function (x) {
+            var k = x[0], v = k === "bb" && c.bbNew ? c.bbUl : c.v[k];
+            return '<td style="white-space:nowrap"><input data-nc="' + esc(c.cid) + '" data-k="' + k + '" value="' + esc(v) + '"' + (c.edited[k] ? ' class="chg" title="editado (calculado: ' + esc(c.def[k] || "—") + ')"' : k === "bb" && c.bbNew ? ' title="baseband nova (campo acima)"' : "") + ">" +
+              (k === "maxpwr" ? ' <span class="muted" style="font-size:11.5px">' + esc(ncW(c.maxpwr)) + "</span>" : "") + "</td>";
+          }).join("") + "</tr>";
       }).join("") + "</tbody></table></div>";
     var t1 = ncSiteScript(N); S.nc.autoS = t1; if (!S.nc.dirtyS) $("r4NewOut").value = t1;
     $("r4NewSt").textContent = S.nc.dirtyS ? "script editado à mão — Regerar para atualizar" : "";
@@ -2040,6 +2109,12 @@
   $("r4RncNewOut").addEventListener("input", function () { S.nc.dirtyR = this.value !== S.nc.autoR; });
   $("r4NewRegen").addEventListener("click", function () { S.nc.dirtyS = false; render(); });
   $("r4RncNewRegen").addEventListener("click", function () { S.nc.dirtyR = false; render(); });
+  $("r4NewInfo").addEventListener("change", function (e) {
+    var k = e.target.getAttribute && e.target.getAttribute("data-ncg"); if (!k) return;
+    var g = (rncP().ncg = rncP().ncg || {}), v = e.target.value.trim();
+    if (v === "") delete g[k]; else g[k] = v;
+    rncSaveP(); S.nc.dirtyS = S.nc.dirtyR = false; render();
+  });
   $("r4NewTbl").addEventListener("change", function (e) {
     var cid = e.target.getAttribute && e.target.getAttribute("data-nc"), k = e.target.getAttribute && e.target.getAttribute("data-k"); if (!cid || !k) return;
     var nc = (rncP().nc = rncP().nc || {}), o = (nc[cid] = nc[cid] || {}), v = e.target.value.trim();
