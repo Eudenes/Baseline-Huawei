@@ -494,7 +494,7 @@
       cmdNote(m, ["brd"]);
   }
   function renderCells(m) {
-    var hd = '<div class="ss-h"><h3>Células</h3><span class="sp"></span><span class="hint">ID · Name · estado</span></div>';
+    var hd = '<div class="ss-h"><h3>Células</h3><span class="sp"></span><span class="hint">ID · Name (3G: frequência) · estado</span></div>';
     if (!m) { $("ssCellSec").innerHTML = hd + waitBox(); return; }
     var T = [["LTE", "4G", "Cell instance state"], ["UMTS", "3G", "Local Cell Status"], ["NR", "5G", "Cell State (CU · DU)"]];
     var html = T.map(function (x) {
@@ -503,7 +503,7 @@
       var tot = list.reduce(function (a, c) { return a + (c.ue || 0); }, 0);
       return '<div class="sub"><span class="tech ' + x[0] + '">' + x[1] + "</span> " + cntTxt(list) +
           (hasUe ? '<span class="n" title="Usuários agora (soma das células)">👤 ' + tot.toLocaleString("pt-BR") + "</span>" : "") + "</div>" +
-        '<table class="tb"><thead><tr><th></th><th>ID</th><th>Name</th><th>' + x[2] + "</th>" +
+        '<table class="tb"><thead><tr><th></th><th>ID</th><th>' + (x[0] === "UMTS" ? "Freq. (MHz)" : "Name") + "</th><th>" + x[2] + "</th>" +
           (hasUe ? '<th class="r" title="' + (x[0] === "NR" ? "Total RRC Number (DSP NRCELLUENUMBER)" : "Cell Total Counter (DSP CELLUECNT)") + '">Usuários</th>' : "") +
           (hasCa ? '<th class="r" title="Cell CA Counter (DSP CELLUECNT)">CA</th>' : "") + "</tr></thead><tbody>" +
         list.map(function (c) {

@@ -1,7 +1,7 @@
 /* site_status_core.js — núcleo (sem DOM) da aba 2 · Status do site.
    Lê as respostas MML e devolve o modelo da tela:
    · hardware  — DSP BRD (Cab/Sub/Slot, Config Type, Availability Status, Alarm Status) + nome do LST RRU + DSP RRU;
-   · células   — DSP CELL (4G), DSP ULOCELL + nome do LST ULOCELL (3G), DSP NRDUCELL/DSP NRCELL + nome do LST NRDUCELL (5G);
+   · células   — DSP CELL (4G), DSP ULOCELL + frequência do LST ULOCELL (3G), DSP NRDUCELL/DSP NRCELL + nome do LST NRDUCELL (5G);
    · alarmes   — LST ALMAF (cabeçalho "ALARM <CSN> <tipo> <severidade> <domínio> <ID> <categoria>" + campos),
                  com os filtros do usuário (o que não importa não aparece nem conta);
    · veredito do site e diferenças entre duas leituras.
@@ -224,8 +224,23 @@
       return { id: String(id), name: field(r, /^cell name$/) || "", state: s.v, level: s.v ? s.l : "na", reason: rs, why: s.v && s.l !== "ok" ? shortReason(rs) : "" };
     }).filter(Boolean).sort(sortById);
   }
+  // 3G: frequência em MHz (2100, 1900, 1800, 1700, 850, 900) pela banda do LST ULOCELL ou, sem ela, pelo UARFCN de descida
+  var UBAND = { 1: "2100", 2: "1900", 3: "1800", 4: "1700", 5: "850", 6: "850", 8: "900", 19: "850" };
+  function umtsFreq(r) {
+    var b = String(field(r, /^(frequency band|band indicator|freq band)$/) || ""), m = b.match(/(\d+)/);
+    if (m && UBAND[+m[1]]) return UBAND[+m[1]];
+    var dl = +(field(r, /^(downlink uarfcn|dl uarfcn|uarfcn downlink)$/) || 0);
+    if (!dl) return "";
+    if (dl >= 10562 && dl <= 10838) return "2100";
+    if ((dl >= 9662 && dl <= 9938) || (dl >= 412 && dl <= 687)) return "1900";
+    if (dl >= 1162 && dl <= 1513) return "1800";
+    if ((dl >= 1537 && dl <= 1738) || (dl >= 1887 && dl <= 2087)) return "1700";
+    if ((dl >= 4357 && dl <= 4458) || (dl >= 1007 && dl <= 1087) || (dl >= 712 && dl <= 763)) return "850";
+    if (dl >= 2937 && dl <= 3088) return "900";
+    return "";
+  }
   function cellsUMTS(rows, cfg) {
-    var nm = {}; cfg.forEach(function (r) { var id = field(r, /^local cell id$/); if (id) nm[id] = field(r, /^cell name$/) || ""; });
+    var nm = {}; cfg.forEach(function (r) { var id = field(r, /^local cell id$/); if (id) nm[id] = umtsFreq(r); });
     var seen = {};
     var out = rows.map(function (r) {
       var id = field(r, /^local cell id$/); if (id === undefined || id === "") return null;
@@ -234,7 +249,7 @@
       var l = worst(a.v ? a.l : "na", o.v ? o.l : "na"), state = a.v || o.v;
       if (o.v && o.l !== "ok") state += " · " + o.v;
       if (/block/i.test(ad) && !/unblock/i.test(ad)) { l = worst(l === "na" ? "ok" : l, "warn"); state += " · " + ad; }
-      return { id: String(id), name: nm[id] || "", state: state, level: l, reason: "" };
+      return { id: String(id), name: nm[id] || umtsFreq(r), state: state, level: l, reason: "" };
     }).filter(Boolean);
     Object.keys(nm).forEach(function (id) { if (!seen[id] && rows.length) out.push({ id: id, name: nm[id], state: "sem status no DSP", level: "warn", reason: "" }); });
     return out.sort(sortById);
