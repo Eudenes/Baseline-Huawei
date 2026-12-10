@@ -334,6 +334,10 @@ No **Executar no site** do script TX: para no 1º comando de configuração que 
 PING roda sozinho e o resultado (OK/NOK, recebidos, perda) aparece na tabela da seção 0.
 O RAN Sharing (seções 1–7) passa a usar os MMEs do grupo e os SCTPHOST/UPHOST VIVO da etapa 0.
 
+## Copiar painel para e-mail (aba Relatórios de RanSharing)
+
+O botão **📋 Copiar painel p/ e-mail (selecionados)** copia em HTML os gráficos marcados em "Painel": o cabeçalho e **uma imagem por gráfico**, com largura fixa (até 900 px, resolução 2×). Cole com Ctrl+V no Outlook: as imagens entram no tamanho certo e não encolhem no envio (antes era uma imagem única e muito alta, que o Outlook reduzia e ficava ilegível). Se o navegador bloquear a área de transferência, baixa o PNG do painel. O **⬇ PNG painel** continua gerando a imagem única.
+
 ## KPIs MAE (aba Relatórios de RanSharing) — fase 1: descoberta no SFTP
 
 Painel **KPIs MAE · Explorar SFTP** no topo da aba Relatórios de RanSharing (recolhido por padrão). Precisa do
