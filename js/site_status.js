@@ -7,120 +7,287 @@
    Núcleo sem DOM: js/site_status_core.js (window.SITE_STATUS_CORE). Exporta window.SITE_STATUS. */
 (function () {
   "use strict";
-  var $ = function (id) { return document.getElementById(id); };
-  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
-  var C = window.SITE_STATUS_CORE, pane = $("pane-st");
-  if (!pane) return;
-  if (!C) { pane.innerHTML = '<div class="card"><p class="muted">Núcleo da aba (js/site_status_core.js) não carregado.</p></div>'; return; }
-
-  var LS_COL = "siteStatus.colunas", LS_ORD = "siteStatus.ordem", LS_W = "siteStatus.larguras";
-  var ACOLS = [
-    { k: "sev", h: "Severity", w: "80px" }, { k: "id", h: "ID", w: "62px" }, { k: "name", h: "Alarm name", w: "22%" },
-    { k: "time", h: "Alarm raised time", w: "124px" }, { k: "loc", h: "Location info", w: "" },
-    { k: "sp", h: "Special info", w: "17%" }, { k: "sp1", h: "Special info1", w: "12%" }
-  ];
-  var EVERY = 15000, BUSY_RETRY = 3000, LS_F = "siteStatus.filtros.v2", LS_P = "siteStatus.pausado";
-  var S = {
-    site: "", followLoaded: true, lastLoaded: "",
-    phase: "idle", nextAt: 0, running: false, paused: false,
-    lastAt: 0, lastDur: 0, model: null, resp: null, cfg: {},
-    events: [], skip: {}, naMsg: {}, changed: {},
-    snap: false, showHidden: false, openAlm: {}, mainSlot: {}, ord: loadJSON(LS_ORD, null), colW: loadJSON(LS_W, null) || {}, filtersOpen: false, filters: loadFilters(), regd: false
+  var $ = function (id) {
+    return document.getElementById(id);
   };
-  try { S.paused = localStorage.getItem(LS_P) === "1"; } catch (e) {}
-  function loadJSON(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
+  var esc = function (s) {
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  };
+  var C = window.SITE_STATUS_CORE,
+    pane = $("pane-st");
+  if (!pane) return;
+  if (!C) {
+    pane.innerHTML = '<div class="card"><p class="muted">Núcleo da aba (js/site_status_core.js) não carregado.</p></div>';
+    return;
+  }
+
+  var LS_COL = "siteStatus.colunas",
+    LS_ORD = "siteStatus.ordem",
+    LS_W = "siteStatus.larguras";
+  var ACOLS = [
+    { k: "sev", h: "Severity", w: "80px" },
+    { k: "id", h: "ID", w: "62px" },
+    { k: "name", h: "Alarm name", w: "22%" },
+    { k: "time", h: "Alarm raised time", w: "124px" },
+    { k: "loc", h: "Location info", w: "" },
+    { k: "sp", h: "Special info", w: "17%" },
+    { k: "sp1", h: "Special info1", w: "12%" }
+  ];
+  var EVERY = 15000,
+    BUSY_RETRY = 3000,
+    LS_F = "siteStatus.filtros.v2",
+    LS_P = "siteStatus.pausado";
+  var S = {
+    site: "",
+    followLoaded: true,
+    lastLoaded: "",
+    phase: "idle",
+    nextAt: 0,
+    running: false,
+    paused: false,
+    lastAt: 0,
+    lastDur: 0,
+    model: null,
+    resp: null,
+    cfg: {},
+    events: [],
+    skip: {},
+    naMsg: {},
+    changed: {},
+    snap: false,
+    showHidden: false,
+    openAlm: {},
+    mainSlot: {},
+    ord: loadJSON(LS_ORD, null),
+    colW: loadJSON(LS_W, null) || {},
+    filtersOpen: false,
+    filters: loadFilters(),
+    regd: false
+  };
+  try {
+    S.paused = localStorage.getItem(LS_P) === "1";
+  } catch (e) {}
+  // lê um JSON do localStorage; devolve d se não existir ou estiver corrompido
+  function loadJSON(k, d) {
+    try {
+      var v = JSON.parse(localStorage.getItem(k) || "null");
+      return v == null ? d : v;
+    } catch (e) {
+      return d;
+    }
+  }
+  // ordem das colunas da tabela de alarmes (salva pelo usuário + colunas novas no fim)
   function colOrder() {
-    var o = loadJSON(LS_COL, []), keys = ACOLS.map(function (c) { return c.k; });
-    o = (Array.isArray(o) ? o : []).filter(function (k) { return keys.indexOf(k) >= 0; });
-    keys.forEach(function (k) { if (o.indexOf(k) < 0) o.push(k); });
+    var o = loadJSON(LS_COL, []),
+      keys = ACOLS.map(function (c) {
+        return c.k;
+      });
+    o = (Array.isArray(o) ? o : []).filter(function (k) {
+      return keys.indexOf(k) >= 0;
+    });
+    keys.forEach(function (k) {
+      if (o.indexOf(k) < 0) o.push(k);
+    });
     return o;
   }
   var SEVR = { critical: 1, major: 2, minor: 3, warning: 4 };
+  // valor usado para ordenar um alarme pela coluna k (severidade e ID numéricos, resto texto)
   function sortVal(a, k) {
     if (k === "sev") return SEVR[a.sev] || 9;
     if (k === "id") return parseInt(a.id, 10) || 0;
     if (k === "time") return a.time || "";
-    if (k === "loc") return a.loc || ""; if (k === "sp") return a.sp || ""; if (k === "sp1") return a.sp1 || "";
+    if (k === "loc") return a.loc || "";
+    if (k === "sp") return a.sp || "";
+    if (k === "sp1") return a.sp1 || "";
     return String(a.name || "").toLowerCase();
   }
+  // ordena os alarmes pela coluna escolhida; empate → severidade e depois o mais recente
   function sortAlarms(list) {
-    var o = S.ord; if (!o || !o.k) return list;
+    var o = S.ord;
+    if (!o || !o.k) return list;
     return list.slice().sort(function (x, y) {
-      var a = sortVal(x, o.k), b = sortVal(y, o.k), r = a < b ? -1 : a > b ? 1 : 0;
-      return (o.d === "desc" ? -r : r) || (SEVR[x.sev] - SEVR[y.sev]) || String(y.time).localeCompare(String(x.time));
+      var a = sortVal(x, o.k),
+        b = sortVal(y, o.k),
+        r = a < b ? -1 : a > b ? 1 : 0;
+      return (o.d === "desc" ? -r : r) || SEVR[x.sev] - SEVR[y.sev] || String(y.time).localeCompare(String(x.time));
     });
   }
+  // filtros de alarme salvos neste PC (ou o padrão)
   function loadFilters() {
-    try { var f = JSON.parse(localStorage.getItem(LS_F) || "null"); if (Array.isArray(f)) return f; } catch (e) {}
+    try {
+      var f = JSON.parse(localStorage.getItem(LS_F) || "null");
+      if (Array.isArray(f)) return f;
+    } catch (e) {}
     return JSON.parse(JSON.stringify(C.DEFAULT_FILTERS));
   }
-  function saveLocal() { try { localStorage.setItem(LS_F, JSON.stringify(S.filters)); } catch (e) {} }
+  function saveLocal() {
+    try {
+      localStorage.setItem(LS_F, JSON.stringify(S.filters));
+    } catch (e) {}
+  }
   // ---- filtros compartilhados: planilha do histórico (Apps Script, aba "alm_filtros") — valem para todo mundo
   var SH = { st: "loading", at: "", busy: false, t: null, lastGet: 0 };
-  function hUrl() { return window.TB_HIST_URL || ""; }
-  function me() { try { return (window.MAE && window.MAE.state().user) || ""; } catch (e) { return ""; } }
-  function applyShared(list) {
-    var editing = S.filters.filter(function (f) { return !String(f.t || "").trim(); });
-    S.filters = (list || []).map(function (x) { return { f: x.f, t: x.t, on: x.on !== false, by: x.by || "", at: x.at || "" }; }).concat(editing);
-    saveLocal(); rebuild(false);
+  function hUrl() {
+    return window.TB_HIST_URL || "";
   }
+  // usuário logado no MAE (vai junto no filtro, "criado por")
+  function me() {
+    try {
+      return (window.MAE && window.MAE.state().user) || "";
+    } catch (e) {
+      return "";
+    }
+  }
+  // aplica a lista de filtros que veio da planilha, mantendo os que estão sendo digitados agora
+  function applyShared(list) {
+    var editing = S.filters.filter(function (f) {
+      return !String(f.t || "").trim();
+    });
+    S.filters = (list || [])
+      .map(function (x) {
+        return { f: x.f, t: x.t, on: x.on !== false, by: x.by || "", at: x.at || "" };
+      })
+      .concat(editing);
+    saveLocal();
+    rebuild(false);
+  }
+  // baixa os filtros compartilhados da planilha (no máx. 1 vez por minuto, a não ser forçado)
   function pullFilters(force) {
-    var u = hUrl(); if (!u) { SH.st = "off"; return; }
+    var u = hUrl();
+    if (!u) {
+      SH.st = "off";
+      return;
+    }
     if (!force && Date.now() - SH.lastGet < 60000) return;
     SH.lastGet = Date.now();
-    fetch(u + "?a=alm_flt&t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
-      if (!d || !d.ok || !Array.isArray(d.filters)) { SH.st = "old"; renderAlarms(S.model); return; }
-      SH.st = "ok"; SH.at = d.at || "";
-      if (!d.at && !d.filters.length) { pushFilters(); return; }          // planilha nova: sobe os filtros deste navegador
-      var ae = document.activeElement;
-      if (ae && ae.closest && ae.closest("#pane-st .flt")) return;          // não atrapalha quem está digitando
-      applyShared(d.filters);
-    }).catch(function () { SH.st = "err"; renderAlarms(S.model); });
+    fetch(u + "?a=alm_flt&t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) {
+        return r.json();
+      })
+      .then(function (d) {
+        if (!d || !d.ok || !Array.isArray(d.filters)) {
+          SH.st = "old";
+          renderAlarms(S.model);
+          return;
+        }
+        SH.st = "ok";
+        SH.at = d.at || "";
+        if (!d.at && !d.filters.length) {
+          pushFilters();
+          return;
+        } // planilha nova: sobe os filtros deste navegador
+        var ae = document.activeElement;
+        if (ae && ae.closest && ae.closest("#pane-st .flt")) return; // não atrapalha quem está digitando
+        applyShared(d.filters);
+      })
+      .catch(function () {
+        SH.st = "err";
+        renderAlarms(S.model);
+      });
   }
+  // envia os filtros para a planilha (com atraso curto, para juntar várias edições)
   function pushFilters() {
-    var u = hUrl(); if (!u || SH.st === "old") return;
+    var u = hUrl();
+    if (!u || SH.st === "old") return;
     clearTimeout(SH.t);
     SH.t = setTimeout(function () {
-      SH.busy = true; renderFltState();
-      fetch(u, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ a: "alm_flt", by: me(), filters: S.filters.filter(function (f) { return String(f.t || "").trim(); }) }) })
-        .then(function (r) { return r.json(); }).then(function (d) {
+      SH.busy = true;
+      renderFltState();
+      fetch(u, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          a: "alm_flt",
+          by: me(),
+          filters: S.filters.filter(function (f) {
+            return String(f.t || "").trim();
+          })
+        })
+      })
+        .then(function (r) {
+          return r.json();
+        })
+        .then(function (d) {
           SH.busy = false;
-          if (!d || !d.ok || !Array.isArray(d.filters)) { SH.st = "old"; renderAlarms(S.model); return; }
-          SH.st = "ok"; SH.at = d.at || ""; SH.lastGet = Date.now();
+          if (!d || !d.ok || !Array.isArray(d.filters)) {
+            SH.st = "old";
+            renderAlarms(S.model);
+            return;
+          }
+          SH.st = "ok";
+          SH.at = d.at || "";
+          SH.lastGet = Date.now();
           var ae = document.activeElement;
-          if (ae && ae.closest && ae.closest("#pane-st .flt")) { renderFltState(); return; }
+          if (ae && ae.closest && ae.closest("#pane-st .flt")) {
+            renderFltState();
+            return;
+          }
           applyShared(d.filters);
-        }).catch(function () { SH.busy = false; SH.st = "err"; renderAlarms(S.model); });
+        })
+        .catch(function () {
+          SH.busy = false;
+          SH.st = "err";
+          renderAlarms(S.model);
+        });
     }, 700);
   }
-  function saveFilters() { saveLocal(); pushFilters(); }
-  function fltStateTxt() {
-    return SH.busy ? "Salvando na planilha…" : SH.st === "ok" ? "✓ Compartilhado: vale para todos que usam a ferramenta" + (SH.at ? " · última alteração " + new Date(SH.at).toLocaleString("pt-BR") : "")
-      : SH.st === "old" ? "⚠ O Apps Script do histórico ainda não tem os filtros compartilhados — por enquanto valem só neste navegador (veja o README)."
-      : SH.st === "err" ? "⚠ Sem conexão com a planilha — usando a última cópia deste navegador." : SH.st === "off" ? "Filtros só neste navegador." : "Carregando filtros da planilha…";
+  function saveFilters() {
+    saveLocal();
+    pushFilters();
   }
-  function renderFltState() { var e = $("ssFltSt"); if (e) { e.textContent = fltStateTxt(); e.className = "fst " + (SH.st === "ok" && !SH.busy ? "ok" : SH.st === "old" || SH.st === "err" ? "wr" : ""); } }
+  // texto do status dos filtros compartilhados (salvando, ok, Apps Script antigo, erro)
+  function fltStateTxt() {
+    return SH.busy
+      ? "Salvando na planilha…"
+      : SH.st === "ok"
+        ? "✓ Compartilhado: vale para todos que usam a ferramenta" +
+          (SH.at ? " · última alteração " + new Date(SH.at).toLocaleString("pt-BR") : "")
+        : SH.st === "old"
+          ? "⚠ O Apps Script do histórico ainda não tem os filtros compartilhados — por enquanto valem só neste navegador (veja o README)."
+          : SH.st === "err"
+            ? "⚠ Sem conexão com a planilha — usando a última cópia deste navegador."
+            : SH.st === "off"
+              ? "Filtros só neste navegador."
+              : "Carregando filtros da planilha…";
+  }
+  function renderFltState() {
+    var e = $("ssFltSt");
+    if (e) {
+      e.textContent = fltStateTxt();
+      e.className = "fst " + (SH.st === "ok" && !SH.busy ? "ok" : SH.st === "old" || SH.st === "err" ? "wr" : "");
+    }
+  }
 
   // ---------------------------------------------------------------- estilo
   var P = "#pane-st ";
   var css = document.createElement("style");
   css.textContent = [
     "#pane-st{--ok:#0f9d58;--okbg:#e6f6ee;--okfg:#0b6b3c;--wr:#e08a00;--wrbg:#fff4de;--wrfg:#8a4b00;--dn:#d92d20;--dnbg:#fdeceb;--dnfg:#a8160c;--na:#98a2b3;--nabg:#f1f3f6;--line:#e6e9ef}",
-    P + ".ss-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:0 0 14px;box-shadow:0 1px 2px rgba(16,24,40,.04)}",
+    P +
+      ".ss-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:0 0 14px;box-shadow:0 1px 2px rgba(16,24,40,.04)}",
     P + ".ss-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}",
     P + ".ss-h h3{margin:0;font-size:15px;font-weight:700;letter-spacing:.01em}",
     P + ".ss-h .cpy{padding:3px 9px;font-size:12px}",
     P + ".ss-h .sp{flex:1}" + P + ".ss-h .hint{font-size:12px;color:var(--c-muted)}",
     P + ".n{font:700 11.5px var(--font);border-radius:10px;padding:2px 8px;background:var(--nabg);color:#475467}",
     // barra do topo
-    P + ".ss-bar{display:flex;align-items:center;gap:14px 24px;flex-wrap:wrap;position:sticky;top:var(--head-h,64px);z-index:20;padding:14px 18px;border-left:6px solid var(--na)}",
-    P + ".ss-bar.ok{border-left-color:var(--ok)}" + P + ".ss-bar.warn{border-left-color:var(--wr)}" + P + ".ss-bar.down{border-left-color:var(--dn)}",
+    P +
+      ".ss-bar{display:flex;align-items:center;gap:14px 24px;flex-wrap:wrap;position:sticky;top:var(--head-h,64px);z-index:20;padding:14px 18px;border-left:6px solid var(--na)}",
+    P +
+      ".ss-bar.ok{border-left-color:var(--ok)}" +
+      P +
+      ".ss-bar.warn{border-left-color:var(--wr)}" +
+      P +
+      ".ss-bar.down{border-left-color:var(--dn)}",
     P + ".ss-id{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1 1 380px}",
     P + ".ss-l1{display:flex;align-items:center;gap:12px;flex-wrap:wrap}",
-    P + "#ssSite{font:700 22px var(--mono);letter-spacing:.02em;border:1px solid transparent;border-radius:8px;padding:2px 8px;margin-left:-8px;width:250px;background:transparent;color:var(--c-text)}",
+    P +
+      "#ssSite{font:700 22px var(--mono);letter-spacing:.02em;border:1px solid transparent;border-radius:8px;padding:2px 8px;margin-left:-8px;width:250px;background:transparent;color:var(--c-text)}",
     P + "#ssSite:hover{border-color:var(--line)}" + P + "#ssSite:focus{border-color:var(--c-accent);outline:0;background:#fff}",
-    P + ".vd{font:800 12px var(--font);letter-spacing:.08em;border-radius:7px;padding:5px 11px;color:#fff;background:var(--na);text-transform:uppercase}",
+    P +
+      ".vd{font:800 12px var(--font);letter-spacing:.08em;border-radius:7px;padding:5px 11px;color:#fff;background:var(--na);text-transform:uppercase}",
     P + ".vd.ok{background:var(--ok)}" + P + ".vd.warn{background:var(--wr)}" + P + ".vd.down{background:var(--dn)}",
     P + ".ss-sum{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:13px;color:#344054}",
     P + ".ss-sum span{display:inline-flex;align-items:center;gap:6px}",
@@ -128,96 +295,234 @@
     P + ".ss-clock{display:flex;align-items:center;gap:10px}",
     P + ".ring{position:relative;width:48px;height:48px}",
     P + ".ring svg{width:48px;height:48px;transform:rotate(-90deg)}" + P + ".ring circle{fill:none;stroke-width:4.5}",
-    P + ".ring .bg{stroke:var(--line)}" + P + ".ring .fg{stroke:var(--c-accent);stroke-linecap:round;transition:stroke-dashoffset .25s linear}",
-    P + ".ring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 15px var(--font);font-variant-numeric:tabular-nums}",
+    P +
+      ".ring .bg{stroke:var(--line)}" +
+      P +
+      ".ring .fg{stroke:var(--c-accent);stroke-linecap:round;transition:stroke-dashoffset .25s linear}",
+    P +
+      ".ring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 15px var(--font);font-variant-numeric:tabular-nums}",
     P + ".ring.run svg{animation:ssSpin .9s linear infinite}" + P + ".ring.pause .fg{stroke:var(--na)}",
     "@keyframes ssSpin{to{transform:rotate(270deg)}}",
     P + ".ss-ctx b{display:block;font-size:13px}" + P + ".ss-ctx span{font-size:12px;color:var(--c-muted)}",
     P + ".ss-act{display:flex;gap:8px}",
     P + ".ss-msg{margin:-4px 0 14px;padding:9px 14px;border-radius:10px;font-size:13px}",
-    P + ".ss-msg.warn{background:var(--wrbg);color:var(--wrfg)}" + P + ".ss-msg.err{background:var(--dnbg);color:var(--dnfg)}" + P + ".ss-msg.info{background:#eaf2ff;color:#1d4b8f;border:1px solid #c9dcfb}",
+    P +
+      ".ss-msg.warn{background:var(--wrbg);color:var(--wrfg)}" +
+      P +
+      ".ss-msg.err{background:var(--dnbg);color:var(--dnfg)}" +
+      P +
+      ".ss-msg.info{background:#eaf2ff;color:#1d4b8f;border:1px solid #c9dcfb}",
     // indicadores
     P + ".led{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--na);flex:0 0 9px}",
     P + ".led.ok{background:var(--ok)}" + P + ".led.warn{background:var(--wr)}",
     P + ".led.down{background:var(--dn);animation:ssPulse 1.6s infinite}",
     "@keyframes ssPulse{0%{box-shadow:0 0 0 0 rgba(217,45,32,.45)}70%{box-shadow:0 0 0 7px rgba(217,45,32,0)}100%{box-shadow:0 0 0 0 rgba(217,45,32,0)}}",
-    P + ".pl{display:inline-block;font:600 12px var(--font);border-radius:6px;padding:2px 8px;white-space:nowrap;background:var(--nabg);color:#475467}",
-    P + ".why{display:block;margin-top:3px;font:600 11.5px var(--font);color:var(--dnfg);white-space:normal;cursor:help}" + P + ".why.warn{color:var(--wrfg)}",
-    P + ".pl.ok{background:var(--okbg);color:var(--okfg)}" + P + ".pl.warn{background:var(--wrbg);color:var(--wrfg)}" + P + ".pl.down{background:var(--dnbg);color:var(--dnfg)}",
+    P +
+      ".pl{display:inline-block;font:600 12px var(--font);border-radius:6px;padding:2px 8px;white-space:nowrap;background:var(--nabg);color:#475467}",
+    P +
+      ".why{display:block;margin-top:3px;font:600 11.5px var(--font);color:var(--dnfg);white-space:normal;cursor:help}" +
+      P +
+      ".why.warn{color:var(--wrfg)}",
+    P +
+      ".pl.ok{background:var(--okbg);color:var(--okfg)}" +
+      P +
+      ".pl.warn{background:var(--wrbg);color:var(--wrfg)}" +
+      P +
+      ".pl.down{background:var(--dnbg);color:var(--dnfg)}",
     P + ".chg td{animation:ssFlash 2.5s ease-out 1}@keyframes ssFlash{0%{background:#fff1a8}100%{background:transparent}}",
     "@media (prefers-reduced-motion:reduce){" + P + ".led.down," + P + ".chg td," + P + ".ring.run svg{animation:none}}",
     // alarmes
-    P + ".al{border:1px solid var(--line);border-left:5px solid var(--na);border-radius:10px;padding:10px 14px;margin:0 0 8px;background:#fff}",
-    P + ".al.critical{border-left-color:#b42318}" + P + ".al.major{border-left-color:#f04438}" + P + ".al.minor{border-left-color:#f79009}" + P + ".al.warning{border-left-color:#2e90fa}",
+    P +
+      ".al{border:1px solid var(--line);border-left:5px solid var(--na);border-radius:10px;padding:10px 14px;margin:0 0 8px;background:#fff}",
+    P +
+      ".al.critical{border-left-color:#b42318}" +
+      P +
+      ".al.major{border-left-color:#f04438}" +
+      P +
+      ".al.minor{border-left-color:#f79009}" +
+      P +
+      ".al.warning{border-left-color:#2e90fa}",
     P + ".al.hid{opacity:.55;background:#fafbfc}",
     P + ".al-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}",
     P + ".sev{font:800 10.5px var(--font);letter-spacing:.06em;text-transform:uppercase;border-radius:5px;padding:3px 8px}",
-    P + ".sev.critical{background:#b42318;color:#fff}" + P + ".sev.major{background:#fee4e2;color:#b42318}" + P + ".sev.minor{background:#fef0c7;color:#93370d}" + P + ".sev.warning{background:#d1e9ff;color:#175cd3}",
+    P +
+      ".sev.critical{background:#b42318;color:#fff}" +
+      P +
+      ".sev.major{background:#fee4e2;color:#b42318}" +
+      P +
+      ".sev.minor{background:#fef0c7;color:#93370d}" +
+      P +
+      ".sev.warning{background:#d1e9ff;color:#175cd3}",
     P + ".al-nm{font-size:14.5px;font-weight:700}",
     P + ".al-id{font:12px var(--mono);color:var(--c-muted)}",
-    P + ".al-tm{margin-left:auto;text-align:right;font-size:12.5px;white-space:nowrap}" + P + ".al-tm b{font-weight:600}" + P + ".al-tm span{color:var(--c-muted);margin-left:6px}",
+    P +
+      ".al-tm{margin-left:auto;text-align:right;font-size:12.5px;white-space:nowrap}" +
+      P +
+      ".al-tm b{font-weight:600}" +
+      P +
+      ".al-tm span{color:var(--c-muted);margin-left:6px}",
     P + ".al-f{display:grid;grid-template-columns:96px minmax(0,1fr);gap:4px 10px;margin:8px 0 0;font-size:12px}",
     P + ".al-f dt{color:var(--c-muted);font-weight:600;padding-top:3px}" + P + ".al-f dd{margin:0;display:flex;flex-wrap:wrap;gap:4px}",
     P + ".kv{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;font:12px var(--mono);background:#fff}",
-    P + ".kv i{font-style:normal;background:#f4f5f8;color:#667085;padding:1px 6px;border-right:1px solid var(--line)}" + P + ".kv b{font-weight:600;color:#1d2433;padding:1px 6px}",
-    P + ".hide{border:1px solid var(--line);background:#fff;border-radius:5px;padding:1px 6px;font-size:11px;cursor:pointer;color:#98a2b3;line-height:1.3}" + P + ".hide:hover{color:var(--c-accent);border-color:var(--c-accent);background:#fff}",
+    P +
+      ".kv i{font-style:normal;background:#f4f5f8;color:#667085;padding:1px 6px;border-right:1px solid var(--line)}" +
+      P +
+      ".kv b{font-weight:600;color:#1d2433;padding:1px 6px}",
+    P +
+      ".hide{border:1px solid var(--line);background:#fff;border-radius:5px;padding:1px 6px;font-size:11px;cursor:pointer;color:#98a2b3;line-height:1.3}" +
+      P +
+      ".hide:hover{color:var(--c-accent);border-color:var(--c-accent);background:#fff}",
     P + ".at-wrap{border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:420px}",
     P + "table.at{width:100%;min-width:980px;border-collapse:collapse;table-layout:fixed;font:12.5px var(--font)}",
-    P + ".at th{position:sticky;top:0;z-index:1;background:#f7f8fb;text-align:left;font:700 11.5px var(--font);color:#344054;padding:7px 8px;border-bottom:1px solid var(--line);border-right:1px solid #eef0f4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-    P + ".at td{padding:4px 8px;border-bottom:1px solid #eef0f4;border-right:1px solid #f3f4f7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;font-family:var(--font)}",
+    P +
+      ".at th{position:sticky;top:0;z-index:1;background:#f7f8fb;text-align:left;font:700 11.5px var(--font);color:#344054;padding:7px 8px;border-bottom:1px solid var(--line);border-right:1px solid #eef0f4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    P +
+      ".at td{padding:4px 8px;border-bottom:1px solid #eef0f4;border-right:1px solid #f3f4f7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;font-family:var(--font)}",
     P + ".at tr.ar{cursor:pointer}" + P + ".at tr.ar:hover td{background:#f5f8ff}" + P + ".at tr.open td{background:#eef3ff}",
     P + ".at tr.hid td{color:#98a2b3}" + P + ".at tr.hid .sv{opacity:.5}",
     P + ".at td.mono{font-family:var(--mono)}" + P + ".at td.an{font-weight:600;color:#1d4ed8}",
     P + ".at td.tm{font-variant-numeric:tabular-nums}",
     P + ".at td.tx{font-family:var(--mono);font-size:12px;color:#344054}",
     P + ".sv{display:block;text-align:center;font:600 12px var(--font);border-radius:3px;padding:2px 0;color:#1d2433}",
-    P + ".sv.critical{background:#e5484d;color:#fff}" + P + ".sv.major{background:#f97316}" + P + ".sv.minor{background:#facc15}" + P + ".sv.warning{background:#60a5fa;color:#fff}",
+    P +
+      ".sv.critical{background:#e5484d;color:#fff}" +
+      P +
+      ".sv.major{background:#f97316}" +
+      P +
+      ".sv.minor{background:#facc15}" +
+      P +
+      ".sv.warning{background:#60a5fa;color:#fff}",
     P + ".at tr.ad td{white-space:normal;background:#fafbff;padding:8px 12px 10px}" + P + ".at tr.ad .al-f{margin:0}",
-    P + ".at th[data-col]{cursor:pointer;user-select:none}" + P + ".at th[data-col]:hover{background:#eef1f6}" + P + ".at th.srt{color:#1d4ed8}",
-    P + ".at th .rz{position:absolute;top:0;right:0;width:8px;height:100%;cursor:col-resize;z-index:2;touch-action:none}" + P + ".at th .rz:hover," + P + ".at th .rz.on{background:linear-gradient(to right,transparent 5px,var(--c-accent) 5px,var(--c-accent) 7px,transparent 7px)}" + P + ".at.rsz,.at.rsz *{cursor:col-resize!important;user-select:none}" +
-    P + ".at th.drg{opacity:.45}" + P + ".at th.dov{box-shadow:inset 3px 0 0 var(--c-accent)}" + P + "#ssColReset{font-weight:500;color:var(--c-accent);cursor:pointer;font-size:11px}",
-    P + ".fr .by{font-size:11px;color:var(--c-muted);min-width:70px}" + P + ".fst{display:block;margin-top:4px;font-size:12px}" + P + ".fst.ok{color:var(--okfg)}" + P + ".fst.wr{color:var(--wrfg);font-weight:600}",
-    P + ".sc{display:inline-flex;gap:4px}" + P + ".sc b{min-width:38px;text-align:center;font:700 12px var(--font);border-radius:3px;padding:2px 6px;border:1px solid rgba(0,0,0,.12)}",
-    P + ".sc b.critical{background:#e5484d;color:#fff}" + P + ".sc b.major{background:#f97316}" + P + ".sc b.minor{background:#facc15}" + P + ".sc b.warning{background:#60a5fa;color:#fff}",
+    P +
+      ".at th[data-col]{cursor:pointer;user-select:none}" +
+      P +
+      ".at th[data-col]:hover{background:#eef1f6}" +
+      P +
+      ".at th.srt{color:#1d4ed8}",
+    P +
+      ".at th .rz{position:absolute;top:0;right:0;width:8px;height:100%;cursor:col-resize;z-index:2;touch-action:none}" +
+      P +
+      ".at th .rz:hover," +
+      P +
+      ".at th .rz.on{background:linear-gradient(to right,transparent 5px,var(--c-accent) 5px,var(--c-accent) 7px,transparent 7px)}" +
+      P +
+      ".at.rsz,.at.rsz *{cursor:col-resize!important;user-select:none}" +
+      P +
+      ".at th.drg{opacity:.45}" +
+      P +
+      ".at th.dov{box-shadow:inset 3px 0 0 var(--c-accent)}" +
+      P +
+      "#ssColReset{font-weight:500;color:var(--c-accent);cursor:pointer;font-size:11px}",
+    P +
+      ".fr .by{font-size:11px;color:var(--c-muted);min-width:70px}" +
+      P +
+      ".fst{display:block;margin-top:4px;font-size:12px}" +
+      P +
+      ".fst.ok{color:var(--okfg)}" +
+      P +
+      ".fst.wr{color:var(--wrfg);font-weight:600}",
+    P +
+      ".sc{display:inline-flex;gap:4px}" +
+      P +
+      ".sc b{min-width:38px;text-align:center;font:700 12px var(--font);border-radius:3px;padding:2px 6px;border:1px solid rgba(0,0,0,.12)}",
+    P +
+      ".sc b.critical{background:#e5484d;color:#fff}" +
+      P +
+      ".sc b.major{background:#f97316}" +
+      P +
+      ".sc b.minor{background:#facc15}" +
+      P +
+      ".sc b.warning{background:#60a5fa;color:#fff}",
     P + ".ss-empty{padding:16px;text-align:center;color:var(--c-muted);font-size:13px;border:1px dashed var(--line);border-radius:10px}",
     P + ".ss-empty.good{color:var(--okfg);background:var(--okbg);border:0}",
     P + ".flt{background:#f7f8fb;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 12px}",
     P + ".flt p{margin:0 0 8px;font-size:12.5px;color:var(--c-muted)}",
     P + ".fr{display:flex;gap:8px;align-items:center;margin:0 0 6px}",
-    P + ".fr select," + P + ".fr input[type=text]{border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:13px var(--font);background:#fff}",
+    P +
+      ".fr select," +
+      P +
+      ".fr input[type=text]{border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:13px var(--font);background:#fff}",
     P + ".fr input[type=text]{flex:1 1 auto;min-width:120px}",
-    P + ".fr .x{border:0;background:none;color:var(--c-muted);font-size:18px;cursor:pointer;line-height:1}" + P + ".fr .x:hover{color:var(--dn)}",
+    P +
+      ".fr .x{border:0;background:none;color:var(--c-muted);font-size:18px;cursor:pointer;line-height:1}" +
+      P +
+      ".fr .x:hover{color:var(--dn)}",
     P + "label.tg{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;color:var(--c-muted);cursor:pointer}",
     // tabelas (hardware e células)
     P + ".ss-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:start}",
     "@media (max-width:1250px){" + P + ".ss-grid{grid-template-columns:1fr}}",
-    P + ".sub{display:flex;align-items:center;gap:8px;font:700 11.5px var(--font);color:var(--c-muted);text-transform:uppercase;letter-spacing:.06em;margin:16px 0 6px}",
+    P +
+      ".sub{display:flex;align-items:center;gap:8px;font:700 11.5px var(--font);color:var(--c-muted);text-transform:uppercase;letter-spacing:.06em;margin:16px 0 6px}",
     P + ".ss-h+.sub{margin-top:0}",
     P + "table.tb{width:100%;border-collapse:collapse;font:13px var(--font)}",
-    P + ".tb th{text-align:left;font:600 11px var(--font);color:var(--c-muted);padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}",
+    P +
+      ".tb th{text-align:left;font:600 11px var(--font);color:var(--c-muted);padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}",
     P + ".tb td{padding:6px 8px;border-bottom:1px solid #f0f2f5;vertical-align:middle;font-family:var(--font)}",
     P + ".tb tr:last-child td{border-bottom:0}",
     P + ".tb tr.down td{background:#fff7f6}" + P + ".tb tr.warn td{background:#fffbf2}",
     P + ".tb td.led-c{width:18px;padding-right:0}",
-    P + ".pos{font:700 13.5px var(--mono)!important;white-space:nowrap}" + P + ".pos i{font-style:normal;color:#c0c6d0;margin:0 3px;font-weight:400}",
+    P +
+      ".pos{font:700 13.5px var(--mono)!important;white-space:nowrap}" +
+      P +
+      ".pos i{font-style:normal;color:#c0c6d0;margin:0 3px;font-weight:400}",
     P + ".ty{font-weight:700;letter-spacing:.02em}",
     P + ".nm{font-family:var(--mono)!important;font-size:12.5px}",
-    P + ".ab{display:inline-block;margin-left:6px;font:700 10.5px var(--font);background:var(--dn);color:#fff;border-radius:9px;padding:1px 6px;cursor:pointer;transition:transform .12s}" + P + ".ab:hover{transform:scale(1.12)}",
+    P +
+      ".ab{display:inline-block;margin-left:6px;font:700 10.5px var(--font);background:var(--dn);color:#fff;border-radius:9px;padding:1px 6px;cursor:pointer;transition:transform .12s}" +
+      P +
+      ".ab:hover{transform:scale(1.12)}",
     "@keyframes ssFlash{0%,50%,100%{background:transparent}25%,75%{background:#ffe08a}}",
     P + ".at tr.flash td{animation:ssFlash 1.25s ease-in-out 2}" + P + ".at tr.flash td:first-child{box-shadow:inset 4px 0 0 #e0a100}",
     "@media (prefers-reduced-motion:reduce){" + P + ".at tr.flash td{animation:none;background:#ffe08a}}",
     P + ".tech{font:800 11px var(--font);color:#fff;border-radius:5px;padding:2px 7px;letter-spacing:.04em}",
     P + ".tech.LTE{background:#3F5FBF}" + P + ".tech.UMTS{background:#B03A6F}" + P + ".tech.NR{background:#1C7C72}",
     P + ".na-note{font-size:12.5px;color:var(--c-muted);padding:10px 0 0}",
-    P + ".at .act{display:flex;gap:4px;align-items:center}" + P + ".clr{border:1px solid var(--line);background:#fff;border-radius:5px;padding:2px 5px;line-height:0;cursor:pointer;color:#667085}" + P + ".clr:hover{color:#fff;background:var(--c-accent);border-color:var(--c-accent)}",
-    P + ".tb.sy td{padding:7px 8px}" + P + ".tb.sy td.sk{width:180px;color:var(--c-muted);font-weight:600;font-size:12.5px}" + P + ".mono{font-family:var(--mono)}" + P + ".map{margin-left:8px;font-size:12px;color:var(--c-accent)}",
-    P + ".tb th.r," + P + ".tb td.r{text-align:right}" + P + ".tb td.ue{font:700 13px var(--mono)!important;font-variant-numeric:tabular-nums}" + P + ".tb td.ue.z{color:#b0b6c0;font-weight:400}",
-    P + ".vw{font:700 14px var(--mono)}" + P + ".vw.down{color:var(--dnfg)}" + P + ".vw.warn{color:var(--wrfg)}" + P + ".vw.ok{color:var(--okfg)}",
+    P +
+      ".at .act{display:flex;gap:4px;align-items:center}" +
+      P +
+      ".clr{border:1px solid var(--line);background:#fff;border-radius:5px;padding:2px 5px;line-height:0;cursor:pointer;color:#667085}" +
+      P +
+      ".clr:hover{color:#fff;background:var(--c-accent);border-color:var(--c-accent)}",
+    P +
+      ".tb.sy td{padding:7px 8px}" +
+      P +
+      ".tb.sy td.sk{width:180px;color:var(--c-muted);font-weight:600;font-size:12.5px}" +
+      P +
+      ".mono{font-family:var(--mono)}" +
+      P +
+      ".map{margin-left:8px;font-size:12px;color:var(--c-accent)}",
+    P +
+      ".tb th.r," +
+      P +
+      ".tb td.r{text-align:right}" +
+      P +
+      ".tb td.ue{font:700 13px var(--mono)!important;font-variant-numeric:tabular-nums}" +
+      P +
+      ".tb td.ue.z{color:#b0b6c0;font-weight:400}",
+    P +
+      ".vw{font:700 14px var(--mono)}" +
+      P +
+      ".vw.down{color:var(--dnfg)}" +
+      P +
+      ".vw.warn{color:var(--wrfg)}" +
+      P +
+      ".vw.ok{color:var(--okfg)}",
     P + ".lim{font-size:11px;color:var(--c-muted);margin-left:6px}",
-    P + ".vbar{height:6px;border-radius:4px;background:var(--line);overflow:hidden;margin:8px 0 4px}" + P + ".vbar i{display:block;height:100%;background:var(--c-accent);transition:width .4s}",
-    P + ".vmsg{font-size:12.5px;color:var(--c-muted);margin:2px 0 8px}" + P + ".vmsg.ok{color:var(--okfg)}" + P + ".vmsg.er{color:var(--dnfg)}",
+    P +
+      ".vbar{height:6px;border-radius:4px;background:var(--line);overflow:hidden;margin:8px 0 4px}" +
+      P +
+      ".vbar i{display:block;height:100%;background:var(--c-accent);transition:width .4s}",
+    P +
+      ".vmsg{font-size:12.5px;color:var(--c-muted);margin:2px 0 8px}" +
+      P +
+      ".vmsg.ok{color:var(--okfg)}" +
+      P +
+      ".vmsg.er{color:var(--dnfg)}",
     // rodapé
-    P + "details.ss-card{padding:0}" + P + "details.ss-card>summary{cursor:pointer;padding:13px 18px;font-weight:700;font-size:14px;list-style:none;display:flex;align-items:center;gap:10px}",
+    P +
+      "details.ss-card{padding:0}" +
+      P +
+      "details.ss-card>summary{cursor:pointer;padding:13px 18px;font-weight:700;font-size:14px;list-style:none;display:flex;align-items:center;gap:10px}",
     P + "details.ss-card>summary::-webkit-details-marker{display:none}",
     P + "details.ss-card>summary::before{content:'▸';color:var(--c-muted)}" + P + "details.ss-card[open]>summary::before{content:'▾'}",
     P + "details.ss-card>div{padding:0 18px 14px}",
@@ -227,22 +532,32 @@
     P + "details.raw{border:1px solid var(--line);border-radius:8px;margin:0 0 6px}",
     P + "details.raw summary{cursor:pointer;padding:6px 10px;font-size:12.5px;display:flex;gap:8px;align-items:center}",
     P + "details.raw summary code{font:700 12px var(--mono)}",
-    P + "details.raw pre{margin:0;max-height:280px;overflow:auto;background:#111827;color:#d0d7de;font:12px/1.4 var(--mono);padding:10px 12px;border-radius:0 0 8px 8px;white-space:pre}",
-    "@media (max-width:820px){" + P + ".ss-bar{position:static}" + P + "#ssSite{font-size:18px;width:100%}" + P + ".al-tm{margin-left:0;text-align:left}" +
-      P + ".al-f{grid-template-columns:1fr!important}" + P + ".al-f dt{padding:4px 0 0}}"
+    P +
+      "details.raw pre{margin:0;max-height:280px;overflow:auto;background:#111827;color:#d0d7de;font:12px/1.4 var(--mono);padding:10px 12px;border-radius:0 0 8px 8px;white-space:pre}",
+    "@media (max-width:820px){" +
+      P +
+      ".ss-bar{position:static}" +
+      P +
+      "#ssSite{font-size:18px;width:100%}" +
+      P +
+      ".al-tm{margin-left:0;text-align:left}" +
+      P +
+      ".al-f{grid-template-columns:1fr!important}" +
+      P +
+      ".al-f dt{padding:4px 0 0}}"
   ].join("\n");
   document.head.appendChild(css);
 
   // ---------------------------------------------------------------- estrutura
   pane.innerHTML =
     '<div class="ss-card ss-bar" id="ssBar">' +
-      '<div class="ss-id"><div class="ss-l1"><input id="ssSite" list="ssNeList" autocomplete="off" spellcheck="false" placeholder="SITE" title="Clique para trocar o site">' +
-        '<datalist id="ssNeList"></datalist><span class="vd" id="ssVd">—</span></div>' +
-        '<div class="ss-sum" id="ssSum"></div><span class="ss-follow" id="ssFollow"></span></div>' +
-      '<div class="ss-clock"><div class="ring" id="ssRing"><svg viewBox="0 0 48 48"><circle class="bg" cx="24" cy="24" r="20"/>' +
-        '<circle class="fg" id="ssArc" cx="24" cy="24" r="20" stroke-dasharray="125.66" stroke-dashoffset="125.66"/></svg><b id="ssSec">–</b></div>' +
-        '<div class="ss-ctx"><b id="ssPhase">Aguardando</b><span id="ssLast">Nenhuma leitura ainda</span></div></div>' +
-      '<div class="ss-act"><button class="ghost" type="button" id="ssCopyAll" title="Copia o status inteiro como texto alinhado, pronto para colar no WhatsApp">📋 Copiar tudo</button><button class="primary" type="button" id="ssNow">⟳ Atualizar agora</button><button class="ghost" type="button" id="ssPause">Pausar</button></div>' +
+    '<div class="ss-id"><div class="ss-l1"><input id="ssSite" list="ssNeList" autocomplete="off" spellcheck="false" placeholder="SITE" title="Clique para trocar o site">' +
+    '<datalist id="ssNeList"></datalist><span class="vd" id="ssVd">—</span></div>' +
+    '<div class="ss-sum" id="ssSum"></div><span class="ss-follow" id="ssFollow"></span></div>' +
+    '<div class="ss-clock"><div class="ring" id="ssRing"><svg viewBox="0 0 48 48"><circle class="bg" cx="24" cy="24" r="20"/>' +
+    '<circle class="fg" id="ssArc" cx="24" cy="24" r="20" stroke-dasharray="125.66" stroke-dashoffset="125.66"/></svg><b id="ssSec">–</b></div>' +
+    '<div class="ss-ctx"><b id="ssPhase">Aguardando</b><span id="ssLast">Nenhuma leitura ainda</span></div></div>' +
+    '<div class="ss-act"><button class="ghost" type="button" id="ssCopyAll" title="Copia o status inteiro como texto alinhado, pronto para colar no WhatsApp">📋 Copiar tudo</button><button class="primary" type="button" id="ssNow">⟳ Atualizar agora</button><button class="ghost" type="button" id="ssPause">Pausar</button></div>' +
     "</div>" +
     '<div id="ssMsg"></div>' +
     '<section class="ss-card" id="ssAlmSec"></section>' +
@@ -251,177 +566,410 @@
     '<div class="ss-grid"><details class="ss-card" id="ssEvSec"></details><details class="ss-card" id="ssRawSec"></details></div>';
 
   // ---------------------------------------------------------------- utilidades
-  function visible() { return !pane.hidden && !document.hidden; }
-  function loadedSite() { var l = $("neLbl"); return l ? (l.textContent || "").split("·")[0].trim() : ""; }
-  function hhmmss(t) { return t ? new Date(t).toLocaleTimeString("pt-BR") : "—"; }
-  function parseT(s) { var m = String(s || "").match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : 0; }
+  function visible() {
+    return !pane.hidden && !document.hidden;
+  }
+  function loadedSite() {
+    var l = $("neLbl");
+    return l ? (l.textContent || "").split("·")[0].trim() : "";
+  }
+  function hhmmss(t) {
+    return t ? new Date(t).toLocaleTimeString("pt-BR") : "—";
+  }
+  function parseT(s) {
+    var m = String(s || "").match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})/);
+    return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : 0;
+  }
   function age(s) {
-    var t = parseT(s); if (!t) return "";
+    var t = parseT(s);
+    if (!t) return "";
     var m = Math.max(0, Math.round((Date.now() - t) / 60000));
-    if (m < 1) return "agora"; if (m < 60) return "há " + m + " min";
-    var h = Math.floor(m / 60); if (h < 48) return "há " + h + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
+    if (m < 1) return "agora";
+    if (m < 60) return "há " + m + " min";
+    var h = Math.floor(m / 60);
+    if (h < 48) return "há " + h + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
     return "há " + Math.floor(h / 24) + " dias";
   }
-  function shortT(s) { var t = parseT(s); if (!t) return esc(s); var d = new Date(t), p = function (n) { return (n < 10 ? "0" : "") + n; }; return p(d.getDate()) + "/" + p(d.getMonth() + 1) + "/" + String(d.getFullYear()).slice(2) + " " + p(d.getHours()) + ":" + p(d.getMinutes()); }
-  function fmtT(s) { var t = parseT(s); return t ? new Date(t).toLocaleString("pt-BR") : esc(s); }
-  function led(l) { return '<span class="led ' + (l || "na") + '"></span>'; }
-  function pill(s, title) { return s && s.v ? '<span class="pl ' + s.l + '"' + (title ? ' title="' + esc(title) + '"' : "") + ">" + esc(s.v) + "</span>" : '<span class="pl">—</span>'; }
+  function shortT(s) {
+    var t = parseT(s);
+    if (!t) return esc(s);
+    var d = new Date(t),
+      p = function (n) {
+        return (n < 10 ? "0" : "") + n;
+      };
+    return (
+      p(d.getDate()) + "/" + p(d.getMonth() + 1) + "/" + String(d.getFullYear()).slice(2) + " " + p(d.getHours()) + ":" + p(d.getMinutes())
+    );
+  }
+  function fmtT(s) {
+    var t = parseT(s);
+    return t ? new Date(t).toLocaleString("pt-BR") : esc(s);
+  }
+  function led(l) {
+    return '<span class="led ' + (l || "na") + '"></span>';
+  }
+  function pill(s, title) {
+    return s && s.v
+      ? '<span class="pl ' + s.l + '"' + (title ? ' title="' + esc(title) + '"' : "") + ">" + esc(s.v) + "</span>"
+      : '<span class="pl">—</span>';
+  }
   var SEVTXT = { critical: "Critical", major: "Major", minor: "Minor", warning: "Warning" };
   var VDTXT = { ok: "Site OK", warn: "Atenção", down: "Falha", na: "Sem dados" };
-  function msg(t, type) { $("ssMsg").innerHTML = t ? '<div class="ss-msg ' + (type || "warn") + '">' + t + "</div>" : ""; }
-  function cmdOf(k) { return C.CMDS.filter(function (c) { return c.key === k; })[0]; }
+  function msg(t, type) {
+    $("ssMsg").innerHTML = t ? '<div class="ss-msg ' + (type || "warn") + '">' + t + "</div>" : "";
+  }
+  function cmdOf(k) {
+    return C.CMDS.filter(function (c) {
+      return c.key === k;
+    })[0];
+  }
 
   // ---------------------------------------------------------------- relógio
   function paintClock() {
-    var ring = $("ssRing"), arc = $("ssArc"), sec = $("ssSec"), ph = $("ssPhase");
+    var ring = $("ssRing"),
+      arc = $("ssArc"),
+      sec = $("ssSec"),
+      ph = $("ssPhase");
     ring.className = "ring" + (S.running ? " run" : S.paused ? " pause" : "");
-    if (S.running) { sec.textContent = ""; ph.textContent = "Atualizando…"; arc.style.strokeDashoffset = "95"; }
-    else if (S.paused) { sec.textContent = "II"; ph.textContent = "Pausado"; arc.style.strokeDashoffset = "0"; }
-    else if (S.nextAt) {
-      var left = Math.max(0, S.nextAt - Date.now()), tot = S.phase === "busy" ? BUSY_RETRY : EVERY, s = Math.ceil(left / 1000);
+    if (S.running) {
+      sec.textContent = "";
+      ph.textContent = "Atualizando…";
+      arc.style.strokeDashoffset = "95";
+    } else if (S.paused) {
+      sec.textContent = "II";
+      ph.textContent = "Pausado";
+      arc.style.strokeDashoffset = "0";
+    } else if (S.nextAt) {
+      var left = Math.max(0, S.nextAt - Date.now()),
+        tot = S.phase === "busy" ? BUSY_RETRY : EVERY,
+        s = Math.ceil(left / 1000);
       sec.textContent = s;
       ph.textContent = S.phase === "busy" ? "MAE ocupado · tenta em " + s + " s" : "Próxima em " + s + " s";
       arc.style.strokeDashoffset = String(125.66 * (1 - left / tot));
-    } else { sec.textContent = "–"; ph.textContent = visible() ? "Aguardando" : "Parado"; arc.style.strokeDashoffset = "125.66"; }
-    $("ssLast").textContent = !S.lastAt ? "Nenhuma leitura ainda"
-      : S.snap ? "Foto da coleta · " + new Date(S.lastAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" })
-      : "Leitura " + hhmmss(S.lastAt) + " · " + (S.lastDur / 1000).toFixed(1).replace(".", ",") + " s";
+    } else {
+      sec.textContent = "–";
+      ph.textContent = visible() ? "Aguardando" : "Parado";
+      arc.style.strokeDashoffset = "125.66";
+    }
+    $("ssLast").textContent = !S.lastAt
+      ? "Nenhuma leitura ainda"
+      : S.snap
+        ? "Foto da coleta · " +
+          new Date(S.lastAt).toLocaleString("pt-BR", {
+            day: "2-digit",
+            month: "2-digit",
+            year: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit"
+          })
+        : "Leitura " + hhmmss(S.lastAt) + " · " + (S.lastDur / 1000).toFixed(1).replace(".", ",") + " s";
     $("ssPause").textContent = S.paused ? "▶ Retomar" : "Pausar";
     $("ssNow").disabled = S.running;
   }
-  function schedule(ms, phase) { S.phase = phase || "wait"; S.nextAt = (S.paused || !visible()) ? 0 : Date.now() + ms; paintClock(); }
+  function schedule(ms, phase) {
+    S.phase = phase || "wait";
+    S.nextAt = S.paused || !visible() ? 0 : Date.now() + ms;
+    paintClock();
+  }
   setInterval(function () {
     if (!visible()) {
-      if (S.nextAt) { S.nextAt = 0; paintClock(); }
-      if (S.regd && !S.running && window.MAE && !window.MAE.state().busy) { S.regd = false; window.MAE.api("/unreg", {}).catch(function () {}); }
+      if (S.nextAt) {
+        S.nextAt = 0;
+        paintClock();
+      }
+      if (S.regd && !S.running && window.MAE && !window.MAE.state().busy) {
+        S.regd = false;
+        window.MAE.api("/unreg", {}).catch(function () {});
+      }
       return;
     }
-    if (S.nextAt && !S.running && !S.paused && Date.now() >= S.nextAt) refresh(false); else paintClock();
+    if (S.nextAt && !S.running && !S.paused && Date.now() >= S.nextAt) refresh(false);
+    else paintClock();
   }, 250);
-  document.addEventListener("visibilitychange", function () { if (visible() && !S.paused) refresh(false); });
+  document.addEventListener("visibilitychange", function () {
+    if (visible() && !S.paused) refresh(false);
+  });
 
   // ---------------------------------------------------------------- site
   function syncSite() {
     var l = loadedSite();
-    if (l && l !== S.lastLoaded) { S.lastLoaded = l; if (S.followLoaded || !S.site) setSite(l, true); }
+    if (l && l !== S.lastLoaded) {
+      S.lastLoaded = l;
+      if (S.followLoaded || !S.site) setSite(l, true);
+    }
     if (!S.site && $("maeSite") && $("maeSite").value.trim()) setSite($("maeSite").value.trim(), true);
     paintFollow();
   }
+  // troca o site da aba (follow = segue o site carregado na aba 1); limpa a leitura anterior
   function setSite(ne, follow) {
     ne = String(ne || "").trim();
-    var hit = window.MAE ? (window.MAE.neList() || []).filter(function (n) { return n.name.toUpperCase() === ne.toUpperCase(); })[0] : null;
+    var hit = window.MAE
+      ? (window.MAE.neList() || []).filter(function (n) {
+          return n.name.toUpperCase() === ne.toUpperCase();
+        })[0]
+      : null;
     if (hit) ne = hit.name;
-    if (ne !== S.site) { S.site = ne; S.model = S.resp = null; S.licMsg = null; S.events = []; S.changed = {}; renderAll(); }
-    S.followLoaded = !!follow; $("ssSite").value = ne; paintFollow();
+    if (ne !== S.site) {
+      S.site = ne;
+      S.model = S.resp = null;
+      S.licMsg = null;
+      S.events = [];
+      S.changed = {};
+      renderAll();
+    }
+    S.followLoaded = !!follow;
+    $("ssSite").value = ne;
+    paintFollow();
   }
+  // texto abaixo do nome: se a aba segue o site da aba 1 ou foi digitado à mão
   function paintFollow() {
     var l = S.lastLoaded || loadedSite();
-    $("ssFollow").innerHTML = !S.site ? "Digite o site ou carregue um na aba 1"
-      : S.followLoaded || !l || l === S.site ? "Segue o site carregado na aba 1 · clique no nome para trocar"
-      : 'Site digitado à mão · <a id="ssBack">voltar para ' + esc(l) + "</a>";
+    $("ssFollow").innerHTML = !S.site
+      ? "Digite o site ou carregue um na aba 1"
+      : S.followLoaded || !l || l === S.site
+        ? "Segue o site carregado na aba 1 · clique no nome para trocar"
+        : 'Site digitado à mão · <a id="ssBack">voltar para ' + esc(l) + "</a>";
   }
-  $("ssSite").addEventListener("change", function () { setSite(this.value, this.value.trim() === loadedSite()); refresh(true); });
-  $("ssSite").addEventListener("keydown", function (e) { if (e.key === "Enter") this.blur(); });
+  $("ssSite").addEventListener("change", function () {
+    setSite(this.value, this.value.trim() === loadedSite());
+    refresh(true);
+  });
+  $("ssSite").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") this.blur();
+  });
   $("ssSite").addEventListener("focus", function () {
     var l = window.MAE ? window.MAE.neList() || [] : [];
-    if ($("ssNeList").childElementCount !== l.length) $("ssNeList").innerHTML = l.map(function (n) { return '<option value="' + esc(n.name) + '">' + esc(n.type) + "</option>"; }).join("");
+    if ($("ssNeList").childElementCount !== l.length)
+      $("ssNeList").innerHTML = l
+        .map(function (n) {
+          return '<option value="' + esc(n.name) + '">' + esc(n.type) + "</option>";
+        })
+        .join("");
   });
 
   // ---------------------------------------------------------------- leitura no MAE
-  var LINK = ' na <a data-goto="in" style="cursor:pointer;color:inherit;font-weight:700;text-decoration:underline">aba 1 · Executar no MAE</a> — esta aba tenta de novo sozinha.';
+  var LINK =
+    ' na <a data-goto="in" style="cursor:pointer;color:inherit;font-weight:700;text-decoration:underline">aba 1 · Executar no MAE</a> — esta aba tenta de novo sozinha.';
   // DSP CLKSTAT precisa da placa de controle: usa o slot achado no DSP BRD (1ª leitura vai sem parâmetro)
-  function dynCmd(c, site) { return c.key === "clk" && S.mainSlot[site] ? "DSP CLKSTAT:" + S.mainSlot[site] + ";" : c.cmd; }
+  function dynCmd(c, site) {
+    return c.key === "clk" && S.mainSlot[site] ? "DSP CLKSTAT:" + S.mainSlot[site] + ";" : c.cmd;
+  }
+  // leitura ao vivo no MAE (a cada 15 s com a aba visível): roda os comandos de status, guarda a configuração
+  // que não muda (cfg) em cache, monta o modelo e redesenha; erros e MAE ocupado reagendam sozinhos
   async function refresh(manual) {
     if (S.running) return;
     syncSite();
     var M = window.MAE;
-    if (!M) { msg("Painel do MAE (mae_bridge.js) não carregado.", "err"); return schedule(EVERY, "blocked"); }
+    if (!M) {
+      msg("Painel do MAE (mae_bridge.js) não carregado.", "err");
+      return schedule(EVERY, "blocked");
+    }
     var stt = M.state();
-    if (!stt.online) { msg(snapNote() + "Helper offline. Ligue o helper" + LINK, S.snap ? "info" : "warn"); return schedule(EVERY, "blocked"); }
-    if (!stt.logged) { msg(snapNote() + "Faça login no MAE" + LINK, S.snap ? "info" : "warn"); return schedule(EVERY, "blocked"); }
-    if (!S.site) { msg("Escolha o site (clique no nome no topo) ou carregue um site na aba 1."); return schedule(EVERY, "blocked"); }
-    if (S.vswrJob || S.clearing || S.licBusy) { return schedule(BUSY_RETRY, "busy"); }
-    if (stt.busy) { msg("O MAE está executando outra tarefa. A leitura roda assim que ele liberar."); return schedule(BUSY_RETRY, "busy"); }
-    var site = S.site, cache = S.cfg[site] || (S.cfg[site] = {});
+    if (!stt.online) {
+      msg(snapNote() + "Helper offline. Ligue o helper" + LINK, S.snap ? "info" : "warn");
+      return schedule(EVERY, "blocked");
+    }
+    if (!stt.logged) {
+      msg(snapNote() + "Faça login no MAE" + LINK, S.snap ? "info" : "warn");
+      return schedule(EVERY, "blocked");
+    }
+    if (!S.site) {
+      msg("Escolha o site (clique no nome no topo) ou carregue um site na aba 1.");
+      return schedule(EVERY, "blocked");
+    }
+    if (S.vswrJob || S.clearing || S.licBusy) {
+      return schedule(BUSY_RETRY, "busy");
+    }
+    if (stt.busy) {
+      msg("O MAE está executando outra tarefa. A leitura roda assim que ele liberar.");
+      return schedule(BUSY_RETRY, "busy");
+    }
+    var site = S.site,
+      cache = S.cfg[site] || (S.cfg[site] = {});
     var cmds = C.CMDS.filter(function (c) {
       if (manual) return true;
       if (S.skip[site + "|" + c.key]) return false;
       return !c.cfg || !cache[c.cmd];
     });
-    S.running = true; S.nextAt = 0; paintClock();
+    S.running = true;
+    S.nextAt = 0;
+    paintClock();
     if (!S.model) renderAll();
     var t0 = Date.now();
     try {
       // DSP CLKSTAT sem a placa de controle dá erro: na 1ª leitura fica para depois do DSP BRD (2ª chamada logo abaixo)
-      var clkLater = !S.mainSlot[site] && cmds.some(function (c) { return c.key === "clk"; });
-      if (clkLater) cmds = cmds.filter(function (c) { return c.key !== "clk"; });
-      var r = await M.api("/run", { ne: site, cmds: cmds.map(function (c) { return c.dyn ? dynCmd(c, site) : c.cmd; }), stopOnError: false });
+      var clkLater =
+        !S.mainSlot[site] &&
+        cmds.some(function (c) {
+          return c.key === "clk";
+        });
+      if (clkLater)
+        cmds = cmds.filter(function (c) {
+          return c.key !== "clk";
+        });
+      var r = await M.api("/run", {
+        ne: site,
+        cmds: cmds.map(function (c) {
+          return c.dyn ? dynCmd(c, site) : c.cmd;
+        }),
+        stopOnError: false
+      });
       if (!Array.isArray(r)) throw new Error("Resposta inesperada do helper.");
-      if (r[0] && /^REG NE/.test(r[0].cmd) && !r[0].ok) throw new Error("REG NE falhou para " + site + ": " + String(r[0].resp || "").trim().split("\n").pop());
+      if (r[0] && /^REG NE/.test(r[0].cmd) && !r[0].ok)
+        throw new Error(
+          "REG NE falhou para " +
+            site +
+            ": " +
+            String(r[0].resp || "")
+              .trim()
+              .split("\n")
+              .pop()
+        );
       if (site !== S.site) return;
       S.regd = true;
       var resp = {};
-      r.forEach(function (x) { if (!/^REG NE/.test(x.cmd)) resp[x.cmd] = x; });
+      r.forEach(function (x) {
+        if (!/^REG NE/.test(x.cmd)) resp[x.cmd] = x;
+      });
       C.CMDS.forEach(function (c) {
         if (c.cfg && resp[c.cmd]) cache[c.cmd] = resp[c.cmd];
         if (!resp[c.cmd] && c.cfg && cache[c.cmd]) resp[c.cmd] = cache[c.cmd];
-        if (!resp[c.cmd] && S.naMsg[site + "|" + c.key]) resp[c.cmd] = { resp: "RETCODE = 1  " + S.naMsg[site + "|" + c.key], cached: true };
+        if (!resp[c.cmd] && S.naMsg[site + "|" + c.key])
+          resp[c.cmd] = { resp: "RETCODE = 1  " + S.naMsg[site + "|" + c.key], cached: true };
       });
-      S.resp = resp; S.lastAt = Date.now(); S.lastDur = S.lastAt - t0; S.snap = false;
+      S.resp = resp;
+      S.lastAt = Date.now();
+      S.lastDur = S.lastAt - t0;
+      S.snap = false;
       rebuild(true);
-      var mb = C.mainBoard(S.model.hw); if (mb) S.mainSlot[site] = "SRN=" + mb.srn + ",SN=" + mb.slot;
+      var mb = C.mainBoard(S.model.hw);
+      if (mb) S.mainSlot[site] = "SRN=" + mb.srn + ",SN=" + mb.slot;
       if (clkLater && S.mainSlot[site] && site === S.site) {
-        var ck = "DSP CLKSTAT:" + S.mainSlot[site] + ";", r2 = await M.api("/run", { ne: site, cmds: [ck], stopOnError: false });
-        (Array.isArray(r2) ? r2 : []).forEach(function (x) { if (!/^(REG|UNREG) NE/.test(x.cmd)) resp[x.cmd] = x; });
-        S.resp = resp; rebuild(false);
+        var ck = "DSP CLKSTAT:" + S.mainSlot[site] + ";",
+          r2 = await M.api("/run", { ne: site, cmds: [ck], stopOnError: false });
+        (Array.isArray(r2) ? r2 : []).forEach(function (x) {
+          if (!/^(REG|UNREG) NE/.test(x.cmd)) resp[x.cmd] = x;
+        });
+        S.resp = resp;
+        rebuild(false);
       }
       C.CMDS.forEach(function (c) {
-        var k = site + "|" + c.key, cm = S.model.cmd[c.key];
-        if (cm.st === "na" && !c.dyn) { S.skip[k] = true; S.naMsg[k] = cm.msg; } else if (manual) { delete S.skip[k]; delete S.naMsg[k]; }
+        var k = site + "|" + c.key,
+          cm = S.model.cmd[c.key];
+        if (cm.st === "na" && !c.dyn) {
+          S.skip[k] = true;
+          S.naMsg[k] = cm.msg;
+        } else if (manual) {
+          delete S.skip[k];
+          delete S.naMsg[k];
+        }
       });
       msg("");
     } catch (e) {
       msg("Falha na leitura de " + esc(site) + ": " + esc(e.message) + " — nova tentativa em 15 s.", "err");
-    } finally { S.running = false; if (!S.model) renderAll(); schedule(EVERY, "wait"); }
+    } finally {
+      S.running = false;
+      if (!S.model) renderAll();
+      schedule(EVERY, "wait");
+    }
   }
+  // monta o modelo a partir das respostas; newRead = leitura nova → registra os eventos (o que mudou) e destaca as mudanças
   function rebuild(newRead) {
     if (!S.resp) return renderAll();
     var m = C.build(S.resp, { filters: S.filters });
     if (newRead) {
       S.changed = {};
       if (S.model) {
-        C.diff(S.model, m).forEach(function (ev) { S.events.unshift({ at: S.lastAt, l: ev.l, t: ev.t }); });
+        C.diff(S.model, m).forEach(function (ev) {
+          S.events.unshift({ at: S.lastAt, l: ev.l, t: ev.t });
+        });
         var lv = {};
-        S.model.hw.forEach(function (h) { lv["hw:" + h.key] = h.level; });
-        ["LTE", "UMTS", "NR"].forEach(function (t) { S.model.cells[t].forEach(function (c) { lv[t + ":" + c.id] = c.level; }); });
-        m.hw.forEach(function (h) { var p = lv["hw:" + h.key]; if (p && p !== h.level) S.changed["hw:" + h.key] = 1; });
-        ["LTE", "UMTS", "NR"].forEach(function (t) { m.cells[t].forEach(function (c) { var p = lv[t + ":" + c.id]; if (p && p !== c.level) S.changed[t + ":" + c.id] = 1; }); });
+        S.model.hw.forEach(function (h) {
+          lv["hw:" + h.key] = h.level;
+        });
+        ["LTE", "UMTS", "NR"].forEach(function (t) {
+          S.model.cells[t].forEach(function (c) {
+            lv[t + ":" + c.id] = c.level;
+          });
+        });
+        m.hw.forEach(function (h) {
+          var p = lv["hw:" + h.key];
+          if (p && p !== h.level) S.changed["hw:" + h.key] = 1;
+        });
+        ["LTE", "UMTS", "NR"].forEach(function (t) {
+          m.cells[t].forEach(function (c) {
+            var p = lv[t + ":" + c.id];
+            if (p && p !== c.level) S.changed[t + ":" + c.id] = 1;
+          });
+        });
       } else S.events.unshift({ at: S.lastAt, l: m.verdict, t: "Primeira leitura de " + S.site + ": " + VDTXT[m.verdict] });
       S.events = S.events.slice(0, 80);
     }
-    S.model = m; renderAll();
+    S.model = m;
+    renderAll();
   }
 
   // ---------------------------------------------------------------- desenho
   // enquanto a 1ª leitura do site roda: skeleton (brilho passando) no lugar de "Aguardando leitura…"
-  function waitBox() { return S.running ? '<div class="skel" role="status" aria-label="Lendo no MAE…"><i></i><i></i><i></i><i></i></div>' : '<div class="ss-empty">Aguardando leitura…</div>'; }
-  function renderAll() { var m = S.model; renderBar(m); renderAlarms(m); renderHw(m); renderCells(m); renderVswr(m); renderRet(m); renderSync(m); renderLic(m); renderEvents(); renderRaw(m); badge(m); }
+  function waitBox() {
+    return S.running
+      ? '<div class="skel" role="status" aria-label="Lendo no MAE…"><i></i><i></i><i></i><i></i></div>'
+      : '<div class="ss-empty">Aguardando leitura…</div>';
+  }
+  // redesenha todos os cards da aba
+  function renderAll() {
+    var m = S.model;
+    renderBar(m);
+    renderAlarms(m);
+    renderHw(m);
+    renderCells(m);
+    renderVswr(m);
+    renderRet(m);
+    renderSync(m);
+    renderLic(m);
+    renderEvents();
+    renderRaw(m);
+    badge(m);
+  }
+  // selo da aba 2 no menu (OK / ATENÇÃO / FALHA)
   function badge(m) {
-    var b = $("bdg-st"); if (!b) return;
-    if (!m || m.verdict === "na") { b.textContent = ""; b.style.background = b.style.color = ""; return; }
+    var b = $("bdg-st");
+    if (!b) return;
+    if (!m || m.verdict === "na") {
+      b.textContent = "";
+      b.style.background = b.style.color = "";
+      return;
+    }
     b.textContent = m.verdict === "ok" ? "OK" : m.verdict === "down" ? "FALHA" : "ATENÇÃO";
     b.style.background = m.verdict === "ok" ? "" : m.verdict === "down" ? "#fdeceb" : "#fff4de";
     b.style.color = m.verdict === "ok" ? "" : m.verdict === "down" ? "#a8160c" : "#8a4b00";
   }
+  // barra do topo: veredito do site e resumo dos problemas
   function renderBar(m) {
     var v = m ? m.verdict : "na";
     $("ssBar").className = "ss-card ss-bar " + v;
-    $("ssVd").className = "vd " + v; $("ssVd").textContent = m ? VDTXT[v] : "—";
-    $("ssSum").innerHTML = !m ? '<span class="muted">' + (S.site ? "Aguardando a primeira leitura…" : "Nenhum site escolhido") + "</span>"
-      : m.issues.length ? m.issues.map(function (i) { return "<span>" + led(i.l) + esc(i.t) + "</span>"; }).join("")
-      : "<span>" + led("ok") + "Placas, rádios e células no ar · nenhum alarme crítico ou maior</span>";
+    $("ssVd").className = "vd " + v;
+    $("ssVd").textContent = m ? VDTXT[v] : "—";
+    $("ssSum").innerHTML = !m
+      ? '<span class="muted">' + (S.site ? "Aguardando a primeira leitura…" : "Nenhum site escolhido") + "</span>"
+      : m.issues.length
+        ? m.issues
+            .map(function (i) {
+              return "<span>" + led(i.l) + esc(i.t) + "</span>";
+            })
+            .join("")
+        : "<span>" + led("ok") + "Placas, rádios e células no ar · nenhum alarme crítico ou maior</span>";
   }
-  function flat(list) { return list.map(function (p) { return (p.k ? p.k + "=" : "") + p.v; }).join(", ") || "—"; }
+  function flat(list) {
+    return (
+      list
+        .map(function (p) {
+          return (p.k ? p.k + "=" : "") + p.v;
+        })
+        .join(", ") || "—"
+    );
+  }
+  // célula <td> da tabela de alarmes para a coluna k
   function cell(a, k) {
     if (k === "sev") return '<td><span class="sv ' + a.sev + '">' + SEVTXT[a.sev] + "</span></td>";
     if (k === "id") return '<td class="mono">' + esc(a.id) + "</td>";
@@ -431,530 +979,1581 @@
     return '<td class="tx" title="' + esc(v) + '">' + esc(v) + "</td>";
   }
   function chips(list) {
-    return list.length ? list.map(function (p) { return '<span class="kv">' + (p.k ? "<i>" + esc(p.k) + "</i>" : "") + "<b>" + esc(p.v) + "</b></span>"; }).join("") : '<span class="muted">—</span>';
+    return list.length
+      ? list
+          .map(function (p) {
+            return '<span class="kv">' + (p.k ? "<i>" + esc(p.k) + "</i>" : "") + "<b>" + esc(p.v) + "</b></span>";
+          })
+          .join("")
+      : '<span class="muted">—</span>';
   }
+  // card de alarmes: tabela estilo Current Alarms do MAE, filtros, ocultos, ordenação, detalhe ao clicar e limpar alarme
   function renderAlarms(m) {
     var ac = m ? m.almCount : null;
-    var hd = '<div class="ss-h"><h3>Alarmes ativos</h3>' + (m ? '<span class="n">' + m.visible.length + "</span>" +
-        '<span class="sc">' + ["critical", "major", "minor", "warning"].map(function (s) { return '<b class="' + s + '" title="' + SEVTXT[s] + '">' + ac[s] + "</b>"; }).join("") + "</span>" : "") +
+    var hd =
+      '<div class="ss-h"><h3>Alarmes ativos</h3>' +
+      (m
+        ? '<span class="n">' +
+          m.visible.length +
+          "</span>" +
+          '<span class="sc">' +
+          ["critical", "major", "minor", "warning"]
+            .map(function (s) {
+              return '<b class="' + s + '" title="' + SEVTXT[s] + '">' + ac[s] + "</b>";
+            })
+            .join("") +
+          "</span>"
+        : "") +
       '<span class="sp"></span>' +
-      (m && m.hiddenCount ? '<label class="tg"><input type="checkbox" id="ssShowHid"' + (S.showHidden ? " checked" : "") + "> mostrar filtrados (" + m.hiddenCount + ")</label>" : "") +
-      '<button class="ghost sm" type="button" id="ssFltBtn">⚙ Filtros (' + S.filters.filter(function (f) { return f.on !== false && f.t; }).length + ")</button></div>";
-    var flt = !S.filtersOpen ? "" : '<div class="flt"><p>Alarme que bate com um filtro ativo <b>não aparece</b> e não conta no status do site, em todos os sites. <span id="ssFltSt"></span></p>' +
-      S.filters.map(function (f, i) {
-        return '<div class="fr" data-i="' + i + '"><input type="checkbox" data-k="on"' + (f.on !== false ? " checked" : "") + ' title="Ativo">' +
-          '<select data-k="f"><option value="any"' + (f.f === "any" ? " selected" : "") + '>Qualquer campo contém</option><option value="name"' + (f.f === "name" ? " selected" : "") + '>Alarm name contém</option><option value="id"' + (f.f === "id" ? " selected" : "") + ">ID do alarme =</option></select>" +
-          '<input type="text" data-k="t" value="' + esc(f.t) + '" placeholder="ex.: X2 · 29204 · Xn"><span class="by">' + (f.by ? "por " + esc(f.by) : "") + '</span><button type="button" class="x" data-del="' + i + '" title="Remover (para todos)">×</button></div>';
-      }).join("") + '<div class="fr"><button class="ghost sm" type="button" id="ssFltAdd">+ Adicionar filtro</button><button class="ghost sm" type="button" id="ssFltDef">Restaurar padrão</button></div></div>';
+      (m && m.hiddenCount
+        ? '<label class="tg"><input type="checkbox" id="ssShowHid"' +
+          (S.showHidden ? " checked" : "") +
+          "> mostrar filtrados (" +
+          m.hiddenCount +
+          ")</label>"
+        : "") +
+      '<button class="ghost sm" type="button" id="ssFltBtn">⚙ Filtros (' +
+      S.filters.filter(function (f) {
+        return f.on !== false && f.t;
+      }).length +
+      ")</button></div>";
+    var flt = !S.filtersOpen
+      ? ""
+      : '<div class="flt"><p>Alarme que bate com um filtro ativo <b>não aparece</b> e não conta no status do site, em todos os sites. <span id="ssFltSt"></span></p>' +
+        S.filters
+          .map(function (f, i) {
+            return (
+              '<div class="fr" data-i="' +
+              i +
+              '"><input type="checkbox" data-k="on"' +
+              (f.on !== false ? " checked" : "") +
+              ' title="Ativo">' +
+              '<select data-k="f"><option value="any"' +
+              (f.f === "any" ? " selected" : "") +
+              '>Qualquer campo contém</option><option value="name"' +
+              (f.f === "name" ? " selected" : "") +
+              '>Alarm name contém</option><option value="id"' +
+              (f.f === "id" ? " selected" : "") +
+              ">ID do alarme =</option></select>" +
+              '<input type="text" data-k="t" value="' +
+              esc(f.t) +
+              '" placeholder="ex.: X2 · 29204 · Xn"><span class="by">' +
+              (f.by ? "por " + esc(f.by) : "") +
+              '</span><button type="button" class="x" data-del="' +
+              i +
+              '" title="Remover (para todos)">×</button></div>'
+            );
+          })
+          .join("") +
+        '<div class="fr"><button class="ghost sm" type="button" id="ssFltAdd">+ Adicionar filtro</button><button class="ghost sm" type="button" id="ssFltDef">Restaurar padrão</button></div></div>';
     var body;
     if (!m) body = waitBox();
-    else if (m.cmd.alm.st !== "ok") body = '<div class="ss-empty">LST ALMAF ' + (m.cmd.alm.st === "na" ? "não suportado: " + esc(m.cmd.alm.msg) : m.cmd.alm.st === "err" ? "com erro: " + esc(m.cmd.alm.msg) : "não executado") + "</div>";
+    else if (m.cmd.alm.st !== "ok")
+      body =
+        '<div class="ss-empty">LST ALMAF ' +
+        (m.cmd.alm.st === "na"
+          ? "não suportado: " + esc(m.cmd.alm.msg)
+          : m.cmd.alm.st === "err"
+            ? "com erro: " + esc(m.cmd.alm.msg)
+            : "não executado") +
+        "</div>";
     else {
-      var list = sortAlarms(m.alarms.filter(function (a) { return S.showHidden || !a.hidden; }));
-      var order = colOrder(), cols = order.map(function (k) { return ACOLS.filter(function (c) { return c.k === k; })[0]; });
-      var customCols = !!S.ord || Object.keys(S.colW).length > 0 || order.join() !== ACOLS.map(function (c) { return c.k; }).join();
-      var wFix = cols.every(function (c) { return S.colW[c.k] > 0; });
+      var list = sortAlarms(
+        m.alarms.filter(function (a) {
+          return S.showHidden || !a.hidden;
+        })
+      );
+      var order = colOrder(),
+        cols = order.map(function (k) {
+          return ACOLS.filter(function (c) {
+            return c.k === k;
+          })[0];
+        });
+      var customCols =
+        !!S.ord ||
+        Object.keys(S.colW).length > 0 ||
+        order.join() !==
+          ACOLS.map(function (c) {
+            return c.k;
+          }).join();
+      var wFix = cols.every(function (c) {
+        return S.colW[c.k] > 0;
+      });
       S._list = list;
-      body = !list.length ? '<div class="ss-empty good">✓ Nenhum alarme ativo' + (m.hiddenCount ? " (fora " + m.hiddenCount + " filtrado" + (m.hiddenCount > 1 ? "s" : "") + ")" : "") + "</div>"
-        : '<div class="at-wrap"><table class="at"' + (wFix ? ' style="width:' + tableW(cols) + 'px;min-width:0"' : "") + '><colgroup>' + cols.map(function (c) { var w = S.colW[c.k] > 0 ? S.colW[c.k] + "px" : c.w; return '<col data-w="' + c.k + '"' + (w ? ' style="width:' + w + '"' : "") + ">"; }).join("") + '<col style="width:104px"></colgroup>' +
-          "<thead><tr>" + cols.map(function (c) {
-            var on = S.ord && S.ord.k === c.k;
-            return '<th draggable="true" data-col="' + c.k + '" title="Clique para ordenar · arraste para mudar a ordem · puxe a borda direita para alargar (duplo clique na borda ajusta ao texto)"' + (on ? ' class="srt"' : "") + ">" + c.h + (on ? (S.ord.d === "desc" ? " ▼" : " ▲") : "") + '<span class="rz" data-rz="' + c.k + '"></span></th>';
-          }).join("") + '<th>' + (customCols ? '<a id="ssColReset" title="Voltar a ordem e a ordenação padrão">padrão</a>' : "") + "</th></tr></thead><tbody>" +
-          list.map(function (a, i) {
-            var open = !!S.openAlm[a.uid];
-            var fl = S.flash && Date.now() < S.flash.until && S.flash.uids.indexOf(a.uid) >= 0;
-            return '<tr class="ar' + (a.hidden ? " hid" : "") + (open ? " open" : "") + (fl ? " flash" : "") + '" data-alm="' + esc(a.uid) + '" title="Clique para ver os campos completos">' +
-              cols.map(function (c) { return cell(a, c.k); }).join("") +
-              '<td><div class="act">' + (a.csn ? '<button type="button" class="clr" data-clr="' + i + '" title="Limpar este alarme no site (RMV ALMFLT:CSN=' + esc(a.csn) + ';)">' + ERASER + "</button>" : "") +
-                (a.hidden ? "" : '<button type="button" class="hide" data-hide="' + i + '" title="Criar filtro pelo ID ' + esc(a.id) + ' (não mostrar mais)">ocultar</button>') + "</div></td></tr>" +
-              (open ? '<tr class="ad"><td colspan="' + (cols.length + 1) + '"><dl class="al-f"><dt>Categoria</dt><dd>' + esc(a.cat || "—") + (a.csn ? ' <span class="muted">· CSN ' + esc(a.csn) + "</span>" : "") + "</dd>" +
-                "<dt>Location info</dt><dd>" + chips(a.locKv) + "</dd><dt>Special info</dt><dd>" + chips(a.spKv) + "</dd><dt>Special info1</dt><dd>" + chips(a.sp1Kv) + "</dd></dl></td></tr>" : "");
-          }).join("") + "</tbody></table></div>";
+      body = !list.length
+        ? '<div class="ss-empty good">✓ Nenhum alarme ativo' +
+          (m.hiddenCount ? " (fora " + m.hiddenCount + " filtrado" + (m.hiddenCount > 1 ? "s" : "") + ")" : "") +
+          "</div>"
+        : '<div class="at-wrap"><table class="at"' +
+          (wFix ? ' style="width:' + tableW(cols) + 'px;min-width:0"' : "") +
+          "><colgroup>" +
+          cols
+            .map(function (c) {
+              var w = S.colW[c.k] > 0 ? S.colW[c.k] + "px" : c.w;
+              return '<col data-w="' + c.k + '"' + (w ? ' style="width:' + w + '"' : "") + ">";
+            })
+            .join("") +
+          '<col style="width:104px"></colgroup>' +
+          "<thead><tr>" +
+          cols
+            .map(function (c) {
+              var on = S.ord && S.ord.k === c.k;
+              return (
+                '<th draggable="true" data-col="' +
+                c.k +
+                '" title="Clique para ordenar · arraste para mudar a ordem · puxe a borda direita para alargar (duplo clique na borda ajusta ao texto)"' +
+                (on ? ' class="srt"' : "") +
+                ">" +
+                c.h +
+                (on ? (S.ord.d === "desc" ? " ▼" : " ▲") : "") +
+                '<span class="rz" data-rz="' +
+                c.k +
+                '"></span></th>'
+              );
+            })
+            .join("") +
+          "<th>" +
+          (customCols ? '<a id="ssColReset" title="Voltar a ordem e a ordenação padrão">padrão</a>' : "") +
+          "</th></tr></thead><tbody>" +
+          list
+            .map(function (a, i) {
+              var open = !!S.openAlm[a.uid];
+              var fl = S.flash && Date.now() < S.flash.until && S.flash.uids.indexOf(a.uid) >= 0;
+              return (
+                '<tr class="ar' +
+                (a.hidden ? " hid" : "") +
+                (open ? " open" : "") +
+                (fl ? " flash" : "") +
+                '" data-alm="' +
+                esc(a.uid) +
+                '" title="Clique para ver os campos completos">' +
+                cols
+                  .map(function (c) {
+                    return cell(a, c.k);
+                  })
+                  .join("") +
+                '<td><div class="act">' +
+                (a.csn
+                  ? '<button type="button" class="clr" data-clr="' +
+                    i +
+                    '" title="Limpar este alarme no site (RMV ALMFLT:CSN=' +
+                    esc(a.csn) +
+                    ';)">' +
+                    ERASER +
+                    "</button>"
+                  : "") +
+                (a.hidden
+                  ? ""
+                  : '<button type="button" class="hide" data-hide="' +
+                    i +
+                    '" title="Criar filtro pelo ID ' +
+                    esc(a.id) +
+                    ' (não mostrar mais)">ocultar</button>') +
+                "</div></td></tr>" +
+                (open
+                  ? '<tr class="ad"><td colspan="' +
+                    (cols.length + 1) +
+                    '"><dl class="al-f"><dt>Categoria</dt><dd>' +
+                    esc(a.cat || "—") +
+                    (a.csn ? ' <span class="muted">· CSN ' + esc(a.csn) + "</span>" : "") +
+                    "</dd>" +
+                    "<dt>Location info</dt><dd>" +
+                    chips(a.locKv) +
+                    "</dd><dt>Special info</dt><dd>" +
+                    chips(a.spKv) +
+                    "</dd><dt>Special info1</dt><dd>" +
+                    chips(a.sp1Kv) +
+                    "</dd></dl></td></tr>"
+                  : "")
+              );
+            })
+            .join("") +
+          "</tbody></table></div>";
     }
     $("ssAlmSec").innerHTML = hd + flt + body;
     renderFltState();
   }
-  function tableW(cols) { return cols.reduce(function (t, c) { return t + (S.colW[c.k] || 100); }, 0) + 104; }
-  function pos(h) { return '<span class="pos">' + esc(h.cab) + "<i>/</i>" + esc(h.srn) + "<i>/</i>" + esc(h.slot) + "</span>"; }
+  function tableW(cols) {
+    return (
+      cols.reduce(function (t, c) {
+        return t + (S.colW[c.k] || 100);
+      }, 0) + 104
+    );
+  }
+  function pos(h) {
+    return '<span class="pos">' + esc(h.cab) + "<i>/</i>" + esc(h.srn) + "<i>/</i>" + esc(h.slot) + "</span>";
+  }
+  // linha da tabela de hardware (placa ou RRU) com estado, alarmes e nome
   function hwRow(h, rf) {
-    var ab = h.alarms && h.alarms.length ? '<span class="ab" data-hwalm="' + esc(h.key) + '" title="' + esc(h.alarms.map(function (a) { return a.name + " (" + a.id + ")"; }).join("\n") + "\n\nClique para mostrar na tabela de alarmes") + '">⚠ ' + h.alarms.length + "</span>" : "";
-    var extra = [h.op.v && h.op.l !== "ok" ? "Operational State: " + h.op.v : "", h.blocked ? "Administrative State: " + h.admin : ""].concat(h.rruSt.filter(function (s) { return s.l !== "ok"; }).map(function (s) { return s.k + ": " + s.v; })).filter(Boolean);
-    return '<tr class="' + (h.level === "ok" ? "" : h.level) + (S.changed["hw:" + h.key] ? " chg" : "") + '"' + (extra.length ? ' title="' + esc(extra.join("\n")) + '"' : "") + ">" +
-      '<td class="led-c">' + led(h.level) + "</td><td>" + pos(h) + '</td><td class="ty">' + esc(h.type || "—") + ab + "</td>" +
+    var ab =
+      h.alarms && h.alarms.length
+        ? '<span class="ab" data-hwalm="' +
+          esc(h.key) +
+          '" title="' +
+          esc(
+            h.alarms
+              .map(function (a) {
+                return a.name + " (" + a.id + ")";
+              })
+              .join("\n") + "\n\nClique para mostrar na tabela de alarmes"
+          ) +
+          '">⚠ ' +
+          h.alarms.length +
+          "</span>"
+        : "";
+    var extra = [h.op.v && h.op.l !== "ok" ? "Operational State: " + h.op.v : "", h.blocked ? "Administrative State: " + h.admin : ""]
+      .concat(
+        h.rruSt
+          .filter(function (s) {
+            return s.l !== "ok";
+          })
+          .map(function (s) {
+            return s.k + ": " + s.v;
+          })
+      )
+      .filter(Boolean);
+    return (
+      '<tr class="' +
+      (h.level === "ok" ? "" : h.level) +
+      (S.changed["hw:" + h.key] ? " chg" : "") +
+      '"' +
+      (extra.length ? ' title="' + esc(extra.join("\n")) + '"' : "") +
+      ">" +
+      '<td class="led-c">' +
+      led(h.level) +
+      "</td><td>" +
+      pos(h) +
+      '</td><td class="ty">' +
+      esc(h.type || "—") +
+      ab +
+      "</td>" +
       (rf ? '<td class="nm">' + esc(h.name || "—") + "</td>" : "") +
-      "<td>" + pill(h.avail) + "</td><td>" + pill(h.alarm) + "</td></tr>";
+      "<td>" +
+      pill(h.avail) +
+      "</td><td>" +
+      pill(h.alarm) +
+      "</td></tr>"
+    );
   }
+  // tabela de hardware (BBU ou RF)
   function hwTable(list, rf) {
-    return '<table class="tb"><thead><tr><th></th><th>Cab / Sub / Slot</th><th>Config Type</th>' + (rf ? "<th>RRU Name</th>" : "") + "<th>Availability Status</th><th>Alarm Status</th></tr></thead><tbody>" +
-      list.map(function (h) { return hwRow(h, rf); }).join("") + "</tbody></table>";
+    return (
+      '<table class="tb"><thead><tr><th></th><th>Cab / Sub / Slot</th><th>Config Type</th>' +
+      (rf ? "<th>RRU Name</th>" : "") +
+      "<th>Availability Status</th><th>Alarm Status</th></tr></thead><tbody>" +
+      list
+        .map(function (h) {
+          return hwRow(h, rf);
+        })
+        .join("") +
+      "</tbody></table>"
+    );
   }
+  // aviso dos comandos que deram erro no card
   function cmdNote(m, keys) {
-    return keys.map(function (k) {
-      var c = m.cmd[k]; if (c.st === "ok" || c.st === "skip" || c.st === "na") return "";
-      return '<div class="na-note">' + esc(cmdOf(k).cmd) + " — erro: " + esc(c.msg) + "</div>";
-    }).join("");
+    return keys
+      .map(function (k) {
+        var c = m.cmd[k];
+        if (c.st === "ok" || c.st === "skip" || c.st === "na") return "";
+        return '<div class="na-note">' + esc(cmdOf(k).cmd) + " — erro: " + esc(c.msg) + "</div>";
+      })
+      .join("");
   }
-  function cntTxt(list) { var ok = list.filter(function (x) { return x.level === "ok"; }).length; return '<span class="n">' + ok + "/" + list.length + " OK</span>"; }
+  function cntTxt(list) {
+    var ok = list.filter(function (x) {
+      return x.level === "ok";
+    }).length;
+    return '<span class="n">' + ok + "/" + list.length + " OK</span>";
+  }
+  // card Hardware: placas da BBU e módulos RF
   function renderHw(m) {
     var hd = '<div class="ss-h"><h3>Hardware</h3><span class="sp"></span><span class="hint">DSP BRD · nome do LST RRU</span></div>';
-    if (!m) { $("ssHwSec").innerHTML = hd + waitBox(); return; }
-    $("ssHwSec").innerHTML = hd +
-      '<div class="sub">BBU · placas ' + cntTxt(m.bbu) + "</div>" + (m.bbu.length ? hwTable(m.bbu, false) : '<div class="na-note">Nenhuma placa lida.</div>') +
-      '<div class="sub">Rádios · RRU / RFU / AAU ' + cntTxt(m.rf) + "</div>" + (m.rf.length ? hwTable(m.rf, true) : '<div class="na-note">Nenhum rádio lido.</div>') +
+    if (!m) {
+      $("ssHwSec").innerHTML = hd + waitBox();
+      return;
+    }
+    $("ssHwSec").innerHTML =
+      hd +
+      '<div class="sub">BBU · placas ' +
+      cntTxt(m.bbu) +
+      "</div>" +
+      (m.bbu.length ? hwTable(m.bbu, false) : '<div class="na-note">Nenhuma placa lida.</div>') +
+      '<div class="sub">Rádios · RRU / RFU / AAU ' +
+      cntTxt(m.rf) +
+      "</div>" +
+      (m.rf.length ? hwTable(m.rf, true) : '<div class="na-note">Nenhum rádio lido.</div>') +
       cmdNote(m, ["brd"]);
   }
+  // card Células: LTE, NR e UMTS com estado e motivo
   function renderCells(m) {
-    var hd = '<div class="ss-h"><h3>Células</h3><span class="sp"></span><span class="hint">ID · Name (3G: frequência) · estado</span></div>';
-    if (!m) { $("ssCellSec").innerHTML = hd + waitBox(); return; }
-    var T = [["LTE", "4G", "Cell instance state"], ["UMTS", "3G", "Local Cell Status"], ["NR", "5G", "Cell State (CU · DU)"]];
+    var hd =
+      '<div class="ss-h"><h3>Células</h3><span class="sp"></span><span class="hint">ID · Name (3G: frequência) · estado</span></div>';
+    if (!m) {
+      $("ssCellSec").innerHTML = hd + waitBox();
+      return;
+    }
+    var T = [
+      ["LTE", "4G", "Cell instance state"],
+      ["UMTS", "3G", "Local Cell Status"],
+      ["NR", "5G", "Cell State (CU · DU)"]
+    ];
     var html = T.map(function (x) {
-      var list = m.cells[x[0]]; if (!list.length) return "";
-      var hasUe = list.some(function (c) { return c.ue != null; }), hasCa = x[0] === "LTE" && list.some(function (c) { return c.ca != null; });
-      var tot = list.reduce(function (a, c) { return a + (c.ue || 0); }, 0);
-      return '<div class="sub"><span class="tech ' + x[0] + '">' + x[1] + "</span> " + cntTxt(list) +
-          (hasUe ? '<span class="n" title="Usuários agora (soma das células)">👤 ' + tot.toLocaleString("pt-BR") + "</span>" : "") + "</div>" +
-        '<table class="tb"><thead><tr><th></th><th>ID</th><th>' + (x[0] === "UMTS" ? "Freq. (MHz)" : "Name") + "</th><th>" + x[2] + "</th>" +
-          (hasUe ? '<th class="r" title="' + (x[0] === "NR" ? "Total RRC Number (DSP NRCELLUENUMBER)" : "Cell Total Counter (DSP CELLUECNT)") + '">Usuários</th>' : "") +
-          (hasCa ? '<th class="r" title="Cell CA Counter (DSP CELLUECNT)">CA</th>' : "") + "</tr></thead><tbody>" +
-        list.map(function (c) {
-          return '<tr class="' + (c.level === "ok" ? "" : c.level) + (S.changed[x[0] + ":" + c.id] ? " chg" : "") + '"><td class="led-c">' + led(c.level) + '</td><td class="pos">' + esc(c.id) + "</td>" +
-            '<td class="nm">' + esc(c.name || "—") + "</td><td>" + pill({ v: c.state, l: c.level }, c.reason) + (c.why ? '<span class="why ' + c.level + '" title="' + esc(c.reason) + '">' + esc(c.why) + "</span>" : "") + "</td>" +
-            (hasUe ? '<td class="r ue' + (c.ue ? "" : " z") + '">' + (c.ue == null ? "—" : c.ue) + "</td>" : "") +
-            (hasCa ? '<td class="r ue' + (c.ca ? "" : " z") + '">' + (c.ca == null ? "—" : c.ca) + "</td>" : "") + "</tr>";
-        }).join("") + "</tbody></table>";
+      var list = m.cells[x[0]];
+      if (!list.length) return "";
+      var hasUe = list.some(function (c) {
+          return c.ue != null;
+        }),
+        hasCa =
+          x[0] === "LTE" &&
+          list.some(function (c) {
+            return c.ca != null;
+          });
+      var tot = list.reduce(function (a, c) {
+        return a + (c.ue || 0);
+      }, 0);
+      return (
+        '<div class="sub"><span class="tech ' +
+        x[0] +
+        '">' +
+        x[1] +
+        "</span> " +
+        cntTxt(list) +
+        (hasUe ? '<span class="n" title="Usuários agora (soma das células)">👤 ' + tot.toLocaleString("pt-BR") + "</span>" : "") +
+        "</div>" +
+        '<table class="tb"><thead><tr><th></th><th>ID</th><th>' +
+        (x[0] === "UMTS" ? "Freq. (MHz)" : "Name") +
+        "</th><th>" +
+        x[2] +
+        "</th>" +
+        (hasUe
+          ? '<th class="r" title="' +
+            (x[0] === "NR" ? "Total RRC Number (DSP NRCELLUENUMBER)" : "Cell Total Counter (DSP CELLUECNT)") +
+            '">Usuários</th>'
+          : "") +
+        (hasCa ? '<th class="r" title="Cell CA Counter (DSP CELLUECNT)">CA</th>' : "") +
+        "</tr></thead><tbody>" +
+        list
+          .map(function (c) {
+            return (
+              '<tr class="' +
+              (c.level === "ok" ? "" : c.level) +
+              (S.changed[x[0] + ":" + c.id] ? " chg" : "") +
+              '"><td class="led-c">' +
+              led(c.level) +
+              '</td><td class="pos">' +
+              esc(c.id) +
+              "</td>" +
+              '<td class="nm">' +
+              esc(c.name || "—") +
+              "</td><td>" +
+              pill({ v: c.state, l: c.level }, c.reason) +
+              (c.why ? '<span class="why ' + c.level + '" title="' + esc(c.reason) + '">' + esc(c.why) + "</span>" : "") +
+              "</td>" +
+              (hasUe ? '<td class="r ue' + (c.ue ? "" : " z") + '">' + (c.ue == null ? "—" : c.ue) + "</td>" : "") +
+              (hasCa ? '<td class="r ue' + (c.ca ? "" : " z") + '">' + (c.ca == null ? "—" : c.ca) + "</td>" : "") +
+              "</tr>"
+            );
+          })
+          .join("") +
+        "</tbody></table>"
+      );
     }).join("");
-    var none = T.filter(function (x) { return !m.cells[x[0]].length; }).map(function (x) { return x[1]; });
-    $("ssCellSec").innerHTML = hd + (html || '<div class="ss-empty">Nenhuma célula lida.</div>') +
-      (none.length && html ? '<div class="na-note">Sem células ' + none.join(" e ") + " neste site.</div>" : "") + cmdNote(m, ["cell", "uloc", "nrdu", "nrcell"]);
+    var none = T.filter(function (x) {
+      return !m.cells[x[0]].length;
+    }).map(function (x) {
+      return x[1];
+    });
+    $("ssCellSec").innerHTML =
+      hd +
+      (html || '<div class="ss-empty">Nenhuma célula lida.</div>') +
+      (none.length && html ? '<div class="na-note">Sem células ' + none.join(" e ") + " neste site.</div>" : "") +
+      cmdNote(m, ["cell", "uloc", "nrdu", "nrcell"]);
   }
   // ---------------------------------------------------------------- VSWR (DSP VSWR + STR VSWRTEST)
-  var VSWR_CMD = "STR VSWRTEST:TMODE=SINGLE_ARFCN;", VSWR_MINV = 3.4;
-  function nf(v, d) { return v == null ? "—" : v.toFixed(d).replace(".", ","); }
+  var VSWR_CMD = "STR VSWRTEST:TMODE=SINGLE_ARFCN;",
+    VSWR_MINV = 3.4;
+  function nf(v, d) {
+    return v == null ? "—" : v.toFixed(d).replace(".", ",");
+  }
   // porta TX em letra, como está escrito na RRU em campo: 0 → A, 1 → B … 7 → H (o DSP VSWR traz número)
-  function txLetra(tx) { var n = parseInt(tx, 10); return isNaN(n) || n < 0 || n > 25 ? String(tx) : String.fromCharCode(65 + n); }
+  function txLetra(tx) {
+    var n = parseInt(tx, 10);
+    return isNaN(n) || n < 0 || n > 25 ? String(tx) : String.fromCharCode(65 + n);
+  }
+  // card VSWR: valores por porta e o teste de VSWR (STR VSWRTEST pelo /job)
   function renderVswr(m) {
-    var job = S.vswrJob, t = S.vswrTest;
-    var hd = '<div class="ss-h"><h3>VSWR</h3>' + (m ? cntTxt(m.vswr) : "") + '<span class="sp"></span>' +
-      '<button class="ghost sm" type="button" id="ssVswrRun"' + (job ? " disabled" : "") + ' title="Roda ' + VSWR_CMD + ' no site (pede confirmação)">▶ Testar VSWR</button></div>';
+    var job = S.vswrJob,
+      t = S.vswrTest;
+    var hd =
+      '<div class="ss-h"><h3>VSWR</h3>' +
+      (m ? cntTxt(m.vswr) : "") +
+      '<span class="sp"></span>' +
+      '<button class="ghost sm" type="button" id="ssVswrRun"' +
+      (job ? " disabled" : "") +
+      ' title="Roda ' +
+      VSWR_CMD +
+      ' no site (pede confirmação)">▶ Testar VSWR</button></div>';
     var st = S.vswrMsg ? '<div class="vmsg ' + (S.vswrMsg.c || "") + '">' + S.vswrMsg.t + "</div>" : "";
     if (job) st = '<div class="vbar"><i style="width:' + (S.vswrPct || 2) + '%"></i></div>' + st;
-    if (!m) { $("ssVswrSec").innerHTML = hd + st + waitBox(); return; }
-    var tmap = {}; if (t && t.site === S.site) t.rows.forEach(function (r) { tmap[r.key + "/" + r.tx] = r; });
-    var body = !m.vswr.length ? '<div class="ss-empty">' + (m.cmd.vswr.st === "na" ? "DSP VSWR não se aplica a este site." : "Sem resultado de VSWR — rode ▶ Testar VSWR.") + "</div>"
-      : '<table class="tb"><thead><tr><th></th><th>RRU</th><th>RRU Name</th><th>TX</th><th>VSWR</th><th class="ncp">Teste em</th>' + (t && t.site === S.site ? '<th class="ncp">Último STR</th>' : "") + "</tr></thead><tbody>" +
-        m.vswr.map(function (v) {
-          var p = v.key.split("/"), tr = tmap[v.key + "/" + v.tx];
-          return '<tr class="' + (v.level === "ok" ? "" : v.level) + '"><td class="led-c">' + led(v.level) + "</td><td>" + pos({ cab: p[0], srn: p[1], slot: p[2] }) + "</td>" +
-            '<td class="nm">' + esc(v.name || "—") + '</td><td class="pos" title="TX ' + esc(v.tx) + ' no DSP VSWR">' + esc(txLetra(v.tx)) + "</td>" +
-            '<td><span class="vw ' + v.level + '">' + nf(v.v, 2) + '</span><span class="lim ncp">limiar ' + nf(v.lim, 1) + "</span></td>" +
-            '<td class="ncp" title="' + esc(fmtT(v.time) + " · " + age(v.time)) + '">' + shortT(v.time) + "</td>" +
-            (t && t.site === S.site ? '<td class="ncp">' + (tr ? nf(tr.v, 2) + ' <span class="pl ' + (/success/i.test(tr.res) ? "ok" : "down") + '">' + esc(tr.res) + "</span>" : "—") + "</td>" : "") + "</tr>";
-        }).join("") + "</tbody></table>";
+    if (!m) {
+      $("ssVswrSec").innerHTML = hd + st + waitBox();
+      return;
+    }
+    var tmap = {};
+    if (t && t.site === S.site)
+      t.rows.forEach(function (r) {
+        tmap[r.key + "/" + r.tx] = r;
+      });
+    var body = !m.vswr.length
+      ? '<div class="ss-empty">' +
+        (m.cmd.vswr.st === "na" ? "DSP VSWR não se aplica a este site." : "Sem resultado de VSWR — rode ▶ Testar VSWR.") +
+        "</div>"
+      : '<table class="tb"><thead><tr><th></th><th>RRU</th><th>RRU Name</th><th>TX</th><th>VSWR</th><th class="ncp">Teste em</th>' +
+        (t && t.site === S.site ? '<th class="ncp">Último STR</th>' : "") +
+        "</tr></thead><tbody>" +
+        m.vswr
+          .map(function (v) {
+            var p = v.key.split("/"),
+              tr = tmap[v.key + "/" + v.tx];
+            return (
+              '<tr class="' +
+              (v.level === "ok" ? "" : v.level) +
+              '"><td class="led-c">' +
+              led(v.level) +
+              "</td><td>" +
+              pos({ cab: p[0], srn: p[1], slot: p[2] }) +
+              "</td>" +
+              '<td class="nm">' +
+              esc(v.name || "—") +
+              '</td><td class="pos" title="TX ' +
+              esc(v.tx) +
+              ' no DSP VSWR">' +
+              esc(txLetra(v.tx)) +
+              "</td>" +
+              '<td><span class="vw ' +
+              v.level +
+              '">' +
+              nf(v.v, 2) +
+              '</span><span class="lim ncp">limiar ' +
+              nf(v.lim, 1) +
+              "</span></td>" +
+              '<td class="ncp" title="' +
+              esc(fmtT(v.time) + " · " + age(v.time)) +
+              '">' +
+              shortT(v.time) +
+              "</td>" +
+              (t && t.site === S.site
+                ? '<td class="ncp">' +
+                  (tr
+                    ? nf(tr.v, 2) + ' <span class="pl ' + (/success/i.test(tr.res) ? "ok" : "down") + '">' + esc(tr.res) + "</span>"
+                    : "—") +
+                  "</td>"
+                : "") +
+              "</tr>"
+            );
+          })
+          .join("") +
+        "</tbody></table>";
     $("ssVswrSec").innerHTML = hd + st + body;
   }
-  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function sleep(ms) {
+    return new Promise(function (r) {
+      setTimeout(r, ms);
+    });
+  }
+  // roda o teste de VSWR no site em segundo plano (/job) e mostra o progresso
   async function runVswr() {
-    var M = window.MAE, site = S.site;
+    var M = window.MAE,
+      site = S.site;
     if (!M || !site) return;
     var stt = M.state();
-    if (!stt.online || !stt.logged) { S.vswrMsg = { c: "er", t: "Conecte no MAE na aba 1 primeiro." }; return renderVswr(S.model); }
-    if (stt.version != null && stt.version < VSWR_MINV) { S.vswrMsg = { c: "er", t: "O teste precisa do helper v" + VSWR_MINV + "+ (este PC tem v" + stt.version + ")." }; return renderVswr(S.model); }
-    if (stt.busy || S.running) { S.vswrMsg = { c: "er", t: "O MAE está ocupado — tente de novo em alguns segundos." }; return renderVswr(S.model); }
-    if (!confirm("Rodar o teste de VSWR em " + site + "?\n\n" + VSWR_CMD + "\n\nLeva 1 a 2 minutos. Durante o teste a atualização automática desta aba fica parada.")) return;
-    S.vswrJob = "…"; S.vswrPct = 2; S.vswrMsg = { t: "Iniciando o teste em " + esc(site) + "…" }; renderVswr(S.model);
+    if (!stt.online || !stt.logged) {
+      S.vswrMsg = { c: "er", t: "Conecte no MAE na aba 1 primeiro." };
+      return renderVswr(S.model);
+    }
+    if (stt.version != null && stt.version < VSWR_MINV) {
+      S.vswrMsg = { c: "er", t: "O teste precisa do helper v" + VSWR_MINV + "+ (este PC tem v" + stt.version + ")." };
+      return renderVswr(S.model);
+    }
+    if (stt.busy || S.running) {
+      S.vswrMsg = { c: "er", t: "O MAE está ocupado — tente de novo em alguns segundos." };
+      return renderVswr(S.model);
+    }
+    if (
+      !confirm(
+        "Rodar o teste de VSWR em " +
+          site +
+          "?\n\n" +
+          VSWR_CMD +
+          "\n\nLeva 1 a 2 minutos. Durante o teste a atualização automática desta aba fica parada."
+      )
+    )
+      return;
+    S.vswrJob = "…";
+    S.vswrPct = 2;
+    S.vswrMsg = { t: "Iniciando o teste em " + esc(site) + "…" };
+    renderVswr(S.model);
     M.log("VSWR: " + VSWR_CMD + " em " + site + "…", "in");
     var t0 = Date.now();
     try {
-      var v = await M.api("/job/start", { ne: site, title: "Teste de VSWR", meta: { kind: "vswr" },
-        steps: [{ cmd: VSWR_CMD, label: "STR VSWRTEST", long: true, need: "success", maxsec: 600, quiet: 60 }, { cmd: "DSP VSWR:;", label: "DSP VSWR" }] });
+      var v = await M.api("/job/start", {
+        ne: site,
+        title: "Teste de VSWR",
+        meta: { kind: "vswr" },
+        steps: [
+          { cmd: VSWR_CMD, label: "STR VSWRTEST", long: true, need: "success", maxsec: 600, quiet: 60 },
+          { cmd: "DSP VSWR:;", label: "DSP VSWR" }
+        ]
+      });
       S.vswrJob = v.id;
       for (;;) {
         await sleep(1500);
         v = await M.api("/job/status?id=" + encodeURIComponent(S.vswrJob));
         if (v.state !== "running" && v.state !== "queued") break;
-        var s0 = v.steps[0] || {}, secs = Math.round((Date.now() - t0) / 1000);
+        var s0 = v.steps[0] || {},
+          secs = Math.round((Date.now() - t0) / 1000);
         S.vswrPct = v.cur >= 1 ? 100 : Math.max(2, s0.pct || 0);
-        S.vswrMsg = { t: (v.cur >= 1 ? "Lendo DSP VSWR…" : (s0.pct != null ? s0.pct + "%" : "aguardando o site começar…") + (s0.pct === 99 ? " · aguardando Status = Success" : "")) + " · " + secs + " s" };
+        S.vswrMsg = {
+          t:
+            (v.cur >= 1
+              ? "Lendo DSP VSWR…"
+              : (s0.pct != null ? s0.pct + "%" : "aguardando o site começar…") + (s0.pct === 99 ? " · aguardando Status = Success" : "")) +
+            " · " +
+            secs +
+            " s"
+        };
         renderVswr(S.model);
       }
       v = await M.api("/job/status?full=1&id=" + encodeURIComponent(S.vswrJob));
-      var a = v.steps[0] || {}, b = v.steps[1] || {}, rows = C.parseVswrTest(a.resp || "");
+      var a = v.steps[0] || {},
+        b = v.steps[1] || {},
+        rows = C.parseVswrTest(a.resp || "");
       S.vswrTest = { site: site, at: Date.now(), rows: rows };
-      if (b.ok && S.resp && site === S.site) { S.resp["DSP VSWR:;"] = { ok: true, resp: b.resp }; rebuild(false); }
-      var okN = rows.filter(function (r) { return /success/i.test(r.res); }).length;
-      S.vswrMsg = a.ok ? { c: "ok", t: "✔ Teste concluído (Status = Success) · " + okN + " de " + rows.length + " canais com sucesso · " + Math.round((Date.now() - t0) / 1000) + " s" }
+      if (b.ok && S.resp && site === S.site) {
+        S.resp["DSP VSWR:;"] = { ok: true, resp: b.resp };
+        rebuild(false);
+      }
+      var okN = rows.filter(function (r) {
+        return /success/i.test(r.res);
+      }).length;
+      S.vswrMsg = a.ok
+        ? {
+            c: "ok",
+            t:
+              "✔ Teste concluído (Status = Success) · " +
+              okN +
+              " de " +
+              rows.length +
+              " canais com sucesso · " +
+              Math.round((Date.now() - t0) / 1000) +
+              " s"
+          }
         : { c: "er", t: "✖ " + esc(a.msg || v.note || "o teste não terminou com Success") };
       M.log("VSWR: teste em " + site + (a.ok ? " concluído" : " falhou"), a.ok ? "ok" : "er");
     } catch (e) {
       S.vswrMsg = { c: "er", t: "✖ " + esc(e.message) };
       M.log("VSWR: teste em " + site + " falhou: " + e.message, "er");
     } finally {
-      S.vswrJob = null; renderVswr(S.model); schedule(BUSY_RETRY, "wait");
+      S.vswrJob = null;
+      renderVswr(S.model);
+      schedule(BUSY_RETRY, "wait");
     }
   }
   // ---------------------------------------------------------------- RET (DSP RET + DSP RETSUBUNIT)
   // ---------------------------------------------------------------- limpar alarme (RMV ALMFLT:CSN=n;)
-  var ERASER = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M15.1 3.3a2 2 0 0 1 2.8 0l3.8 3.8a2 2 0 0 1 0 2.8L12.4 19H20v2H8.6a2 2 0 0 1-1.4-.6l-4-4a2 2 0 0 1 0-2.8zM13.7 4.7 7.4 11l5.6 5.6 6.3-6.3zM6 12.4 4.6 13.8l4 4h2.3l.7-.7z"/></svg>';
+  var ERASER =
+    '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M15.1 3.3a2 2 0 0 1 2.8 0l3.8 3.8a2 2 0 0 1 0 2.8L12.4 19H20v2H8.6a2 2 0 0 1-1.4-.6l-4-4a2 2 0 0 1 0-2.8zM13.7 4.7 7.4 11l5.6 5.6 6.3-6.3zM6 12.4 4.6 13.8l4 4h2.3l.7-.7z"/></svg>';
+  // limpa um alarme (RMV ALMFLT) depois de confirmar
   async function clearAlarm(a) {
-    var M = window.MAE, site = S.site, cmd = "RMV ALMFLT:CSN=" + a.csn + ";";
+    var M = window.MAE,
+      site = S.site,
+      cmd = "RMV ALMFLT:CSN=" + a.csn + ";";
     if (!M || !site) return;
     var stt = M.state();
-    if (!stt.online || !stt.logged) { msg("Conecte no MAE na aba 1 para limpar alarmes.", "err"); return; }
-    if (S.running || S.vswrJob || stt.busy) { msg("O MAE está ocupado — tente limpar de novo em alguns segundos."); return; }
-    if (!confirm("Limpar o alarme no site " + site + "?\n\n" + a.name + " (ID " + a.id + ")\nRaised: " + a.time + "\n\n" + cmd + "\n\nSe a falha continuar, o site gera o alarme de novo.")) return;
-    S.clearing = true; msg("Limpando o alarme CSN " + esc(a.csn) + "…");
+    if (!stt.online || !stt.logged) {
+      msg("Conecte no MAE na aba 1 para limpar alarmes.", "err");
+      return;
+    }
+    if (S.running || S.vswrJob || stt.busy) {
+      msg("O MAE está ocupado — tente limpar de novo em alguns segundos.");
+      return;
+    }
+    if (
+      !confirm(
+        "Limpar o alarme no site " +
+          site +
+          "?\n\n" +
+          a.name +
+          " (ID " +
+          a.id +
+          ")\nRaised: " +
+          a.time +
+          "\n\n" +
+          cmd +
+          "\n\nSe a falha continuar, o site gera o alarme de novo."
+      )
+    )
+      return;
+    S.clearing = true;
+    msg("Limpando o alarme CSN " + esc(a.csn) + "…");
     M.log("Alarme: " + cmd + " em " + site, "in");
     try {
       var r = await M.api("/run", { ne: site, cmds: [cmd], stopOnError: true });
-      var x = (r || []).filter(function (y) { return !/^REG NE/.test(y.cmd); })[0] || {}, ri = C.retInfo(x.resp);
-      if (ri && ri.code === 0) { msg("✔ Alarme " + esc(a.name) + " (CSN " + esc(a.csn) + ") limpo. Relendo os alarmes…", "ok"); M.log("Alarme CSN " + a.csn + " limpo", "ok"); S.events.unshift({ at: Date.now(), l: "ok", t: "Alarme limpo à mão (RMV ALMFLT): " + a.name }); }
-      else { msg("✖ O site recusou: " + esc(ri ? ri.text : String(x.resp || "sem resposta").trim().split("\n").pop()), "err"); M.log("RMV ALMFLT CSN " + a.csn + " falhou", "er"); }
-    } catch (e) { msg("✖ Falha ao limpar: " + esc(e.message), "err"); }
-    finally { S.clearing = false; setTimeout(function () { refresh(false); }, 300); }
+      var x =
+          (r || []).filter(function (y) {
+            return !/^REG NE/.test(y.cmd);
+          })[0] || {},
+        ri = C.retInfo(x.resp);
+      if (ri && ri.code === 0) {
+        msg("✔ Alarme " + esc(a.name) + " (CSN " + esc(a.csn) + ") limpo. Relendo os alarmes…", "ok");
+        M.log("Alarme CSN " + a.csn + " limpo", "ok");
+        S.events.unshift({ at: Date.now(), l: "ok", t: "Alarme limpo à mão (RMV ALMFLT): " + a.name });
+      } else {
+        msg(
+          "✖ O site recusou: " +
+            esc(
+              ri
+                ? ri.text
+                : String(x.resp || "sem resposta")
+                    .trim()
+                    .split("\n")
+                    .pop()
+            ),
+          "err"
+        );
+        M.log("RMV ALMFLT CSN " + a.csn + " falhou", "er");
+      }
+    } catch (e) {
+      msg("✖ Falha ao limpar: " + esc(e.message), "err");
+    } finally {
+      S.clearing = false;
+      setTimeout(function () {
+        refresh(false);
+      }, 300);
+    }
   }
   // ---------------------------------------------------------------- sincronismo (DSP CLKSTAT + DSP GNSS)
-  function coord(v) { return v == null ? "—" : v.toFixed(6); }
+  function coord(v) {
+    return v == null ? "—" : v.toFixed(6);
+  }
+  // card Sincronismo: fonte de relógio e PLL (DSP CLKSTAT) e GPS (DSP GNSS)
   function renderSync(m) {
     var hd = '<div class="ss-h"><h3>Sincronismo</h3><span class="sp"></span><span class="hint">DSP CLKSTAT · DSP GNSS</span></div>';
-    if (!m) { $("ssSyncSec").innerHTML = hd + waitBox(); return; }
+    if (!m) {
+      $("ssSyncSec").innerHTML = hd + waitBox();
+      return;
+    }
     var y = m.sync;
-    if (!y.src && !y.pll.v) { $("ssSyncSec").innerHTML = hd + '<div class="ss-empty">' + (m.cmd.clk.st === "ok" ? "Sem dados de relógio." : "DSP CLKSTAT ainda não leu (a 1ª leitura descobre o slot da placa de controle).") + "</div>"; return; }
-    var row = function (k, v) { return "<tr><td class=\"sk\">" + k + "</td><td>" + v + "</td></tr>"; };
-    var h = '<table class="tb sy"><tbody>' +
-      row("Current Clock Source", '<b>' + esc(y.src || "—") + "</b> " + pill(y.srcSt)) +
+    if (!y.src && !y.pll.v) {
+      $("ssSyncSec").innerHTML =
+        hd +
+        '<div class="ss-empty">' +
+        (m.cmd.clk.st === "ok"
+          ? "Sem dados de relógio."
+          : "DSP CLKSTAT ainda não leu (a 1ª leitura descobre o slot da placa de controle).") +
+        "</div>";
+      return;
+    }
+    var row = function (k, v) {
+      return '<tr><td class="sk">' + k + "</td><td>" + v + "</td></tr>";
+    };
+    var h =
+      '<table class="tb sy"><tbody>' +
+      row("Current Clock Source", "<b>" + esc(y.src || "—") + "</b> " + pill(y.srcSt)) +
       row("PLL Status", pill(y.pll) + (y.mode ? ' <span class="muted">· ' + esc(y.mode) + "</span>" : ""));
     if (y.isGnss && y.gnss) {
-      var G = y.gnss, sat = G.satN, sl = sat >= 4 ? "ok" : sat > 0 ? "warn" : "down";
-      h += row("GPS Satellites Traced", '<span class="vw ' + sl + '">' + (G.gpsN == null ? "—" : G.gpsN) + "</span>" +
-          (G.gloN || G.bdsN || G.galN ? ' <span class="muted">· GLONASS ' + (G.gloN || 0) + " · BDS " + (G.bdsN || 0) + " · GALILEO " + (G.galN || 0) + "</span>" : "") +
-          (G.card.v ? " " + pill(G.card, "GNSS Card State") : "")) +
+      var G = y.gnss,
+        sat = G.satN,
+        sl = sat >= 4 ? "ok" : sat > 0 ? "warn" : "down";
+      h +=
+        row(
+          "GPS Satellites Traced",
+          '<span class="vw ' +
+            sl +
+            '">' +
+            (G.gpsN == null ? "—" : G.gpsN) +
+            "</span>" +
+            (G.gloN || G.bdsN || G.galN
+              ? ' <span class="muted">· GLONASS ' + (G.gloN || 0) + " · BDS " + (G.bdsN || 0) + " · GALILEO " + (G.galN || 0) + "</span>"
+              : "") +
+            (G.card.v ? " " + pill(G.card, "GNSS Card State") : "")
+        ) +
         row("Antenna Latitude", '<span class="mono">' + coord(G.lat) + "</span>") +
-        row("Antenna Longitude", '<span class="mono">' + coord(G.lon) + "</span>" +
-          (G.lat != null && G.lon != null ? ' <a class="map" target="_blank" rel="noopener" href="https://www.google.com/maps?q=' + G.lat.toFixed(6) + "," + G.lon.toFixed(6) + '">mapa ↗</a>' : ""));
+        row(
+          "Antenna Longitude",
+          '<span class="mono">' +
+            coord(G.lon) +
+            "</span>" +
+            (G.lat != null && G.lon != null
+              ? ' <a class="map" target="_blank" rel="noopener" href="https://www.google.com/maps?q=' +
+                G.lat.toFixed(6) +
+                "," +
+                G.lon.toFixed(6) +
+                '">mapa ↗</a>'
+              : "")
+        );
     } else if (y.isGnss) h += row("GNSS", '<span class="muted">DSP GNSS sem resposta</span>');
     $("ssSyncSec").innerHTML = hd + h + "</tbody></table>";
   }
+  // card RET: estado de cada RET e tilt
   function renderRet(m) {
-    var hd = '<div class="ss-h"><h3>RET</h3>' + (m ? cntTxt(m.rets) : "") + '<span class="sp"></span><span class="hint">DSP RET · DSP RETSUBUNIT</span></div>';
-    if (!m) { $("ssRetSec").innerHTML = hd + waitBox(); return; }
-    $("ssRetSec").innerHTML = hd + (!m.rets.length ? '<div class="ss-empty">' + (m.cmd.ret.st === "na" ? "DSP RET não se aplica a este site." : "Nenhum RET cadastrado.") + "</div>"
-      : '<table class="tb"><thead><tr><th></th><th>ID</th><th>Device Name</th><th>Status</th></tr></thead><tbody>' +
-        m.rets.map(function (r) {
-          return '<tr class="' + (r.level === "ok" ? "" : r.level) + '"><td class="led-c">' + led(r.level) + '</td><td class="pos">' + esc(r.no) + '</td><td class="nm">' + esc(r.name || "—") + "</td>" +
-            "<td>" + pill({ v: r.status, l: r.level }, r.subs.map(function (x) { return "Subunit " + x.sub + ": " + x.on + (x.tilt ? " · tilt " + (x.tilt / 10).toFixed(1) + "°" : ""); }).join("\n")) + "</td></tr>";
-        }).join("") + "</tbody></table>");
+    var hd =
+      '<div class="ss-h"><h3>RET</h3>' +
+      (m ? cntTxt(m.rets) : "") +
+      '<span class="sp"></span><span class="hint">DSP RET · DSP RETSUBUNIT</span></div>';
+    if (!m) {
+      $("ssRetSec").innerHTML = hd + waitBox();
+      return;
+    }
+    $("ssRetSec").innerHTML =
+      hd +
+      (!m.rets.length
+        ? '<div class="ss-empty">' + (m.cmd.ret.st === "na" ? "DSP RET não se aplica a este site." : "Nenhum RET cadastrado.") + "</div>"
+        : '<table class="tb"><thead><tr><th></th><th>ID</th><th>Device Name</th><th>Status</th></tr></thead><tbody>' +
+          m.rets
+            .map(function (r) {
+              return (
+                '<tr class="' +
+                (r.level === "ok" ? "" : r.level) +
+                '"><td class="led-c">' +
+                led(r.level) +
+                '</td><td class="pos">' +
+                esc(r.no) +
+                '</td><td class="nm">' +
+                esc(r.name || "—") +
+                "</td>" +
+                "<td>" +
+                pill(
+                  { v: r.status, l: r.level },
+                  r.subs
+                    .map(function (x) {
+                      return "Subunit " + x.sub + ": " + x.on + (x.tilt ? " · tilt " + (x.tilt / 10).toFixed(1) + "°" : "");
+                    })
+                    .join("\n")
+                ) +
+                "</td></tr>"
+              );
+            })
+            .join("") +
+          "</tbody></table>");
   }
   // ---------------------------------------------------------------- licença de emergência (LST/SET LICENSECTRL)
-  var LIC_ON = "SET LICENSECTRL:FUNCTIONTYPE=eNodeB;", LIC_OFF = "SET LICENSECTRL:SWITCH=OFF,FUNCTIONTYPE=eNodeB;";
+  var LIC_ON = "SET LICENSECTRL:FUNCTIONTYPE=eNodeB;",
+    LIC_OFF = "SET LICENSECTRL:SWITCH=OFF,FUNCTIONTYPE=eNodeB;";
+  // card Licença de emergência: estado e botões Ativar/Desativar
   function renderLic(m) {
-    var L = m && m.lic, busy = S.licBusy || S.running || S.vswrJob || S.clearing;
-    var onDis = busy || !L || L.on || L.times === 0, offDis = busy || !L || !L.on;
-    var hd = '<div class="ss-h"><h3>Licença de emergência</h3><span class="sp"></span>' +
-      '<button class="primary sm" type="button" id="ssLicOn"' + (onDis ? " disabled" : "") + ' title="' + esc(LIC_ON + (L && L.times === 0 ? " — sem ativações restantes" : " (pede confirmação; ativações limitadas)")) + '">⚡ Ativar</button>' +
-      '<button class="ghost sm" type="button" id="ssLicOff"' + (offDis ? " disabled" : "") + ' title="' + esc(LIC_OFF + " (pede confirmação)") + '">Desativar</button></div>';
+    var L = m && m.lic,
+      busy = S.licBusy || S.running || S.vswrJob || S.clearing;
+    var onDis = busy || !L || L.on || L.times === 0,
+      offDis = busy || !L || !L.on;
+    var hd =
+      '<div class="ss-h"><h3>Licença de emergência</h3><span class="sp"></span>' +
+      '<button class="primary sm" type="button" id="ssLicOn"' +
+      (onDis ? " disabled" : "") +
+      ' title="' +
+      esc(LIC_ON + (L && L.times === 0 ? " — sem ativações restantes" : " (pede confirmação; ativações limitadas)")) +
+      '">⚡ Ativar</button>' +
+      '<button class="ghost sm" type="button" id="ssLicOff"' +
+      (offDis ? " disabled" : "") +
+      ' title="' +
+      esc(LIC_OFF + " (pede confirmação)") +
+      '">Desativar</button></div>';
     var st = S.licMsg ? '<div class="vmsg ' + (S.licMsg.c || "") + '">' + S.licMsg.t + "</div>" : "";
-    if (!m) { $("ssLicSec").innerHTML = hd + st + waitBox(); return; }
-    if (!L) { $("ssLicSec").innerHTML = hd + st + '<div class="ss-empty">' + (m.cmd.lic.st === "na" ? "LST LICENSECTRL não se aplica a este site (sem eNodeB?)." : m.cmd.lic.st === "skip" ? "LST LICENSECTRL ainda não leu." : "Sem resposta do LST LICENSECTRL.") + "</div>"; return; }
-    var row = function (k, v) { return '<tr><td class="sk">' + k + "</td><td>" + v + "</td></tr>"; };
+    if (!m) {
+      $("ssLicSec").innerHTML = hd + st + waitBox();
+      return;
+    }
+    if (!L) {
+      $("ssLicSec").innerHTML =
+        hd +
+        st +
+        '<div class="ss-empty">' +
+        (m.cmd.lic.st === "na"
+          ? "LST LICENSECTRL não se aplica a este site (sem eNodeB?)."
+          : m.cmd.lic.st === "skip"
+            ? "LST LICENSECTRL ainda não leu."
+            : "Sem resposta do LST LICENSECTRL.") +
+        "</div>";
+      return;
+    }
+    var row = function (k, v) {
+      return '<tr><td class="sk">' + k + "</td><td>" + v + "</td></tr>";
+    };
     var tl = L.times == null ? "na" : L.times === 0 ? "down" : L.times === 1 ? "warn" : "ok";
-    $("ssLicSec").innerHTML = hd + st + '<table class="tb sy"><tbody>' +
-      row("Emergency Switch State", pill({ v: L.state || "—", l: L.on ? "warn" : L.state ? "ok" : "na" }) + (L.on ? ' <span class="muted">· licença de emergência ativa</span>' : "")) +
+    $("ssLicSec").innerHTML =
+      hd +
+      st +
+      '<table class="tb sy"><tbody>' +
+      row(
+        "Emergency Switch State",
+        pill({ v: L.state || "—", l: L.on ? "warn" : L.state ? "ok" : "na" }) +
+          (L.on ? ' <span class="muted">· licença de emergência ativa</span>' : "")
+      ) +
       row("Remaining Emergency Times", '<span class="vw ' + tl + '">' + (L.times == null ? "—" : L.times) + "</span>") +
-      row("Remaining Emergency Days", '<span class="vw">' + (L.days == null ? "—" : L.days) + "</span>") + "</tbody></table>";
+      row("Remaining Emergency Days", '<span class="vw">' + (L.days == null ? "—" : L.days) + "</span>") +
+      "</tbody></table>";
   }
+  // ativa/desativa a licença de emergência no site (confirma antes)
   async function licSwitch(on) {
-    var M = window.MAE, site = S.site, L = S.model && S.model.lic, cmd = on ? LIC_ON : LIC_OFF;
+    var M = window.MAE,
+      site = S.site,
+      L = S.model && S.model.lic,
+      cmd = on ? LIC_ON : LIC_OFF;
     if (!M || !site || !L) return;
     var stt = M.state();
-    if (!stt.online || !stt.logged) { S.licMsg = { c: "er", t: "Conecte no MAE na aba 1 primeiro." }; return renderLic(S.model); }
-    if (S.running || S.vswrJob || S.clearing || stt.busy) { S.licMsg = { c: "er", t: "O MAE está ocupado — tente de novo em alguns segundos." }; return renderLic(S.model); }
-    if (on && L.times === 0) { S.licMsg = { c: "er", t: "Sem ativações de emergência restantes neste site." }; return renderLic(S.model); }
+    if (!stt.online || !stt.logged) {
+      S.licMsg = { c: "er", t: "Conecte no MAE na aba 1 primeiro." };
+      return renderLic(S.model);
+    }
+    if (S.running || S.vswrJob || S.clearing || stt.busy) {
+      S.licMsg = { c: "er", t: "O MAE está ocupado — tente de novo em alguns segundos." };
+      return renderLic(S.model);
+    }
+    if (on && L.times === 0) {
+      S.licMsg = { c: "er", t: "Sem ativações de emergência restantes neste site." };
+      return renderLic(S.model);
+    }
     var q = on
-      ? "ATIVAR a licença de emergência em " + site + "?\n\nA ativação é LIMITADA: restam " + (L.times == null ? "?" : L.times) + " ativação(ões)" + (L.days != null ? " · " + L.days + " dia(s) de emergência" : "") + ".\nDepois de usada, a ativação não volta.\n\n" + cmd
+      ? "ATIVAR a licença de emergência em " +
+        site +
+        "?\n\nA ativação é LIMITADA: restam " +
+        (L.times == null ? "?" : L.times) +
+        " ativação(ões)" +
+        (L.days != null ? " · " + L.days + " dia(s) de emergência" : "") +
+        ".\nDepois de usada, a ativação não volta.\n\n" +
+        cmd
       : "DESATIVAR a licença de emergência em " + site + "?\n\n" + cmd;
     if (!confirm(q)) return;
-    S.licBusy = true; S.licMsg = { t: (on ? "Ativando" : "Desativando") + " a licença de emergência em " + esc(site) + "…" }; renderLic(S.model);
+    S.licBusy = true;
+    S.licMsg = { t: (on ? "Ativando" : "Desativando") + " a licença de emergência em " + esc(site) + "…" };
+    renderLic(S.model);
     M.log("Licença de emergência: " + cmd + " em " + site, "in");
     try {
       var r = await M.api("/run", { ne: site, cmds: [cmd], stopOnError: true });
-      var x = (r || []).filter(function (y) { return !/^REG NE/.test(y.cmd); })[0] || {}, ri = C.retInfo(x.resp);
+      var x =
+          (r || []).filter(function (y) {
+            return !/^REG NE/.test(y.cmd);
+          })[0] || {},
+        ri = C.retInfo(x.resp);
       if (ri && ri.code === 0) {
         S.licMsg = { c: "ok", t: "✔ Licença de emergência " + (on ? "ativada" : "desativada") + ". Relendo o status…" };
         M.log("Licença de emergência " + (on ? "ativada" : "desativada") + " em " + site, "ok");
-        S.events.unshift({ at: Date.now(), l: on ? "warn" : "ok", t: "Licença de emergência " + (on ? "ATIVADA" : "desativada") + " (" + cmd + ")" });
+        S.events.unshift({
+          at: Date.now(),
+          l: on ? "warn" : "ok",
+          t: "Licença de emergência " + (on ? "ATIVADA" : "desativada") + " (" + cmd + ")"
+        });
       } else {
-        S.licMsg = { c: "er", t: "✖ O site recusou: " + esc(ri ? ri.text : String(x.resp || "sem resposta").trim().split("\n").pop()) };
+        S.licMsg = {
+          c: "er",
+          t:
+            "✖ O site recusou: " +
+            esc(
+              ri
+                ? ri.text
+                : String(x.resp || "sem resposta")
+                    .trim()
+                    .split("\n")
+                    .pop()
+            )
+        };
         M.log("SET LICENSECTRL falhou em " + site, "er");
       }
-    } catch (e) { S.licMsg = { c: "er", t: "✖ Falha: " + esc(e.message) }; }
-    finally { S.licBusy = false; renderLic(S.model); setTimeout(function () { refresh(false); }, 300); }
+    } catch (e) {
+      S.licMsg = { c: "er", t: "✖ Falha: " + esc(e.message) };
+    } finally {
+      S.licBusy = false;
+      renderLic(S.model);
+      setTimeout(function () {
+        refresh(false);
+      }, 300);
+    }
   }
+  // lista de eventos desta sessão (o que mudou entre leituras)
   function renderEvents() {
     var open = $("ssEvSec").open;
-    $("ssEvSec").innerHTML = '<summary>Eventos desta sessão <span class="n">' + S.events.length + "</span></summary><div>" +
-      (S.events.length ? '<ul class="ev">' + S.events.map(function (e) { return "<li><time>" + hhmmss(e.at) + "</time>" + led(e.l) + "<span>" + esc(e.t) + "</span></li>"; }).join("") + "</ul>" : '<div class="ss-empty">Nada mudou ainda.</div>') + "</div>";
+    $("ssEvSec").innerHTML =
+      '<summary>Eventos desta sessão <span class="n">' +
+      S.events.length +
+      "</span></summary><div>" +
+      (S.events.length
+        ? '<ul class="ev">' +
+          S.events
+            .map(function (e) {
+              return "<li><time>" + hhmmss(e.at) + "</time>" + led(e.l) + "<span>" + esc(e.t) + "</span></li>";
+            })
+            .join("") +
+          "</ul>"
+        : '<div class="ss-empty">Nada mudou ainda.</div>') +
+      "</div>";
     $("ssEvSec").open = open;
   }
+  // respostas brutas de cada comando (para conferir)
   function renderRaw(m) {
-    var wasOpen = $("ssRawSec").open, open = {};
-    [].forEach.call(pane.querySelectorAll("details.raw[open]"), function (d) { open[d.getAttribute("data-k")] = 1; });
-    var body = !m || !S.resp ? '<div class="ss-empty">' + C.CMDS.map(function (c) { return esc(c.cmd); }).join(" · ") + "</div>"
-      : C.CMDS.map(function (c) {
-        var r = C.respFor(S.resp, c), stt = m.cmd[c.key].st, lbl = { ok: "OK", na: "não se aplica", err: "erro", skip: "não executado" }[stt];
-        return '<details class="raw" data-k="' + c.key + '"' + (open[c.key] ? " open" : "") + "><summary><code>" + esc(c.dyn && r && r.cmd ? r.cmd : c.cmd) + '</code><span class="pl ' + (stt === "ok" ? "ok" : stt === "err" ? "down" : "") + '">' + lbl + "</span>" +
-          (c.cfg ? '<span class="muted" style="font-size:11.5px">configuração · lida na 1ª leitura</span>' : "") + "</summary><pre>" + esc(r ? r.resp : "") + "</pre></details>";
-      }).join("");
+    var wasOpen = $("ssRawSec").open,
+      open = {};
+    [].forEach.call(pane.querySelectorAll("details.raw[open]"), function (d) {
+      open[d.getAttribute("data-k")] = 1;
+    });
+    var body =
+      !m || !S.resp
+        ? '<div class="ss-empty">' +
+          C.CMDS.map(function (c) {
+            return esc(c.cmd);
+          }).join(" · ") +
+          "</div>"
+        : C.CMDS.map(function (c) {
+            var r = C.respFor(S.resp, c),
+              stt = m.cmd[c.key].st,
+              lbl = { ok: "OK", na: "não se aplica", err: "erro", skip: "não executado" }[stt];
+            return (
+              '<details class="raw" data-k="' +
+              c.key +
+              '"' +
+              (open[c.key] ? " open" : "") +
+              "><summary><code>" +
+              esc(c.dyn && r && r.cmd ? r.cmd : c.cmd) +
+              '</code><span class="pl ' +
+              (stt === "ok" ? "ok" : stt === "err" ? "down" : "") +
+              '">' +
+              lbl +
+              "</span>" +
+              (c.cfg ? '<span class="muted" style="font-size:11.5px">configuração · lida na 1ª leitura</span>' : "") +
+              "</summary><pre>" +
+              esc(r ? r.resp : "") +
+              "</pre></details>"
+            );
+          }).join("");
     $("ssRawSec").innerHTML = "<summary>Comandos e respostas brutas</summary><div>" + body + "</div>";
     $("ssRawSec").open = wasOpen;
   }
 
   // ---------------------------------------------------------------- eventos da tela
-  $("ssNow").addEventListener("click", function () { refresh(true); });
+  $("ssNow").addEventListener("click", function () {
+    refresh(true);
+  });
   pane.addEventListener("click", function (e) {
     if (e.target.id === "ssVswrRun") return runVswr();
     if (e.target.id === "ssLicOn") return licSwitch(true);
     if (e.target.id === "ssLicOff") return licSwitch(false);
     var b = e.target.closest && e.target.closest("button[data-clr]");
-    if (b && S._list && S._list[+b.getAttribute("data-clr")]) { e.stopPropagation(); clearAlarm(S._list[+b.getAttribute("data-clr")]); }
+    if (b && S._list && S._list[+b.getAttribute("data-clr")]) {
+      e.stopPropagation();
+      clearAlarm(S._list[+b.getAttribute("data-clr")]);
+    }
   });
   $("ssPause").addEventListener("click", function () {
     S.paused = !S.paused;
-    try { localStorage.setItem(LS_P, S.paused ? "1" : "0"); } catch (e) {}
-    if (S.paused) { S.nextAt = 0; paintClock(); } else refresh(false);
+    try {
+      localStorage.setItem(LS_P, S.paused ? "1" : "0");
+    } catch (e) {}
+    if (S.paused) {
+      S.nextAt = 0;
+      paintClock();
+    } else refresh(false);
   });
   // ⚠ N no Hardware: clique → rola até a tabela de alarmes e pisca os alarmes daquela placa/rádio
   function flashHw(key) {
-    var h = S.model && S.model.hw.filter(function (x) { return x.key === key; })[0];
+    var h =
+      S.model &&
+      S.model.hw.filter(function (x) {
+        return x.key === key;
+      })[0];
     if (!h || !h.alarms || !h.alarms.length) return;
-    S.flash = { uids: h.alarms.map(function (a) { return a.uid; }), until: Date.now() + 2600 };
+    S.flash = {
+      uids: h.alarms.map(function (a) {
+        return a.uid;
+      }),
+      until: Date.now() + 2600
+    };
     renderAlarms(S.model);
-    var rows = [].filter.call(pane.querySelectorAll("tr.ar[data-alm]"), function (r) { return S.flash.uids.indexOf(r.getAttribute("data-alm")) >= 0; });
+    var rows = [].filter.call(pane.querySelectorAll("tr.ar[data-alm]"), function (r) {
+      return S.flash.uids.indexOf(r.getAttribute("data-alm")) >= 0;
+    });
     if (rows.length) rows[0].scrollIntoView({ behavior: "smooth", block: "center" });
     else $("ssAlmSec").scrollIntoView({ behavior: "smooth", block: "start" });
     clearTimeout(S.flashT);
-    S.flashT = setTimeout(function () { S.flash = null; pane.querySelectorAll("tr.ar.flash").forEach(function (r) { r.classList.remove("flash"); }); }, 2600);
+    S.flashT = setTimeout(function () {
+      S.flash = null;
+      pane.querySelectorAll("tr.ar.flash").forEach(function (r) {
+        r.classList.remove("flash");
+      });
+    }, 2600);
   }
   pane.addEventListener("click", function (e) {
     var id = e.target.id;
     var hk = e.target.closest("[data-hwalm]");
-    if (hk) { flashHw(hk.getAttribute("data-hwalm")); return; }
-    if (id === "ssBack") { setSite(loadedSite(), true); refresh(true); return; }
-    if (id === "ssFltBtn") { S.filtersOpen = !S.filtersOpen; renderAlarms(S.model); return; }
-    if (id === "ssFltAdd") { S.filters.push({ f: "any", t: "", on: true }); saveFilters(); renderAlarms(S.model); var ins = pane.querySelectorAll(".flt input[type=text]"); if (ins.length) ins[ins.length - 1].focus(); return; }
-    if (id === "ssFltDef") { if (!confirm("Voltar os filtros para o padrão (qualquer campo contém X2)?")) return; S.filters = JSON.parse(JSON.stringify(C.DEFAULT_FILTERS)); saveFilters(); rebuild(false); return; }
+    if (hk) {
+      flashHw(hk.getAttribute("data-hwalm"));
+      return;
+    }
+    if (id === "ssBack") {
+      setSite(loadedSite(), true);
+      refresh(true);
+      return;
+    }
+    if (id === "ssFltBtn") {
+      S.filtersOpen = !S.filtersOpen;
+      renderAlarms(S.model);
+      return;
+    }
+    if (id === "ssFltAdd") {
+      S.filters.push({ f: "any", t: "", on: true });
+      saveFilters();
+      renderAlarms(S.model);
+      var ins = pane.querySelectorAll(".flt input[type=text]");
+      if (ins.length) ins[ins.length - 1].focus();
+      return;
+    }
+    if (id === "ssFltDef") {
+      if (!confirm("Voltar os filtros para o padrão (qualquer campo contém X2)?")) return;
+      S.filters = JSON.parse(JSON.stringify(C.DEFAULT_FILTERS));
+      saveFilters();
+      rebuild(false);
+      return;
+    }
     var d = e.target.getAttribute("data-del");
-    if (d !== null) { S.filters.splice(+d, 1); saveFilters(); rebuild(false); return; }
+    if (d !== null) {
+      S.filters.splice(+d, 1);
+      saveFilters();
+      rebuild(false);
+      return;
+    }
     var h = e.target.getAttribute("data-hide");
     var row = h === null && !e.target.closest("button") && e.target.closest("tr.ar");
-    if (row) { var u = row.getAttribute("data-alm"); if (S.openAlm[u]) delete S.openAlm[u]; else S.openAlm[u] = 1; renderAlarms(S.model); return; }
+    if (row) {
+      var u = row.getAttribute("data-alm");
+      if (S.openAlm[u]) delete S.openAlm[u];
+      else S.openAlm[u] = 1;
+      renderAlarms(S.model);
+      return;
+    }
     if (h !== null && S._list && S._list[+h]) {
       var a = S._list[+h];
-      if (!confirm("Não mostrar mais o alarme \"" + a.name + "\" (ID " + a.id + ") em nenhum site, para TODOS os usuários?\n\nDá para desfazer em ⚙ Filtros.")) return;
-      S.filters.push({ f: "id", t: a.id, on: true, by: me() }); saveFilters(); rebuild(false);
+      if (
+        !confirm(
+          'Não mostrar mais o alarme "' +
+            a.name +
+            '" (ID ' +
+            a.id +
+            ") em nenhum site, para TODOS os usuários?\n\nDá para desfazer em ⚙ Filtros."
+        )
+      )
+        return;
+      S.filters.push({ f: "id", t: a.id, on: true, by: me() });
+      saveFilters();
+      rebuild(false);
     }
   });
   pane.addEventListener("click", function (e) {
-    if (e.target.id === "ssColReset") { S.ord = null; S.colW = {}; try { localStorage.removeItem(LS_ORD); localStorage.removeItem(LS_COL); localStorage.removeItem(LS_W); } catch (x) {} renderAlarms(S.model); return; }
+    if (e.target.id === "ssColReset") {
+      S.ord = null;
+      S.colW = {};
+      try {
+        localStorage.removeItem(LS_ORD);
+        localStorage.removeItem(LS_COL);
+        localStorage.removeItem(LS_W);
+      } catch (x) {}
+      renderAlarms(S.model);
+      return;
+    }
     if (e.target.closest && e.target.closest(".rz")) return;
     if (Date.now() < rz.until) return;
-    var th = e.target.closest("#pane-st th[data-col]"); if (!th) return;
-    var k = th.getAttribute("data-col"), o = S.ord;
-    S.ord = !o || o.k !== k ? { k: k, d: k === "time" ? "desc" : "asc" } : o.d === (k === "time" ? "desc" : "asc") ? { k: k, d: k === "time" ? "asc" : "desc" } : null;
-    try { if (S.ord) localStorage.setItem(LS_ORD, JSON.stringify(S.ord)); else localStorage.removeItem(LS_ORD); } catch (x) {}
+    var th = e.target.closest("#pane-st th[data-col]");
+    if (!th) return;
+    var k = th.getAttribute("data-col"),
+      o = S.ord;
+    S.ord =
+      !o || o.k !== k
+        ? { k: k, d: k === "time" ? "desc" : "asc" }
+        : o.d === (k === "time" ? "desc" : "asc")
+          ? { k: k, d: k === "time" ? "asc" : "desc" }
+          : null;
+    try {
+      if (S.ord) localStorage.setItem(LS_ORD, JSON.stringify(S.ord));
+      else localStorage.removeItem(LS_ORD);
+    } catch (x) {}
     renderAlarms(S.model);
   });
   // Largura das colunas: puxar a borda direita do título (mouse ou toque); duplo clique = ajusta ao texto mais longo.
   var rz = { k: null, x: 0, w: 0, until: 0, moved: false };
-  function rzTable() { return pane.querySelector("table.at"); }
-  function rzFreeze() {   // fixa em px a largura atual de todas as colunas (a partir daí a tabela cresce e rola na horizontal)
-    var t = rzTable(); if (!t) return;
-    [].forEach.call(t.querySelectorAll("th[data-col]"), function (th) { var k = th.getAttribute("data-col"); if (!(S.colW[k] > 0)) S.colW[k] = Math.round(th.getBoundingClientRect().width); });
+  function rzTable() {
+    return pane.querySelector("table.at");
   }
+  function rzFreeze() {
+    // fixa em px a largura atual de todas as colunas (a partir daí a tabela cresce e rola na horizontal)
+    var t = rzTable();
+    if (!t) return;
+    [].forEach.call(t.querySelectorAll("th[data-col]"), function (th) {
+      var k = th.getAttribute("data-col");
+      if (!(S.colW[k] > 0)) S.colW[k] = Math.round(th.getBoundingClientRect().width);
+    });
+  }
+  // aplica as larguras salvas nas colunas da tabela de alarmes
   function rzApply() {
-    var t = rzTable(); if (!t) return;
-    var cols = colOrder().map(function (k) { return { k: k }; });
-    [].forEach.call(t.querySelectorAll("col[data-w]"), function (c) { var w = S.colW[c.getAttribute("data-w")]; if (w > 0) c.style.width = w + "px"; });
-    t.style.width = tableW(cols) + "px"; t.style.minWidth = "0";
+    var t = rzTable();
+    if (!t) return;
+    var cols = colOrder().map(function (k) {
+      return { k: k };
+    });
+    [].forEach.call(t.querySelectorAll("col[data-w]"), function (c) {
+      var w = S.colW[c.getAttribute("data-w")];
+      if (w > 0) c.style.width = w + "px";
+    });
+    t.style.width = tableW(cols) + "px";
+    t.style.minWidth = "0";
   }
-  function rzSave() { try { localStorage.setItem(LS_W, JSON.stringify(S.colW)); } catch (x) {} }
+  function rzSave() {
+    try {
+      localStorage.setItem(LS_W, JSON.stringify(S.colW));
+    } catch (x) {}
+  }
   pane.addEventListener("pointerdown", function (e) {
-    var h = e.target.closest && e.target.closest(".rz"); if (!h) return;
-    e.preventDefault(); e.stopPropagation();
+    var h = e.target.closest && e.target.closest(".rz");
+    if (!h) return;
+    e.preventDefault();
+    e.stopPropagation();
     rzFreeze();
-    rz.k = h.getAttribute("data-rz"); rz.x = e.clientX; rz.w = S.colW[rz.k] || 100; rz.moved = false;
-    h.classList.add("on"); var t = rzTable(); if (t) t.classList.add("rsz");
+    rz.k = h.getAttribute("data-rz");
+    rz.x = e.clientX;
+    rz.w = S.colW[rz.k] || 100;
+    rz.moved = false;
+    h.classList.add("on");
+    var t = rzTable();
+    if (t) t.classList.add("rsz");
     rzApply();
   });
   document.addEventListener("pointermove", function (e) {
     if (!rz.k) return;
     if (Math.abs(e.clientX - rz.x) > 2) rz.moved = true;
-    S.colW[rz.k] = Math.max(40, Math.min(1600, Math.round(rz.w + e.clientX - rz.x))); rzApply();
+    S.colW[rz.k] = Math.max(40, Math.min(1600, Math.round(rz.w + e.clientX - rz.x)));
+    rzApply();
   });
   document.addEventListener("pointerup", function () {
     if (!rz.k) return;
-    rz.k = null; rz.until = Date.now() + 300; rzSave();
-    var t = rzTable(); if (t) { t.classList.remove("rsz"); [].forEach.call(t.querySelectorAll(".rz.on"), function (x) { x.classList.remove("on"); }); }
+    rz.k = null;
+    rz.until = Date.now() + 300;
+    rzSave();
+    var t = rzTable();
+    if (t) {
+      t.classList.remove("rsz");
+      [].forEach.call(t.querySelectorAll(".rz.on"), function (x) {
+        x.classList.remove("on");
+      });
+    }
     if (rz.moved) renderAlarms(S.model);
   });
   pane.addEventListener("dblclick", function (e) {
-    var h = e.target.closest && e.target.closest(".rz"), t = rzTable(); if (!h || !t) return;
-    e.preventDefault(); rzFreeze();
-    var k = h.getAttribute("data-rz"), i = colOrder().indexOf(k), max = 60;
-    [].forEach.call(t.querySelectorAll("tbody tr.ar"), function (tr) { var td = tr.children[i]; if (td) max = Math.max(max, td.scrollWidth + 2); });
-    var th = h.parentNode; max = Math.max(max, th.scrollWidth + 14);
-    S.colW[k] = Math.min(1600, max); rz.until = Date.now() + 300; rzSave(); renderAlarms(S.model);
+    var h = e.target.closest && e.target.closest(".rz"),
+      t = rzTable();
+    if (!h || !t) return;
+    e.preventDefault();
+    rzFreeze();
+    var k = h.getAttribute("data-rz"),
+      i = colOrder().indexOf(k),
+      max = 60;
+    [].forEach.call(t.querySelectorAll("tbody tr.ar"), function (tr) {
+      var td = tr.children[i];
+      if (td) max = Math.max(max, td.scrollWidth + 2);
+    });
+    var th = h.parentNode;
+    max = Math.max(max, th.scrollWidth + 14);
+    S.colW[k] = Math.min(1600, max);
+    rz.until = Date.now() + 300;
+    rzSave();
+    renderAlarms(S.model);
   });
 
   var dragCol = null;
   pane.addEventListener("dragstart", function (e) {
-    if (rz.k || (e.target.closest && e.target.closest(".rz"))) { e.preventDefault(); return; }
-    var th = e.target.closest && e.target.closest("th[data-col]"); if (!th) return;
-    dragCol = th.getAttribute("data-col"); th.classList.add("drg");
-    try { e.dataTransfer.setData("text/plain", dragCol); e.dataTransfer.effectAllowed = "move"; } catch (x) {}
+    if (rz.k || (e.target.closest && e.target.closest(".rz"))) {
+      e.preventDefault();
+      return;
+    }
+    var th = e.target.closest && e.target.closest("th[data-col]");
+    if (!th) return;
+    dragCol = th.getAttribute("data-col");
+    th.classList.add("drg");
+    try {
+      e.dataTransfer.setData("text/plain", dragCol);
+      e.dataTransfer.effectAllowed = "move";
+    } catch (x) {}
   });
   pane.addEventListener("dragover", function (e) {
-    var th = dragCol && e.target.closest && e.target.closest("th[data-col]"); if (!th) return;
+    var th = dragCol && e.target.closest && e.target.closest("th[data-col]");
+    if (!th) return;
     e.preventDefault();
-    [].forEach.call(pane.querySelectorAll("th.dov"), function (x) { x.classList.remove("dov"); }); th.classList.add("dov");
+    [].forEach.call(pane.querySelectorAll("th.dov"), function (x) {
+      x.classList.remove("dov");
+    });
+    th.classList.add("dov");
   });
-  pane.addEventListener("dragend", function () { dragCol = null; [].forEach.call(pane.querySelectorAll("th.dov,th.drg"), function (x) { x.classList.remove("dov"); x.classList.remove("drg"); }); });
+  pane.addEventListener("dragend", function () {
+    dragCol = null;
+    [].forEach.call(pane.querySelectorAll("th.dov,th.drg"), function (x) {
+      x.classList.remove("dov");
+      x.classList.remove("drg");
+    });
+  });
   pane.addEventListener("drop", function (e) {
-    var th = dragCol && e.target.closest && e.target.closest("th[data-col]"); if (!th) return;
+    var th = dragCol && e.target.closest && e.target.closest("th[data-col]");
+    if (!th) return;
     e.preventDefault();
-    var to = th.getAttribute("data-col"), o = colOrder();
-    if (to !== dragCol) { o.splice(o.indexOf(dragCol), 1); o.splice(o.indexOf(to) + (o.indexOf(to) >= colOrder().indexOf(dragCol) ? 1 : 0), 0, dragCol); }
-    try { localStorage.setItem(LS_COL, JSON.stringify(o)); } catch (x) {}
-    dragCol = null; renderAlarms(S.model);
+    var to = th.getAttribute("data-col"),
+      o = colOrder();
+    if (to !== dragCol) {
+      o.splice(o.indexOf(dragCol), 1);
+      o.splice(o.indexOf(to) + (o.indexOf(to) >= colOrder().indexOf(dragCol) ? 1 : 0), 0, dragCol);
+    }
+    try {
+      localStorage.setItem(LS_COL, JSON.stringify(o));
+    } catch (x) {}
+    dragCol = null;
+    renderAlarms(S.model);
   });
   pane.addEventListener("change", function (e) {
-    if (e.target.id === "ssShowHid") { S.showHidden = e.target.checked; renderAlarms(S.model); return; }
-    var fr = e.target.closest(".fr[data-i]"); if (!fr) return;
-    var f = S.filters[+fr.getAttribute("data-i")], k = e.target.getAttribute("data-k"); if (!f || !k) return;
-    f[k] = k === "on" ? e.target.checked : e.target.value.trim(); f.by = me();
-    saveFilters(); rebuild(false);
+    if (e.target.id === "ssShowHid") {
+      S.showHidden = e.target.checked;
+      renderAlarms(S.model);
+      return;
+    }
+    var fr = e.target.closest(".fr[data-i]");
+    if (!fr) return;
+    var f = S.filters[+fr.getAttribute("data-i")],
+      k = e.target.getAttribute("data-k");
+    if (!f || !k) return;
+    f[k] = k === "on" ? e.target.checked : e.target.value.trim();
+    f.by = me();
+    saveFilters();
+    rebuild(false);
   });
 
   // ---------------------------------------------------------------- foto da coleta (Rodada 1 / histórico)
   // Os comandos desta aba também rodam na Rodada 1; o texto dela (que vai para o histórico) vira uma "foto"
   // do site na hora da coleta. Sem VPN/MAE, a aba mostra essa foto; com o MAE, a leitura ao vivo substitui.
   function snapNote() {
-    return S.snap ? "Mostrando a <b>foto da coleta de " + esc(new Date(S.lastAt).toLocaleString("pt-BR")) + "</b> (dados salvos, não ao vivo). " : "";
+    return S.snap
+      ? "Mostrando a <b>foto da coleta de " + esc(new Date(S.lastAt).toLocaleString("pt-BR")) + "</b> (dados salvos, não ao vivo). "
+      : "";
   }
+  // "foto" da coleta: mostra o status a partir do texto da Rodada 1/2 (sem MAE) até a leitura ao vivo chegar
   function loadText(text, at) {
-    var ne = loadedSite(); if (!ne) return false;
+    var ne = loadedSite();
+    if (!ne) return false;
     var resp = C.respFromText(text);
     if (!Object.keys(resp).length) return false;
-    S.lastLoaded = ne; setSite(ne, true);
+    S.lastLoaded = ne;
+    setSite(ne, true);
     var cache = S.cfg[S.site] || (S.cfg[S.site] = {});
     at = at || Date.now();
     // coleta recente: aproveita a configuração (LST RRU, LST ULOCELL…) para a leitura ao vivo não repetir
-    if (Date.now() - at < 30 * 60000) C.CMDS.forEach(function (c) { if (c.cfg && resp[c.cmd]) cache[c.cmd] = resp[c.cmd]; });
-    S.resp = resp; S.lastAt = at; S.lastDur = 0; S.snap = true;
-    S.model = null; S.changed = {};
+    if (Date.now() - at < 30 * 60000)
+      C.CMDS.forEach(function (c) {
+        if (c.cfg && resp[c.cmd]) cache[c.cmd] = resp[c.cmd];
+      });
+    S.resp = resp;
+    S.lastAt = at;
+    S.lastDur = 0;
+    S.snap = true;
+    S.model = null;
+    S.changed = {};
     S.model = C.build(resp, { filters: S.filters });
     S.events = [{ at: at, l: S.model.verdict, t: "Foto da coleta de " + S.site + ": " + VDTXT[S.model.verdict] }];
-    var mb = C.mainBoard(S.model.hw); if (mb) S.mainSlot[S.site] = "SRN=" + mb.srn + ",SN=" + mb.slot;
+    var mb = C.mainBoard(S.model.hw);
+    if (mb) S.mainSlot[S.site] = "SRN=" + mb.srn + ",SN=" + mb.slot;
     msg(snapNote() + "Com o helper e o MAE ligados, a leitura ao vivo substitui a foto.", "info");
-    renderAll(); paintClock();
+    renderAll();
+    paintClock();
     return true;
   }
 
   // ---------------------------------------------------------------- API
   // ---------------------------------------------------------------- copiar como texto (WhatsApp)
   // Tabelas viram texto em bloco ``` (fonte fixa no WhatsApp), com colunas alinhadas pelo maior valor.
-  var HALIAS = { "cab / sub / slot": "Slot", "config type": "Tipo", "rru name": "Nome", "availability status": "Disponível", "alarm status": "Alarme",
-    "cell instance state": "Estado", "local cell status": "Estado", "cell state (cu · du)": "Estado" };
+  var HALIAS = {
+    "cab / sub / slot": "Slot",
+    "config type": "Tipo",
+    "rru name": "Nome",
+    "availability status": "Disponível",
+    "alarm status": "Alarme",
+    "cell instance state": "Estado",
+    "local cell status": "Estado",
+    "cell state (cu · du)": "Estado"
+  };
   var SEVICO = { critical: "🔴", major: "🟠", minor: "🟡", warning: "🔵" };
   // .ncp = não copiar (ex.: limiar e data do teste no VSWR)
-  function plain(el) { if (el.querySelector && el.querySelector(".ncp")) { el = el.cloneNode(true); [].forEach.call(el.querySelectorAll(".ncp"), function (x) { x.remove(); }); }
-    return (el.innerText || el.textContent || "").replace(/[▲▼]/g, "").replace(/\s*\n+\s*/g, " · ").replace(/\s+/g, " ").trim(); }
+  function plain(el) {
+    if (el.querySelector && el.querySelector(".ncp")) {
+      el = el.cloneNode(true);
+      [].forEach.call(el.querySelectorAll(".ncp"), function (x) {
+        x.remove();
+      });
+    }
+    return (el.innerText || el.textContent || "")
+      .replace(/[▲▼]/g, "")
+      .replace(/\s*\n+\s*/g, " · ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+  // tabela → texto alinhado para o WhatsApp (bloco ```), sem as colunas marcadas .ncp
   function tableText(tb, onlyRows) {
-    var ths = tb.querySelectorAll("thead th"), skip = [].map.call(ths, function (th) { return th.classList.contains("ncp"); });
-    var head = [].map.call(ths, function (th) { var t = plain(th); return HALIAS[t.toLowerCase()] || t; });
-    var rows = [].filter.call(tb.querySelectorAll("tbody tr"), function (tr) { return tr.children.length > 1 && (!onlyRows || onlyRows.indexOf(tr) >= 0); })
-      .map(function (tr) { return [].map.call(tr.children, plain); });
+    var ths = tb.querySelectorAll("thead th"),
+      skip = [].map.call(ths, function (th) {
+        return th.classList.contains("ncp");
+      });
+    var head = [].map.call(ths, function (th) {
+      var t = plain(th);
+      return HALIAS[t.toLowerCase()] || t;
+    });
+    var rows = [].filter
+      .call(tb.querySelectorAll("tbody tr"), function (tr) {
+        return tr.children.length > 1 && (!onlyRows || onlyRows.indexOf(tr) >= 0);
+      })
+      .map(function (tr) {
+        return [].map.call(tr.children, plain);
+      });
     if (!rows.length) return "";
     var n = Math.max(head.length, rows[0].length);
     var keep = [];
-    for (var c = 0; c < n; c++) { if (skip[c]) continue; var any = (head[c] || "") !== "" && !/^padrão$/i.test(head[c] || "") || rows.some(function (r) { return (r[c] || "") !== ""; }); if (any && !(head[c] === "" && rows.every(function (r) { return /^(ocultar)?$/i.test(r[c] || ""); }))) keep.push(c); }
-    var all = [keep.map(function (c) { return head[c] || ""; })].concat(rows.map(function (r) { return keep.map(function (c) { return r[c] || ""; }); }));
-    var w = keep.map(function (_, i) { return Math.max.apply(null, all.map(function (r) { return r[i].length; })); });
-    var line = function (r) { return r.map(function (v, i) { return i === r.length - 1 ? v : v + new Array(w[i] - v.length + 3).join(" "); }).join("").replace(/\s+$/, ""); };
-    return "```\n" + line(all[0]) + "\n" + w.map(function (x) { return new Array(x + 1).join("-"); }).join("  ") + "\n" + all.slice(1).map(line).join("\n") + "\n```";
+    for (var c = 0; c < n; c++) {
+      if (skip[c]) continue;
+      var any =
+        ((head[c] || "") !== "" && !/^padrão$/i.test(head[c] || "")) ||
+        rows.some(function (r) {
+          return (r[c] || "") !== "";
+        });
+      if (
+        any &&
+        !(
+          head[c] === "" &&
+          rows.every(function (r) {
+            return /^(ocultar)?$/i.test(r[c] || "");
+          })
+        )
+      )
+        keep.push(c);
+    }
+    var all = [
+      keep.map(function (c) {
+        return head[c] || "";
+      })
+    ].concat(
+      rows.map(function (r) {
+        return keep.map(function (c) {
+          return r[c] || "";
+        });
+      })
+    );
+    var w = keep.map(function (_, i) {
+      return Math.max.apply(
+        null,
+        all.map(function (r) {
+          return r[i].length;
+        })
+      );
+    });
+    var line = function (r) {
+      return r
+        .map(function (v, i) {
+          return i === r.length - 1 ? v : v + new Array(w[i] - v.length + 3).join(" ");
+        })
+        .join("")
+        .replace(/\s+$/, "");
+    };
+    return (
+      "```\n" +
+      line(all[0]) +
+      "\n" +
+      w
+        .map(function (x) {
+          return new Array(x + 1).join("-");
+        })
+        .join("  ") +
+      "\n" +
+      all.slice(1).map(line).join("\n") +
+      "\n```"
+    );
   }
+  // alarmes em texto para o WhatsApp (um por linha, com emoji da severidade)
   function alarmsText() {
-    var m = S.model; if (!m || m.cmd.alm.st !== "ok") return "";
-    var list = m.alarms.filter(function (a) { return S.showHidden || !a.hidden; });
+    var m = S.model;
+    if (!m || m.cmd.alm.st !== "ok") return "";
+    var list = m.alarms.filter(function (a) {
+      return S.showHidden || !a.hidden;
+    });
     if (!list.length) return "✅ Nenhum alarme ativo";
-    return list.map(function (a) {
-      var t = shortT(a.time).replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
-      var loc = (a.locKv || []).map(function (p) { return (p.k ? p.k + "=" : "") + p.v; }).join(", ");
-      return (SEVICO[a.sev] || "⚪") + " *" + a.name + "* (" + a.id + ")\n   " + (SEVTXT[a.sev] || a.sev) + (t ? " · " + t : "") + (loc ? "\n   " + loc : "");
-    }).join("\n");
+    return list
+      .map(function (a) {
+        var t = shortT(a.time).replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+        var loc = (a.locKv || [])
+          .map(function (p) {
+            return (p.k ? p.k + "=" : "") + p.v;
+          })
+          .join(", ");
+        return (
+          (SEVICO[a.sev] || "⚪") +
+          " *" +
+          a.name +
+          "* (" +
+          a.id +
+          ")\n   " +
+          (SEVTXT[a.sev] || a.sev) +
+          (t ? " · " + t : "") +
+          (loc ? "\n   " + loc : "")
+        );
+      })
+      .join("\n");
   }
+  // um card inteiro em texto para o WhatsApp
   function sectionText(sec) {
-    var h3 = sec.querySelector(".ss-h h3"), title = h3 ? h3.textContent.trim() : "";
-    if (sec.id === "ssAlmSec") { var at = alarmsText(); return at ? "*" + title + "*\n" + at : ""; }
-    var out = [], sub = "";
+    var h3 = sec.querySelector(".ss-h h3"),
+      title = h3 ? h3.textContent.trim() : "";
+    if (sec.id === "ssAlmSec") {
+      var at = alarmsText();
+      return at ? "*" + title + "*\n" + at : "";
+    }
+    var out = [],
+      sub = "";
     [].forEach.call(sec.querySelectorAll(".sub, table, .ss-empty, .na-note"), function (el) {
       if (el.closest("table") && el.tagName !== "TABLE") return;
-      if (el.classList.contains("sub")) { sub = plain(el); return; }
-      if (el.tagName === "TABLE") { var t = tableText(el); if (t) out.push((sub ? "_" + sub + "_\n" : "") + t); sub = ""; return; }
-      var tx = plain(el); if (tx && !/aguardando|^sem células/i.test(tx)) out.push(tx);
+      if (el.classList.contains("sub")) {
+        sub = plain(el);
+        return;
+      }
+      if (el.tagName === "TABLE") {
+        var t = tableText(el);
+        if (t) out.push((sub ? "_" + sub + "_\n" : "") + t);
+        sub = "";
+        return;
+      }
+      var tx = plain(el);
+      if (tx && !/aguardando|^sem células/i.test(tx)) out.push(tx);
     });
     return out.length ? "*" + title + "*\n" + out.join("\n") : "";
   }
   var SECS = ["ssAlmSec", "ssHwSec", "ssCellSec", "ssVswrSec", "ssSyncSec", "ssRetSec", "ssLicSec"];
   // verdict = true só no "Copiar tudo"; o 📋 de cada quadro leva só o site e a hora (o conteúdo é o do quadro)
   function headTxt(verdict) {
-    var m = S.model, v = m ? m.verdict : "na";
-    return "📡 *" + (S.site || "—") + "*" + (!verdict ? "" : " · " + (v === "ok" ? "✅ " : v === "down" ? "❌ " : v === "warn" ? "⚠️ " : "") + VDTXT[v]) +
-      (S.lastAt ? "\n🕒 " + new Date(S.lastAt).toLocaleString("pt-BR") : "");
+    var m = S.model,
+      v = m ? m.verdict : "na";
+    return (
+      "📡 *" +
+      (S.site || "—") +
+      "*" +
+      (!verdict ? "" : " · " + (v === "ok" ? "✅ " : v === "down" ? "❌ " : v === "warn" ? "⚠️ " : "") + VDTXT[v]) +
+      (S.lastAt ? "\n🕒 " + new Date(S.lastAt).toLocaleString("pt-BR") : "")
+    );
   }
+  // copia o texto e mostra "✓ Copiado" no botão
   function copyTxt(t, btn) {
-    function ok() { if (!btn) return; var o = btn.textContent; btn.textContent = "✓ Copiado"; setTimeout(function () { btn.textContent = o; }, 1400); }
-    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(t).then(ok, function () { fb(); }); return; }
+    function ok() {
+      if (!btn) return;
+      var o = btn.textContent;
+      btn.textContent = "✓ Copiado";
+      setTimeout(function () {
+        btn.textContent = o;
+      }, 1400);
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(t).then(ok, function () {
+        fb();
+      });
+      return;
+    }
     fb();
-    function fb() { var ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); ok(); } catch (e) {} ta.remove(); }
+    function fb() {
+      var ta = document.createElement("textarea");
+      ta.value = t;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        ok();
+      } catch (e) {}
+      ta.remove();
+    }
   }
   // botão 📋 em cada quadro (colocado de novo sempre que o quadro é redesenhado)
   function addCopyBtn(sec) {
-    var h = sec.querySelector(".ss-h"); if (!h || h.querySelector(".cpy")) return;
-    var b = document.createElement("button"); b.type = "button"; b.className = "ghost sm cpy"; b.textContent = "📋 Copiar"; b.title = "Copia este quadro como texto alinhado, pronto para colar no WhatsApp";
-    b.setAttribute("data-copy", sec.id); h.appendChild(b);
+    var h = sec.querySelector(".ss-h");
+    if (!h || h.querySelector(".cpy")) return;
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "ghost sm cpy";
+    b.textContent = "📋 Copiar";
+    b.title = "Copia este quadro como texto alinhado, pronto para colar no WhatsApp";
+    b.setAttribute("data-copy", sec.id);
+    h.appendChild(b);
   }
-  SECS.forEach(function (id) { var sec = $(id); if (!sec) return; addCopyBtn(sec); new MutationObserver(function () { addCopyBtn(sec); }).observe(sec, { childList: true }); });
+  SECS.forEach(function (id) {
+    var sec = $(id);
+    if (!sec) return;
+    addCopyBtn(sec);
+    new MutationObserver(function () {
+      addCopyBtn(sec);
+    }).observe(sec, { childList: true });
+  });
   pane.addEventListener("click", function (e) {
     var b = e.target.closest("[data-copy]");
-    if (b) { e.stopPropagation(); var t = sectionText($(b.getAttribute("data-copy"))); copyTxt(t ? headTxt(false) + "\n\n" + t : headTxt(false), b); return; }
-    if (e.target.id === "ssCopyAll") copyTxt([headTxt(true)].concat(SECS.map(function (id) { return sectionText($(id)); }).filter(Boolean)).join("\n\n"), e.target);
+    if (b) {
+      e.stopPropagation();
+      var t = sectionText($(b.getAttribute("data-copy")));
+      copyTxt(t ? headTxt(false) + "\n\n" + t : headTxt(false), b);
+      return;
+    }
+    if (e.target.id === "ssCopyAll")
+      copyTxt(
+        [headTxt(true)]
+          .concat(
+            SECS.map(function (id) {
+              return sectionText($(id));
+            }).filter(Boolean)
+          )
+          .join("\n\n"),
+        e.target
+      );
   });
   // selecionar com o mouse e Ctrl+C dentro de uma tabela: copia só as linhas marcadas, já alinhadas
   pane.addEventListener("copy", function (e) {
-    var sel = window.getSelection(); if (!sel || sel.isCollapsed || !e.clipboardData) return;
-    var tbs = [].filter.call(pane.querySelectorAll("table"), function (tb) { return sel.containsNode(tb, true); });
+    var sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !e.clipboardData) return;
+    var tbs = [].filter.call(pane.querySelectorAll("table"), function (tb) {
+      return sel.containsNode(tb, true);
+    });
     if (!tbs.length) return;
-    var out = tbs.map(function (tb) {
-      var rows = [].filter.call(tb.querySelectorAll("tbody tr"), function (tr) { return sel.containsNode(tr, true); });
-      return rows.length ? tableText(tb, rows) : "";
-    }).filter(Boolean);
+    var out = tbs
+      .map(function (tb) {
+        var rows = [].filter.call(tb.querySelectorAll("tbody tr"), function (tr) {
+          return sel.containsNode(tr, true);
+        });
+        return rows.length ? tableText(tb, rows) : "";
+      })
+      .filter(Boolean);
     if (!out.length) return;
     e.clipboardData.setData("text/plain", out.join("\n"));
     e.preventDefault();
   });
 
   window.SITE_STATUS = {
+    // ao abrir a aba: segue o site da aba 1, baixa os filtros e faz a leitura (ou espera, se a coleta acabou de acontecer)
     onShow: function () {
-      syncSite(); pullFilters(false);
+      syncSite();
+      pullFilters(false);
       if (S.paused) return paintClock();
       // acabou de coletar (Rodada 1 pelo MAE): não repete os mesmos comandos — a 1ª leitura ao vivo vem no ciclo normal
       if (S.snap && Date.now() - S.lastAt < EVERY) return schedule(EVERY - (Date.now() - S.lastAt), "wait");
       refresh(false);
     },
     loadText: loadText,
-    refresh: function () { return refresh(true); },
+    refresh: function () {
+      return refresh(true);
+    },
     _t: { S: S, rebuild: rebuild }
   };
-  syncSite(); renderAll(); paintClock(); pullFilters(true);
+  syncSite();
+  renderAll();
+  paintClock();
+  pullFilters(true);
 })();

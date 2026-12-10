@@ -232,3 +232,12 @@ python -m py_compile tools/mml_helper_v2.py
 - Linhas reordenadas na tela: identifique a linha por `data-*` (nunca pelo índice do `<tr>`).
 - Tabela que não pode ganhar o padrão (prévia de print, layout): `data-tbx="off"`.
 - Caixa de comandos de leitura → caixa de respostas: clique no comando leva à resposta (`PAIRS` ou `.cmd-block > pre` com textarea ao lado / `data-resp`). A caixa de respostas deve ter altura parecida com a lista de comandos.
+
+## Formatação e comentários (v7.44)
+
+- `js/rs_4g.js`, `js/site_status.js`, `js/site_status_core.js`, `js/pw_umts.js`, `mae_bridge.js` e os scripts da Potência,
+  da Integração (Entrada/histórico) e do Clique no comando no `index.html` estão formatados com **Prettier**
+  (`printWidth 140`, `trailingComma none`, `arrowParens avoid`, `quoteProps preserve`; aspas do arquivo). Mantenha assim.
+- Toda função com mais de ~5 linhas tem um comentário `//` logo acima dizendo **o que faz e para quê** (em PT-BR, linguagem de RF).
+  Função nova: mesmo padrão. Regra de negócio dentro do código (ordem de MOD, limites da doc Huawei…): comentário na linha.
+- Os outros arquivos/blocos (CA_TOOL, PL_TOOL, IRAT, ENG-SI, sran_*) ainda estão no formato antigo (linhas longas).
