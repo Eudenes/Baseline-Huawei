@@ -484,6 +484,20 @@ licença → Mauricio Parussini · log → Marco Fiorani · CDD + BULKLOAD → V
   **Implantar › Gerenciar implantações › ✎ › Versão: Nova versão › Implantar**. Antes disso, o card avisa
   "ainda não guarda as regionais" e tudo vale só no navegador.
 
+## Tabelas — mesmo padrão em todas as abas (v7.42)
+
+Toda tabela de dados das abas (Entrada/histórico, Status do site, Inter-Freq & CA, Potência, Documentação, RanSharing, New Site, 3G/4G → SRAN, ENG-SI…) tem os mesmos recursos da tabela de Placas & Células (`js/tabelas.js`, liga sozinho em tabelas novas):
+
+- **▾ no título da coluna**: ordenar A→Z / Z→A e filtrar por valores (com pesquisa), igual ao filtro estilo Excel. Títulos com controles próprios (ex.: RMV/ADD das colunas da matriz de CA) ficam sem ▾.
+- **Pesquisar na tabela** + contador "x de y linhas" + **✕ Limpar filtros** + **⧉ Copiar tabela** (linhas visíveis, para colar no Excel) — em tabelas com 6 linhas ou mais (não aparece quando o card já tem pesquisa própria, como no ENG-SI).
+- **Largura das colunas**: arraste a borda direita do título; duplo clique volta ao automático. Fica salva neste PC (`localStorage` `baselineHuawei.tbxLarguras.v1`). Vale também nas tabelas de Placas & Células.
+- **Área da tabela** redimensionável pelo canto ↘ (para baixo e para os lados) e cabeçalho fixo ao rolar.
+- Ordenar/filtrar só mexe na tela e volta sozinho quando a aba redesenha a tabela. Para deixar uma tabela de fora: `data-tbx="off"`.
+
+## Clique no comando → resposta (v7.42)
+
+Em toda caixa de comandos de leitura (Rodada 1 e 2, consulta RNC da aba 4, RanSharing: comandos do site, TX e RNC), clicar num comando seleciona a resposta dele na caixa de respostas. Correções da v7.42: a caixa de respostas rola para ficar visível abaixo do cabeçalho fixo (antes podia ficar escondida atrás dele e parecia que não funcionava) e pisca em amarelo; as caixas de respostas do RanSharing (site, TX e RNC) passaram a ter a mesma altura da lista de comandos.
+
 ## Abas na lateral
 
 No computador as abas ficam numa barra fixa colada na esquerda da tela (nome + número + selo de status). O botão

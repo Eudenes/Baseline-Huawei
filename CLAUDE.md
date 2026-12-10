@@ -20,7 +20,7 @@ monta tabelas, diagramas e **scripts MML** (ADD/MOD/RMV…) e, pelo helper local
 
 | Arquivo | Linhas / tamanho | Papel |
 |---|---|---|
-| `index.html` | ~6.2k linhas · 2,3 MB | Página principal: CSS, HTML das abas antigas e vários `<script>` inline |
+| `index.html` | ~7.2k linhas · 0,7 MB | Página principal: CSS, HTML das abas antigas e vários `<script>` inline |
 | `mae_bridge.js` | 355 | Painel **Executar no MAE** (aba 1). Exporta `window.MAE` |
 | `mae_exec.js` | 589 | Botões **▶ Executar no site** ao lado dos campos de script (lista `FIELDS`) |
 | `js/site_status_core.js` | ~330 | Aba 2 Status do site — núcleo sem DOM: parser MML (colunas com linha em branco após o cabeçalho, `Campo = valor`, partes "To be continued"), LST ALMAF (cabeçalho `ALARM <CSN> <tipo> <sev> <domínio> <ID> <categoria>`), hardware/células, VSWR, RET, Extend Alarm → nome por ID (`EXT_ALARMS`), filtros, veredito, diff. `CMDS` (`cfg:true` = lido só na 1ª leitura). Teste de VSWR (`STR VSWRTEST`) vai por `/job` |
@@ -40,6 +40,8 @@ monta tabelas, diagramas e **scripts MML** (ADD/MOD/RMV…) e, pelo helper local
 | `js/engsi_core.js` | 355 | Leitor de ENG-SI sem DOM (`ENGSI_CORE`) |
 | `js/engsi.js` | 805 | Aba 15 ENG-SI (banco de IPs no Google). `window.ENGSI` |
 | `js/mobile.js` | 92 | CSS para telas ≤ 820 px (vale para todas as abas, inclusive novas) |
+| `js/tabelas.js` | ~380 | **Padrão de tabelas** em todas as abas: ▾ ordenar/filtrar, Pesquisar/Copiar tabela, largura de coluna salva, área redimensionável. Liga sozinho em qualquer `<table>` dentro de `.pane` (fora: `.at`, `role=dialog`, `data-tbx="off"`; em `.grid-host` só a largura). `window.TABELAS` |
+| `js/modelo_bulkload.js` | 1,8 MB | Modelos BULKLOAD e CDD da aba 9 em base64 (`window.TB_EMB_BULK` / `TB_EMB_CDD`), carregado com `defer` |
 | `tools/mml_helper_v2.py` | 1.4k | Helper local Python (HTTP 127.0.0.1:8765 → MAE TCP 31114). `VERSION = "3.5"` |
 | `tools/instalador_modelo.txt` + `gerar_instalador.py` | — | Geram `tools/Instalar_Helper_MML.bat` (**não edite o .bat à mão**) |
 | `google-apps-script/Historico.gs`, `EngSi.gs`, `AlarmFiltros.gs`, `MailRegionais.gs` | — | Apps Script da planilha (histórico compartilhado + banco ENG-SI + filtros de alarmes da aba 2, rotas `alm_flt` + regionais do e-mail, rota `mail_reg`). Mudou? O usuário publica uma **nova versão** da implantação (mesmo /exec) |
@@ -53,7 +55,7 @@ Lacunas (sem lista de alarmes nem guias de BBU) estão em `docs/hw/README.md`.
 
 ### Blobs gigantes — não abrir nem imprimir inteiros
 Use `grep -n`, `cut -c1-200` ou `sed -n` com faixa. Nunca `cat` nestes:
-- `index.html` linha ~5827: `EMB_BULK` (BULKLOAD/CDD da Documentação lógica em base64, 1,7 MB numa linha).
+- `js/modelo_bulkload.js`: modelos BULKLOAD/CDD da Documentação lógica em base64 (saíram do index.html na v7.42).
 - `index.html` ~4606–4635: `<script id="rsSrc">` — a ferramenta RAN Sharing original em base64 (aba 10, num iframe).
 - `index.html` ~1000–1600: templates do Baseline (milhares de linhas `MOD …:LocalCELLiD=11,…`).
 - `js/sran20.js` (2 primeiras linhas), `js/sran_3g_model.js`, tabelas `LEARN`/`SCH` em `sran_conv.js`/`sran_3g.js`.
@@ -168,7 +170,7 @@ Página (GitHub Pages) --HTTP--> helper 127.0.0.1:8765 --TCP 31114--> MAE 10.220
    um gancho em `show()` (`if (t === "xx" && window.XX) window.XX.onShow();`).
 4. `js/xx.js` (IIFE, monta o painel) e `<script src="js/xx.js"></script>` no fim do `index.html`
    **depois** das dependências (`mae_bridge.js`, `sw_cfgfile.js`, `sran_conv.js` etc.).
-5. Lista do subtítulo no cabeçalho (`.app-title span`) e seção no README.md.
+5. Seção no README.md (o subtítulo do cabeçalho é uma frase fixa; as abas só aparecem no menu lateral).
 6. Comandos de leitura extras → Rodada 1 (`ALL_CMDS`) ou botão "Ler do MAE" próprio.
 7. Scripts executáveis → `FIELDS` do `mae_exec.js`.
 
@@ -223,3 +225,10 @@ python -m py_compile tools/mml_helper_v2.py
   `ENGSI.stamp()` muda quando o banco recarrega — as abas releem a cada 3 s.
 - ENG-SI solta na aba continua aceita e vale por cima do banco (conflitos aparecem no resumo).
 - O eRPD continua sendo arquivo.
+
+## Tabelas padrão (regra fixa, v7.42)
+
+- Toda tabela nova dentro de uma aba já ganha sozinha o padrão do `js/tabelas.js` (▾ ordenar/filtrar, Pesquisar/Copiar, largura de coluna, canto ↘). **Não** crie ordenação/filtro próprio — monte `<table>` com `<thead>` e uma célula por coluna em cada linha (colspan só na linha de aviso "nenhum dado").
+- Linhas reordenadas na tela: identifique a linha por `data-*` (nunca pelo índice do `<tr>`).
+- Tabela que não pode ganhar o padrão (prévia de print, layout): `data-tbx="off"`.
+- Caixa de comandos de leitura → caixa de respostas: clique no comando leva à resposta (`PAIRS` ou `.cmd-block > pre` com textarea ao lado / `data-resp`). A caixa de respostas deve ter altura parecida com a lista de comandos.
