@@ -5,6 +5,7 @@ Ferramenta publicada em https://eudenes.github.io/Baseline-Huawei/
 ## Executar no MAE (aba Entrada)
 
 - **DSP CLKSTAT (v7.40)**: saiu da Rodada 1 (sem parâmetro dá erro) e vai na **Rodada 2** como `DSP CLKSTAT:SRN=<srn>,SN=<slot>;` da placa de controle ativa (UMPT/LMPT/WMPT/GTMU/MDUC) lida no DSP BRD — o mesmo comando da aba 2 · Status do site.
+- **DSP CLKSTAT na Rodada 1 (v7.43)**: pelo **Executar no MAE**, o `DSP CLKSTAT:SRN=<srn>,SN=<slot>;` entra sozinho na Rodada 1 logo depois do `DSP BRD`, com a placa de controle lida nele — o Sincronismo da aba 2 já aparece na 1ª carga. Nesse caso a Rodada 2 não repete o comando (colando à mão, ele continua na Rodada 2). A leitura ao vivo da aba 2 também faz o mesmo: na 1ª leitura de um site, roda o CLKSTAT logo em seguida ao DSP BRD (antes só na leitura seguinte, 15 s depois).
 
 - **Tempo por comando (v7.39)**: cada linha do log mostra quanto o comando levou, e no fim de cada rodada sai "⏱ média s/comando · mais lentos". O tempo é da resposta do MAE/site; o helper só espera ~0,1 s depois do `--- END`. Média alta em todos = MAE/rede lentos; poucos comandos com muito tempo = esses comandos (ex.: DSP de RET/VSWR/GNSS em site com problema).
 
@@ -294,6 +295,14 @@ A aba trocou de nome e de lugar com a 11 (Relatórios de RanSharing).
   - **B · RAN Sharing (MOCN)**: como antes, nas células existentes; as novas (já no grupo) só entram na licença (ADD).
     Lista de células com checkbox acima do script (**Marcar todas / Desmarcar todas**): só as marcadas entram (USAC, LAC,
     DEA/MOD UCELLSETUP/ACT e licença). A marcação é a mesma da coluna **Criar** da seção 8 e fica salva por site.
+
+## Potência — ⟳ Reler potência do site (v7.43)
+
+Botão no topo da aba 7: roda no site **só** os comandos de potência e atualiza tudo sem refazer a Rodada 1 (segundos em vez de ~1 min):
+- LTE: `LST PDSCHCFG:;` e `LST CELLDLPCPDSCHPA:;` (RS, PB, PA atuais);
+- 3G: os `LST ULOCELL:MODE=LOCALCELL,ULOCELLID=…;` da Rodada 2 (Max Output Power / MAXPWR) — só se a Rodada 2 já foi feita.
+
+As respostas antigas desses comandos são trocadas pelas novas na coleta (o resto fica igual), a Rodada 2 é reprocessada e a coleta é salva no histórico. Assim a Potência LTE e 3G, o RanSharing (MAXTXPOWER da RNC) e as demais abas que leem esses comandos ficam com os valores novos. Precisa do helper e do login no MAE (aba 1).
 
 ## Potência — card 4 · 3G (UMTS)
 

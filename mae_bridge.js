@@ -210,6 +210,9 @@
     if (!cmds.length) throw new Error("Nenhum comando na " + label + ".");
     if (!confirmWrites(cmds, label)) throw new Error("Cancelado pelo usuário.");
     log(label + ": " + cmds.length + " comandos em " + ne + "…", "in");
+    // DSP CLKSTAT precisa da placa de controle: na Rodada 1 entra sozinho logo depois do DSP BRD, com o SRN/SN lido nele
+    cmds = cmds.slice();
+    var clkDone = label !== "Rodada 1" || !window.SITE_STATUS_CORE || cmds.some(function (c) { return /^DSP CLKSTAT:\s*\S/i.test(c); });
     var resp = [], okN = 0, erN = 0, tr = Date.now(), tms = [], tReg = 0;
     for (var i = 0; i < cmds.length; i += CFG.batch) {
       if (abort) throw new Error("Interrompido pelo usuário (" + label + ", " + i + " de " + cmds.length + " comandos).");
@@ -225,6 +228,13 @@
       r.forEach(function (x) {
         if (/^REG NE/.test(x.cmd)) return;
         transcript.push(x); resp.push(withSerial(x.resp));
+        if (!clkDone && /^DSP BRD:?;?$/i.test(String(x.cmd || "").replace(/\s+/g, ""))) {
+          clkDone = true;
+          try {
+            var C = window.SITE_STATUS_CORE, mb = C.mainBoard(C.build({ "DSP BRD:;": x }).hw);
+            if (mb) { cmds.push("DSP CLKSTAT:SRN=" + mb.srn + ",SN=" + mb.slot + ";"); log("DSP CLKSTAT entra na Rodada 1 com a placa de controle (SRN=" + mb.srn + ", SN=" + mb.slot + ").", "in"); }
+          } catch (e) { console.warn("[CLKSTAT]", e); }
+        }
         if (x.ok) okN++; else erN++;
         log((x.ok ? "✔ " : "✖ ") + x.cmd + (CFG.batch === 1 && !/^REG NE/.test(r[0].cmd) ? "  · " + dt.toFixed(1).replace(".", ",") + " s" : ""), x.ok ? "ok" : "er");
       });

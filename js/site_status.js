@@ -352,6 +352,9 @@
     if (!S.model) renderAll();
     var t0 = Date.now();
     try {
+      // DSP CLKSTAT sem a placa de controle dá erro: na 1ª leitura fica para depois do DSP BRD (2ª chamada logo abaixo)
+      var clkLater = !S.mainSlot[site] && cmds.some(function (c) { return c.key === "clk"; });
+      if (clkLater) cmds = cmds.filter(function (c) { return c.key !== "clk"; });
       var r = await M.api("/run", { ne: site, cmds: cmds.map(function (c) { return c.dyn ? dynCmd(c, site) : c.cmd; }), stopOnError: false });
       if (!Array.isArray(r)) throw new Error("Resposta inesperada do helper.");
       if (r[0] && /^REG NE/.test(r[0].cmd) && !r[0].ok) throw new Error("REG NE falhou para " + site + ": " + String(r[0].resp || "").trim().split("\n").pop());
@@ -367,6 +370,11 @@
       S.resp = resp; S.lastAt = Date.now(); S.lastDur = S.lastAt - t0; S.snap = false;
       rebuild(true);
       var mb = C.mainBoard(S.model.hw); if (mb) S.mainSlot[site] = "SRN=" + mb.srn + ",SN=" + mb.slot;
+      if (clkLater && S.mainSlot[site] && site === S.site) {
+        var ck = "DSP CLKSTAT:" + S.mainSlot[site] + ";", r2 = await M.api("/run", { ne: site, cmds: [ck], stopOnError: false });
+        (Array.isArray(r2) ? r2 : []).forEach(function (x) { if (!/^(REG|UNREG) NE/.test(x.cmd)) resp[x.cmd] = x; });
+        S.resp = resp; rebuild(false);
+      }
       C.CMDS.forEach(function (c) {
         var k = site + "|" + c.key, cm = S.model.cmd[c.key];
         if (cm.st === "na" && !c.dyn) { S.skip[k] = true; S.naMsg[k] = cm.msg; } else if (manual) { delete S.skip[k]; delete S.naMsg[k]; }

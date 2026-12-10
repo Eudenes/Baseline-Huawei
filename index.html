@@ -493,6 +493,8 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
 .scP .pw-sub{margin:0;color:var(--c-muted);font-size:13px;line-height:1.5}
 .scP .pw-h{font-size:14px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
 .scP .pw-chips{display:flex;gap:8px;flex-wrap:wrap}
+.scP .pw-refresh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.scP .pw-refresh .muted{font-size:12.5px}
 .scP .pw-chip{border:1px solid var(--c-border);border-radius:10px;padding:6px 12px;text-align:center;min-width:78px;background:var(--c-alt)}
 .scP .pw-chip b{display:block;font:700 20px var(--mono)}
 .scP .pw-chip span{font-size:11px;color:var(--c-muted)}
@@ -682,7 +684,7 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
 /* Versão do site — a cada publicação suba SITE_VERSION aqui E o "v" do version.json, sempre iguais.
    A página confere o version.json do servidor; se for mais nova, o selo fica laranja e um clique recarrega. */
 (function () {
-  var SITE_VERSION = "7.42";
+  var SITE_VERSION = "7.43";
   window.SITE_VERSION = SITE_VERSION;
   var el;
   function iniciar() {
@@ -1867,6 +1869,7 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
       </div>
       <div class="pw-chips" id="pwChips"></div>
     </div>
+    <div class="pw-refresh"><button type="button" class="primary" id="pwReread" title="Roda no site só LST PDSCHCFG, LST CELLDLPCPDSCHPA e os LST ULOCELL:MODE=LOCALCELL (3G) da Rodada 2 e atualiza todas as abas — sem refazer a Rodada 1">⟳ Reler potência do site</button><span id="pwRereadSt" class="muted"></span></div>
     <div class="pw-msg" id="pwMsg"></div>
   </section>
 
@@ -2874,7 +2877,9 @@ window.CA_TOOL={
     // DSP CLKSTAT precisa da placa de controle (sem parâmetro dá erro): vai na Rodada 2 com o slot lido no DSP BRD — igual à aba 2 · Status do site
     var mpts = Object.keys(boards).map(function (k) { return boards[k]; }).filter(function (b) { return /MPT|GTMU|MDUC/i.test(b.configType || ""); });
     var mpt = mpts.filter(function (b) { return /active/i.test(b.standbyStatus || "") && !/standby/i.test(b.standbyStatus || ""); })[0] || mpts[0];
-    var clkCmds = mpt ? ["DSP CLKSTAT:SRN=" + mpt.srn + ",SN=" + mpt.slot + ";"] : [];
+    // já veio na Rodada 1 (o Executar no MAE acrescenta depois do DSP BRD)? então não repete na Rodada 2
+    var clkInR1 = /%%(?:\/\*\d+\*\/)?\s*DSP CLKSTAT:\s*SRN/i.test($("in1").value || "");
+    var clkCmds = mpt && !clkInR1 ? ["DSP CLKSTAT:SRN=" + mpt.srn + ",SN=" + mpt.slot + ";"] : [];
     round2Cmds = brdCmds.concat(bbCmds, ulCmds, clkCmds);
     round1Done = true;
     $("step2").classList.remove("locked");
@@ -6517,6 +6522,76 @@ KV0uZmlsdGVyKGM9PlMucGlja1tjLmRhdGFzZXQuaWRdKTtpZighY2FyZHMubGVuZ3RoKXt0b2FzdCgn
     if (saveT) saveNow();
     if (Object.keys(ghTimers).length) { ghFlush(); ev.preventDefault(); ev.returnValue = ""; }
   });
+  // ---------- aba 7 · Potência: ⟳ Reler potência do site (sem refazer a Rodada 1) ----------
+  // Roda só os LST de potência: LTE (PDSCHCFG + CELLDLPCPDSCHPA, guardados na Rodada 1) e 3G (LST ULOCELL:MODE=LOCALCELL,
+  // guardados na Rodada 2). Troca as respostas antigas desses comandos pelas novas (o resto da coleta fica igual), reprocessa
+  // e salva no histórico — Potência LTE/3G, RanSharing (RNC MAXTXPOWER) e Status leem a coleta atualizada.
+  var PW_R1 = ["LST PDSCHCFG:;", "LST CELLDLPCPDSCHPA:;"];
+  function cmdKey(c) { return String(c || "").replace(/\/\*\d+\*\//g, "").replace(/\s+/g, "").replace(/;+$/, "").toUpperCase(); }
+  // tira da coleta os relatórios (+++ … %%CMD%% …) dos comandos refeitos e acrescenta as respostas novas
+  function swapReports(text, keys, fresh) {
+    var lines = String(text || "").split("\n"), out = [], chunk = [], head = true;
+    var hasHdr = lines.some(function (l) { return /^\s*\+\+\+/.test(l); });
+    function flush() {
+      if (!chunk.length) return;
+      var m = null; for (var i = 0; i < chunk.length && !m; i++) m = chunk[i].match(/%%(?:\/\*\d+\*\/)?([^%\r\n]+)%%/);
+      if (!(m && keys.indexOf(cmdKey(m[1])) !== -1)) out = out.concat(chunk);
+      chunk = [];
+    }
+    lines.forEach(function (l) {
+      var start = hasHdr ? /^\s*\+\+\+/.test(l) : /^\s*%%[^%]+%%/.test(l);
+      if (start) { if (head) { out = out.concat(chunk); chunk = []; head = false; } else flush(); }
+      chunk.push(l);
+    });
+    if (head) out = out.concat(chunk); else flush();
+    return out.join("\n").replace(/\s+$/, "") + "\n" + fresh;
+  }
+  async function pwRunCmds(ne, cmds) {
+    var r = await window.MAE.api("/run", { ne: ne, cmds: cmds, stopOnError: false }), n = 0;
+    if (!Array.isArray(r)) throw new Error("resposta inesperada do helper");
+    if (r[0] && /^REG NE/.test(r[0].cmd) && !r[0].ok) throw new Error("REG NE falhou para " + ne);
+    var txt = r.filter(function (x) { return !/^(REG|UNREG) NE/i.test(x.cmd || ""); }).map(function (x) {
+      n++; var resp = String(x.resp || "");
+      if (!/%%[^%\r\n]+%%/.test(resp)) resp = "%%" + x.cmd + "%%\n" + resp;           // garante o eco do comando
+      return resp.replace(/%%(?!\/\*\d+\*\/)([^%\r\n]+)%%/g, function (_, c) { return "%%/*" + (++pwSerial) + "*/" + c + "%%"; });
+    }).join("\n");
+    return { txt: txt, n: n, bad: r.filter(function (x) { return !/^(REG|UNREG) NE/i.test(x.cmd || "") && !x.ok; }).map(function (x) { return x.cmd; }) };
+  }
+  var pwSerial = 900000;
+  $("pwReread").addEventListener("click", async function () {
+    var btn = this, st = $("pwRereadSt"), M = window.MAE, ne = cur.ne;
+    if (!cur.r1 || !ne || ne === "SEM-NOME") { st.textContent = "Carregue o site na aba Entrada primeiro (Rodada 1)."; return; }
+    if (!M) { st.textContent = "Painel do MAE não carregado."; return; }
+    var s = M.state();
+    if (!s.online || !s.logged) { st.textContent = "Conecte no MAE (aba Entrada → Executar no MAE)."; return; }
+    if (s.busy) { st.textContent = "O painel do MAE está ocupado — tente em instantes."; return; }
+    var r2cmds = ($("cmdsRound2").textContent || "").split("\n").map(function (l) { return l.trim(); }).filter(function (l) { return /^LST ULOCELL:MODE=LOCALCELL/i.test(l); });
+    var has3g = r2cmds.length && !!cur.r2;
+    var t0 = Date.now();
+    btn.disabled = true; M.setBusy(true, "a releitura de potência (aba Potência)");
+    st.textContent = "lendo potência em " + ne + " (" + (PW_R1.length + (has3g ? r2cmds.length : 0)) + " comandos)…";
+    try {
+      var a = await pwRunCmds(ne, PW_R1);
+      var r1 = swapReports(cur.r1, PW_R1.map(cmdKey), a.txt);
+      cur.r1 = r1; $("uniIn").value = r1; $("in1").value = r1;
+      if (window.PW_TOOL) window.PW_TOOL.setText(r1);
+      var bad = a.bad;
+      if (has3g) {
+        var b = await pwRunCmds(ne, r2cmds);
+        bad = bad.concat(b.bad);
+        $("in2").value = swapReports($("in2").value || cur.r2, r2cmds.map(cmdKey), b.txt);
+        $("btn2").click();                                   // reprocessa a Rodada 2 (Max Output Power 3G) e salva
+      }
+      saveNow();
+      if (cur.id && ghOn()) ghQueue(cur.id, 0);
+      st.textContent = "✔ potência relida às " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) +
+        " (" + Math.round((Date.now() - t0) / 100) / 10 + " s" + (has3g ? "" : r2cmds.length ? " · 3G: rode a Rodada 2 uma vez" : "") + ")" + (bad.length ? " · com erro: " + bad.join(" ") : "");
+      M.log("Potência relida em " + ne + (bad.length ? " (erro em " + bad.length + ")" : ""), bad.length ? "er" : "ok");
+    } catch (e) { st.textContent = "✖ " + e.message; }
+    finally { await M.api("/unreg", {}).catch(function () {}); M.setBusy(false); btn.disabled = false; setTimeout(badges, 0); }
+  });
+  window.TB_PW_REREAD = { swap: swapReports, key: cmdKey };
+
   renderHist();
   ghPull();
   badges();
@@ -7165,9 +7240,9 @@ function bindAll(){PAIRS.forEach(bind);autoPairs().forEach(bind);}
 bindAll();document.addEventListener('DOMContentLoaded',bindAll);setInterval(bindAll,1500);
 })();
 </script>
-<script src="mae_bridge.js?v=20261209b"></script>
+<script src="mae_bridge.js?v=20261210a"></script>
 <script src="js/site_status_core.js?v=20261209c"></script>
-<script src="js/site_status.js?v=20261209b"></script>
+<script src="js/site_status.js?v=20261210a"></script>
 <script src="js/umts_new.js?v=20261209b"></script>
 <script src="js/rs_4g.js?v=20261210a"></script>
 <script src="js/pw_umts.js?v=20261209b"></script>
