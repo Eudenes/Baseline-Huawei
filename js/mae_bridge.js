@@ -1,5 +1,5 @@
 /* mae_bridge.js — painel "Executar no MAE" da aba Entrada do Baseline Huawei.
-   Incluído no index.html com <script src="mae_bridge.js"></script> (antes de </body>).
+   Incluído no index.html com <script src="js/mae_bridge.js"></script> (antes de </body>).
    Precisa do tools/mml_helper_v2.py rodando no PC (http://127.0.0.1:8765).
    Liga-se direto aos elementos da aba Entrada:
      Rodada 1: comandos #uniCmds · respostas #uniIn · processar #uniGo
@@ -45,10 +45,9 @@
   st.textContent =
     "#maeBox{margin-bottom:20px}" +
     "#maeBox .mae-st{font-size:13px;font-weight:400;color:var(--text-muted)}" +
-    "#maeDot{width:10px;height:10px;border-radius:50%;background:#98a2b3;display:inline-block;align-self:center}" +
+    "#maeDot{width:10px;height:10px;border-radius:50%;background:var(--c-faint);display:inline-block;align-self:center}" +
     "#maeDot.on{background:var(--success)}#maeDot.off{background:var(--accent)}" +
     "#maeBox input[type=text],#maeBox input[type=password]{font-family:var(--font);font-size:13.5px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text)}" +
-    "#maeBox button.ghost:disabled{opacity:.5;cursor:not-allowed;border-color:var(--border);color:var(--text)}" +
     "#maeBox input:disabled{background:var(--surface-alt);opacity:.7}" +
     "#maeBox label.chk{font-size:13px;color:var(--text-muted);display:flex;gap:5px;align-items:center}" +
     "#maeSite{min-width:300px;font-family:Consolas,'Courier New',monospace!important}" +
@@ -69,8 +68,8 @@
     '<div class="step-head"><span id="maeDot"></span><h2>Executar no MAE</h2><span class="mae-st" id="maeSt">verificando helper…</span></div>' +
     '<p class="instr">Roda a <strong>Rodada 1</strong> e a <strong>Rodada 2</strong> direto no site escolhido, um comando por vez, e já cola e processa as respostas abaixo.</p>' +
     '<div class="row">' +
-    '<input type="text" id="maeUser" placeholder="Usuário MAE" autocomplete="username" style="width:150px">' +
-    '<input type="password" id="maePwd" placeholder="Senha" autocomplete="current-password" style="width:170px">' +
+    '<input class="u-w-150" type="text" id="maeUser" placeholder="Usuário MAE" autocomplete="username">' +
+    '<input class="u-w-170" type="password" id="maePwd" placeholder="Senha" autocomplete="current-password">' +
     '<button class="primary" type="button" id="maeLogin">Conectar</button>' +
     '<button class="ghost" type="button" id="maeLogout">Sair</button>' +
     "</div>" +
@@ -247,7 +246,7 @@
   var lockCss = document.createElement("style");
   lockCss.textContent =
     ".mae-locked{opacity:.45!important;cursor:not-allowed!important;filter:grayscale(.4)}" +
-    "#maeToast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;max-width:min(560px,92vw);background:#1d2433;color:#fff;font:13px/1.4 'Segoe UI',Arial,sans-serif;padding:10px 16px;border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.3)}";
+    "#maeToast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;max-width:min(560px,92vw);background:var(--c-text);color:#fff;font:13px/1.4 'Segoe UI',Arial,sans-serif;padding:10px 16px;border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.3)}";
   document.head.appendChild(lockCss);
   var toastT = null;
   document.addEventListener(

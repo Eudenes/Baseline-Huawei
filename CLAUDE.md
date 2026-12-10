@@ -18,34 +18,49 @@ monta tabelas, diagramas e **scripts MML** (ADD/MOD/RMV…) e, pelo helper local
 
 ## 2. Arquivos
 
-| Arquivo | Linhas / tamanho | Papel |
+Estrutura (desde a v7.45): **`index.html` só tem o HTML** das abas; estilos em `css/app.css`; todo o JavaScript em `js/`.
+Versões antigas ficam em `antigos/` (não usadas, não editar).
+
+| Arquivo | Linhas | Papel |
 |---|---|---|
-| `index.html` | ~7.2k linhas · 0,7 MB | Página principal: CSS, HTML das abas antigas e vários `<script>` inline |
-| `mae_bridge.js` | 355 | Painel **Executar no MAE** (aba 1). Exporta `window.MAE` |
-| `mae_exec.js` | 589 | Botões **▶ Executar no site** ao lado dos campos de script (lista `FIELDS`) |
-| `js/site_status_core.js` | ~330 | Aba 2 Status do site — núcleo sem DOM: parser MML (colunas com linha em branco após o cabeçalho, `Campo = valor`, partes "To be continued"), LST ALMAF (cabeçalho `ALARM <CSN> <tipo> <sev> <domínio> <ID> <categoria>`), hardware/células, VSWR, RET, Extend Alarm → nome por ID (`EXT_ALARMS`), filtros, veredito, diff. `CMDS` (`cfg:true` = lido só na 1ª leitura). Teste de VSWR (`STR VSWRTEST`) vai por `/job` |
-| `js/site_status.js` | ~500 | Aba 2 Status do site — tela, refresh 15 s (só com a aba visível), filtros de alarme compartilhados (planilha, aba `alm_filtros`; cópia em `localStorage` `siteStatus.filtros.v2`), tabela de alarmes com ordenação e colunas arrastáveis (`siteStatus.ordem`/`siteStatus.colunas`). `window.SITE_STATUS` |
-| `js/rs_4g.js` | 2.4k | Aba 10 RanSharing (id `rs4g`; etapa 0 TX VIVO, MOU 4G + 3G, 7 script LTE, 8 criar 3G no site, 9 RNC: A criar 3G, B MOCN). `window.RS4G` |
-| `js/umts_new.js` | ~110 | Núcleo sem DOM: comandos para criar célula 3G em NodeB existente (site `ADD ULOCELL`/`UBL`; RNC: sequência da planilha "BASELINE VIZINHOS", `ADD UCELLSETUP` com alternativa `//SE FALHAR:` + SRN/SN/SSN). `UMTS_NEW` |
-| `js/ret_ald.js` | 857 | Caixa RET/AISG na aba 6 Conexão física. `window.RETALD` |
-| `js/sw_cfgfile.js` | 1.3k | Aba 3 BKP, CFGFILE e SW. `window.SW_TAB` (inclui `backupXml`, `collectLogs`) |
-| `js/doc_mail.js` | ~600 | Aba 9 › card 5 E-mail de resposta: regionais editáveis (Para/Cc/marcados/fonte/texto padrão, planilha aba `mail_regionais` via `MailRegionais.gs`), prints em PNG (licença no estilo MAE; células/tráfego e alarmes no estilo da aba 2 com logo Telebit, via `SITE_STATUS_CORE.build`), anexos do card 4, copiar HTML para responder no Outlook. `REGIONAIS`, `window.DOC_MAIL` |
-| `js/kpi_mae.js` | 223 | Painel KPIs MAE (SFTP) no topo da aba 10 |
-| `js/pw_umts.js` | ~150 | Aba 7 Potência › card 4 · 3G (UMTS): MAXPWR por portadora (MOD ULOCELL), `window.PW_UMTS` (RNC usa `changes(site)`) |
-| `js/pw_hw.js` | 258 | Tabela de limites de potência da doc Huawei (79 modelos). `window.PW_HW` |
-| `js/sran20.js` | 1.4k · 1,6 MB | Aba 12 New Site (template SRAN20, eRPD + ENG-SI). Núcleo `SRAN20Core` |
-| `js/sran_conv.js` | 745 · 265 KB | Aba 14 › 4G puro → SRAN. Núcleo `SRANCONV` |
-| `js/sran_3g.js` | 1k · 300 KB | Aba 14 › 3G puro + LTE → SRAN. Núcleo `SRAN3G` |
-| `js/sran_3g_model.js` | 1,5 MB | FullScript modelo SR-MFRP01 em base64 (`window.SRAN3G_MODEL_ZIP`) |
-| `js/engsi_core.js` | 355 | Leitor de ENG-SI sem DOM (`ENGSI_CORE`) |
-| `js/engsi.js` | 805 | Aba 15 ENG-SI (banco de IPs no Google). `window.ENGSI` |
-| `js/mobile.js` | 92 | CSS para telas ≤ 820 px (vale para todas as abas, inclusive novas) |
-| `js/tabelas.js` | ~380 | **Padrão de tabelas** em todas as abas: ▾ ordenar/filtrar, Pesquisar/Copiar tabela, largura de coluna salva, área redimensionável. Liga sozinho em qualquer `<table>` dentro de `.pane` (fora: `.at`, `role=dialog`, `data-tbx="off"`; em `.grid-host` só a largura). `window.TABELAS` |
-| `js/modelo_bulkload.js` | 1,8 MB | Modelos BULKLOAD e CDD da aba 9 em base64 (`window.TB_EMB_BULK` / `TB_EMB_CDD`), carregado com `defer` |
-| `tools/mml_helper_v2.py` | 1.4k | Helper local Python (HTTP 127.0.0.1:8765 → MAE TCP 31114). `VERSION = "3.5"` |
+| `index.html` | 1,3k | HTML das abas (+ 2 scripts mínimos no topo: viewport do celular e a senha `admin`). Os templates do Baseline ficam no `<textarea id="templates">` (linhas ~490–1110) |
+| `css/app.css` | 750 | Tema (`:root`), componentes, **botões (padrão único, no fim)**, estado vazio e utilitários `u-*` |
+| `js/versao.js` | 50 | Selo da versão (`SITE_VERSION`) e aviso de versão nova (`version.json`) |
+| `js/abas_lateral.js` | 49 | Menu de abas na lateral (recolher/expandir) |
+| `js/entrada.js` | 1,2k | Aba 1 · integração entre as abas: `TABS`, `show()`, `ALL_CMDS` (Rodada 1), `process()`, histórico local + Google, ⟳ Reler potência |
+| `js/mae_bridge.js` | 700 | Painel **Executar no MAE** (aba 1): login, lista de NEs, Rodada 1+2 (`runRound`, CLKSTAT dinâmico). `window.MAE` |
+| `js/mae_exec.js` | 1,4k | Botões **▶ Executar no site** ao lado dos scripts (lista `FIELDS`), janela de execução com comandos vigiados |
+| `js/clique_comando.js` | 250 | Clique num comando de leitura → resposta dele na caixa de respostas (`PAIRS` + regra automática) |
+| `js/tabelas.js` | 850 | **Padrão de tabelas** em todas as abas (▾ ordenar/filtrar, Pesquisar/Copiar, largura, canto ↘). `window.TABELAS` |
+| `js/site_status_core.js` | 1,1k | Aba 2 · núcleo sem DOM: parser MML, LST ALMAF, hardware/células, VSWR, RET, sincronismo, veredito, diff. `SITE_STATUS_CORE` |
+| `js/site_status.js` | 2,6k | Aba 2 · tela ao vivo (refresh 15 s), alarmes, filtros compartilhados, VSWR, licença, copiar p/ WhatsApp. `window.SITE_STATUS` |
+| `js/sw_cfgfile.js` | 3,3k | Aba 3 · BKP, CFGFILE e SW (jobs no helper). `window.SW_TAB` |
+| `js/ca.js` | 1,9k | Aba 4 · blocos 1–4 e 7: matriz Célula × DL EARFCN, CA (PCC/SCC), Clonar. `window.CA_TOOL` |
+| `js/irat.js` | 2,6k | Aba 4 · blocos 5, 6, 8 e 9: 4G→5G, 4G→3G, RNC 3G↔3G/3G→4G, 5G→4G. `window.IRAT_TOOL` |
+| `js/placas.js` | 6,3k | Abas 5 e 6 · Placas & Células, Rodada 2, tabelas `.grid-host` (XT), Dimensionamento BBP, Conexão física (diagrama). `window.PL_TOOL` |
+| `js/ret_ald.js` | 2,1k | Aba 6 · caixa RET/AISG. `window.RETALD` |
+| `js/potencia.js` | 1,9k | Aba 7 · Potência LTE RS/PA/PB (`window.PW_TOOL`) e a abertura da aba 11 (`window.RS_TAB`) |
+| `js/pw_umts.js` | 360 | Aba 7 › card 4 · potência 3G (MAXPWR). `window.PW_UMTS` |
+| `js/pw_hw.js` | 650 | Limites de potência da doc Huawei (79 modelos). `window.PW_HW` |
+| `js/baseline.js` | 105 | Aba 8 · aplica os templates às células 4G/5G |
+| `js/documentacao.js` | 860 | Aba 9 · BULKLOAD + CDD editando o modelo original (ZIP/XML sem biblioteca) |
+| `js/modelo_bulkload.js` | 1,8 MB | Modelos BULKLOAD e CDD em base64 (`TB_EMB_BULK`/`TB_EMB_CDD`), `defer` |
+| `js/doc_mail.js` | 1,7k | Aba 9 › card 5 · e-mail de resposta (regionais, prints PNG, copiar para o Outlook). `window.DOC_MAIL` |
+| `js/editor_modal.js` | 90 | Editor modal compartilhado (duplo clique). `window.TB_ED` |
+| `js/rs_4g.js` | 7,4k | Aba 10 · RanSharing (etapa 0 TX VIVO, MOU 4G/3G, 7 LTE, 8 criar 3G, 9 RNC). `window.RS4G` |
+| `js/umts_new.js` | 220 | Núcleo sem DOM: criar célula 3G (site e RNC). `UMTS_NEW` |
+| `js/kpi_mae.js` | 510 | Painel KPIs MAE (SFTP) na aba 11 |
+| `js/relatorios_fonte.js` | 120 KB | Aba 11 · ferramenta de Relatórios original em base64 (`TB_RS_SRC`), aberta num iframe |
+| `js/sran20.js` | 2,9k · 1,6 MB | Aba 12 · New Site (SRAN20). Núcleo `SRAN20Core` |
+| `js/sran_conv.js` | 1,9k | Aba 14 › 4G puro → SRAN. `SRANCONV` |
+| `js/sran_3g.js` | 2,5k | Aba 14 › 3G puro + LTE → SRAN. `SRAN3G` (+ `js/sran_3g_model.js`, 1,5 MB) |
+| `js/cfg_inspect.js` | 720 | Aba 14 · leitura/diagnóstico do backup (5900, 5G, LampSite) |
+| `js/engsi_core.js` / `js/engsi.js` | 780 / 2,2k | Aba 15 · leitor de ENG-SI sem DOM e tela do banco. `ENGSI_CORE`, `window.ENGSI` |
+| `js/mobile.js` | 140 | CSS para telas ≤ 820 px (todas as abas) |
+| `tools/mml_helper_v2.py` | 1,4k | Helper local Python (HTTP 127.0.0.1:8765 → MAE TCP 31114). `VERSION = "3.5"` |
 | `tools/instalador_modelo.txt` + `gerar_instalador.py` | — | Geram `tools/Instalar_Helper_MML.bat` (**não edite o .bat à mão**) |
-| `google-apps-script/Historico.gs`, `EngSi.gs`, `AlarmFiltros.gs`, `MailRegionais.gs` | — | Apps Script da planilha (histórico compartilhado + banco ENG-SI + filtros de alarmes da aba 2, rotas `alm_flt` + regionais do e-mail, rota `mail_reg`). Mudou? O usuário publica uma **nova versão** da implantação (mesmo /exec) |
-| `index_old.html`, `index_V6_2.html`, `TELEBIT_RAN_Ferramenta_Huawei_v6_2.html` | — | Versões antigas. **Não mexer** (não são usadas) |
+| `google-apps-script/*.gs` | — | Apps Script da planilha (histórico, ENG-SI, filtros de alarmes, regionais). Mudou? O usuário publica **nova versão** da implantação (mesmo /exec) |
+| `antigos/` | — | Versões antigas (`index_old.html`, `TELEBIT_RAN_Ferramenta_Huawei_v6_2.html`). Não usadas |
 
 ### Base de hardware Huawei (`docs/hw/`)
 Resumo dos manuais Huawei da pasta "Material técnico" (Drive TELEBIT): `falhas.md` (LEDs, troubleshooting,
@@ -54,33 +69,32 @@ troca de módulo/SFP com MML), `modulos-rf.md` (bandas, potência, CPRI das RRU/
 Lacunas (sem lista de alarmes nem guias de BBU) estão em `docs/hw/README.md`.
 
 ### Blobs gigantes — não abrir nem imprimir inteiros
-Use `grep -n`, `cut -c1-200` ou `sed -n` com faixa. Nunca `cat` nestes:
-- `js/modelo_bulkload.js`: modelos BULKLOAD/CDD da Documentação lógica em base64 (saíram do index.html na v7.42).
-- `index.html` ~4606–4635: `<script id="rsSrc">` — a ferramenta RAN Sharing original em base64 (aba 10, num iframe).
-- `index.html` ~1000–1600: templates do Baseline (milhares de linhas `MOD …:LocalCELLiD=11,…`).
-- `js/sran20.js` (2 primeiras linhas), `js/sran_3g_model.js`, tabelas `LEARN`/`SCH` em `sran_conv.js`/`sran_3g.js`.
+Use `grep -n`, `cut -c1-200` ou `sed -n` com faixa. Nunca `cat` nestes (ficam numa linha só, com `// prettier-ignore` acima):
+- `js/modelo_bulkload.js`, `js/relatorios_fonte.js`, `js/sran_3g_model.js` (base64).
+- `js/sran20.js` (modelos em base64 no começo), tabelas `LEARN`/`SCH` em `sran_conv.js`/`sran_3g.js`, `SAMPLE` em `ca.js`, `BBP_SPECS` em `placas.js`, logo em `doc_mail.js`.
+- `index.html` ~490–1110: templates do Baseline (milhares de linhas `MOD …:LocalCELLiD=11,…`).
 
 ## 3. Abas (número na tela · id · onde está o código)
 
 O id da aba é `tab-<id>` e o painel `pane-<id>`. Em telas > 820 px as abas ficam numa **barra lateral fixa à esquerda**
-(CSS logo após `.app-tab`, script logo após `</header>`: põe o nome em `<span class="tl">`, `--head-h`, botão `#sideToggle` recolhe — `localStorage` `baselineHuawei.sideMini`); no celular continuam na horizontal (`js/mobile.js`). **Os comentários `<!-- ABA n -->` no HTML têm
+(CSS em `css/app.css` após `.app-tab`, script `js/abas_lateral.js`: põe o nome em `<span class="tl">`, `--head-h`, botão `#sideToggle` recolhe — `localStorage` `baselineHuawei.sideMini`); no celular continuam na horizontal (`js/mobile.js`). **Os comentários `<!-- ABA n -->` no HTML têm
 números antigos e não batem com a tela** — vale o `<span class="tn">` do botão.
 
 | Nº | id | Nome | Código |
 |---|---|---|---|
-| 1 | `in` | Entrada & histórico | HTML inline + integração (script ~5388) + `mae_bridge.js` |
+| 1 | `in` | Entrada & histórico | `js/entrada.js` + `js/mae_bridge.js` |
 | 2 | `st` | Status do site (ao vivo: placas, RRU, células, alarmes; refresh 15 s; abre sozinha após a Rodada 2) | `js/site_status_core.js` (núcleo, `SITE_STATUS_CORE`) + `js/site_status.js` (`SITE_STATUS`) |
 | 3 | `sw` | BKP, CFGFILE e SW | `js/sw_cfgfile.js` (monta o painel vazio) |
-| 4 | `ca` | Inter-Freq & CA · blocos 1–4 CA, 5 NRNFREQ 4G→5G, 6 UTRANNFREQ 4G→3G, 7 Clonar, 8 RNC (NRNFREQ: DLARFCN sempre 634080) | inline ~1757 (`CA_TOOL`: blocos 1–4 e 7) e ~5943 (`IRAT_TOOL`: 5, 6 e 8; edições em `localStorage` `TB_IRAT_ED_<site>`) |
-| 5 | `pl` | Placas & Células + Dimensionamento BBP | inline ~2262 (`PL_TOOL`) |
-| 6 | `ph` | Conexão física (+ caixa RET) | inline (`PL_TOOL`, parte "CONEXÃO FÍSICA") + `js/ret_ald.js` |
-| 7 | `pw` | Potência (RS/PA/PB) | inline ~4639 (`PW_TOOL`) + `js/pw_hw.js` |
-| 8 | `bl` | Baseline (templates) | inline ~957–1626 + script ~4506 |
-| 9 | `doc` | Documentação lógica (BULKLOAD + CDD) | inline ~5824 (`TB_ED` = editor modal) |
+| 4 | `ca` | Inter-Freq & CA · blocos 1–4 CA, 5 NRNFREQ 4G→5G, 6 UTRANNFREQ 4G→3G, 7 Clonar, 8 RNC, 9 5G→4G (NRNFREQ: DLARFCN sempre 634080) | `js/ca.js` (`CA_TOOL`: 1–4 e 7) + `js/irat.js` (`IRAT_TOOL`: 5, 6, 8 e 9; edições em `localStorage` `TB_IRAT_ED_<site>`) |
+| 5 | `pl` | Placas & Células + Dimensionamento BBP | `js/placas.js` (`PL_TOOL`) |
+| 6 | `ph` | Conexão física (+ caixa RET) | `js/placas.js` (parte "CONEXÃO FÍSICA") + `js/ret_ald.js` |
+| 7 | `pw` | Potência (RS/PA/PB, 3G MAXPWR, ⟳ Reler potência) | `js/potencia.js` (`PW_TOOL`) + `js/pw_umts.js` + `js/pw_hw.js` (botão Reler em `js/entrada.js`) |
+| 8 | `bl` | Baseline (templates) | templates no `index.html` (`#templates`) + `js/baseline.js` |
+| 9 | `doc` | Documentação lógica (BULKLOAD + CDD + e-mail) | `js/documentacao.js` + `js/modelo_bulkload.js` + `js/doc_mail.js` |
 | 10 | `rs4g` | RanSharing (antes RS_4G; 4G + 3G: TX VIVO, MOU 4G/3G, 7 LTE, 8 criar 3G no site, 9 RNC: A criar 3G + B MOCN) | `js/rs_4g.js` + `js/umts_new.js` |
-| 11 | `rs` | Relatórios de RanSharing | iframe com `rsSrc` (`RS_TAB`) + `js/kpi_mae.js` |
+| 11 | `rs` | Relatórios de RanSharing | iframe com `js/relatorios_fonte.js` (`RS_TAB` em `js/potencia.js`) + `js/kpi_mae.js` |
 | 12 | `s20` | New Site (planilha SRAN20) | `js/sran20.js` |
-| 14 | `s4g` | 3G/4G puro → SRAN | `js/sran_conv.js` + `js/sran_3g.js` |
+| 14 | `s4g` | 3G/4G puro → SRAN | `js/sran_conv.js` + `js/sran_3g.js` + `js/cfg_inspect.js` |
 | 15 | `eng` | ENG-SI | `js/engsi_core.js` + `js/engsi.js` |
 
 **REGRA FIXA: não existe aba 13.** A numeração pula de 12 para 14. O código remove qualquer aba
@@ -92,12 +106,12 @@ com número 13 e mostra um aviso vermelho (`engsi.js` também trava). Nova aba =
 1. **Rodada 1** (aba 1): o usuário cola (ou o MAE roda) os comandos de leitura → `runAll()` →
    `process()` chama `CA_TOOL.run`, `PL_TOOL.run1`, `PW_TOOL.setText`, `RETALD.setText`.
    A lista de comandos = `PL_TOOL.cmds` (`ROUND1_SECTIONS`) + `CA_CMDS` + extras de Potência/RET
-   (montada no script de integração, `ALL_CMDS`). **Para uma aba nova precisar de outro LST/DSP na
+   (montada em `js/entrada.js`, `ALL_CMDS`). **Para uma aba nova precisar de outro LST/DSP na
    Rodada 1, acrescente o comando ali.**
 2. **Rodada 2**: gerada pelo `PL_TOOL` (`DSP BRDMFRINFO` por placa, `LST BASEBANDEQM:BASEBANDEQMID=…`,
    `LST ULOCELL:MODE=LOCALCELL,…`).
    Ao processar a Rodada 2 com a aba 1 na tela, a página troca sozinha para a aba 2 · Status do site
-   (gancho no `btn2` do script de integração; não troca quando o histórico reabre a coleta nem quando outra aba chamou `MAE.loadSite`).
+   (gancho no `btn2` em `js/entrada.js`; não troca quando o histórico reabre a coleta nem quando outra aba chamou `MAE.loadSite`).
 3. **Site carregado**: nome em `#neLbl` (as abas leem com `$("neLbl").textContent.split("·")[0].trim()`).
 4. **Parsers de resposta MML**: `PL_TOOL.parseTitled(text, "Título da tabela")` lê tabelas no formato
    do MAE (horizontal). `ret_ald.js` também lê o formato vertical `Chave = valor` (1 resultado só).
@@ -122,10 +136,10 @@ Página (GitHub Pages) --HTTP--> helper 127.0.0.1:8765 --TCP 31114--> MAE 10.220
 - Pseudo-comandos: `#WAIT n`, `#UNTIL CMD | regex`; linhas `//` são ignoradas.
   No `/job`: `#NODEINFO #COLLECT #FSPREP #FSFETCH #SAVE`.
 - Versão mínima exigida por recurso: painel 2.1, SFTP 2.2, jobs/BKP 3.4, janela "Escolher pasta" 3.5 (as abas avisam "helper antigo").
-- **Mudou o helper?** Suba `VERSION` (e `CFG.latest` no `mae_bridge.js`, que mostra o aviso "⬇ Atualizar helper" na aba 1), rode `python tools/gerar_instalador.py` e faça commit do
+- **Mudou o helper?** Suba `VERSION` (e `CFG.latest` no `js/mae_bridge.js`, que mostra o aviso "⬇ Atualizar helper" na aba 1), rode `python tools/gerar_instalador.py` e faça commit do
   `.bat` gerado junto. O helper não pode ter linha começando com `'@`.
 - `ALLOWED_ORIGINS` do helper: `https://eudenes.github.io`, `null` (file://) e localhost.
-- Para um script novo ganhar **▶ Executar no site**, inclua o campo em `FIELDS` do `mae_exec.js`
+- Para um script novo ganhar **▶ Executar no site**, inclua o campo em `FIELDS` do `js/mae_exec.js`
   (`id` do textarea/pre, `after` = id do botão Copiar, `name`; opções `guard`, `askOnFail`,
   `retry`, `site`, `label`, `pingOnly`, `own` = roda no NE de `site()` sem exigir a Entrada, ex.: RNC).
 - Linha `//SE FALHAR: CMD;` logo abaixo de um comando = alternativa automática se ele falhar (`guardAlt`).
@@ -166,24 +180,24 @@ Página (GitHub Pages) --HTTP--> helper 127.0.0.1:8765 --TCP 31114--> MAE 10.220
 1. Botão em `<nav class="app-tabs">`: `id="tab-xx"`, `aria-controls="pane-xx"`, `<span class="tn">16</span>`
    e `<span class="bdg" id="bdg-xx">` (nunca 13).
 2. Painel vazio antes de `</main>`: `<div class="pane scB" id="pane-xx" role="tabpanel" aria-labelledby="tab-xx" hidden></div>`.
-3. Acrescentar `"xx"` no array `TABS` do script de integração (~linha 5394) e, se precisar,
+3. Acrescentar `"xx"` no array `TABS` de `js/entrada.js` e, se precisar,
    um gancho em `show()` (`if (t === "xx" && window.XX) window.XX.onShow();`).
-4. `js/xx.js` (IIFE, monta o painel) e `<script src="js/xx.js"></script>` no fim do `index.html`
-   **depois** das dependências (`mae_bridge.js`, `sw_cfgfile.js`, `sran_conv.js` etc.).
+4. `js/xx.js` (IIFE, monta o painel) e `<script src="js/xx.js?v=AAAAMMDDa"></script>` no fim do `index.html`
+   **depois** das dependências (`js/mae_bridge.js`, `js/sw_cfgfile.js`, `js/sran_conv.js` etc.). CSS da aba: injetado pelo JS com prefixo `#pane-xx`, só com variáveis do tema e os botões padrão.
 5. Seção no README.md (o subtítulo do cabeçalho é uma frase fixa; as abas só aparecem no menu lateral).
 6. Comandos de leitura extras → Rodada 1 (`ALL_CMDS`) ou botão "Ler do MAE" próprio.
-7. Scripts executáveis → `FIELDS` do `mae_exec.js`.
+7. Scripts executáveis → `FIELDS` do `js/mae_exec.js`.
 
 ## 9. Como conferir uma mudança (não há testes automatizados)
 
 ```bash
-for f in js/*.js mae_*.js; do node --check "$f"; done          # sintaxe dos .js
-node -e "const h=require('fs').readFileSync('index.html','utf8');const re=/<script>([\s\S]*?)<\/script>/g;let m,i=0;while(m=re.exec(h)){i++;new Function(m[1])}console.log(i,'blocos ok')"
+for f in js/*.js; do node --check "$f"; done                    # sintaxe de todos os .js
 node -e "require('./js/sran_conv.js');require('./js/sran_3g.js');require('./js/engsi_core.js');require('./js/sran20.js');console.log('núcleos ok')"
 python -m py_compile tools/mml_helper_v2.py
+npx prettier@3.3.3 --check --print-width 140 --trailing-comma none --arrow-parens avoid --quote-props preserve js/<arquivo>.js
 ```
-- Teste de núcleos com arquivos reais (backup, eRPD, ENG-SI) só se o usuário anexar — não há amostras no repo
-  (exceção: botão **Exemplo SR-CUEC51** da aba 1, texto embutido em `CA_TOOL.sample`).
+- Abra o `index.html` no navegador (senha `admin`), clique **Exemplo SR-CUEC51** na aba 1 e passe por todas as abas: o console não pode ter erro.
+- Teste de núcleos com arquivos reais (backup, eRPD, ENG-SI) só se o usuário anexar — não há amostras no repo.
 - Comandos contra o MAE só o usuário roda (precisa da VPN). Descreva o roteiro de teste no fim.
 
 ## 10. Git
@@ -207,14 +221,14 @@ python -m py_compile tools/mml_helper_v2.py
 
 ## Cache dos .js (regra fixa)
 
-- Os `<script src>` do fim do index.html têm `?v=AAAAMMDDx`. **Mudou um .js? Suba o `?v=` dele** — senão o navegador continua com o arquivo velho mesmo com a versão nova no selo.
+- Os `<script src>` e o `<link>` do `css/app.css` no index.html têm `?v=AAAAMMDDx`. **Mudou um .js/.css? Suba o `?v=` dele** — senão o navegador continua com o arquivo velho mesmo com a versão nova no selo.
 
 ## Versão do site (regra fixa)
 
-- O selo no rodapé (abaixo do ©) mostra a versão (`SITE_VERSION` no `<script>` logo após o `</header>` do index.html).
+- O selo no rodapé (abaixo do ©) mostra a versão (`SITE_VERSION` em `js/versao.js`).
 - **Toda publicação** sobe o número depois do ponto em +1 (7.8 → 7.9 → **7.10** → 7.11 …; nunca pula para 8.0 sozinho).
   A versão inteira (8.0, 9.0) só muda quando a Mayra disser que é uma mudança muito grande. Sobe em DOIS lugares, sempre iguais:
-  `SITE_VERSION` no index.html e `"v"` no `version.json`. Diga à Mayra o número novo ao publicar.
+  `SITE_VERSION` em `js/versao.js` e `"v"` no `version.json`. Diga à Mayra o número novo ao publicar.
 - A página confere o `version.json` (ao abrir, a cada 5 min e ao voltar para a aba); se houver versão
   mais nova, o selo fica laranja ("v6.5 → v6.6 ⟳") e um clique recarrega.
 
@@ -233,11 +247,26 @@ python -m py_compile tools/mml_helper_v2.py
 - Tabela que não pode ganhar o padrão (prévia de print, layout): `data-tbx="off"`.
 - Caixa de comandos de leitura → caixa de respostas: clique no comando leva à resposta (`PAIRS` ou `.cmd-block > pre` com textarea ao lado / `data-resp`). A caixa de respostas deve ter altura parecida com a lista de comandos.
 
-## Formatação e comentários (v7.44)
+## Código: formatação, comentários e nomes (regra fixa, v7.45)
 
-- `js/rs_4g.js`, `js/site_status.js`, `js/site_status_core.js`, `js/pw_umts.js`, `mae_bridge.js` e os scripts da Potência,
-  da Integração (Entrada/histórico) e do Clique no comando no `index.html` estão formatados com **Prettier**
-  (`printWidth 140`, `trailingComma none`, `arrowParens avoid`, `quoteProps preserve`; aspas do arquivo). Mantenha assim.
-- Toda função com mais de ~5 linhas tem um comentário `//` logo acima dizendo **o que faz e para quê** (em PT-BR, linguagem de RF).
-  Função nova: mesmo padrão. Regra de negócio dentro do código (ordem de MOD, limites da doc Huawei…): comentário na linha.
-- Os outros arquivos/blocos (CA_TOOL, PL_TOOL, IRAT, ENG-SI, sran_*) ainda estão no formato antigo (linhas longas).
+- **Todos** os `.js` estão formatados com **Prettier 3** (`printWidth 140`, `trailingComma none`, `arrowParens avoid`,
+  `quoteProps preserve`, aspas que o arquivo já usa). Linhas de dados gigantes ficam numa linha só com
+  `// prettier-ignore` acima. Mantenha assim (rode o Prettier no arquivo que mexer).
+- Todo arquivo começa com um comentário dizendo **o que ele é** (aba, papel, o que exporta).
+- Toda função com mais de ~5 linhas tem um comentário `//` logo acima dizendo **o que faz e para quê** (PT-BR, linguagem de RF).
+  Regra de negócio no meio do código (ordem de MOD, limites da doc Huawei…): comentário na linha.
+- Nomes curtos de estado (`S`, `M`, `K`, `R`, `ed`, `cur`…) são explicados num **glossário** comentado logo acima da
+  declaração, no topo de cada módulo grande (`rs_4g`, `site_status`, `potencia`, `placas`, `ca`, `irat`, `engsi`, `entrada`).
+  Variável nova de estado: nome descritivo ou entrada no glossário.
+
+## Visual: botões, cores, estilos (regra fixa, v7.45)
+
+- **Botões**: só `.primary` (vermelho, ação principal), `.ghost` (cinza, secundária), `.danger` (contorno vermelho,
+  apagar/parar), `.run` / `.mae-run` (verde, só "▶ Executar no site") + `.sm` (pequeno). Definidos uma vez no fim do
+  `css/app.css`. Não crie outro estilo de botão nem estilize `button` dentro de uma aba.
+- **Cores**: use as variáveis do `:root` (`--c-text`, `--c-muted`, `--c-border`, `--c-accent`, `--c-ok`, `--c-warn`,
+  `--c-danger`, `--c-info`, `--c-link`, `--c-faint`…). Cor literal só para dados (paleta dos basebands, canvas dos prints,
+  gráficos). Cor nova só se não houver uma parecida.
+- **Estilos**: nada de `style="…"` fixo no HTML/JS — use uma classe do componente ou um utilitário `u-*` do `css/app.css`
+  (`u-fs-12`, `u-mt-8`, `u-c-c-danger`…). `style` só para valor calculado em tempo real (largura de barra, cor por dado).
+- **Estado vazio**: aba inteira sem dados = `.empty-pane` (com botão "Ir para Entrada"); card/tabela sem dados = `.empty-note`.

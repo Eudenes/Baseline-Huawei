@@ -58,20 +58,20 @@
 
   var st = document.createElement("style");
   st.textContent =
-    "#pwU3 table.pw td.why{white-space:normal;min-width:260px;font-size:11.5px;color:var(--c-muted)}#pwU3 table.pw td.new.dn{color:#b42318}" +
+    "#pwU3 table.pw td.why{white-space:normal;min-width:260px;font-size:11.5px;color:var(--c-muted)}#pwU3 table.pw td.new.dn{color:var(--c-danger)}" +
     "#pwU3 .w{color:var(--c-muted);font-size:11px;margin-left:4px}#pwU3 table.pw input.ed{width:70px}#pwU3 .pw-tblwrap{margin-bottom:12px}";
   document.head.appendChild(st);
   var card = document.createElement("section");
   card.className = "pw-card";
   card.id = "pwU3";
   card.innerHTML =
-    '<div class="pw-scripthead"><h3 class="pw-h">4 · 3G (UMTS) — potência por portadora</h3><button class="pw-btn ghost" type="button" id="pwU3Re">↻ Recalcular</button></div>' +
-    '<p class="pw-note" style="margin-top:0">Portadoras por banda = o maior entre o site (células UMTS na mesma RRU e banda) e a planilha MOU 3G (UARFCN distintos na banda, RanSharing). ' +
+    '<div class="pw-scripthead"><h3 class="pw-h">4 · 3G (UMTS) — potência por portadora</h3><button class="ghost" type="button" id="pwU3Re">↻ Recalcular</button></div>' +
+    '<p class="pw-note u-mt-0">Portadoras por banda = o maior entre o site (células UMTS na mesma RRU e banda) e a planilha MOU 3G (UARFCN distintos na banda, RanSharing). ' +
     "Sugere <b>baixar</b> o MAXPWR quando a banda ganha portadora (expansão) ou passa do limite por canal da doc Huawei — nunca sobe sozinho. Edite o valor (0,1 dBm) se quiser outro. " +
     "A RNC (<code>MOD UCELL:MAXTXPOWER</code>) sai na seção 9 do RanSharing com os mesmos valores — ao baixar, rode a RNC <b>antes</b> do site.</p>" +
     '<div id="pwU3Tbl"></div>' +
     '<div class="pw-scripts"><div><div class="pw-sl">Aplicar no site <span id="pwU3Cnt" class="muted"></span></div><pre class="pw-pre" id="pwU3Script"></pre>' +
-    '<div class="pw-row"><button class="pw-btn primary" type="button" id="pwU3Copy">Copiar script 3G</button></div></div>' +
+    '<div class="pw-row"><button class="primary" type="button" id="pwU3Copy">Copiar script 3G</button></div></div>' +
     '<div><div class="pw-sl">Rollback (valores atuais)</div><pre class="pw-pre rb" id="pwU3Rb"></pre></div></div>';
   pane.appendChild(card);
 

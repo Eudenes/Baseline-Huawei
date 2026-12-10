@@ -31,7 +31,7 @@ Baseline (GitHub Pages) --HTTP--> helper no PC (127.0.0.1:8765) --TCP 31114--> M
    - Cria o link `mmlhelper://` usado pelo botão **Iniciar helper** da página (caso ele seja fechado).
 3. Pronto: nos próximos acessos o painel já abre com *helper OK*.
 
-Para atualizar: quando o helper do PC é mais velho que o publicado (`CFG.latest` no `mae_bridge.js`), a aba **Entrada** mostra o aviso com o link **⬇ Atualizar helper** — baixe, abra e espere o “PRONTO” (o instalador para o helper antigo e liga o novo).
+Para atualizar: quando o helper do PC é mais velho que o publicado (`CFG.latest` no `js/mae_bridge.js`), a aba **Entrada** mostra o aviso com o link **⬇ Atualizar helper** — baixe, abra e espere o “PRONTO” (o instalador para o helper antigo e liga o novo).
 Para remover: `Instalar_Helper_MML.bat remover`.
 
 > `Instalar_Helper_MML.bat` é gerado a partir de `tools/instalador_modelo.txt` +
@@ -492,6 +492,15 @@ licença → Mauricio Parussini · log → Marco Fiorani · CDD + BULKLOAD → V
   `google-apps-script/MailRegionais.gs`, atualize o `Historico.gs` (2 linhas `mail_`) e publique em
   **Implantar › Gerenciar implantações › ✎ › Versão: Nova versão › Implantar**. Antes disso, o card avisa
   "ainda não guarda as regionais" e tudo vale só no navegador.
+
+## Organização do código (v7.45)
+
+Para quem for mexer na ferramenta (o uso não mudou):
+- `index.html` tem só o HTML das abas; os estilos estão em `css/app.css` e todo o JavaScript em `js/` (um arquivo por aba ou função).
+- O código está formatado (uma instrução por linha) e cada função tem um comentário em português dizendo o que faz.
+- Botões têm um padrão único: vermelho (ação principal), cinza (secundária), contorno vermelho (apagar/parar) e verde (▶ Executar no site).
+- As versões antigas da página foram para a pasta `antigos/`.
+- O mapa técnico completo (onde fica cada coisa e as regras) está no `CLAUDE.md`.
 
 ## Tabelas — mesmo padrão em todas as abas (v7.42)
 

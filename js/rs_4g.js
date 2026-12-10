@@ -229,6 +229,7 @@
   }
 
   // ---------------------------------------------------------------- leitura da planilha MOU
+  // MOU = planilha MOU 4G lida (rows, mnc por UF); IDX = índice site → linhas da MOU. MOU3/IDX3 = o mesmo para o 3G.
   var MOU = null,
     IDX = {};
   var KEYS = {
@@ -476,6 +477,12 @@
   }
 
   // ---------------------------------------------------------------- estado
+  // Estado da aba (nomes curtos usados no arquivo todo):
+  //   S   = estado (site, plan = linhas da MOU do site, readText = leitura RS colada, U = edições do usuário, rnc, tx…)
+  //   M   = modelo calculado do site (resultado de model(): operadoras, TAC, MME, células, tx, rnc…)
+  //   K   = modelo da RNC (rncModel), N = modelo das células 3G novas (ncModel), T = modelo do TX VIVO
+  //   P   = parâmetros do bloco (K.p, T.p), R = leitura do site por comando ({ COMANDO: {rows, raw} })
+  //   U() = edições do usuário do site atual; g(row, "nome1", "nome2") = campo da linha por vários nomes possíveis
   var S = { site: "", plan: [], readText: "", readAt: "", U: {}, dirty: false, auto: "" };
   function U() {
     var k = core(S.site) || "_";
@@ -3519,72 +3526,72 @@
     "#pane-rs4g .r4-hero{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}",
     "#pane-rs4g .r4-hero h2{margin:0 0 4px;font-size:17px}#pane-rs4g .r4-hero p{margin:0;max-width:860px}",
     "#pane-rs4g .r4-chips{display:flex;gap:6px;flex-wrap:wrap}",
-    "#pane-rs4g .chip{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;background:#eef0f4;color:#475467;white-space:nowrap}",
-    "#pane-rs4g .chip.ok{background:var(--c-okbg,#e3f6ea);color:var(--c-ok,#16613a)}#pane-rs4g .chip.wa{background:var(--c-warnbg,#fff3dc);color:var(--c-warn,#8a5a00)}",
-    "#pane-rs4g .r4-act{border:1px solid #b8c2f5;background:#e8ecff;color:#4f63d8;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;cursor:pointer;margin:1px 2px}",
-    "#pane-rs4g .r4-act.off{background:#f2f4f7;color:#98a2b3;border-color:#d0d5dd;text-decoration:line-through}",
-    "#pane-rs4g .r4-offv{color:#98a2b3}",
-    "#pane-rs4g .r4-nmin{font:12.5px Consolas,monospace;padding:3px 6px;border:1px solid #e3c88a;background:#fffbea;border-radius:6px;width:150px}#pane-rs4g .r4-nmin.chg{border-color:#4f63d8;background:#eef0ff}",
-    "#pane-rs4g .chip.er{background:#fdecec;color:#c7000b}#pane-rs4g .chip.in{background:#e8ecff;color:#4f63d8}",
+    "#pane-rs4g .chip{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;background:var(--c-line2);color:var(--c-text2);white-space:nowrap}",
+    "#pane-rs4g .chip.ok{background:var(--c-okbg);color:var(--c-ok)}#pane-rs4g .chip.wa{background:var(--c-warnbg);color:var(--c-warn)}",
+    "#pane-rs4g .r4-act{border:1px solid #b8c2f5;background:var(--c-info-bg);color:var(--c-info);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;cursor:pointer;margin:1px 2px}",
+    "#pane-rs4g .r4-act.off{background:var(--c-bg);color:var(--c-faint);border-color:var(--c-ghost-h);text-decoration:line-through}",
+    "#pane-rs4g .r4-offv{color:var(--c-faint)}",
+    "#pane-rs4g .r4-nmin{font:12.5px Consolas,monospace;padding:3px 6px;border:1px solid var(--c-gold);background:var(--c-note-bg);border-radius:6px;width:150px}#pane-rs4g .r4-nmin.chg{border-color:var(--c-info);background:var(--c-info-bg)}",
+    "#pane-rs4g .chip.er{background:var(--c-danger-bg2);color:var(--c-accent)}#pane-rs4g .chip.in{background:var(--c-info-bg);color:var(--c-info)}",
     "#pane-rs4g .r4-grid{display:grid;grid-template-columns:minmax(300px,1fr) minmax(300px,2fr);gap:12px}",
     "#pane-rs4g .r4-two{display:grid;grid-template-columns:minmax(260px,1fr) minmax(300px,2fr);gap:12px}",
     "@media (max-width:980px){#pane-rs4g .r4-grid,#pane-rs4g .r4-two{grid-template-columns:1fr}}",
     "#pane-rs4g .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}",
-    "#pane-rs4g input[type=text],#pane-rs4g input:not([type]),#pane-rs4g select{font:13px 'Segoe UI',Arial,sans-serif;padding:6px 8px;border:1px solid var(--c-border,#dfe3eb);border-radius:6px;background:#fff}",
-    "#pane-rs4g textarea{width:100%;box-sizing:border-box;font:12.5px/1.4 Consolas,'Courier New',monospace;border:1px solid var(--c-border,#dfe3eb);border-radius:8px;padding:8px}",
-    "#pane-rs4g #r4Read{height:150px}#pane-rs4g .r4-out{height:460px;background:#0f172a;color:#d1fae5;border-color:#0f172a}",
+    "#pane-rs4g input[type=text],#pane-rs4g input:not([type]),#pane-rs4g select{font:13px 'Segoe UI',Arial,sans-serif;padding:6px 8px;border:1px solid var(--c-border);border-radius:6px;background:#fff}",
+    "#pane-rs4g textarea{width:100%;box-sizing:border-box;font:12.5px/1.4 Consolas,'Courier New',monospace;border:1px solid var(--c-border);border-radius:8px;padding:8px}",
+    "#pane-rs4g #r4Read{height:150px}#pane-rs4g .r4-out{height:460px;background:var(--mono-bg);color:#d1fae5;border-color:var(--mono-bg)}",
     "#pane-rs4g .cmd-block pre{max-height:190px;overflow:auto}",
     "#pane-rs4g table.r4t{border-collapse:collapse;width:100%;font-size:12.5px}",
-    "#pane-rs4g table.r4t th{background:#f7f8fb;color:#667085;font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid #dfe3eb;position:sticky;top:0}",
-    "#pane-rs4g table.r4t td{padding:5px 8px;border-bottom:1px solid #eef0f4;vertical-align:middle}",
+    "#pane-rs4g table.r4t th{background:var(--c-alt);color:var(--c-muted);font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid var(--c-border);position:sticky;top:0}",
+    "#pane-rs4g table.r4t td{padding:5px 8px;border-bottom:1px solid var(--c-line2);vertical-align:middle}",
     "#pane-rs4g table.r4t tr.off td{opacity:.45}#pane-rs4g table.r4t td.mono{font-family:Consolas,monospace}",
-    "#pane-rs4g table.r4t input{width:78px;padding:4px 6px;font:12px Consolas,monospace;border:1px solid #e3c88a;background:#fffbea;border-radius:4px}",
+    "#pane-rs4g table.r4t input{width:78px;padding:4px 6px;font:12px Consolas,monospace;border:1px solid var(--c-gold);background:var(--c-note-bg);border-radius:4px}",
     "#pane-rs4g table.r4t input.w{width:120px}#pane-rs4g table.r4t select{padding:3px 4px;font-size:12px}",
-    "#pane-rs4g .tw{max-height:420px;overflow:auto;border:1px solid #eef0f4;border-radius:8px}",
-    "#pane-rs4g .arrow{color:#c7000b;font-weight:700}#pane-rs4g .same{color:#98a2b3}",
+    "#pane-rs4g .tw{max-height:420px;overflow:auto;border:1px solid var(--c-line2);border-radius:8px}",
+    "#pane-rs4g .arrow{color:var(--c-accent);font-weight:700}#pane-rs4g .same{color:var(--c-faint)}",
     "#pane-rs4g .r4-par{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 12px}",
-    "#pane-rs4g .r4-par label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#667085}",
-    "#pane-rs4g .r4-par input{font:13px Consolas,monospace;padding:5px 7px;border:1px solid #e3c88a;background:#fffbea;border-radius:6px}",
-    "#pane-rs4g .r4-par input.chg{border-color:#4f63d8;background:#eef0ff}",
+    "#pane-rs4g .r4-par label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--c-muted)}",
+    "#pane-rs4g .r4-par input{font:13px Consolas,monospace;padding:5px 7px;border:1px solid var(--c-gold);background:var(--c-note-bg);border-radius:6px}",
+    "#pane-rs4g .r4-par input.chg{border-color:var(--c-info);background:var(--c-info-bg)}",
     "#pane-rs4g .r4-msg{border-radius:8px;padding:8px 12px;margin:6px 0;font-size:13px}",
-    "#pane-rs4g .r4-msg.wa{background:var(--c-warnbg,#fff3dc);color:var(--c-warn,#8a5a00)}#pane-rs4g .r4-msg.er{background:#fdecec;color:#9d0009}#pane-rs4g .r4-msg.ok{background:var(--c-okbg,#e3f6ea);color:var(--c-ok,#16613a)}",
+    "#pane-rs4g .r4-msg.wa{background:var(--c-warnbg);color:var(--c-warn)}#pane-rs4g .r4-msg.er{background:var(--c-danger-bg2);color:var(--c-accent2)}#pane-rs4g .r4-msg.ok{background:var(--c-okbg);color:var(--c-ok)}",
     "#pane-rs4g .r4-msg ul{margin:4px 0 0 18px;padding:0}",
     "#pane-rs4g .r4-pingonly{border:2px solid currentColor;padding:10px 14px;margin:8px 0 10px}#pane-rs4g .r4-pingonly .big{font-size:15px}#pane-rs4g .r4-pingonly button.mae-run{font-size:14px;padding:9px 16px;margin-left:0;margin-right:8px}",
-    "#pane-rs4g .r4-msg.in{background:#f1f3ff;color:#2c3a9e}#pane-rs4g .r4-msg .chip{margin:2px 2px 0 0}",
+    "#pane-rs4g .r4-msg.in{background:var(--c-ghost);color:var(--c-info-text)}#pane-rs4g .r4-msg .chip{margin:2px 2px 0 0}",
     "#pane-rs4g .r4-blk{display:flex;gap:14px;flex-wrap:wrap;margin:4px 0 8px}#pane-rs4g .r4-blk label{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:600}",
     "#pane-rs4g .kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px 14px;margin:6px 0}",
-    "#pane-rs4g .kv div{font-size:12.5px}#pane-rs4g .kv b{display:block;font-size:11px;color:#667085;font-weight:600;text-transform:uppercase;letter-spacing:.02em}",
+    "#pane-rs4g .kv div{font-size:12.5px}#pane-rs4g .kv b{display:block;font-size:11px;color:var(--c-muted);font-weight:600;text-transform:uppercase;letter-spacing:.02em}",
     "#pane-rs4g .radio{display:flex;gap:10px;flex-wrap:wrap}#pane-rs4g .radio label{display:flex;gap:4px;align-items:center;font-weight:600}",
-    "#pane-rs4g .need{outline:2px solid #e3a008;border-radius:6px;padding:2px 6px;background:#fff8e1}",
+    "#pane-rs4g .need{outline:2px solid #e3a008;border-radius:6px;padding:2px 6px;background:var(--c-warnbg)}",
     "#pane-rs4g .r4-list{width:100%;margin-top:8px;font:13px/1.5 Consolas,'Courier New',monospace;border:1px solid var(--border);border-radius:6px;padding:4px;background:var(--surface);color:var(--text)}",
     "#pane-rs4g .r4-list option{padding:2px 6px;border-radius:4px;cursor:pointer}",
     "#pane-rs4g .r4-listinfo{font-size:12.5px;margin-top:4px}",
-    "#pane-rs4g #r4TxCard{border-left:4px solid #4f63d8}",
+    "#pane-rs4g #r4TxCard{border-left:4px solid var(--c-info)}",
     "#pane-rs4g .r4-tx3{display:grid;grid-template-columns:repeat(3,minmax(260px,1fr));gap:12px;margin-top:6px}",
     "@media (max-width:1180px){#pane-rs4g .r4-tx3{grid-template-columns:1fr}}",
-    "#pane-rs4g .r4-box{border:1px solid #e4e7ee;border-radius:10px;padding:10px 12px;background:#fbfcfe}",
+    "#pane-rs4g .r4-box{border:1px solid var(--c-border);border-radius:10px;padding:10px 12px;background:var(--c-alt)}",
     "#pane-rs4g .r4-box h3{margin:0 0 6px;font-size:14px}",
     "#pane-rs4g .r4-box select{width:100%}",
     "#pane-rs4g #r4TxRead{height:110px}#pane-rs4g #r4TxEngTxt{height:90px}",
     "#pane-rs4g .r4-gwl{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}",
-    "#pane-rs4g .r4-gwl span{font:12px Consolas,monospace;background:#eef0ff;color:#2c3a9e;border-radius:6px;padding:3px 7px}",
-    "#pane-rs4g .r4-gwl span b{font-family:'Segoe UI',Arial,sans-serif;font-size:11px;margin-right:4px;color:#475467}",
+    "#pane-rs4g .r4-gwl span{font:12px Consolas,monospace;background:var(--c-info-bg);color:var(--c-info-text);border-radius:6px;padding:3px 7px}",
+    "#pane-rs4g .r4-gwl span b{font-family:'Segoe UI',Arial,sans-serif;font-size:11px;margin-right:4px;color:var(--c-text2)}",
     "#pane-rs4g .r4-txv{display:grid;grid-template-columns:1fr;gap:6px}",
-    "#pane-rs4g .r4-txv label{display:grid;grid-template-columns:118px 1fr;gap:2px 8px;align-items:center;font-size:12px;color:#475467;font-weight:600}",
-    "#pane-rs4g .r4-txv input{font:13px Consolas,monospace;padding:5px 7px;border:1px solid #e3c88a;background:#fffbea;border-radius:6px;min-width:0}",
-    "#pane-rs4g .r4-txv input.chg{border-color:#4f63d8;background:#eef0ff}#pane-rs4g .r4-txv small{grid-column:2;font-weight:400;color:#98a2b3;font-size:11px}",
-    "#pane-rs4g .r4-txv small.calc{color:#8a5a00}",
-    "#pane-rs4g table.r4t tr.vivo td{background:#f1f3ff}#pane-rs4g table.r4t input.lab{width:190px;border-color:#e3c88a}",
+    "#pane-rs4g .r4-txv label{display:grid;grid-template-columns:118px 1fr;gap:2px 8px;align-items:center;font-size:12px;color:var(--c-text2);font-weight:600}",
+    "#pane-rs4g .r4-txv input{font:13px Consolas,monospace;padding:5px 7px;border:1px solid var(--c-gold);background:var(--c-note-bg);border-radius:6px;min-width:0}",
+    "#pane-rs4g .r4-txv input.chg{border-color:var(--c-info);background:var(--c-info-bg)}#pane-rs4g .r4-txv small{grid-column:2;font-weight:400;color:var(--c-faint);font-size:11px}",
+    "#pane-rs4g .r4-txv small.calc{color:var(--c-warn)}",
+    "#pane-rs4g table.r4t tr.vivo td{background:var(--c-ghost)}#pane-rs4g table.r4t input.lab{width:190px;border-color:var(--c-gold)}",
     "#pane-rs4g .big{font-size:15px;font-weight:700}",
-    "#pane-rs4g .r4-drop{display:flex;flex-direction:column;align-items:center;gap:2px;border:2px dashed #9aa6e8;border-radius:10px;padding:14px 8px;background:#f4f6ff;color:#2c3a9e;cursor:pointer;margin-bottom:6px;text-align:center}",
-    "#pane-rs4g .r4-drop.over{background:#e3e8ff;border-color:#4f63d8}",
-    "#pane-rs4g .r4-h3{font-size:14px;margin:12px 0 4px}#pane-rs4g .r4-nt input{width:64px;font:12px var(--mono,Consolas,monospace)}#pane-rs4g .r4-nt input.chg{background:#fff6d6}#pane-rs4g .r4-nt input[type=checkbox],#pane-rs4g .r4-rc input[type=checkbox]{width:auto}",
-    "#pane-rs4g .r4-rc{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px}#pane-rs4g .r4-rc label{display:inline-flex;gap:5px;align-items:center;border:1px solid var(--c-border,#d0d5dd);border-radius:8px;padding:3px 8px;font-size:12.5px;cursor:pointer;background:var(--c-surface,#fff)}#pane-rs4g .r4-rc label.off{opacity:.5;text-decoration:line-through}#pane-rs4g .r4-rc label .mono{font-family:Consolas,monospace}",
+    "#pane-rs4g .r4-drop{display:flex;flex-direction:column;align-items:center;gap:2px;border:2px dashed #9aa6e8;border-radius:10px;padding:14px 8px;background:var(--c-bg);color:var(--c-info-text);cursor:pointer;margin-bottom:6px;text-align:center}",
+    "#pane-rs4g .r4-drop.over{background:var(--c-info-bg);border-color:var(--c-info)}",
+    "#pane-rs4g .r4-h3{font-size:14px;margin:12px 0 4px}#pane-rs4g .r4-nt input{width:64px;font:12px var(--mono,Consolas,monospace)}#pane-rs4g .r4-nt input.chg{background:var(--c-warnbg)}#pane-rs4g .r4-nt input[type=checkbox],#pane-rs4g .r4-rc input[type=checkbox]{width:auto}",
+    "#pane-rs4g .r4-rc{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px}#pane-rs4g .r4-rc label{display:inline-flex;gap:5px;align-items:center;border:1px solid var(--c-border);border-radius:8px;padding:3px 8px;font-size:12.5px;cursor:pointer;background:var(--c-surface,#fff)}#pane-rs4g .r4-rc label.off{opacity:.5;text-decoration:line-through}#pane-rs4g .r4-rc label .mono{font-family:Consolas,monospace}",
     "#pane-rs4g .r4-mou2{display:grid;grid-template-columns:1fr 1fr;gap:10px}#pane-rs4g .r4-mou2 .r4-mt{font-size:12px;color:var(--c-muted)}@media(max-width:820px){#pane-rs4g .r4-mou2{grid-template-columns:1fr}}",
     "#pane-rs4g .r4-drop.sm{flex-direction:row;justify-content:center;gap:8px;padding:8px;font-size:12.5px;margin:4px 0}",
     "#pane-rs4g textarea.r4-dropta{height:190px;min-height:120px;resize:vertical;white-space:pre;overflow:auto}",
-    "#pane-rs4g textarea.r4-dropta.over{outline:2px dashed #4f63d8;outline-offset:-2px;background:#eef1ff}",
-    "#pane-rs4g .r4-sitebig{font:700 16px Consolas,monospace;color:#1d2433}"
+    "#pane-rs4g textarea.r4-dropta.over{outline:2px dashed var(--c-info);outline-offset:-2px;background:var(--c-info-bg)}",
+    "#pane-rs4g .r4-sitebig{font:700 16px Consolas,monospace;color:var(--c-text)}"
   ].join("\n");
   document.head.appendChild(css);
 
@@ -3594,54 +3601,54 @@
     "TX VIVO (etapa 0: VLAN, IPs, rotas e PING), RAN Sharing (operadoras, TAC, MME VIVO, S1/X2, eNodeB ID, CELLOP) e ampliações (frequência/banda, nomes, novas células). Tudo que vem calculado pode ser ajustado nos campos amarelos.</p></div>" +
     '<div class="r4-chips" id="r4Chips"></div></section>' +
     '<section class="card" id="r4TxCard"><h2><span class="n">0</span>TX VIVO — configurar e testar (antes do RAN Sharing)</h2>' +
-    '<p class="muted" style="margin:0 0 4px">Cria a VLAN, o IP de serviço e o S1/X2 da VIVO, os hosts SCTP/UP, as rotas para o core VIVO e testa com PING, um por vez. ' +
+    '<p class="muted u-m-0-0-4">Cria a VLAN, o IP de serviço e o S1/X2 da VIVO, os hosts SCTP/UP, as rotas para o core VIVO e testa com PING, um por vez. ' +
     "Placa e ETHport vêm do <b>LST DEVIP</b>; IDs e RTIDX ocupados são pulados; o que já existe no site vira comentário. O RAN Sharing (seções 1 a 7) usa os MMEs e os hosts criados aqui.</p>" +
     '<div class="r4-tx3">' +
     '<div class="r4-box"><h3>a) Site e core VIVO — MME e SGW</h3>' +
-    '<div class="row" style="margin-top:0"><input id="r4TxSite" list="r4TxSiteDl" placeholder="site (ex.: SR-CFLL03)" autocomplete="off" style="width:170px;font:13px Consolas,monospace"><datalist id="r4TxSiteDl"></datalist>' +
+    '<div class="row u-mt-0"><input id="r4TxSite" list="r4TxSiteDl" placeholder="site (ex.: SR-CFLL03)" autocomplete="off" style="width:170px;font:13px Consolas,monospace"><datalist id="r4TxSiteDl"></datalist>' +
     '<button class="primary" type="button" id="r4TxSiteGo">Escolher</button><button class="ghost" type="button" id="r4TxSiteEnt" title="usar o site carregado na aba Entrada">Site da Entrada</button></div>' +
-    '<div id="r4TxGwSt" class="muted" style="font-size:12px"></div>' +
+    '<div id="r4TxGwSt" class="muted u-fs-12"></div>' +
     '<select id="r4TxGrp"></select><div id="r4TxGw"></div>' +
     '<label id="r4TxGwDrop" class="r4-drop sm"><input type="file" id="r4TxGwFile" accept=".xlsx,.xlsm,.xls,.xlsb" hidden><b>⬇ Arraste a planilha nova de core (MME/SGW)</b><span class="muted">ou clique</span></label>' +
-    '<div class="row" style="font-size:12px;margin-top:0"><button class="ghost" type="button" id="r4TxGwDef" title="voltar à planilha embutida">voltar à planilha padrão</button></div></div>' +
+    '<div class="row u-fs-12 u-mt-0"><button class="ghost" type="button" id="r4TxGwDef" title="voltar à planilha embutida">voltar à planilha padrão</button></div></div>' +
     '<div class="r4-box"><h3>b) ENG-SI — IPs da VIVO</h3>' +
-    '<label id="r4TxDrop" class="r4-drop"><input type="file" id="r4TxEngFile" accept=".xlsx,.xlsm,.xls,.xlsb,.csv" hidden><span class="big">⬇ Arraste a ENG-SI aqui</span><span class="muted" style="font-size:12px">ou clique para escolher o arquivo</span></label>' +
-    '<div class="row" style="margin:4px 0"><button class="ghost" type="button" id="r4TxEngDb" title="IPs já lidos de todas as ENG-SI (aba 15 · ENG-SI)">⇩ Usar o banco ENG-SI (aba 15)</button></div>' +
-    '<div id="r4TxEngSt" class="muted" style="font-size:12px"></div>' +
-    '<details style="margin:4px 0"><summary class="muted" style="cursor:pointer;font-size:12.5px">ou colar as linhas da ENG-SI (com o cabeçalho)</summary><textarea id="r4TxEngTxt" placeholder="Cole aqui (do Excel: cabeçalho + linha do site)"></textarea>' +
+    '<label id="r4TxDrop" class="r4-drop"><input type="file" id="r4TxEngFile" accept=".xlsx,.xlsm,.xls,.xlsb,.csv" hidden><span class="big">⬇ Arraste a ENG-SI aqui</span><span class="muted u-fs-12">ou clique para escolher o arquivo</span></label>' +
+    '<div class="row u-m-4-0"><button class="ghost" type="button" id="r4TxEngDb" title="IPs já lidos de todas as ENG-SI (aba 15 · ENG-SI)">⇩ Usar o banco ENG-SI (aba 15)</button></div>' +
+    '<div id="r4TxEngSt" class="muted u-fs-12"></div>' +
+    '<details class="u-m-4-0"><summary class="muted u-cur-pointer u-fs-12_5">ou colar as linhas da ENG-SI (com o cabeçalho)</summary><textarea id="r4TxEngTxt" placeholder="Cole aqui (do Excel: cabeçalho + linha do site)"></textarea>' +
     '<div class="row"><button class="ghost" type="button" id="r4TxEngGo">Usar colado</button><button class="ghost" type="button" id="r4TxEngClr">Limpar colado</button></div></details>' +
     '<div id="r4TxVals"></div></div>' +
     '<div class="r4-box"><h3>c) Leitura TX do site</h3><div class="cmd-block"><pre id="r4TxCmds"></pre><button class="copy-btn" type="button" id="r4TxCmdsCopy">Copiar</button></div>' +
     '<textarea id="r4TxRead" class="r4-dropta" placeholder="Cole aqui as respostas, arraste o .txt do log (ou use Ler TX do MAE)"></textarea>' +
     '<div class="row"><button class="primary" type="button" id="r4TxReadMae">▶ Ler TX do MAE</button><button class="ghost" type="button" id="r4TxReadGo">Processar colado</button>' +
-    '<button class="ghost" type="button" id="r4TxReadClr">Limpar</button></div><div id="r4TxReadSt" class="muted" style="font-size:12.5px"></div></div>' +
+    '<button class="ghost" type="button" id="r4TxReadClr">Limpar</button></div><div id="r4TxReadSt" class="muted u-fs-12_5"></div></div>' +
     "</div>" +
-    '<div id="r4TxDev" style="margin-top:12px"></div><div id="r4TxPar" style="margin-top:10px"></div><div id="r4TxMsg"></div>' +
-    '<h3 style="font-size:14px;margin:12px 0 6px">Script TX VIVO</h3>' +
+    '<div class="u-mt-12" id="r4TxDev"></div><div class="u-mt-10" id="r4TxPar"></div><div id="r4TxMsg"></div>' +
+    '<h3 class="u-fs-14 u-m-12-0-6">Script TX VIVO</h3>' +
     '<textarea id="r4TxOut" class="r4-out" spellcheck="false" style="height:340px"></textarea>' +
     '<div class="row"><button class="primary" type="button" id="r4TxCopy">Copiar script TX</button><button class="ghost" type="button" id="r4TxDl">Baixar .txt</button>' +
-    '<button class="ghost" type="button" id="r4TxRegen">↺ Regerar</button><span id="r4TxOutSt" class="muted" style="font-size:12.5px"></span></div>' +
-    '<p class="muted" style="font-size:12.5px;margin:6px 0 0">No <b>Executar no site</b>: para no 1º comando de configuração que falhar; cada <code>PING</code> roda sozinho e só depois sai o próximo (OK/NOK aparece abaixo); o <code>MOD DEVIP</code> de USERLABEL pede confirmação antes.</p>' +
-    '<textarea id="r4TxPingOut" hidden readonly></textarea><div id="r4TxPingOnlySt" class="muted" style="font-size:12.5px;margin-top:4px"></div>' +
-    '<div id="r4TxPing" style="margin-top:10px"></div></section>' +
+    '<button class="ghost" type="button" id="r4TxRegen">↺ Regerar</button><span id="r4TxOutSt" class="muted u-fs-12_5"></span></div>' +
+    '<p class="muted u-fs-12_5 u-m-6-0-0">No <b>Executar no site</b>: para no 1º comando de configuração que falhar; cada <code>PING</code> roda sozinho e só depois sai o próximo (OK/NOK aparece abaixo); o <code>MOD DEVIP</code> de USERLABEL pede confirmação antes.</p>' +
+    '<textarea id="r4TxPingOut" hidden readonly></textarea><div id="r4TxPingOnlySt" class="muted u-fs-12_5 u-mt-4"></div>' +
+    '<div class="u-mt-10" id="r4TxPing"></div></section>' +
     '<div class="r4-grid">' +
     '<section class="card"><h2><span class="n">1</span>Planilha MOU VIVO × TIM</h2>' +
     '<div class="r4-mou2">' +
-    '<div><b class="r4-mt">4G</b><label id="r4MouDrop" class="r4-drop sm"><input type="file" id="r4MouFile" accept=".xlsb,.xlsx,.xlsm" hidden><b>⬇ Planilha MOU 4G</b><span class="muted">arraste ou clique</span></label><div id="r4MouSt" class="muted" style="font-size:12px"></div></div>' +
-    '<div><b class="r4-mt">3G</b><label id="r4Mou3Drop" class="r4-drop sm"><input type="file" id="r4Mou3File" accept=".xlsb,.xlsx,.xlsm" hidden><b>⬇ Planilha MOU 3G</b><span class="muted">arraste ou clique</span></label><div id="r4Mou3St" class="muted" style="font-size:12px"></div></div>' +
-    '</div><p class="muted" style="margin:4px 0 0;font-size:11.5px">Ficam guardadas neste navegador; carregue de novo quando sair versão nova (a nova substitui a anterior do mesmo tipo). A do 3G é cruzada com a do 4G pelo SITE FÍSICO (seção 2).</p></section>' +
+    '<div><b class="r4-mt">4G</b><label id="r4MouDrop" class="r4-drop sm"><input type="file" id="r4MouFile" accept=".xlsb,.xlsx,.xlsm" hidden><b>⬇ Planilha MOU 4G</b><span class="muted">arraste ou clique</span></label><div id="r4MouSt" class="muted u-fs-12"></div></div>' +
+    '<div><b class="r4-mt">3G</b><label id="r4Mou3Drop" class="r4-drop sm"><input type="file" id="r4Mou3File" accept=".xlsb,.xlsx,.xlsm" hidden><b>⬇ Planilha MOU 3G</b><span class="muted">arraste ou clique</span></label><div id="r4Mou3St" class="muted u-fs-12"></div></div>' +
+    '</div><p class="muted u-m-4-0-0 u-fs-11_5">Ficam guardadas neste navegador; carregue de novo quando sair versão nova (a nova substitui a anterior do mesmo tipo). A do 3G é cruzada com a do 4G pelo SITE FÍSICO (seção 2).</p></section>' +
     '<section class="card"><h2><span class="n">2</span>Site</h2>' +
-    '<div class="row"><input id="r4Site" list="r4SiteDl" placeholder="SR-XXXXXX" autocomplete="off" style="width:160px"><datalist id="r4SiteDl"></datalist><button class="ghost" type="button" id="r4Find">Buscar na planilha</button>' +
+    '<div class="row"><input class="u-w-160" id="r4Site" list="r4SiteDl" placeholder="SR-XXXXXX" autocomplete="off"><datalist id="r4SiteDl"></datalist><button class="ghost" type="button" id="r4Find">Buscar na planilha</button>' +
     '<button class="ghost" type="button" id="r4UseLoaded">Usar o site da Entrada</button><span id="r4SiteSt"></span></div>' +
     '<select id="r4SiteList" class="r4-list" size="8" title="Sites da planilha MOU — clique para escolher"></select><div id="r4ListInfo" class="r4-listinfo muted"></div>' +
     '<div id="r4Plan"></div><div id="r4Plan3g"></div></section>' +
     "</div>" +
     '<section class="card"><h2><span class="n">3</span>Leitura RS do site</h2>' +
-    '<p class="muted" style="margin:0 0 6px">O botão <b>Ler do MAE</b> roda só os comandos ao lado e usa os dados que já estão na aba <b>Entrada</b> (células, setores e RRUs) — não roda a Entrada de novo. Se a Entrada estiver com outro site ou vazia, carregue o site lá antes. Também dá para colar a resposta.</p>' +
+    '<p class="muted u-m-0-0-6">O botão <b>Ler do MAE</b> roda só os comandos ao lado e usa os dados que já estão na aba <b>Entrada</b> (células, setores e RRUs) — não roda a Entrada de novo. Se a Entrada estiver com outro site ou vazia, carregue o site lá antes. Também dá para colar a resposta.</p>' +
     '<div class="r4-two"><div class="cmd-block"><pre id="r4Cmds"></pre><button class="copy-btn" type="button" id="r4CmdsCopy">Copiar</button></div>' +
     '<div><textarea id="r4Read" class="r4-dropta" placeholder="Cole aqui as respostas dos comandos ao lado, arraste o .txt do log (ou use Ler do MAE)"></textarea>' +
     '<div class="row"><button class="primary" type="button" id="r4ReadMae">▶ Ler do MAE (comandos RS)</button><button class="ghost" type="button" id="r4ReadGo">Processar colado</button>' +
-    '<button class="ghost" type="button" id="r4ReadClr">Limpar</button><span id="r4ReadSt" class="muted" style="font-size:12.5px"></span></div></div></div>' +
+    '<button class="ghost" type="button" id="r4ReadClr">Limpar</button><span id="r4ReadSt" class="muted u-fs-12_5"></span></div></div></div>' +
     '<div id="r4ReadSum"></div></section>' +
     '<section class="card"><h2><span class="n">4</span>Conferência site × planilha</h2><div id="r4Chk"></div></section>' +
     '<section class="card"><h2><span class="n">5</span>Células</h2><div id="r4Cells"></div><div id="r4New"></div></section>' +
@@ -3650,33 +3657,33 @@
     '<div class="r4-blk" id="r4Blk"></div><div id="r4Warn"></div>' +
     '<textarea id="rs4Out" class="r4-out" spellcheck="false"></textarea>' +
     '<div class="row"><button class="primary" type="button" id="rs4Copy">Copiar script</button><button class="ghost" type="button" id="r4Dl">Baixar .txt</button>' +
-    '<button class="ghost" type="button" id="r4Regen">↺ Regerar</button><span id="r4OutSt" class="muted" style="font-size:12.5px"></span></div>' +
-    '<p class="muted" style="font-size:12.5px;margin:6px 0 0">Comentários (<code>//</code>) não são enviados ao site. <code>#WAIT</code> é a espera do helper depois do <code>RST APP</code>. No <b>Executar no site</b>, o <code>CFM CB</code> e o <code>DSP APP</code> são vigiados (novo NAME / espera o eNodeB ficar Available). Se editar o script à mão, use <b>Regerar</b> para voltar ao calculado.</p></section>' +
+    '<button class="ghost" type="button" id="r4Regen">↺ Regerar</button><span id="r4OutSt" class="muted u-fs-12_5"></span></div>' +
+    '<p class="muted u-fs-12_5 u-m-6-0-0">Comentários (<code>//</code>) não são enviados ao site. <code>#WAIT</code> é a espera do helper depois do <code>RST APP</code>. No <b>Executar no site</b>, o <code>CFM CB</code> e o <code>DSP APP</code> são vigiados (novo NAME / espera o eNodeB ficar Available). Se editar o script à mão, use <b>Regerar</b> para voltar ao calculado.</p></section>' +
     '<section class="card"><h2><span class="n">8</span>Novas células 3G no site (NodeB existente)</h2>' +
-    '<p class="muted" style="margin:0 0 6px">Células da planilha MOU 3G que ainda não existem no site (<code>ULOCELL</code> da Entrada). Setor e banda pela sigla e pelo UARFCN; <b>Sector Equipment</b>, baseband e MAXPWR vêm da célula já existente no mesmo setor e banda (MAXPWR: card 4 da aba Potência). Corrija na tabela se precisar. Depois do site, crie na RNC (seção 9 · A).</p>' +
-    '<div class="row" style="margin:0 0 6px"><label class="muted" style="font-size:12.5px">3G em BBU separada — NE do 3G no MAE: <input id="r4Ne3g" placeholder="vazio = mesmo site" style="width:150px;text-transform:uppercase"></label>' +
-    '<button class="ghost sm" type="button" id="r4Ne3gLoad">Carregar na Entrada</button><span id="r4Ne3gSt" class="muted" style="font-size:12.5px"></span></div>' +
+    '<p class="muted u-m-0-0-6">Células da planilha MOU 3G que ainda não existem no site (<code>ULOCELL</code> da Entrada). Setor e banda pela sigla e pelo UARFCN; <b>Sector Equipment</b>, baseband e MAXPWR vêm da célula já existente no mesmo setor e banda (MAXPWR: card 4 da aba Potência). Corrija na tabela se precisar. Depois do site, crie na RNC (seção 9 · A).</p>' +
+    '<div class="row u-m-0-0-6"><label class="muted u-fs-12_5">3G em BBU separada — NE do 3G no MAE: <input class="u-w-150 u-tt-uppercase" id="r4Ne3g" placeholder="vazio = mesmo site"></label>' +
+    '<button class="ghost sm" type="button" id="r4Ne3gLoad">Carregar na Entrada</button><span id="r4Ne3gSt" class="muted u-fs-12_5"></span></div>' +
     '<div id="r4NewInfo"></div><div id="r4NewTbl"></div>' +
     '<textarea id="r4NewOut" class="r4-out" spellcheck="false" style="height:150px"></textarea>' +
-    '<div class="row"><button class="primary" type="button" id="r4NewCopy">Copiar script do site</button><button class="ghost" type="button" id="r4NewRegen">↺ Regerar</button><span id="r4NewSt" class="muted" style="font-size:12.5px"></span></div></section>' +
+    '<div class="row"><button class="primary" type="button" id="r4NewCopy">Copiar script do site</button><button class="ghost" type="button" id="r4NewRegen">↺ Regerar</button><span id="r4NewSt" class="muted u-fs-12_5"></span></div></section>' +
     '<section class="card"><h2><span class="n">9</span>RNC — RAN Sharing 3G</h2>' +
-    '<p class="muted" style="margin:0 0 6px">Roda na <b>RNC</b> (não no site): MOCN no NodeB, USAC do CN operator VIVO, DEA → CN operator group → ACT das células, licenças MOCN e, se a aba Potência sugerir, MAXTXPOWER. RNC, NodeB e LAC vêm da planilha MOU 3G (seção 1); os índices vêm da leitura da RNC.</p>' +
+    '<p class="muted u-m-0-0-6">Roda na <b>RNC</b> (não no site): MOCN no NodeB, USAC do CN operator VIVO, DEA → CN operator group → ACT das células, licenças MOCN e, se a aba Potência sugerir, MAXTXPOWER. RNC, NodeB e LAC vêm da planilha MOU 3G (seção 1); os índices vêm da leitura da RNC.</p>' +
     '<div class="r4-par" id="r4RncPar"></div>' +
-    '<div class="r4-two" style="margin-top:8px"><div class="cmd-block"><pre id="r4RncCmds"></pre><button class="copy-btn" type="button" id="r4RncCmdsCopy">Copiar</button></div>' +
+    '<div class="r4-two u-mt-8"><div class="cmd-block"><pre id="r4RncCmds"></pre><button class="copy-btn" type="button" id="r4RncCmdsCopy">Copiar</button></div>' +
     '<div><textarea id="r4RncRead" class="r4-dropta" placeholder="Cole aqui as respostas da RNC (ou use Ler da RNC)"></textarea>' +
     '<div class="row"><button class="primary" type="button" id="r4RncReadMae">▶ Ler da RNC</button><button class="ghost" type="button" id="r4RncReadGo">Processar colado</button>' +
-    '<button class="ghost" type="button" id="r4RncReadClr">Limpar</button><span id="r4RncReadSt" class="muted" style="font-size:12.5px"></span></div></div></div>' +
+    '<button class="ghost" type="button" id="r4RncReadClr">Limpar</button><span id="r4RncReadSt" class="muted u-fs-12_5"></span></div></div></div>' +
     '<div id="r4RncInfo"></div>' +
     '<h3 class="r4-h3">A · Criar as células novas na RNC <span id="r4RncNewCnt" class="muted"></span></h3>' +
-    '<p class="muted" style="font-size:12.5px;margin:0 0 4px">Sequência da planilha de criação, célula por célula, já no grupo TIM+VIVO (USAC TIM e VIVO). Se a RNC pedir <b>posição lógica</b>, o Executar repete o <code>ADD UCELLSETUP</code> com <code>SRN/SN/SSN</code> da célula modelo sozinho (linha <code>//SE FALHAR:</code>).</p>' +
+    '<p class="muted u-fs-12_5 u-m-0-0-4">Sequência da planilha de criação, célula por célula, já no grupo TIM+VIVO (USAC TIM e VIVO). Se a RNC pedir <b>posição lógica</b>, o Executar repete o <code>ADD UCELLSETUP</code> com <code>SRN/SN/SSN</code> da célula modelo sozinho (linha <code>//SE FALHAR:</code>).</p>' +
     '<textarea id="r4RncNewOut" class="r4-out" spellcheck="false" style="height:150px"></textarea>' +
-    '<div class="row"><button class="primary" type="button" id="r4RncNewCopy">Copiar criação na RNC</button><button class="ghost" type="button" id="r4RncNewRegen">↺ Regerar</button><span id="r4RncNewSt" class="muted" style="font-size:12.5px"></span></div>' +
+    '<div class="row"><button class="primary" type="button" id="r4RncNewCopy">Copiar criação na RNC</button><button class="ghost" type="button" id="r4RncNewRegen">↺ Regerar</button><span id="r4RncNewSt" class="muted u-fs-12_5"></span></div>' +
     '<h3 class="r4-h3">B · RAN Sharing (MOCN) das células marcadas</h3>' +
     '<div id="r4RncCells"></div>' +
     '<textarea id="r4RncOut" class="r4-out" spellcheck="false"></textarea>' +
     '<div class="row"><button class="primary" type="button" id="r4RncCopy">Copiar script RNC</button><button class="ghost" type="button" id="r4RncDl">Baixar .txt</button>' +
-    '<button class="ghost" type="button" id="r4RncRegen">↺ Regerar</button><span id="r4RncOutSt" class="muted" style="font-size:12.5px"></span></div>' +
-    '<p class="muted" style="font-size:12.5px;margin:6px 0 0">O <b>Executar</b> deste bloco roda na RNC indicada acima. Se a USAC ou a licença já existirem, o ADD falha — siga (o Executar pergunta). Licença: com a leitura, sai MOD para quem já tem e ADD para quem não tem; sem leitura saem os dois (um deles falha).</p></section>';
+    '<button class="ghost" type="button" id="r4RncRegen">↺ Regerar</button><span id="r4RncOutSt" class="muted u-fs-12_5"></span></div>' +
+    '<p class="muted u-fs-12_5 u-m-6-0-0">O <b>Executar</b> deste bloco roda na RNC indicada acima. Se a USAC ou a licença já existirem, o ADD falha — siga (o Executar pergunta). Licença: com a leitura, sai MOD para quem já tem e ADD para quem não tem; sem leitura saem os dois (um deles falha).</p></section>';
 
   $("r4Cmds").textContent = READ_CMDS.join("\n");
   $("r4TxCmds").textContent = TX_READ.join("\n");
@@ -3920,11 +3927,11 @@
         return chip(e ? (e.rows.length ? "ok" : "wa") : "er", k.replace(/^LST /, "") + (e ? " " + e.rows.length : " —"));
       });
     $("r4ReadSum").innerHTML =
-      '<div class="row" style="margin-top:8px">' +
+      '<div class="row u-mt-8">' +
       sum.join(" ") +
       "</div>" +
       (M.cellsFrom
-        ? '<p class="muted" style="font-size:12px;margin:2px 0 0">Células lidas de: ' + esc(M.cellsFrom) + " (" + M.cells.length + ")</p>"
+        ? '<p class="muted u-fs-12 u-m-2-0-0">Células lidas de: ' + esc(M.cellsFrom) + " (" + M.cells.length + ")</p>"
         : "");
     render3g();
     renderRnc();
@@ -4200,15 +4207,15 @@
   // células novas da planilha (que o site ainda não tem): placa/porta, RRU e parâmetros
   function renderNew() {
     if (!M.news.length) {
-      $("r4New").innerHTML = M.hasPlan ? '<p class="muted" style="margin:8px 0 0">Nenhuma célula nova na planilha para este site.</p>' : "";
+      $("r4New").innerHTML = M.hasPlan ? '<p class="muted u-m-8-0-0">Nenhuma célula nova na planilha para este site.</p>' : "";
       return;
     }
     var antTxt = function (a) {
       return a ? [a.cn, a.srn, a.sn, a.ch].join("/") : "";
     };
     var h =
-      '<h3 style="font-size:14px;margin:14px 0 6px">Novas células (planilha sem Local Cell no site)</h3>' +
-      '<p class="muted" style="font-size:12.5px;margin:0 0 6px">MORAN VIVO (4R-) usa o SECTOREQM do LTE da mesma banda e entra só nos TAs DUMMY + VIVO. MOCN sobre frequência do 3G cria SECTOREQM novo no setor do 3G. Antena = CN/SRN/SN/porta.</p>' +
+      '<h3 class="u-fs-14 u-m-14-0-6">Novas células (planilha sem Local Cell no site)</h3>' +
+      '<p class="muted u-fs-12_5 u-m-0-0-6">MORAN VIVO (4R-) usa o SECTOREQM do LTE da mesma banda e entra só nos TAs DUMMY + VIVO. MOCN sobre frequência do 3G cria SECTOREQM novo no setor do 3G. Antena = CN/SRN/SN/porta.</p>' +
       '<div class="tw"><table class="r4t"><thead><tr><th></th><th>LCID</th><th>Nome</th><th>Tipo</th><th>Banda / DL / BW</th><th>PCI</th><th>SECTOREQM</th><th>Sector ID</th><th>Antena 1</th><th>Antena 2</th><th>TXRX</th><th>Root seq.</th><th>Baseband</th><th>Origem</th></tr></thead><tbody>';
     M.news.forEach(function (n) {
       var dis = n.seNew ? "" : " disabled";
@@ -4238,7 +4245,7 @@
         n.id +
         '" value="' +
         esc(n.se) +
-        '"> <label style="font-size:11px"><input type="checkbox" data-nnew="' +
+        '"> <label class="u-fs-11"><input type="checkbox" data-nnew="' +
         n.id +
         '"' +
         (n.seNew ? " checked" : "") +
@@ -4283,14 +4290,14 @@
         '" value="' +
         esc(n.bb) +
         '"></td>' +
-        '<td style="font-size:12px">' +
+        '<td class="u-fs-12">' +
         esc(n.src === "lte" ? "LTE " + n.from : n.src === "umts" ? "3G " + n.from : n.note) +
         "</td></tr>";
     });
     h += "</tbody></table></div>";
     if (M.rruMods.length)
       h +=
-        '<p class="muted" style="font-size:12.5px;margin:6px 0 0">RRUs que passam a ser 3G+4G: ' +
+        '<p class="muted u-fs-12_5 u-m-6-0-0">RRUs que passam a ser 3G+4G: ' +
         M.rruMods
           .map(function (o) {
             return esc(o.cn + "/" + o.srn + "/" + o.sn + " → " + o.rn);
@@ -4414,7 +4421,7 @@
       E.c.length +
       " valor(es) achados para " +
       esc(S.site || "—") +
-      (E.notes.length ? '<div style="margin-top:3px">' + E.notes.map(esc).join("<br>") + "</div>" : "") +
+      (E.notes.length ? '<div class="u-mt-3">' + E.notes.map(esc).join("<br>") + "</div>" : "") +
       (ENG && !E.siteSeen && E.sites.length
         ? '<div class="row">' +
           E.sites
@@ -4498,7 +4505,7 @@
         }).join("") +
         "</datalist>";
       $("r4TxDev").innerHTML =
-        '<h3 style="font-size:14px;margin:0 0 6px">IPs do site hoje (LST DEVIP)' +
+        '<h3 class="u-fs-14 u-m-0-0-6">IPs do site hoje (LST DEVIP)' +
         (T.lab.length ? " · " + chip("wa", T.lab.length + " sem USER LABEL") : "") +
         "</h3>" +
         '<div class="tw"><table class="r4t"><thead><tr><th>SN</th><th>Porta</th><th>IP / máscara</th><th>USER LABEL</th><th>Sugestão (confirme para entrar no script)</th></tr></thead><tbody>' +
@@ -4516,13 +4523,13 @@
                   esc(d.ip) +
                   '" value="' +
                   esc(lb.txt) +
-                  '" placeholder="escolha o texto"> <label style="font-size:12px;font-weight:600"><input type="checkbox" data-labon="' +
+                  '" placeholder="escolha o texto"> <label class="u-fs-12 u-fw-600"><input type="checkbox" data-labon="' +
                   esc(d.ip) +
                   '"' +
                   (lb.on ? " checked" : "") +
                   (lb.txt ? "" : " disabled") +
                   "> confirmo</label>" +
-                  '<div class="muted" style="font-size:11px">' +
+                  '<div class="muted u-fs-11">' +
                   esc(lb.why) +
                   "</div>";
             return (
@@ -4603,7 +4610,7 @@
         : "");
     // PINGs
     $("r4TxPing").innerHTML = T.pings.length
-      ? '<h3 style="font-size:14px;margin:0 0 6px">Testes de PING (origem ' +
+      ? '<h3 class="u-fs-14 u-m-0-0-6">Testes de PING (origem ' +
         esc(V.s1x2 || "S1/X2 VIVO") +
         ")</h3>" +
         '<div class="tw"><table class="r4t"><thead><tr><th>Destino</th><th>IP</th><th>Resultado</th><th>Detalhe</th><th>Quando</th></tr></thead><tbody>' +
@@ -4617,9 +4624,9 @@
               esc(x.ip) +
               "</td><td>" +
               (r ? chip(r.ok ? "ok" : "er", r.ok ? "OK" : "NOK") : chip("", "não testado")) +
-              '</td><td style="font-size:12px">' +
+              '</td><td class="u-fs-12">' +
               esc(r ? r.msg : "") +
-              '</td><td style="font-size:12px">' +
+              '</td><td class="u-fs-12">' +
               esc(r ? r.at : "") +
               "</td></tr>"
             );
@@ -5043,7 +5050,7 @@
           esc(M.uf || "?") +
           ".</div>"
         : M.mmeFrom
-          ? '<div class="r4-msg ok" style="font-size:12.5px">MME VIVO: ' + esc(M.mmeFrom) + "</div>"
+          ? '<div class="r4-msg ok u-fs-12_5">MME VIVO: ' + esc(M.mmeFrom) + "</div>"
           : "") +
       '<div class="r4-par">' +
       PAR.map(function (x) {
@@ -5062,7 +5069,7 @@
         );
       }).join("") +
       "</div>" +
-      '<p class="muted" style="font-size:12px;margin:6px 0 0">SCTPHOST/UPHOST: os da VIVO da etapa 0 (S1 ' +
+      '<p class="muted u-fs-12 u-m-6-0-0">SCTPHOST/UPHOST: os da VIVO da etapa 0 (S1 ' +
       esc(M.tx.p.hS1) +
       " · X2 " +
       esc(M.tx.p.hX2) +
@@ -5150,7 +5157,7 @@
             .join("") +
           "</ul></div>"
         : "") +
-      '<div class="muted" style="font-size:12.5px">' +
+      '<div class="muted u-fs-12_5">' +
       n +
       " linha(s) de comando.</div>";
   }
@@ -5922,7 +5929,7 @@
           "</ul></div>"
         : "") +
       (N.needBb || N.aau.length
-        ? '<div class="r4-par" style="margin:6px 0">' +
+        ? '<div class="r4-par u-m-6-0">' +
           NCG_PAR.filter(function (x) {
             return x[0] !== "beam0" || N.aau.length;
           })
@@ -5948,7 +5955,7 @@
           "</div>"
         : "");
     $("r4NewTbl").innerHTML = !cs.length
-      ? '<p class="muted" style="font-size:12.5px">' +
+      ? '<p class="muted u-fs-12_5">' +
         (MOU3 ? "Nenhuma célula nova para este site." : "Carregue a planilha MOU 3G (seção 1).") +
         "</p>"
       : '<div class="tw r4-nt"><table class="r4t"><thead><tr><th title="marque as células que vão ser criadas">Criar</th><th>Célula</th><th>Cell ID</th><th>Banda · setor</th><th>DL / UL</th><th>PSC</th><th>LAC / RAC</th><th>Setor sugerido por</th><th>Site</th><th>RNC</th>' +
@@ -5991,7 +5998,7 @@
                 var k = x[0],
                   v = k === "bb" && c.bbNew ? c.bbUl : c.v[k];
                 return (
-                  '<td style="white-space:nowrap"><input data-nc="' +
+                  '<td class="u-ws-nowrap"><input data-nc="' +
                   esc(c.cid) +
                   '" data-k="' +
                   k +
@@ -6004,7 +6011,7 @@
                       ? ' title="baseband nova (campo acima)"'
                       : "") +
                   ">" +
-                  (k === "maxpwr" ? ' <span class="muted" style="font-size:11.5px">' + esc(ncW(c.maxpwr)) + "</span>" : "") +
+                  (k === "maxpwr" ? ' <span class="muted u-fs-11_5">' + esc(ncW(c.maxpwr)) + "</span>" : "") +
                   "</td>"
                 );
               }).join("") +
@@ -6487,7 +6494,7 @@
       return !OFF[c];
     }).length;
     el.innerHTML =
-      '<div class="r4-rc"><b style="font-size:12.5px">' +
+      '<div class="r4-rc"><b class="u-fs-12_5">' +
       on +
       "/" +
       ids.length +
@@ -6598,7 +6605,7 @@
     $("r4RncReadSt").textContent = S.rnc.at ? "leitura de " + S.rnc.at : "";
     $("r4RncInfo").innerHTML =
       (K.hasRead
-        ? '<div class="row" style="margin-top:6px">' +
+        ? '<div class="row u-mt-6">' +
           [
             chip(K.ops.length ? "ok" : "wa", "CN operators " + K.ops.length),
             chip(K.vo ? "ok" : "er", "VIVO " + (K.vo ? "idx " + K.vo.idx : "?")),
@@ -6999,14 +7006,14 @@
       return;
     }
     if (!MOU3) {
-      el.innerHTML = '<p class="muted" style="font-size:12.5px;margin:8px 0 0">3G: carregue a planilha MOU 3G na seção 1.</p>';
+      el.innerHTML = '<p class="muted u-fs-12_5 u-m-8-0-0">3G: carregue a planilha MOU 3G na seção 1.</p>';
       return;
     }
     var P = plan3Of(S.site),
       R = P.rows;
     if (!R.length) {
       el.innerHTML =
-        '<div class="r4-msg wa" style="margin-top:8px">3G: nada na planilha MOU 3G para o site físico ' +
+        '<div class="r4-msg wa u-mt-8">3G: nada na planilha MOU 3G para o site físico ' +
         esc(M.sf || M.endId || "—") +
         " nem para o NE " +
         esc(S.site) +
@@ -7021,7 +7028,7 @@
       return a === b || !b ? esc(a || "—") : esc(a || "—") + ' → <b class="chg">' + esc(b) + "</b>";
     };
     el.innerHTML =
-      '<h3 style="font-size:14px;margin:12px 0 4px">3G no mesmo site físico · ' +
+      '<h3 class="u-fs-14 u-m-12-0-4">3G no mesmo site físico · ' +
       R.length +
       " célula(s) · NodeB " +
       esc(Object.keys(nbs).join(", ")) +
@@ -7115,7 +7122,7 @@
         })
         .join("") +
       "</div>" +
-      '<div class="tw" style="margin-top:6px"><table class="r4t"><thead><tr><th>NodeB</th><th>Setor</th><th>Sigla</th><th>Cell ID</th><th>PSC</th><th>UARFCN DL</th><th>Portadora (atual → proj.)</th><th>Banda MHz</th><th>LAI VIVO</th><th>RAI VIVO</th><th>Status</th></tr></thead><tbody>' +
+      '<div class="tw u-mt-6"><table class="r4t"><thead><tr><th>NodeB</th><th>Setor</th><th>Sigla</th><th>Cell ID</th><th>PSC</th><th>UARFCN DL</th><th>Portadora (atual → proj.)</th><th>Banda MHz</th><th>LAI VIVO</th><th>RAI VIVO</th><th>Status</th></tr></thead><tbody>' +
       R.map(function (r) {
         return (
           "<tr><td>" +

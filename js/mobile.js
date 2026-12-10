@@ -9,19 +9,34 @@
   // O "Versão para computador" do Chrome no iPhone não resolve sozinho, porque a página pede width=device-width.
   var PC_KEY = "baselineHuawei.verPC";
   var phone = Math.min(screen.width || 9999, screen.height || 9999) <= 820;
-  var verPC = false; try { verPC = phone && localStorage.getItem(PC_KEY) === "1"; } catch (e) {}
+  var verPC = false;
+  try {
+    verPC = phone && localStorage.getItem(PC_KEY) === "1";
+  } catch (e) {}
   // a troca do viewport é feita logo no <head> do index.html (antes de desenhar a página)
   function pcBtn() {
     if (!phone || document.getElementById("verPcBtn")) return;
-    var b = document.createElement("button"); b.type = "button"; b.id = "verPcBtn";
+    var b = document.createElement("button");
+    b.type = "button";
+    b.id = "verPcBtn";
     b.textContent = verPC ? "📱 Ver como celular" : "🖥 Ver como no computador";
     b.title = verPC ? "Volta ao visual de celular" : "Mostra a página igual ao computador (dá para afastar e aproximar o zoom)";
-    b.style.cssText = "position:fixed;right:8px;bottom:8px;z-index:9999;font-size:" + (verPC ? "34px" : "12px") + ";padding:" + (verPC ? "14px 24px" : "6px 10px") +
+    b.style.cssText =
+      "position:fixed;right:8px;bottom:8px;z-index:9999;font-size:" +
+      (verPC ? "34px" : "12px") +
+      ";padding:" +
+      (verPC ? "14px 24px" : "6px 10px") +
       ";border-radius:16px;border:1px solid #ccc;background:rgba(255,255,255,.92);color:#333;box-shadow:0 1px 4px rgba(0,0,0,.2);opacity:.85";
-    b.addEventListener("click", function () { try { localStorage.setItem(PC_KEY, verPC ? "0" : "1"); } catch (e) {} location.replace(location.pathname + "?vista=" + (verPC ? "cel" : "pc") + Date.now().toString(36)); }); // navegação nova (o reload manteria o zoom antigo)
+    b.addEventListener("click", function () {
+      try {
+        localStorage.setItem(PC_KEY, verPC ? "0" : "1");
+      } catch (e) {}
+      location.replace(location.pathname + "?vista=" + (verPC ? "cel" : "pc") + Date.now().toString(36));
+    }); // navegação nova (o reload manteria o zoom antigo)
     document.body.appendChild(b);
   }
-  if (document.body) pcBtn(); else document.addEventListener("DOMContentLoaded", pcBtn);
+  if (document.body) pcBtn();
+  else document.addEventListener("DOMContentLoaded", pcBtn);
   if (verPC) return; // visual de computador: não aplica o CSS de celular
 
   var CSS = [
@@ -78,25 +93,38 @@
     "input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important;max-width:100%}",
     "}"
   ].join("\n");
+  // aplica o CSS de celular também dentro dos iframes (aba de Relatórios)
   function frames() {
     Array.prototype.forEach.call(document.querySelectorAll("iframe"), function (f) {
       function put() {
         try {
-          var d = f.contentDocument; if (!d || !d.head || d.getElementById("mob-css")) return;
-          var st = d.createElement("style"); st.id = "mob-css"; st.textContent = FRAME_CSS; d.head.appendChild(st);
-        } catch (e) { /* outra origem: não dá para mexer */ }
+          var d = f.contentDocument;
+          if (!d || !d.head || d.getElementById("mob-css")) return;
+          var st = d.createElement("style");
+          st.id = "mob-css";
+          st.textContent = FRAME_CSS;
+          d.head.appendChild(st);
+        } catch (e) {
+          /* outra origem: não dá para mexer */
+        }
       }
-      if (!f._mob) { f._mob = 1; f.addEventListener("load", put); }
+      if (!f._mob) {
+        f._mob = 1;
+        f.addEventListener("load", put);
+      }
       put();
     });
   }
   setInterval(frames, 1500);
 
+  // põe o CSS de celular por último no <head> (para valer por cima dos estilos injetados pelas abas)
   function add() {
     var st = document.getElementById("mob-css");
     if (st && st === document.head.lastElementChild) return;
     if (st) st.remove();
-    st = document.createElement("style"); st.id = "mob-css"; st.textContent = CSS;
+    st = document.createElement("style");
+    st.id = "mob-css";
+    st.textContent = CSS;
     document.head.appendChild(st);
   }
   add();
@@ -107,5 +135,7 @@
       var l = document.head.lastElementChild;
       if (l && l.id !== "mob-css" && (l.tagName === "STYLE" || l.tagName === "LINK")) add();
     }).observe(document.head, { childList: true });
-  } catch (e) { /* navegador antigo: fica só com o add() inicial */ }
+  } catch (e) {
+    /* navegador antigo: fica só com o add() inicial */
+  }
 })();
