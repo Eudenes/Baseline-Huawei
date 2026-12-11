@@ -23,7 +23,7 @@ MAE_IP, MAE_PORT = os.environ.get("MAE_IP", "10.220.30.9"), int(os.environ.get("
 EOL = b"\r\n"
 LOCAL_PORT = 8765
 END = "---    END"
-VERSION = "3.5"
+VERSION = "3.6"
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOG_FILE = os.path.join(HERE, "helper.log")
 PM_ROOT = "/opt/oss/server/var/fileint/pmneexport"
@@ -48,6 +48,7 @@ def logf(msg):
 # recusado (evita que uma pagina estranha mande comandos ao MAE).
 ALLOWED_ORIGINS = {
     "https://eudenes.github.io",
+    "https://baseline-huawei.eng-eudenes.workers.dev",  # Cloudflare (login proprio)
     "null",                         # index.html aberto direto do disco (file://)
 }
 LOCAL_ORIGIN = re.compile(r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$")

@@ -58,6 +58,7 @@ Versões antigas ficam em `antigos/` (não usadas, não editar).
 | `js/engsi_core.js` / `js/engsi.js` | 780 / 2,2k | Aba 15 · leitor de ENG-SI sem DOM e tela do banco. `ENGSI_CORE`, `window.ENGSI` |
 | `js/mml.js` | 750 | Aba 16 · Comandos MML (Command Editor do MAE): autocomplete, obrigatórios/condicionais, ajuda, script, ▶ Consultar/Executar. `window.MML` |
 | `data/mml/<ne>/` | 2 MB + 24 MB | Base de comandos RAN20 extraída do software da BTS: `index.json` (comandos/parâmetros) + `help/<id>.json` (ajuda). Gerada por `tools/mml_extract.py <arquivo.csp> <ne>` — **não editar à mão** |
+| `worker/index.js` + `wrangler.jsonc` + `.assetsignore` | 230 | **Login próprio no Cloudflare**: Worker na frente dos arquivos (`run_worker_first`), segredos `SESSION_SECRET` e `USERS` (hash PBKDF2), `/login`, `/login?gerar`, `/logout`, `/whoami`. Sem login nada é servido |
 | `js/mobile.js` | 140 | CSS para telas ≤ 820 px (todas as abas) |
 | `tools/mml_helper_v2.py` | 1,4k | Helper local Python (HTTP 127.0.0.1:8765 → MAE TCP 31114). `VERSION = "3.5"` |
 | `tools/instalador_modelo.txt` + `gerar_instalador.py` | — | Geram `tools/Instalar_Helper_MML.bat` (**não edite o .bat à mão**) |
@@ -141,7 +142,7 @@ Página (GitHub Pages) --HTTP--> helper 127.0.0.1:8765 --TCP 31114--> MAE 10.220
 - Versão mínima exigida por recurso: painel 2.1, SFTP 2.2, jobs/BKP 3.4, janela "Escolher pasta" 3.5 (as abas avisam "helper antigo").
 - **Mudou o helper?** Suba `VERSION` (e `CFG.latest` no `js/mae_bridge.js`, que mostra o aviso "⬇ Atualizar helper" na aba 1), rode `python tools/gerar_instalador.py` e faça commit do
   `.bat` gerado junto. O helper não pode ter linha começando com `'@`.
-- `ALLOWED_ORIGINS` do helper: `https://eudenes.github.io`, `null` (file://) e localhost.
+- `ALLOWED_ORIGINS` do helper: `https://eudenes.github.io`, `https://baseline-huawei.eng-eudenes.workers.dev` (Cloudflare), `null` (file://) e localhost. Endereço novo do site = acrescentar aqui e gerar o instalador.
 - Para um script novo ganhar **▶ Executar no site**, inclua o campo em `FIELDS` do `js/mae_exec.js`
   (`id` do textarea/pre, `after` = id do botão Copiar, `name`; opções `guard`, `askOnFail`,
   `retry`, `site`, `label`, `pingOnly`, `own` = roda no NE de `site()` sem exigir a Entrada, ex.: RNC).

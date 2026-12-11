@@ -750,3 +750,16 @@ O núcleo (`SRANCONV` em `js/sran_conv.js`) não usa DOM e roda também no node:
   e mostra a resposta (clique no comando → resposta). **▶ Executar no site** roda o script inteiro (alterações pedem confirmação).
 - Favoritos (★) e recentes ficam no navegador de cada um. Atualizar a base: `python tools/mml_extract.py <arquivo.csp> <ne>` e subir `DATA_V` em `js/mml.js`.
 
+
+## Login no Cloudflare (worker/index.js)
+
+- Endereço: https://baseline-huawei.eng-eudenes.workers.dev — todo pedido passa pelo Worker (`wrangler.jsonc`, `run_worker_first`):
+  sem sessão, só a tela de login responde (nenhum HTML, JS ou base MML sai sem login). Botão **Sair** no topo.
+- Segredos do Worker (Workers → baseline-huawei → Settings → Variables and Secrets → tipo **Secret**):
+  - `SESSION_SECRET`: texto aleatório longo (trocar derruba todas as sessões).
+  - `USERS`: JSON `{"usuario": "pbkdf2$100000$…$…", …}` — cada linha sai de **/login?gerar** (o hash é feito no navegador).
+    Tirar alguém = apagar a linha dele.
+- Senhas só como hash PBKDF2-SHA256 (100 mil iterações, sal por usuário); sessão de 12 h em cookie HttpOnly/Secure/SameSite=Strict
+  assinado (HMAC); 5 erros seguidos por IP+usuário bloqueiam 15 min (+ atraso a cada erro).
+  Reforço recomendado: regra de **Rate limiting** do WAF (plano grátis tem 1) no caminho `/login`.
+- No GitHub Pages / arquivo local continua a palavra-chave antiga (`admin`). Helper 3.6 aceita o endereço do Cloudflare.

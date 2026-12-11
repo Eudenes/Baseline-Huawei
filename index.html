@@ -7,28 +7,31 @@
 c="width=1280, initial-scale="+(Math.round(sw/1280*1000)/1000)+", minimum-scale=0.1, maximum-scale=5, user-scalable=yes";}}catch(e){}document.write('<meta name="viewport" content="'+c+'">');})();</script>
 <title>TELEBIT RAN - Ferramenta Huawei</title>
 <link rel="icon" type="image/png" href="https://i.imgur.com/S6EvitM.png">
-<link rel="stylesheet" href="css/app.css?v=20261210c">
+<link rel="stylesheet" href="css/app.css?v=20261211a">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="js/mobile.js?v=20261210c" defer></script>
 </head>
 <body>
 <script>
-
-  const senhaCorreta = "admin"; // 🔒 troque pela senha que quiser
-  const senhaDigitada = prompt("Digite a palavra-chave para acessar o site:");
-
-  if (senhaDigitada !== senhaCorreta) {
-    alert("Senha incorreta. Acesso negado.");
-    document.body.innerHTML = ""; // limpa a página
-    window.location.href = "https://google.com"; // opcional: redireciona
+  /* No Cloudflare o login de verdade é feito pelo Worker (worker/index.js) antes de a página abrir.
+     A palavra-chave abaixo só vale no GitHub Pages antigo e no arquivo aberto do disco. */
+  var TB_CF = location.protocol !== "file:" && location.hostname !== "eudenes.github.io" && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  if (!TB_CF) {
+    const senhaCorreta = "admin"; // 🔒 troque pela senha que quiser
+    const senhaDigitada = prompt("Digite a palavra-chave para acessar o site:");
+    if (senhaDigitada !== senhaCorreta) {
+      alert("Senha incorreta. Acesso negado.");
+      document.body.innerHTML = ""; // limpa a página
+      window.location.href = "https://google.com"; // opcional: redireciona
+    }
   }
-
 </script>
 <header class="app-head">
   <div class="app-top">
     <img class="app-logo" src="https://i.imgur.com/S6EvitM.png" alt="RF Team by Telebit" onerror="this.style.display='none'">
     <div class="app-title"><h1>TELEBIT RAN - Ferramenta Huawei</h1><span title="As abas ficam no menu lateral">Baseline, scripts MML e execução no MAE · RAN Huawei (SRAN · LTE · UMTS · NR)</span></div>
-    <div class="app-ne"><label for="histQuick" class="muted u-c-xcfd5e2">Site:</label><select id="histQuick" aria-label="Abrir site do histórico"><option value="">— histórico —</option></select><span id="neLbl"></span></div>
+    <div class="app-ne"><label for="histQuick" class="muted u-c-xcfd5e2">Site:</label><select id="histQuick" aria-label="Abrir site do histórico"><option value="">— histórico —</option></select><span id="neLbl"></span><a class="app-logout" id="logoutLnk" href="/logout" hidden title="Sair da ferramenta">Sair</a></div>
+    <script>if (window.TB_CF) document.getElementById("logoutLnk").hidden = false;</script>
   </div>
   <nav class="app-tabs" role="tablist" aria-label="Ferramentas">
     <button type="button" class="app-tab" role="tab" id="tab-in" aria-controls="pane-in" aria-selected="true"><span class="tn">1</span>Entrada &amp; histórico<span class="bdg" id="bdg-in"></span></button>
@@ -50,7 +53,7 @@ c="width=1280, initial-scale="+(Math.round(sw/1280*1000)/1000)+", minimum-scale=
     <button type="button" id="sideToggle" title="Recolher / expandir as abas"><span class="sti">«</span><span class="stl">Recolher abas</span></button>
   </nav>
 </header>
-<script src="js/versao.js?v=20261211c"></script>
+<script src="js/versao.js?v=20261211d"></script>
 <script src="js/abas_lateral.js?v=20261210c"></script>
 
 <main class="app">
@@ -1287,7 +1290,7 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
 <script src="js/irat.js?v=20261210c"></script>
 
 <script src="js/clique_comando.js?v=20261211a"></script>
-<script src="js/mae_bridge.js?v=20261210c"></script>
+<script src="js/mae_bridge.js?v=20261211a"></script>
 <script src="js/site_status_core.js?v=20261210c"></script>
 <script src="js/site_status.js?v=20261211a"></script>
 <script src="js/umts_new.js?v=20261210c"></script>

@@ -1,0 +1,13 @@
+// Cloudflare Worker da ferramenta: login próprio (worker/index.js) na frente dos arquivos estáticos do repositório.
+// Segredos (Settings → Variables and Secrets): SESSION_SECRET e USERS — ver worker/index.js e README (Login no Cloudflare).
+{
+  "name": "baseline-huawei",
+  "main": "worker/index.js",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "observability": { "enabled": true }
+}

@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """Extrai a base de comandos MML (igual ao Command Editor do MAE) do pacote de software da BTS (.csp).
 
-Uso:  python tools/mml_extract.py <arquivo.csp> <ne> [<saida>]
+Uso:  python tools/mml_extract.py <arquivo.csp>[,<outro.csp>…] <ne> [<saida>]
+      (.csp grande dividido em partes pelo 7-Zip: junte antes — Windows: copy /b comm.csp.001+comm.csp.002+… comm.csp)
       ne = enodeb | nodeb | comm | ...   saída padrão: data/mml
 O .csp guarda, compactados (zip/gzip), os arquivos da ajuda MML do WebLMT:
   - "<CMD>.xml"     macro do comando: parâmetros, faixas, listas, obrigatórios (must_give) e campos condicionais (child_select)
@@ -12,12 +13,34 @@ Só a versão em inglês de cada arquivo é usada. Gera <saida>/<ne>/index.json 
 import json, os, re, struct, sys, zlib, html
 
 
-def carve(path):
-    """Lê o .csp e devolve {nome: [conteúdo, ...]} de todos os arquivos zip/gzip embutidos."""
-    d = open(path, "rb").read()
-    out = {}
+def carve(path, out=None):
+    """Lê o .csp (mmap: aguenta arquivos de GB) e devolve {nome: [conteúdo, ...]} de todos os arquivos zip/gzip embutidos."""
+    import mmap
+
+    f = open(path, "rb")
+    d = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
+    out = {} if out is None else out
 
     def put(n, b):
+        # .gz dentro do pacote (comum no COMM): guarda já descompactado, com o nome sem .gz
+        if n.endswith(".gz") and b[:2] == b"\x1f\x8b":
+            try:
+                b = zlib.decompress(b, 47)
+                n = n[:-3]
+            except Exception:
+                pass
+        # .tar (ex.: weblmtmini/help.tar): abre e guarda cada arquivo
+        if n.endswith(".tar") or b[257:262] == b"ustar":
+            try:
+                import io, tarfile
+
+                with tarfile.open(fileobj=io.BytesIO(b)) as tf:
+                    for m in tf.getmembers():
+                        if m.isfile():
+                            put(os.path.basename(m.name), tf.extractfile(m).read())
+                return
+            except Exception:
+                pass
         out.setdefault(n, []).append(b)
 
     i = 0
@@ -221,9 +244,12 @@ def parse_help(t):
 
 
 def main():
-    src, ne = sys.argv[1], sys.argv[2]
+    srcs, ne = sys.argv[1].split(","), sys.argv[2]
+    src = " + ".join(os.path.basename(x) for x in srcs)
     outdir = os.path.join(sys.argv[3] if len(sys.argv) > 3 else "data/mml", ne)
-    files = carve(src)
+    files = {}
+    for x in srcs:
+        carve(x, files)
     trees = {}
     for n, b in files.items():
         if n.startswith("cmdtree") and n.endswith(".xml"):
@@ -255,7 +281,7 @@ def main():
                 nh += 1
     for c in cmds.values():
         c.pop("v", None)
-    idx = {"ne": ne, "src": os.path.basename(src), "cmds": [cmds[k] for k in sorted(cmds)]}
+    idx = {"ne": ne, "src": src, "cmds": [cmds[k] for k in sorted(cmds)]}
     json.dump(idx, open(os.path.join(outdir, "index.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print(ne, len(cmds), "comandos,", nh, "ajudas")
 

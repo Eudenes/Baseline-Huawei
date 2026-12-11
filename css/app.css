@@ -25,6 +25,7 @@ body{font-family:var(--font);background:var(--c-bg);color:var(--c-text);font-siz
 
 /* ===== Cabeçalho + abas ===== */
 .app-head{background:linear-gradient(90deg,var(--c-text),#3a1418);color:#fff;position:sticky;top:0;z-index:60;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.app-logout{margin-left:10px;font-size:12px;color:#cfd5e2;border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:3px 10px;text-decoration:none}.app-logout:hover{background:rgba(255,255,255,.12)}
 .app-top{display:flex;align-items:center;gap:14px;padding:10px 20px 8px;max-width:1800px;margin:0 auto}
 .app-logo{height:42px;width:auto;background:#fff;border-radius:6px;padding:3px 6px}
 .app-title h1{margin:0;font-size:18px;font-weight:600}
