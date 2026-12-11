@@ -736,3 +736,17 @@ no setor, já que não existe `EUCELLSECTOREQM` —, e `LST RHUB` (formato `Camp
 
 O núcleo (`SRANCONV` em `js/sran_conv.js`) não usa DOM e roda também no node:
 `node -e "const C=require('./js/sran_conv.js'); const r=C.convert(require('fs').readFileSync('ENBCFG.XML','latin1')); require('fs').writeFileSync(r.fileName, Buffer.from(C.finish(r.body).bytes))"`
+
+## Aba 16 · Comandos MML (editor de comandos, como o Command Editor do MAE)
+
+- Base **RAN20 (BTS3900_5900 V100R020C10SPC270)** extraída do próprio software do site (`.csp`, ajuda MML do WebLMT):
+  **eNodeB** (1.718 comandos, `rat_l.csp`) e **NodeB** (168, `rat_u.csp`). Comandos comuns da BBU (COMM) e RNC entram quando
+  houver os arquivos (`comm.csp`/`comm2.csp` divididos em partes ≤ 300 MB; software da BSC6910).
+- Digite parte do nome ou da descrição (autocomplete) ou cole uma linha MML e Enter (preenche os campos).
+- Obrigatórios com `*`; opcionais num bloco que abre/fecha; campos que dependem de outro (ex.: `ULEARFCNCFGIND=CFG` abre `ULEARFCN`)
+  aparecem só quando o "pai" é escolhido. Listas, switches (`SW-1&SW-0`), sub-campos (`HH&MM&SS`) e faixas validadas.
+- Avisos de risco do MAE aparecem quando o parâmetro que dispara o aviso é preenchido. **?** ao lado do parâmetro = significado (ajuda Huawei).
+- **+ Adicionar ao script** → caixa Script. **▶ Consultar (LST/DSP)** roda só as leituras no NE (campo NE; vazio = site da Entrada)
+  e mostra a resposta (clique no comando → resposta). **▶ Executar no site** roda o script inteiro (alterações pedem confirmação).
+- Favoritos (★) e recentes ficam no navegador de cada um. Atualizar a base: `python tools/mml_extract.py <arquivo.csp> <ne>` e subir `DATA_V` em `js/mml.js`.
+

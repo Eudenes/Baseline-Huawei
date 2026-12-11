@@ -1,0 +1,1 @@
+{"t":"Stop Cable Sequence Check Between Cells (STP INTERCELLCROSSFEEDERTST)","f":"<p>Use this command to stop a cable sequence check between cells.</p>","nt":"<p>None.</p>","ex":"To stop a cable sequence check between cells, run the following command:\nSTP INTERCELLCROSSFEEDERTST:;"}

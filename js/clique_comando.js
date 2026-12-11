@@ -11,7 +11,8 @@
     ['irQ', 'irIn'],
     ['r4Cmds', 'r4Read'],
     ['r4TxCmds', 'r4TxRead'],
-    ['r4RncCmds', 'r4RncRead']
+    ['r4RncCmds', 'r4RncRead'],
+    ['mmlScript', 'mmlResp']
   ];
   var $ = function (id) {
     return document.getElementById(id);
