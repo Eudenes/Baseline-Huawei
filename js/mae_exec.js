@@ -55,16 +55,6 @@
         return window.MML ? window.MML.neName() : "";
       }
     },
-    {
-      id: "mmlScript",
-      after: "mmlCopy",
-      name: "Comandos MML (aba 16)",
-      askOnFail: true,
-      own: "Carregue o site na Entrada ou digite o NE na aba Comandos MML.",
-      site: function () {
-        return window.MML ? window.MML.neName() : "";
-      }
-    },
     { id: "output", after: "copy", name: "Baseline · saída gerada", retry: true },
     { id: "rs4Out", after: "rs4Copy", name: "RanSharing · script", guard: true, askOnFail: true, site: rs4Site },
     { id: "r4TxOut", after: "r4TxCopy", name: "RanSharing · TX VIVO", guard: "tx", askOnFail: true, site: rs4Site },

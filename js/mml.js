@@ -1,10 +1,12 @@
-/* Aba 16 · Comandos MML — editor de comandos no mesmo arranjo do MML Command do MAE:
-   à esquerda a árvore de comandos (busca, favoritos, recentes); à direita, em cima, Resposta / Script / Histórico / Ajuda MML
-   e, embaixo, o Command Editor (comando + ★ + NE + ▶ Executar, painel de parâmetros em grade e a linha MML montada).
-   Base RAN20 extraída do software da BTS (tools/mml_extract.py → data/mml/<pasta>/index.json + help/<id>.json):
-   obrigatórios (*), campos condicionais (child_select), listas, switches (fieldarray), escolha múltipla (ATL), faixas
-   validadas, avisos de risco do MAE. LST/DSP rodam direto e a resposta entra na aba Resposta; alterações vão pela janela
-   do ▶ Executar no site (js/mae_exec.js, campos mmlOne e mmlScript), que pede confirmação. Exporta window.MML. */
+/* Aba 16 · Comandos MML — editor de comandos no mesmo arranjo do MML Command do MAE, ocupando a tela até embaixo:
+   à esquerda o site (NE) e a árvore de comandos (BBU/comum, eNodeB e NodeB juntos; busca, favoritos, recentes);
+   à direita, em cima, Resposta / Histórico / Ajuda MML (altura ajustável arrastando a barra) e, embaixo, o editor:
+   comando com autocomplete, grade de parâmetros e o SCRIPT (caixa escura editável, um comando por linha, aceita listas
+   grandes). A linha do comando aberto acompanha o formulário e vice-versa; clicar numa linha do script abre aquele
+   comando no formulário e na árvore. ▶ Executar roda o script (ou só as linhas selecionadas): só LST/DSP → resposta
+   aqui; com alteração → janela de execução com confirmação (js/mae_exec.js, campo mmlOne).
+   Base RAN20 extraída do software da BTS (tools/mml_extract.py → data/mml/<pasta>/index.json + help/<id>.json).
+   Exporta window.MML. */
 (function () {
   "use strict";
   var $ = function (id) {
@@ -18,28 +20,28 @@
     });
   }
 
-  // parts = pastas de data/mml juntadas numa lista só (o site roda os comandos do eNodeB e os comuns da BBU no mesmo NE)
-  var BASES = [
-    { id: "site4g", name: "Site LTE · eNodeB + BBU", parts: ["enodeb", "comm"] },
-    { id: "site3g", name: "Site 3G · NodeB + BBU", parts: ["nodeb", "comm"] },
-    { id: "enodeb", name: "Só eNodeB (LTE)", parts: ["enodeb"] },
-    { id: "comm", name: "Só BBU / comum (COMM)", parts: ["comm"] },
-    { id: "nodeb", name: "Só NodeB (3G)", parts: ["nodeb"] }
+  // pastas de data/mml que formam a base única (comando repetido: vale o da 1ª pasta da lista)
+  var PARTS = [
+    { id: "comm", name: "BBU / comum" },
+    { id: "enodeb", name: "eNodeB · LTE" },
+    { id: "nodeb", name: "NodeB · 3G" }
   ];
   var DATA_V = "20261211b"; // sobe quando a base em data/mml mudar (cache do navegador)
 
   // Glossário do estado:
-  //   PART[pasta] = promessa do index.json da pasta; DB[base] = base montada ({cmds, by: {NOME: cmd}, src})
-  //   S.ne base escolhida · S.cmd comando aberto · S.V valores por índice do parâmetro · S.help ajuda do comando
+  //   DB = base única {cmds (sem repetidos), by: {NOME: cmd}, parts: {pasta: [cmds]}}
+  //   S.cmd comando aberto · S.V valores por índice do parâmetro · S.help ajuda do comando
+  //   S.line linha do script ligada ao formulário (-1 = nenhuma) · S.sync true enquanto o script é reescrito pelo formulário
+  //   S.touched a linha atual já foi trabalhada (campo mexido, Enter no comando, linha do script) — senão o próximo comando escolhido
+  //   na árvore usa a mesma linha (só navegando)
   //   S.sug sugestões do autocomplete · S.sel sugestão destacada · S.all mostrar opcionais · S.tab aba de cima
   //   S.hist execuções da sessão [{t, ne, cmd, ok, msg}]
   // Comando (index.json): n nome, d descrição, g grupo "A › B", r risco, cf avisos [{p, m}], h id da ajuda, m obrigatórios,
   //   src pasta de origem, p parâmetros. Parâmetro: i índice, n nome, d descrição, t tipo (enum/fieldarray/string/complex/
   //   IPv4/IPv6/password; sem t = número), df padrão, r faixas, l tamanho, e lista, mv escolha múltipla, f switches,
   //   c sub-campos, cs condicionais [{v, x, o: abre, m: obriga}], pr formato.
-  var PART = {},
-    DB = {},
-    S = { ne: "", cmd: null, V: {}, help: null, sug: [], sel: 0, all: true, tab: "resp", hist: [] };
+  var DB = null,
+    S = { cmd: null, V: {}, help: null, line: -1, sync: false, touched: false, sug: [], sel: 0, all: true, tab: "resp", hist: [] };
   var LS = {
     get: function (k, d) {
       try {
@@ -59,56 +61,63 @@
 
   var st = document.createElement("style");
   st.textContent = [
-    // arranjo: árvore à esquerda; à direita a saída em cima e o editor embaixo (como no MAE)
     // campos no mesmo visual das outras abas (BKP/SW): borda fina, cantos 6px, foco vermelho suave
     "#pane-mml input[type=text],#pane-mml input[type=search],#pane-mml input[type=number],#pane-mml input[type=password],#pane-mml select,#pane-mml textarea{font-family:var(--font);font-size:13px;padding:7px 9px;border:1px solid var(--c-border);border-radius:6px;background:var(--c-surface);color:var(--c-text)}",
     "#pane-mml input:focus,#pane-mml select:focus,#pane-mml textarea:focus{outline:none;border-color:var(--c-accent);box-shadow:0 0 0 3px rgba(199,0,11,.12)}",
-    "#pane-mml .mm-app{display:grid;grid-template-columns:300px minmax(0,1fr);gap:12px;align-items:start}",
-    "#pane-mml .mm-nav{position:sticky;top:calc(var(--head-h,60px) + 8px);height:calc(100vh - var(--head-h,60px) - 28px);display:flex;flex-direction:column}",
-    "#pane-mml .mm-main{display:flex;flex-direction:column;gap:12px;min-width:0}",
+    // arranjo de tela cheia: altura calculada pelo JS (fit) até o fim da janela
+    "#pane-mml .mm-app{display:grid;grid-template-columns:310px minmax(0,1fr);gap:12px;height:600px}",
+    "#pane-mml .mm-nav{display:flex;flex-direction:column;min-height:0;margin:0}",
+    "#pane-mml .mm-main{display:flex;flex-direction:column;min-width:0;min-height:0}",
     "#pane-mml .mm-f-lbl{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600;color:var(--c-muted);margin-top:8px}",
-    "#pane-mml .mm-f-lbl select,#pane-mml .mm-f-lbl input{width:100%}",
+    "#pane-mml .mm-f-lbl input{width:100%}#pane-mml .mm-site input{font-family:var(--mono);font-weight:600;text-transform:uppercase}",
     "#pane-mml .mm-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}",
     "#pane-mml .mm-chip{font:11.5px var(--mono);border:1px solid var(--c-border);border-radius:12px;padding:2px 8px;cursor:pointer;background:var(--c-alt);color:var(--c-text)}",
     "#pane-mml .mm-chip:hover{border-color:var(--c-accent);color:var(--c-accent)}",
-    "#pane-mml .mm-sec{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--c-muted);margin:12px 0 2px}",
-    // árvore de comandos
-    "#pane-mml .mm-tree{flex:1;overflow:auto;border:1px solid var(--c-border);border-radius:8px;padding:6px 4px;margin-top:10px;font-size:12.5px;background:var(--c-alt);min-height:120px}",
-    "#pane-mml .mm-tree details{margin-left:10px}#pane-mml .mm-tree>details{margin-left:0}",
-    "#pane-mml .mm-tree summary{cursor:pointer;padding:2px 4px;border-radius:4px;color:var(--c-text)}",
-    "#pane-mml .mm-tree summary:hover{background:var(--c-surface)}#pane-mml .mm-tree summary i{color:var(--c-muted);font-style:normal;font-size:11px}",
-    "#pane-mml .mm-leaf{display:block;margin-left:18px;padding:2px 6px;border-radius:4px;cursor:pointer;font-family:var(--mono);font-size:12px;color:var(--c-link);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-    "#pane-mml .mm-leaf:hover{background:var(--c-surface)}#pane-mml .mm-leaf.on{background:var(--c-accent);color:#fff}",
+    "#pane-mml .mm-sec{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--c-muted);margin:10px 0 2px}",
+    // árvore: hierarquia com setas, linhas-guia por nível, pasta em negrito e contagem em selo
+    "#pane-mml .mm-tree{position:relative;flex:1;overflow:auto;border:1px solid var(--c-border);border-radius:8px;padding:6px 6px 10px;margin-top:10px;font-size:12.5px;background:var(--c-surface);min-height:120px}",
+    "#pane-mml .mm-tree details>div{margin-left:9px;padding-left:9px;border-left:1px dashed var(--c-border)}",
+    "#pane-mml .mm-tree summary{list-style:none;cursor:pointer;padding:3px 6px;border-radius:5px;color:var(--c-text);display:flex;align-items:center;gap:6px}",
+    "#pane-mml .mm-tree summary::-webkit-details-marker{display:none}",
+    "#pane-mml .mm-tree summary::before{content:'▸';color:var(--c-muted);font-size:11px;width:10px;transition:transform .12s}",
+    "#pane-mml .mm-tree details[open]>summary::before{transform:rotate(90deg)}",
+    "#pane-mml .mm-tree summary:hover{background:var(--c-alt)}",
+    "#pane-mml .mm-tree summary i{margin-left:auto;font-style:normal;font-size:10.5px;color:var(--c-muted);background:var(--c-alt);border:1px solid var(--c-border);border-radius:9px;padding:0 6px}",
+    "#pane-mml .mm-tree .l0>summary{font-weight:700;color:var(--c-accent);text-transform:uppercase;font-size:11.5px;letter-spacing:.05em;border-bottom:1px solid var(--c-line2);border-radius:0;margin-top:4px}",
+    "#pane-mml .mm-tree .l1>summary{font-weight:600}",
+    "#pane-mml .mm-leaf{display:block;padding:2px 6px;border-radius:5px;cursor:pointer;font-family:var(--mono);font-size:12px;color:var(--c-link);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    "#pane-mml .mm-leaf:hover{background:var(--c-alt)}#pane-mml .mm-leaf.on{background:var(--c-accent);color:#fff}",
     "#pane-mml .mm-leaf small{font-family:var(--font);color:var(--c-muted);margin-left:6px}#pane-mml .mm-leaf.on small{color:#fff}",
-    "#pane-mml .mm-flat .mm-leaf{margin-left:0}",
-    // saída (Resposta / Script / Histórico / Ajuda): abas no mesmo visual das abas da BKP/SW
+    // saída (Resposta / Histórico / Ajuda): abas no mesmo visual das abas da BKP/SW; altura ajustável pela barra
     "#pane-mml .mm-sub{display:flex;flex-wrap:wrap;gap:4px;padding:0 0 0 10px;align-items:flex-end}",
     "#pane-mml .mm-sub [role=tab]{font:700 12.5px var(--font);text-transform:uppercase;letter-spacing:.06em;background:var(--c-ghost);border:1px solid var(--c-ghost-h);border-bottom:0;border-radius:9px 9px 0 0;padding:8px 16px;cursor:pointer;color:#3d4656;user-select:none}",
     "#pane-mml .mm-sub [role=tab]:hover{background:var(--c-alt);color:var(--c-text)}",
     "#pane-mml .mm-sub [role=tab][aria-selected=true]{background:var(--c-accent);border-color:var(--c-accent);color:#fff;padding-top:10px}",
-    "#pane-mml .mm-pan{border:1px solid var(--c-border);border-top:3px solid var(--c-accent);border-radius:0 10px 10px 10px;background:var(--c-surface);padding:12px 14px;height:38vh;min-height:240px;display:flex;flex-direction:column}",
+    "#pane-mml .mm-pan{border:1px solid var(--c-border);border-top:3px solid var(--c-accent);border-radius:0 10px 10px 10px;background:var(--c-surface);padding:10px 12px;height:280px;display:flex;flex-direction:column;min-height:110px}",
     "#pane-mml .mm-pan>[data-p]{flex:1;display:flex;flex-direction:column;min-height:0}#pane-mml .mm-pan>[data-p][hidden]{display:none}",
     "#pane-mml .mm-pan textarea{flex:1;width:100%;resize:none;font-family:var(--mono);font-size:12px;line-height:1.45;min-height:0;background:var(--c-alt)}",
+    "#pane-mml .mm-split{height:12px;cursor:row-resize;display:flex;align-items:center;justify-content:center;flex:none;user-select:none}",
+    "#pane-mml .mm-split::before{content:'';width:56px;height:4px;border-radius:3px;background:var(--c-border)}#pane-mml .mm-split:hover::before,#pane-mml .mm-split.drag::before{background:var(--c-accent)}",
     "#pane-mml .mm-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}",
     "#pane-mml .mm-scroll{flex:1;overflow:auto;min-height:0}",
     "#pane-mml .mm-help{font-size:12.5px;line-height:1.5}#pane-mml .mm-help h3{margin:0 0 6px;font-size:14px}",
     "#pane-mml .mm-help h4{margin:12px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--c-muted)}",
     "#pane-mml .mm-help p{margin:3px 0}#pane-mml .mm-help pre{white-space:pre-wrap;font:12px var(--mono);background:var(--c-alt);padding:8px;border-radius:6px}",
     "#pane-mml .mm-help .hp{border-top:1px solid var(--c-line2);padding:6px 4px}#pane-mml .mm-help .hp b{font-family:var(--mono)}#pane-mml .mm-help .hp.on{background:var(--c-note-bg)}",
-    // editor
+    // editor (ocupa o resto da altura)
+    "#pane-mml .mm-ed{flex:1;display:flex;flex-direction:column;min-height:0;margin:0}",
     "#pane-mml .mm-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}",
     "#pane-mml .mm-q{position:relative;flex:1;min-width:260px}#pane-mml .mm-q input{width:100%;font-family:var(--mono);font-size:14px;font-weight:600;padding:8px 10px}",
     "#pane-mml .mm-star{font-size:20px;line-height:1;cursor:pointer;color:var(--c-muted);user-select:none;padding:4px}#pane-mml .mm-star.on{color:var(--c-gold)}",
-    "#pane-mml .mm-ne{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--c-muted)}#pane-mml .mm-ne input{width:140px;font-family:var(--mono);text-transform:uppercase}",
     "#pane-mml .mm-sug{position:absolute;left:0;right:0;top:100%;z-index:40;background:var(--c-surface);border:1px solid var(--c-border);border-radius:8px;box-shadow:0 10px 28px rgba(0,0,0,.16);max-height:340px;overflow:auto;margin-top:3px}",
     "#pane-mml .mm-sug div{padding:6px 10px;cursor:pointer;border-bottom:1px solid var(--c-line2);font-size:12.5px}#pane-mml .mm-sug div.on,#pane-mml .mm-sug div:hover{background:var(--c-alt)}",
     "#pane-mml .mm-sug b{font-family:var(--mono)}#pane-mml .mm-sug small{display:block;color:var(--c-muted);font-size:11px}",
-    "#pane-mml .mm-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px;color:var(--c-muted);margin:8px 0 10px;min-height:18px}",
+    "#pane-mml .mm-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px;color:var(--c-muted);margin:8px 0;min-height:18px}",
     "#pane-mml .mm-meta b{color:var(--c-text)}",
     "#pane-mml .mm-risk{font-size:11px;font-weight:700;border-radius:10px;padding:1px 8px;background:var(--c-warnbg);color:var(--c-warn)}#pane-mml .mm-risk.r3{background:var(--c-danger);color:#fff}",
     "#pane-mml .mm-sw{margin-left:auto;display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:600;color:var(--c-text);cursor:pointer}",
-    // painel de parâmetros em grade (rótulo à direita, controle ao lado — como no MAE)
-    "#pane-mml .mm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px 18px;max-height:34vh;overflow:auto;border:1px solid var(--c-border);border-radius:8px;padding:12px 12px 12px 6px}",
+    // grade de parâmetros (rótulo à direita, controle ao lado — como no MAE)
+    "#pane-mml .mm-grid{flex:1 1 0;min-height:70px;display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));align-content:start;gap:8px 18px;overflow:auto;border:1px solid var(--c-border);border-radius:8px;padding:12px 12px 12px 6px}",
     "#pane-mml .mm-f{display:grid;grid-template-columns:46% minmax(0,1fr);gap:8px;align-items:center}",
     "#pane-mml .mm-f .lb{text-align:right;font-size:12px;line-height:1.25;color:var(--c-text);cursor:help}",
     "#pane-mml .mm-f .lb span{display:block;font:11px var(--mono);color:var(--c-muted)}#pane-mml .mm-f.req .lb,#pane-mml .mm-f.req .lb span{color:var(--c-danger)}",
@@ -120,170 +129,228 @@
     "#pane-mml .mm-dd .pn{position:absolute;z-index:35;left:0;min-width:100%;width:max-content;max-width:460px;max-height:280px;overflow:auto;background:var(--c-surface);border:1px solid var(--c-border);border-radius:8px;box-shadow:0 10px 28px rgba(0,0,0,.16);padding:6px 8px}",
     "#pane-mml .mm-dd label{display:flex;gap:6px;align-items:center;font:11.5px var(--mono);padding:2px 0;white-space:nowrap}#pane-mml .mm-dd label input{width:auto}#pane-mml .mm-dd select{width:64px;flex:none}",
     "#pane-mml .mm-empty{grid-column:1/-1}",
-    "#pane-mml .mm-line{margin-top:10px;background:var(--mono-bg);border:1px solid var(--mono-border);color:var(--mono-text);font:13px/1.5 var(--mono);border-radius:6px;padding:9px 12px;white-space:pre-wrap;word-break:break-all;min-height:40px}",
-    "#pane-mml .mm-warn{font-size:12px;margin-top:6px;max-height:90px;overflow:auto}#pane-mml .mm-warn div{padding:2px 0}#pane-mml .mm-warn .w{color:var(--c-warn)}#pane-mml .mm-warn .e{color:var(--c-danger)}",
+    // script: caixa escura editável (um comando por linha)
+    "#pane-mml .mm-sh{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--c-muted)}#pane-mml .mm-sh b{color:var(--c-text);font-size:12.5px;text-transform:uppercase;letter-spacing:.05em}",
+    "#pane-mml textarea.mm-script{flex:0 0 auto;height:130px;min-height:70px;margin-top:4px;resize:vertical;background:var(--mono-bg);border-color:var(--mono-border);color:var(--mono-text);font-family:var(--mono);font-size:13px;line-height:1.55;padding:9px 12px}",
+    "#pane-mml textarea.mm-script:focus{border-color:var(--c-accent)}",
+    "#pane-mml .mm-warn{font-size:12px;margin-top:6px;max-height:70px;overflow:auto;flex:none}#pane-mml .mm-warn div{padding:2px 0}#pane-mml .mm-warn .w{color:var(--c-warn)}#pane-mml .mm-warn .e{color:var(--c-danger)}",
     "#pane-mml #mx-mmlOne{display:none}",
-    "@media (max-width:1100px){#pane-mml .mm-app{grid-template-columns:1fr}#pane-mml .mm-nav{position:static;height:auto;max-height:60vh}#pane-mml .mm-pan{height:auto;min-height:280px}}"
+    "@media (max-width:1100px){#pane-mml .mm-app{grid-template-columns:1fr;height:auto!important}#pane-mml .mm-nav{max-height:60vh}#pane-mml .mm-ed{min-height:520px}}"
   ].join("\n");
   document.head.appendChild(st);
 
   pane.innerHTML =
-    '<div class="mm-app">' +
-    // ----- esquerda: árvore de comandos
+    '<div class="mm-app" id="mmlApp">' +
+    // ----- esquerda: site e árvore de comandos
     '<aside class="step mm-nav">' +
-    '<div class="step-head"><span class="step-num">1</span><h2>Comandos</h2></div>' +
-    '<label class="mm-f-lbl">Base<select id="mmlBase">' +
-    BASES.map(function (b) {
-      return '<option value="' + b.id + '">' + esc(b.name) + "</option>";
-    }).join("") +
-    "</select></label>" +
-    '<label class="mm-f-lbl">Procurar<input id="mmlFind" type="search" placeholder="nome ou descrição do comando" autocomplete="off" spellcheck="false"></label>' +
+    '<div class="step-head"><span class="step-num">1</span><h2>Site e comandos</h2></div>' +
+    '<label class="mm-f-lbl mm-site">Site (NE) onde executar<input id="mmlNe" type="text" list="mmlNeList" autocomplete="off" spellcheck="false" placeholder="site da Entrada"></label>' +
+    '<datalist id="mmlNeList"></datalist>' +
+    '<label class="mm-f-lbl">Procurar comando<input id="mmlFind" type="search" placeholder="nome ou descrição" autocomplete="off" spellcheck="false"></label>' +
     '<div id="mmlChips"></div>' +
     '<div class="mm-tree" id="mmlTree"><div class="empty-note">Carregando…</div></div>' +
-    '<p class="instr u-mt-8" id="mmlInfo"></p>' +
+    '<p class="instr u-mt-8 u-m-0" id="mmlInfo"></p>' +
     "</aside>" +
     '<div class="mm-main">' +
-    // ----- direita, em cima: Resposta / Script / Histórico / Ajuda
+    // ----- direita, em cima: Resposta / Histórico / Ajuda
     "<section>" +
     '<nav class="mm-sub" role="tablist" id="mmlTabs">' +
     '<span role="tab" tabindex="0" data-t="resp" aria-selected="true">Resposta</span>' +
-    '<span role="tab" tabindex="0" data-t="scr" aria-selected="false">Script</span>' +
     '<span role="tab" tabindex="0" data-t="hist" aria-selected="false">Histórico</span>' +
     '<span role="tab" tabindex="0" data-t="help" aria-selected="false">Ajuda MML</span>' +
     "</nav>" +
-    '<div class="mm-pan">' +
-    '<div data-p="resp"><textarea id="mmlResp" readonly spellcheck="false" placeholder="As respostas dos comandos executados aparecem aqui (a mais nova embaixo)."></textarea>' +
+    '<div class="mm-pan" id="mmlPan">' +
+    '<div data-p="resp"><textarea id="mmlResp" readonly spellcheck="false" placeholder="As respostas aparecem aqui (a mais nova embaixo). Clique num LST/DSP do script para ir à resposta dele."></textarea>' +
     '<div class="mm-row"><button class="ghost sm" type="button" id="mmlRespCopy">Copiar resposta</button><button class="ghost sm" type="button" id="mmlRespClr">Limpar</button><span class="muted u-fs-12" id="mmlSt"></span></div></div>' +
-    '<div data-p="scr" hidden><textarea id="mmlScript" spellcheck="false" placeholder="Monte o comando no editor e clique em + Adicionar ao script (ou digite aqui). Uma linha por comando; linhas // são ignoradas."></textarea>' +
-    '<div class="mm-row"><button class="primary sm" type="button" id="mmlRead" title="Roda só as linhas LST/DSP no NE e mostra em Resposta">▶ Consultar LST/DSP</button>' +
-    '<button class="ghost sm" type="button" id="mmlCopy">Copiar</button><button class="ghost sm" type="button" id="mmlClr">Limpar</button></div></div>' +
     '<div data-p="hist" hidden><div class="mm-scroll" id="mmlHist"></div></div>' +
     '<div data-p="help" hidden><div class="mm-scroll mm-help" id="mmlHelp"><div class="empty-note">Escolha um comando.</div></div></div>' +
     "</div>" +
     "</section>" +
-    // ----- direita, embaixo: editor de comando
-    '<section class="step">' +
+    '<div class="mm-split" id="mmlSplit" title="Arraste para aumentar ou diminuir a área da resposta (duplo clique volta ao padrão)"></div>' +
+    // ----- direita, embaixo: editor
+    '<section class="step mm-ed">' +
     '<div class="step-head"><span class="step-num">2</span><h2>Editor de comando</h2>' +
     '<label class="mm-sw"><input type="checkbox" id="mmlAll"> Mostrar opcionais</label></div>' +
     '<div class="mm-bar u-mt-8">' +
     '<span class="mm-star" id="mmlFav" title="Favoritar">☆</span>' +
     '<div class="mm-q"><input id="mmlQ" type="text" autocomplete="off" spellcheck="false" placeholder="Digite o comando (ex.: LST CELL) ou cole uma linha MML e Enter"><div class="mm-sug" id="mmlSug" hidden></div></div>' +
-    '<label class="mm-ne">NE<input id="mmlNe" type="text" placeholder="site da Entrada" title="Vazio = site carregado na Entrada"></label>' +
-    '<button class="run" type="button" id="mmlRun" title="LST/DSP: roda e mostra em Resposta. Alteração: abre a janela de execução, com confirmação.">▶ Executar</button>' +
+    '<button class="run" type="button" id="mmlRun" title="Roda o script (ou só as linhas selecionadas). Só LST/DSP: resposta aqui. Com alteração: janela de execução, com confirmação.">▶ Executar</button>' +
     "</div>" +
     '<div class="mm-meta" id="mmlMeta"></div>' +
     '<div class="mm-grid" id="mmlForm"><div class="empty-note mm-empty">Escolha um comando na árvore ou digite acima.</div></div>' +
-    '<div class="mm-line" id="mmlLine">—</div>' +
+    '<div class="mm-sh"><b>Script</b><span>um comando por linha · pode colar uma lista · a linha do comando aberto acompanha os campos · clique numa linha para editá-la nos campos · linhas // são ignoradas</span></div>' +
+    '<textarea id="mmlScript" class="mm-script" spellcheck="false" placeholder="LST CELL:;"></textarea>' +
     '<div class="mm-warn" id="mmlWarn"></div>' +
-    '<div class="mm-row"><button class="ghost" type="button" id="mmlAdd">+ Adicionar ao script</button><button class="ghost" type="button" id="mmlCopyLine">Copiar linha</button><button class="ghost" type="button" id="mmlReset">Limpar campos</button>' +
+    '<div class="mm-row"><button class="ghost sm" type="button" id="mmlNew" title="Começa uma linha nova no script para o próximo comando">+ Nova linha</button>' +
+    '<button class="ghost sm" type="button" id="mmlReset">Limpar campos</button><button class="ghost sm" type="button" id="mmlCopy">Copiar script</button><button class="ghost sm" type="button" id="mmlClr">Limpar script</button>' +
     '<textarea id="mmlOne" hidden></textarea><span id="mmlOneAnchor"></span></div>' +
     "</section>" +
     "</div></div>";
   $("mmlAll").checked = S.all;
 
+  // ------------------------------------------------------------------ altura: tela cheia + barra de arrastar
+  // a aba vai até o fim da janela; a área da resposta tem a altura escolhida na barra (guardada no navegador)
+  function fit() {
+    var app = $("mmlApp");
+    if (pane.hidden || window.innerWidth <= 1100) return;
+    var top = app.getBoundingClientRect().top;
+    app.style.height = Math.max(560, window.innerHeight - top - 10) + "px";
+  }
+  window.addEventListener("resize", fit);
+  var ph = LS.get("ph", 0);
+  if (ph) $("mmlPan").style.height = ph + "px";
+  (function () {
+    var bar = $("mmlSplit"),
+      y0 = 0,
+      h0 = 0;
+    function move(e) {
+      var max = $("mmlApp").clientHeight - 330;
+      var h = Math.max(110, Math.min(max, h0 + (e.clientY - y0)));
+      $("mmlPan").style.height = h + "px";
+    }
+    function up() {
+      bar.classList.remove("drag");
+      document.removeEventListener("mousemove", move);
+      document.removeEventListener("mouseup", up);
+      LS.set("ph", $("mmlPan").offsetHeight);
+    }
+    bar.addEventListener("mousedown", function (e) {
+      e.preventDefault();
+      y0 = e.clientY;
+      h0 = $("mmlPan").offsetHeight;
+      bar.classList.add("drag");
+      document.addEventListener("mousemove", move);
+      document.addEventListener("mouseup", up);
+    });
+    bar.addEventListener("dblclick", function () {
+      $("mmlPan").style.height = "";
+      LS.set("ph", 0);
+    });
+  })();
+
+  // ------------------------------------------------------------------ site (NE)
+  function neName() {
+    var v = ($("mmlNe").value || "").trim().toUpperCase();
+    if (v) return v;
+    var l = $("neLbl");
+    return l ? l.textContent.split("·")[0].trim() : "";
+  }
+  // lista de sites: NEs do MAE (todos os tipos, inclusive RNC) + sites do histórico
+  function fillNeList() {
+    var seen = {},
+      out = [];
+    function add(n, t) {
+      n = String(n || "").trim();
+      if (!n || seen[n.toUpperCase()]) return;
+      seen[n.toUpperCase()] = 1;
+      out.push('<option value="' + esc(n) + '">' + esc(t || "") + "</option>");
+    }
+    try {
+      (window.MAE && window.MAE.neList ? window.MAE.neList() : []).forEach(function (n) {
+        add(n.name, n.type + (n.ip ? " · " + n.ip : ""));
+      });
+    } catch (e) {}
+    [].forEach.call(($("histQuick") || { options: [] }).options, function (o) {
+      if (o.value) add(o.textContent.split("·")[0], "histórico");
+    });
+    $("mmlNeList").innerHTML = out.join("");
+    var l = $("neLbl");
+    $("mmlNe").placeholder = (l && l.textContent.split("·")[0].trim()) || "digite ou escolha o site";
+  }
+  $("mmlNe").addEventListener("focus", fillNeList);
+
   // ------------------------------------------------------------------ base
-  // cada pasta de data/mml é baixada uma vez só e marcada com a origem (c.src = pasta, para achar a ajuda)
-  function loadPart(id) {
-    if (!PART[id])
-      PART[id] = fetch("data/mml/" + id + "/index.json?v=" + DATA_V)
-        .then(function (r) {
+  // baixa as três pastas e junta numa base só (o comando errado para o NE volta com erro na resposta)
+  function loadBase() {
+    $("mmlInfo").textContent = "Carregando a base…";
+    return Promise.all(
+      PARTS.map(function (pt) {
+        return fetch("data/mml/" + pt.id + "/index.json?v=" + DATA_V).then(function (r) {
           if (!r.ok) throw new Error("HTTP " + r.status);
           return r.json();
-        })
-        .then(function (d) {
-          d.cmds.forEach(function (c) {
+        });
+      })
+    )
+      .then(function (ds) {
+        var d = { cmds: [], by: {}, parts: {} };
+        ds.forEach(function (x, k) {
+          var id = PARTS[k].id;
+          d.parts[id] = [];
+          x.cmds.forEach(function (c) {
             c.src = id;
             c.U = c.n.toUpperCase();
             c.L = (c.n + " " + c.d + " " + (c.g || "")).toLowerCase();
+            if (d.by[c.U]) return; // repetido: fica o da 1ª pasta (BBU)
+            d.by[c.U] = c;
+            d.cmds.push(c);
+            d.parts[id].push(c);
           });
-          return d;
         });
-    return PART[id];
-  }
-  // carrega a base escolhida (junta as pastas dela), monta o índice por nome e desenha a árvore
-  function loadBase(ne) {
-    S.ne = ne;
-    LS.set("ne", ne);
-    var B = BASES.filter(function (b) {
-      return b.id === ne;
-    })[0];
-    var go = DB[ne]
-      ? Promise.resolve(DB[ne])
-      : Promise.all(B.parts.map(loadPart)).then(function (ds) {
-          var d = { cmds: [], by: {}, src: B.parts };
-          ds.forEach(function (x) {
-            x.cmds.forEach(function (c) {
-              if (d.by[c.U]) return; // mesmo comando nas duas pastas: fica o da 1ª
-              d.by[c.U] = c;
-              d.cmds.push(c);
-            });
-          });
-          d.cmds.sort(function (a, b) {
-            return a.U < b.U ? -1 : 1;
-          });
-          return (DB[ne] = d);
+        d.cmds.sort(function (a, b) {
+          return a.U < b.U ? -1 : 1;
         });
-    $("mmlInfo").textContent = "Carregando a base…";
-    return go
-      .then(function (d) {
-        $("mmlInfo").textContent = d.cmds.length + " comandos · RAN20 (V100R020C10SPC270)";
+        DB = d;
+        $("mmlInfo").textContent = d.cmds.length + " comandos (BBU + eNodeB + NodeB) · RAN20 V100R020C10SPC270";
         drawTree();
         drawChips();
-        return d;
       })
       .catch(function (e) {
         $("mmlInfo").textContent = "✖ Não consegui carregar a base: " + e.message;
       });
   }
-  function db() {
-    return DB[S.ne];
-  }
-  $("mmlBase").addEventListener("change", function () {
-    loadBase(this.value);
-  });
 
   // ------------------------------------------------------------------ árvore de comandos
-  // grupos do MAE ("A › B › C") viram pastas; com texto na busca, mostra a lista filtrada
+  // 1º nível = origem (BBU / eNodeB / NodeB); depois os grupos do MAE ("A › B › C"); com texto na busca, lista filtrada
   function drawTree() {
-    var d = db(),
-      el = $("mmlTree"),
+    var el = $("mmlTree"),
       q = $("mmlFind").value.trim();
-    if (!d) return;
+    if (!DB) return;
     if (q) {
       var L = suggest(q, 300);
-      el.innerHTML = L.length
-        ? '<div class="mm-flat">' + L.map(leaf).join("") + "</div>"
-        : '<div class="empty-note">Nenhum comando com “' + esc(q) + "”.</div>";
+      el.innerHTML = L.length ? L.map(leaf).join("") : '<div class="empty-note">Nenhum comando com “' + esc(q) + "”.</div>";
+      markLeaf();
       return;
     }
-    var root = { k: {}, c: [] };
-    d.cmds.forEach(function (c) {
-      if (c.hide) return;
-      var node = root;
-      (c.g || "Outros").split(" › ").forEach(function (g) {
-        node = node.k[g] || (node.k[g] = { k: {}, c: [], n: 0 });
-        node.n++;
-      });
-      node.c.push(c);
-    });
-    // pasta → <details> com contagem; comandos da pasta no fim
-    function draw(node) {
+    // pasta → <details class="lN"> com contagem; comandos da pasta no fim
+    function draw(node, lvl) {
       return (
         Object.keys(node.k)
           .map(function (g) {
             var x = node.k[g];
-            return "<details><summary>" + esc(g) + " <i>" + x.n + "</i></summary>" + draw(x) + "</details>";
+            return (
+              '<details class="l' +
+              Math.min(lvl, 2) +
+              '"><summary>' +
+              esc(g) +
+              " <i>" +
+              x.n +
+              "</i></summary><div>" +
+              draw(x, lvl + 1) +
+              "</div></details>"
+            );
           })
           .join("") + node.c.map(leaf).join("")
       );
     }
-    el.innerHTML = draw(root);
+    el.innerHTML = PARTS.map(function (pt) {
+      var root = { k: {}, c: [], n: 0 };
+      DB.parts[pt.id].forEach(function (c) {
+        if (c.hide) return;
+        var node = root;
+        root.n++;
+        (c.g || "Outros").split(" › ").forEach(function (g) {
+          node = node.k[g] || (node.k[g] = { k: {}, c: [], n: 0 });
+          node.n++;
+        });
+        node.c.push(c);
+      });
+      return '<details class="l0"><summary>' + esc(pt.name) + " <i>" + root.n + "</i></summary><div>" + draw(root, 1) + "</div></details>";
+    }).join("");
+    markLeaf();
   }
   function leaf(c) {
     return (
-      '<span class="mm-leaf' +
-      (S.cmd === c ? " on" : "") +
-      '" data-c="' +
+      '<span class="mm-leaf" data-c="' +
       esc(c.U) +
       '" title="' +
       esc(c.n + " — " + c.d + "\n" + (c.g || "")) +
@@ -294,19 +361,34 @@
       "</small></span>"
     );
   }
+  // destaca o comando aberto na árvore, abre as pastas dele e rola até ele (só dentro da árvore)
+  function markLeaf() {
+    var tree = $("mmlTree"),
+      hit = null;
+    [].forEach.call(tree.querySelectorAll(".mm-leaf"), function (x) {
+      var on = !!S.cmd && x.getAttribute("data-c") === S.cmd.U;
+      x.classList.toggle("on", on);
+      if (on) hit = x;
+    });
+    if (!hit) return;
+    for (var p = hit.parentElement; p && p !== tree; p = p.parentElement) if (p.tagName === "DETAILS") p.open = true;
+    var tr = tree.getBoundingClientRect(),
+      hr = hit.getBoundingClientRect();
+    if (hr.top < tr.top || hr.bottom > tr.bottom) tree.scrollTop += hr.top - tr.top - tree.clientHeight / 2;
+  }
   $("mmlFind").addEventListener("input", drawTree);
   $("mmlTree").addEventListener("click", function (e) {
     var l = e.target.closest("[data-c]");
-    if (l) openCmd(db().by[l.getAttribute("data-c")]);
+    if (l) openCmd(DB.by[l.getAttribute("data-c")]);
   });
 
   // ------------------------------------------------------------------ favoritos e recentes
   function favs() {
-    return LS.get("fav." + S.ne, []);
+    return LS.get("fav", []);
   }
   function drawChips() {
     var f = favs(),
-      h = LS.get("hist." + S.ne, []);
+      h = LS.get("hist", []);
     var chip = function (n) {
       return '<span class="mm-chip" data-c="' + esc(n) + '">' + esc(n) + "</span>";
     };
@@ -316,14 +398,14 @@
   }
   $("mmlChips").addEventListener("click", function (e) {
     var c = e.target.closest("[data-c]");
-    if (c && db() && db().by[c.getAttribute("data-c")]) openCmd(db().by[c.getAttribute("data-c")]);
+    if (c && DB && DB.by[c.getAttribute("data-c")]) openCmd(DB.by[c.getAttribute("data-c")]);
   });
   function pushRecent(n) {
-    var h = LS.get("hist." + S.ne, []).filter(function (x) {
+    var h = LS.get("hist", []).filter(function (x) {
       return x !== n;
     });
     h.unshift(n);
-    LS.set("hist." + S.ne, h.slice(0, 20));
+    LS.set("hist", h.slice(0, 20));
     drawChips();
   }
   $("mmlFav").addEventListener("click", function () {
@@ -332,7 +414,7 @@
       k = f.indexOf(S.cmd.U);
     if (k >= 0) f.splice(k, 1);
     else f.unshift(S.cmd.U);
-    LS.set("fav." + S.ne, f);
+    LS.set("fav", f);
     drawStar();
     drawChips();
   });
@@ -345,8 +427,7 @@
   // ------------------------------------------------------------------ autocomplete do editor
   // sugestões: começa com o texto → contém no nome → todas as palavras na descrição/grupo
   function suggest(q, max) {
-    var d = db();
-    if (!d) return [];
+    if (!DB) return [];
     q = q.trim();
     if (!q) return [];
     var U = q.toUpperCase().replace(/\s+/g, " "),
@@ -355,7 +436,7 @@
       a = [],
       b = [],
       c = [];
-    d.cmds.forEach(function (x) {
+    DB.cmds.forEach(function (x) {
       if (x.hide) return;
       if (x.U.indexOf(U) === 0) a.push(x);
       else if (x.U.replace(/\s/g, "").indexOf(UN) >= 0) b.push(x);
@@ -406,10 +487,13 @@
     } else if (e.key === "Enter") {
       e.preventDefault();
       var v = this.value.trim();
-      if (/[:;]/.test(v)) return fromLine(v);
-      var ex = db() && db().by[v.toUpperCase().replace(/\s+/g, " ")];
-      if (ex) return openCmd(ex);
-      if (S.sug[S.sel]) openCmd(S.sug[S.sel]);
+      if (/[:;]/.test(v)) return pasteLine(v);
+      var ex = DB && DB.by[v.toUpperCase().replace(/\s+/g, " ")];
+      var pick = ex || S.sug[S.sel];
+      if (pick) {
+        openCmd(pick);
+        S.touched = true; // Enter no comando = escolha de verdade (fica na linha)
+      }
     } else if (e.key === "Escape") $("mmlSug").hidden = true;
   });
   $("mmlSug").addEventListener("mousedown", function (e) {
@@ -555,27 +639,68 @@
     return { line: S.cmd.n + ":" + parts.join(",") + ";", errs: errs, warns: warns, L: L };
   }
 
+  // ------------------------------------------------------------------ script (caixa escura) ↔ formulário
+  function lines() {
+    return $("mmlScript").value.split("\n");
+  }
+  // índice da linha onde está o cursor
+  function caretLine() {
+    var ta = $("mmlScript");
+    return ta.value.slice(0, ta.selectionStart).split("\n").length - 1;
+  }
+  // escreve a linha do comando aberto no script (sem mexer nas outras linhas)
+  function writeLine(txt) {
+    var ta = $("mmlScript"),
+      L = lines();
+    if (S.line < 0) return;
+    while (L.length <= S.line) L.push("");
+    L[S.line] = txt;
+    var keep = ta === document.activeElement ? null : ta.scrollTop;
+    S.sync = true;
+    ta.value = L.join("\n");
+    S.sync = false;
+    if (keep != null) ta.scrollTop = keep;
+  }
+  // linha só com o comando (CMD:; sem parâmetros)
+  function bareLine(t) {
+    return !t.trim() || /^[A-Z]{2,4}\s+[A-Z0-9_]+\s*:?\s*;?\s*$/i.test(t.trim());
+  }
+  // escolhe a linha do script para um comando novo: a atual se estiver vazia ou se foi só navegação (sem mexer);
+  // senão, linha nova no fim
+  function takeLine() {
+    var L = lines();
+    if (S.line >= 0 && S.line < L.length && (!L[S.line].trim() || (!S.touched && bareLine(L[S.line])))) return S.line;
+    if (L.length && !L[L.length - 1].trim()) return L.length - 1;
+    return L.length;
+  }
+
   // ------------------------------------------------------------------ editor
-  // abre o comando (valores vazios ou os da linha colada), marca na árvore e busca a ajuda
-  function openCmd(c, vals) {
+  // abre o comando: valores (da linha colada/clicada ou vazios), linha do script ligada, árvore e ajuda
+  function openCmd(c, vals, lineIdx) {
     if (!c) return;
     S.cmd = c;
     S.V = vals || {};
+    S.line = lineIdx != null ? lineIdx : takeLine();
+    S.touched = lineIdx != null;
     $("mmlQ").value = c.n;
     $("mmlSug").hidden = true;
     pushRecent(c.U);
-    [].forEach.call($("mmlTree").querySelectorAll(".mm-leaf"), function (x) {
-      x.classList.toggle("on", x.getAttribute("data-c") === c.U);
-    });
     $("mmlMeta").innerHTML =
       "<b>" +
       esc(c.d) +
       "</b><span>·</span><span>" +
       esc(c.g || "") +
       "</span>" +
-      (c.r ? '<span class="mm-risk r' + c.r + '">' + (c.r >= 3 ? "risco alto" : "risco") + "</span>" : "");
+      (c.r ? '<span class="mm-risk r' + c.r + '">' + (c.r >= 3 ? "risco alto" : "risco") + "</span>" : "") +
+      '<span class="muted">· linha ' +
+      (S.line + 1) +
+      " do script</span>";
     drawStar();
-    drawForm();
+    drawForm(lineIdx != null);
+    if ($("mmlFind").value.trim() && !$("mmlTree").querySelector('[data-c="' + c.U + '"]')) {
+      $("mmlFind").value = "";
+      drawTree();
+    } else markLeaf();
     loadHelp(c);
   }
   function plain(html) {
@@ -656,7 +781,7 @@
               '<option value="' +
               esc(e[0]) +
               '"' +
-              (v === e[0] ? " selected" : "") +
+              (String(v).toUpperCase() === String(e[0]).toUpperCase() ? " selected" : "") +
               ">" +
               esc(e[0]) +
               (e[1] ? " (" + esc(e[1]) + ")" : "") +
@@ -708,8 +833,8 @@
       '">'
     );
   }
-  // painel de parâmetros: grade com rótulo à direita (descrição + NOME), obrigatórios em vermelho com *
-  function drawForm() {
+  // grade de parâmetros: rótulo à direita (descrição + NOME), obrigatórios em vermelho com *; noWrite = veio do script
+  function drawForm(noWrite) {
     var c = S.cmd;
     if (!c) return;
     var L = layout(),
@@ -750,13 +875,13 @@
             .join("")
         : '<div class="empty-note mm-empty">' + (c.p.length ? "Sem parâmetros obrigatórios." : "Comando sem parâmetros.") + "</div>") +
       (hid > 0 ? '<div class="mm-empty muted u-fs-12">' + hid + " opcionais escondidos — ligue “Mostrar opcionais”.</div>" : "");
-    drawLine();
+    drawLine(noWrite);
   }
-  // linha MML montada + pendências e avisos
-  function drawLine() {
+  // linha do comando no script + pendências e avisos
+  function drawLine(noWrite) {
     if (!S.cmd) return;
     var b = buildLine();
-    $("mmlLine").textContent = b.line;
+    if (!noWrite) writeLine(b.line);
     $("mmlWarn").innerHTML =
       b.errs
         .map(function (e) {
@@ -770,7 +895,7 @@
         .join("");
     return b;
   }
-  // digitação: guarda o valor; campo que abre/fecha outros redesenha a grade, os demais só atualizam a linha
+  // digitação nos campos: guarda o valor; campo que abre/fecha outros redesenha a grade, os demais só a linha
   function onField(e) {
     var t = e.target,
       i = t.getAttribute && t.getAttribute("data-i");
@@ -794,6 +919,7 @@
         }));
       a[+t.getAttribute("data-c")] = t.value.trim();
     } else S.V[i] = t.value;
+    S.touched = true;
     if (p.cs) {
       var wasOpen = !!t.closest("details");
       drawForm();
@@ -834,23 +960,25 @@
   $("mmlAll").addEventListener("change", function () {
     S.all = this.checked;
     LS.set("all", S.all);
-    drawForm();
+    drawForm(true);
   });
   $("mmlReset").addEventListener("click", function () {
+    if (!S.cmd) return;
     S.V = {};
     drawForm();
   });
-  $("mmlCopyLine").addEventListener("click", function () {
-    if (S.cmd) copyTxt(buildLine().line, this);
-  });
-  $("mmlAdd").addEventListener("click", function () {
-    if (!S.cmd) return;
-    var b = buildLine();
-    if (b.errs.length && !confirm("Há pendências:\n\n" + b.errs.join("\n") + "\n\nAdicionar assim mesmo?")) return;
+  $("mmlNew").addEventListener("click", function () {
     var ta = $("mmlScript");
-    ta.value = (ta.value.replace(/\s+$/, "") ? ta.value.replace(/\s+$/, "") + "\n" : "") + b.line;
-    ta.dispatchEvent(new Event("input"));
-    showTab("scr");
+    if (ta.value && !/\n$/.test(ta.value)) ta.value += "\n";
+    S.line = lines().length - 1;
+    S.cmd = null;
+    S.V = {};
+    $("mmlQ").value = "";
+    $("mmlMeta").innerHTML = '<span class="muted">Linha ' + (S.line + 1) + " do script: escolha o próximo comando.</span>";
+    $("mmlForm").innerHTML = '<div class="empty-note mm-empty">Escolha um comando na árvore ou digite acima.</div>';
+    $("mmlWarn").innerHTML = "";
+    markLeaf();
+    $("mmlQ").focus();
   });
 
   // ------------------------------------------------------------------ ajuda
@@ -892,14 +1020,14 @@
                 })
                 .join("")
             : "");
-        drawForm(); // os rótulos ganham o significado no title
+        drawForm(true); // os rótulos ganham o significado no title
       })
       .catch(function () {
         el.innerHTML = '<div class="empty-note">Ajuda não encontrada.</div>';
       });
   }
 
-  // ------------------------------------------------------------------ linha colada → formulário
+  // ------------------------------------------------------------------ linha MML → formulário
   // separa "A=1,B="x,y",C=S1-1&S2-0" respeitando aspas
   function splitParams(s) {
     var out = [],
@@ -916,14 +1044,13 @@
     if (cur.trim()) out.push(cur);
     return out;
   }
-  // abre o comando de uma linha MML colada e preenche os campos com os valores dela
-  function fromLine(line) {
-    var m = line.trim().match(/^([A-Z]{2,4}\s+[A-Z0-9_]+)\s*:?(.*?);?\s*$/i);
-    var c = m && db() && db().by[m[1].toUpperCase().replace(/\s+/g, " ")];
-    if (!c) {
-      $("mmlMeta").innerHTML = '<span class="u-c-c-danger">✖ Comando não encontrado nesta base: ' + esc(m ? m[1] : line) + "</span>";
-      return;
-    }
+  // lê uma linha MML: {c: comando da base, V: valores} ou null
+  function parseLine(line) {
+    var m = String(line || "")
+      .trim()
+      .match(/^([A-Z]{2,4}\s+[A-Z0-9_]+)\s*:?(.*?);?\s*$/i);
+    var c = m && DB && DB.by[m[1].toUpperCase().replace(/\s+/g, " ")];
+    if (!c) return null;
     var V = {};
     splitParams(m[2] || "").forEach(function (kv) {
       var k = kv.indexOf("=");
@@ -947,8 +1074,48 @@
         else V[p.i] = val;
       });
     });
-    openCmd(c, V);
+    return { c: c, V: V };
   }
+  // linha colada no campo do comando: entra no script e abre no formulário
+  function pasteLine(line) {
+    var r = parseLine(line);
+    if (!r) {
+      $("mmlMeta").innerHTML = '<span class="u-c-c-danger">✖ Comando não encontrado na base: ' + esc(line.split(":")[0]) + "</span>";
+      return;
+    }
+    var idx = takeLine();
+    S.line = idx;
+    writeLine(line.trim().replace(/;?$/, ";"));
+    openCmd(r.c, r.V, idx);
+  }
+  // cursor numa linha do script: abre aquele comando no formulário (e na árvore)
+  function syncFromScript() {
+    if (S.sync || !DB) return;
+    var i = caretLine(),
+      t = lines()[i] || "";
+    if (i === S.line && S.cmd && t.toUpperCase().indexOf(S.cmd.U) === 0) {
+      // editando a própria linha do comando aberto: atualiza os campos com o que foi digitado
+      var r0 = parseLine(t);
+      if (r0 && r0.c === S.cmd) {
+        S.V = r0.V;
+        drawForm(true);
+      }
+      return;
+    }
+    var r = parseLine(t);
+    if (r) openCmd(r.c, r.V, i);
+    else if (i !== S.line) S.line = -1;
+  }
+  $("mmlScript").addEventListener("click", syncFromScript);
+  $("mmlScript").addEventListener("keyup", function (e) {
+    if (/^(Arrow|Page|Home|End)/.test(e.key)) syncFromScript();
+  });
+  var typing = 0;
+  $("mmlScript").addEventListener("input", function () {
+    if (S.sync) return;
+    clearTimeout(typing);
+    typing = setTimeout(syncFromScript, 400);
+  });
 
   // ------------------------------------------------------------------ abas de cima
   function showTab(t) {
@@ -973,12 +1140,6 @@
   });
 
   // ------------------------------------------------------------------ execução
-  function neName() {
-    var v = ($("mmlNe").value || "").trim().toUpperCase();
-    if (v) return v;
-    var l = $("neLbl");
-    return l ? l.textContent.split("·")[0].trim() : "";
-  }
   function hora() {
     return new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   }
@@ -1003,7 +1164,7 @@
         }, 1400);
       });
   }
-  // histórico da sessão (clique numa linha → o comando volta para o editor)
+  // histórico da sessão (clique numa linha → o comando volta para o script e o formulário)
   function drawHist() {
     $("mmlHist").innerHTML = S.hist.length
       ? "<table><thead><tr><th>Hora</th><th>NE</th><th>Comando</th><th>Resultado</th></tr></thead><tbody>" +
@@ -1030,7 +1191,7 @@
   }
   $("mmlHist").addEventListener("click", function (e) {
     var r = e.target.closest("[data-h]");
-    if (r) fromLine(S.hist[+r.getAttribute("data-h")].cmd);
+    if (r) pasteLine(S.hist[+r.getAttribute("data-h")].cmd);
   });
   // roda leituras (LST/DSP) no NE pelo MAE e acrescenta as respostas (eco %% para o clique no comando)
   async function runRead(cmds) {
@@ -1038,12 +1199,12 @@
       ne = neName(),
       M = window.MAE;
     showTab("resp");
-    if (!ne) return (stEl.textContent = "Carregue o site na Entrada ou digite o NE.");
+    if (!ne) return (stEl.textContent = "Escolha o site no bloco 1 (ou carregue na Entrada).");
     if (!M) return (stEl.textContent = "Painel do MAE não carregado.");
     var ms = M.state();
     if (!ms.online || !ms.logged) return (stEl.textContent = "Conecte no MAE (aba Entrada → Executar no MAE).");
     if (ms.busy) return (stEl.textContent = "O painel do MAE está ocupado — tente em instantes.");
-    stEl.textContent = "executando em " + ne + "…";
+    stEl.textContent = "executando " + cmds.length + " comando(s) em " + ne + "…";
     M.setBusy(true, "a aba Comandos MML");
     var h = hora();
     try {
@@ -1073,39 +1234,54 @@
       drawHist();
     }
   }
-  // ▶ Executar: leitura roda direto; alteração vai para a janela de execução (confirmação, como o ▶ Executar no site)
+  // ▶ Executar: roda o script (ou só as linhas selecionadas). Só leituras → resposta aqui; com alteração → janela de execução
   $("mmlRun").addEventListener("click", function () {
-    if (!S.cmd) return $("mmlQ").focus();
-    var b = buildLine();
-    if (b.errs.length && !confirm("Há pendências:\n\n" + b.errs.join("\n") + "\n\nExecutar assim mesmo?")) return;
-    if (/^(LST|DSP) /.test(S.cmd.U)) return runRead([b.line]);
-    $("mmlOne").value = b.line;
-    S.hist.unshift({ t: hora(), ne: neName(), cmd: b.line, ok: true, msg: "enviado para a janela de execução" });
-    drawHist();
-    var x = $("mx-mmlOne");
-    if (x) x.click();
-  });
-  $("mmlRead").addEventListener("click", function () {
-    var cmds = $("mmlScript")
-      .value.split("\n")
+    var ta = $("mmlScript"),
+      txt = ta.selectionEnd > ta.selectionStart ? ta.value.slice(ta.selectionStart, ta.selectionEnd) : ta.value;
+    var cmds = txt
+      .split("\n")
       .map(function (l) {
         return l.trim();
       })
       .filter(function (l) {
-        return /^(LST|DSP)\s/i.test(l);
+        return l && !/^\/\//.test(l);
       });
     if (!cmds.length) {
-      showTab("resp");
-      $("mmlSt").textContent = "Nenhuma linha LST/DSP no script (o resto vai pelo ▶ Executar no site).";
+      $("mmlQ").focus();
       return;
     }
-    runRead(cmds);
+    if (S.cmd && S.line >= 0) {
+      var b = buildLine();
+      if (
+        b.errs.length &&
+        cmds.indexOf(lines()[S.line].trim()) >= 0 &&
+        !confirm("Linha " + (S.line + 1) + " com pendências:\n\n" + b.errs.join("\n") + "\n\nExecutar assim mesmo?")
+      )
+        return;
+    }
+    var reads = cmds.every(function (l) {
+      return /^(LST|DSP)\s/i.test(l);
+    });
+    if (reads) return runRead(cmds);
+    $("mmlOne").value = cmds.join("\n");
+    S.hist.unshift({
+      t: hora(),
+      ne: neName(),
+      cmd: cmds.length > 1 ? cmds.length + " comandos" : cmds[0],
+      ok: true,
+      msg: "enviado para a janela de execução"
+    });
+    drawHist();
+    var x = $("mx-mmlOne");
+    if (x) x.click();
   });
   $("mmlCopy").addEventListener("click", function () {
     copyTxt($("mmlScript").value, this);
   });
   $("mmlClr").addEventListener("click", function () {
     $("mmlScript").value = "";
+    S.line = S.cmd ? 0 : -1;
+    if (S.cmd) drawLine();
   });
   $("mmlRespCopy").addEventListener("click", function () {
     copyTxt($("mmlResp").value, this);
@@ -1116,26 +1292,31 @@
   });
 
   // ------------------------------------------------------------------ início
-  var ne0 = LS.get("ne", BASES[0].id);
-  if (
-    !BASES.some(function (b) {
-      return b.id === ne0;
-    })
-  )
-    ne0 = BASES[0].id;
-  $("mmlBase").value = ne0;
   drawHist();
   var started = false;
-  // carrega a base só quando a aba abre pela primeira vez
+  // carrega a base na primeira vez que a aba abre; a cada abertura ajusta a altura e a lista de sites
   function onShow() {
+    requestAnimationFrame(fit);
+    fillNeList();
     if (started) return;
     started = true;
-    loadBase(ne0);
+    loadBase();
   }
   new MutationObserver(function () {
     if (!pane.hidden) onShow();
   }).observe(pane, { attributes: true, attributeFilter: ["hidden"] });
   if (!pane.hidden) onShow();
 
-  window.MML = { onShow: onShow, neName: neName, _t: { S: S, DB: DB, buildLine: buildLine, fromLine: fromLine } };
+  window.MML = {
+    onShow: onShow,
+    neName: neName,
+    _t: {
+      S: S,
+      buildLine: buildLine,
+      parseLine: parseLine,
+      db: function () {
+        return DB;
+      }
+    }
+  };
 })();

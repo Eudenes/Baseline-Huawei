@@ -9,6 +9,7 @@
     "binding": "ASSETS",
     "run_worker_first": true
   },
+  "kv_namespaces": [{ "binding": "AUTH", "id": "d5f75ff683e94e0191f32c450b8ead81" }], // usuários da tela /admin (KV baseline-auth)
   "keep_vars": true, // não apaga as variáveis criadas no painel a cada publicação pelo GitHub
   "observability": { "enabled": true }
 }

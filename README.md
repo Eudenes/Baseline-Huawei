@@ -739,18 +739,22 @@ O núcleo (`SRANCONV` em `js/sran_conv.js`) não usa DOM e roda também no node:
 
 ## Aba 16 · Comandos MML (editor de comandos no arranjo do MAE)
 
-- Base **RAN20 (BTS3900_5900 V100R020C10SPC270)** extraída do software do site (`.csp`, ajuda MML do WebLMT):
-  **eNodeB** (1.718 comandos), **BBU/comum – COMM** (1.795: `DSP BRD`, `LST RRU`, `DLD/ACT SOFTWARE`, `DSP CLKSTAT`…) e **NodeB** (168).
-  Base **Site LTE** = eNodeB + COMM (3.513 comandos); **Site 3G** = NodeB + COMM. RNC entra quando houver o software da BSC6910.
-- **Esquerda**: árvore de comandos (grupos do MAE), busca, ★ favoritos e recentes.
-- **Direita, em cima**: RESPOSTA (respostas acumuladas; clique no comando do Script → resposta), SCRIPT (▶ Consultar LST/DSP,
-  ▶ Executar no site), HISTÓRICO (o que rodou na sessão; clique volta o comando para o editor) e AJUDA MML (função, observações,
-  significado de cada parâmetro, exemplo, campos da saída).
-- **Direita, embaixo**: editor — comando com autocomplete (ou cole uma linha MML e Enter), ☆, NE (vazio = site da Entrada) e
-  **▶ Executar** (LST/DSP rodam direto; alterações abrem a janela de execução com confirmação). Grade de parâmetros como no MAE:
-  obrigatórios em vermelho com `*`, campos que dependem de outro aparecem quando ele é escolhido, listas, switches e escolha
-  múltipla (ex.: `ATL=NodeB&eNodeB`) em lista suspensa, faixas validadas, avisos de risco do MAE. “Mostrar opcionais” liga/desliga.
-  Passar o mouse no rótulo mostra o significado; clicar abre a Ajuda MML no parâmetro.
+- Base **RAN20 (BTS3900_5900 V100R020C10SPC270)** extraída do software do site (`.csp`, ajuda MML do WebLMT), **uma base só**:
+  BBU/comum (COMM: `DSP BRD`, `LST RRU`, `DLD/ACT SOFTWARE`, `DSP CLKSTAT`…) + eNodeB + NodeB = 3.681 comandos.
+  Comando que o NE não aceita volta com erro na resposta. RNC entra quando houver o software da BSC6910.
+- A aba ocupa a tela até embaixo.
+- **Bloco 1 (esquerda)**: **Site (NE)** onde executar (lista do MAE, inclusive RNC, + histórico; vazio = site da Entrada),
+  busca, ★ favoritos, recentes e a árvore (BBU / eNodeB / NodeB → grupos do MAE, com setas, linhas-guia e contagem).
+- **Em cima**: RESPOSTA, HISTÓRICO e AJUDA MML. **Arraste a barra** entre a resposta e o editor para aumentar/diminuir
+  (duplo clique volta ao padrão; a altura fica guardada).
+- **Bloco 2 (editor)**: comando com autocomplete (ou cole uma linha MML e Enter), ☆ e **▶ Executar**; grade de parâmetros como
+  no MAE (obrigatórios em vermelho com `*`, condicionais, listas, switches, escolha múltipla `ATL=NodeB&eNodeB`, faixas, avisos de risco).
+- **SCRIPT** (caixa escura, editável): um comando por linha, aceita colar listas grandes. A linha do comando aberto acompanha os
+  campos; clicar numa linha abre aquele comando nos campos e na árvore (e, se for LST/DSP, mostra a resposta dele).
+  Escolher outro comando na árvore só navegando reaproveita a linha; depois de mexer nos campos (ou Enter no comando) o próximo vai
+  numa linha nova (**+ Nova linha** também).
+- **▶ Executar** roda o script inteiro, ou só as linhas selecionadas: só LST/DSP → resposta na aba Resposta; com alteração →
+  janela de execução (confirmação).
 - Atualizar a base: `python tools/mml_extract.py <arquivo.csp>[,<outro.csp>] <pasta>` e subir `DATA_V` em `js/mml.js`.
 
 ## Login no Cloudflare (worker/index.js)
