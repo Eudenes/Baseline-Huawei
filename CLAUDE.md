@@ -58,7 +58,7 @@ Versões antigas ficam em `antigos/` (não usadas, não editar).
 | `js/engsi_core.js` / `js/engsi.js` | 780 / 2,2k | Aba 15 · leitor de ENG-SI sem DOM e tela do banco. `ENGSI_CORE`, `window.ENGSI` |
 | `js/mml.js` | 900 | Aba 16 · Comandos MML no arranjo do MAE: árvore de comandos à esquerda; Resposta/Script/Histórico/Ajuda em cima; editor (grade de parâmetros, ▶ Executar) embaixo. Bases = pastas juntadas (`BASES`, ex.: eNodeB + COMM). `window.MML` |
 | `data/mml/<pasta>/` | enodeb, nodeb, comm (~4 MB + 38 MB) | Base de comandos RAN20 extraída do software da BTS: `index.json` (comandos/parâmetros) + `help/<id>.json` (ajuda). Gerada por `tools/mml_extract.py <arquivo.csp>[,<outro.csp>] <pasta>` — **não editar à mão** (COMM = `comm.csp,comm2.csp`) |
-| `worker/index.js` + `wrangler.jsonc` + `.assetsignore` | 230 | **Login próprio no Cloudflare**: Worker na frente dos arquivos (`run_worker_first`), segredos `SESSION_SECRET` e `USERS` (hash PBKDF2), `/login`, `/login?gerar`, `/logout`, `/whoami`. Sem login nada é servido |
+| `worker/index.js` + `wrangler.jsonc` + `.assetsignore` | 450 | **Login próprio no Cloudflare**: Worker na frente dos arquivos (`run_worker_first`), sessão 24 h; admins fixos no segredo `USERS`, demais usuários no KV `AUTH` (tela `/admin`), `/senha`, `/login?gerar`, `/login?diag`, `/logout`, `/whoami`. Sem login nada é servido |
 | `js/mobile.js` | 140 | CSS para telas ≤ 820 px (todas as abas) |
 | `tools/mml_helper_v2.py` | 1,4k | Helper local Python (HTTP 127.0.0.1:8765 → MAE TCP 31114). `VERSION = "3.6"` |
 | `tools/instalador_modelo.txt` + `gerar_instalador.py` | — | Geram `tools/Instalar_Helper_MML.bat` (**não edite o .bat à mão**) |

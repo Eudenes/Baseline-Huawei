@@ -756,12 +756,12 @@ O núcleo (`SRANCONV` em `js/sran_conv.js`) não usa DOM e roda também no node:
 ## Login no Cloudflare (worker/index.js)
 
 - Endereço: https://baseline-huawei.eng-eudenes.workers.dev — todo pedido passa pelo Worker (`wrangler.jsonc`, `run_worker_first`):
-  sem sessão, só a tela de login responde (nenhum HTML, JS ou base MML sai sem login). Botão **Sair** no topo.
-- Segredos do Worker (Workers → baseline-huawei → Settings → Variables and Secrets → tipo **Secret**):
-  - `SESSION_SECRET`: texto aleatório longo (trocar derruba todas as sessões).
-  - `USERS`: JSON `{"usuario": "pbkdf2$100000$…$…", …}` — cada linha sai de **/login?gerar** (o hash é feito no navegador).
-    Tirar alguém = apagar a linha dele.
-- Senhas só como hash PBKDF2-SHA256 (100 mil iterações, sal por usuário); sessão de 12 h em cookie HttpOnly/Secure/SameSite=Strict
-  assinado (HMAC); 5 erros seguidos por IP+usuário bloqueiam 15 min (+ atraso a cada erro).
-  Reforço recomendado: regra de **Rate limiting** do WAF (plano grátis tem 1) no caminho `/login`.
+  sem sessão, só a tela de login responde. Sessão de **24 h** na máquina. No topo: **Usuários** (só administradores), **Minha senha**, **Sair**.
+- **Administradores fixos**: segredo `USERS` (linha gerada em **/login?gerar**) — chave mestra, sempre administradores, não somem pela tela.
+- **Demais usuários**: tela **Usuários** (`/admin`): cadastrar (senha inicial), nova senha, tornar/tirar admin, remover (cai em até 1 min).
+  Ficam no KV `AUTH` (ligado no `wrangler.jsonc`). Cada um troca a própria senha em **Minha senha** (`/senha`).
+- Segredos do Worker (Settings → Variables and Secrets, tipo Secret — **não** em Build): `SESSION_SECRET` e `USERS`.
+  Conferir em **/login?diag** (mostra só se cada item existe).
+- Senhas só como hash PBKDF2-SHA256 (100 mil iterações, sal por usuário); cookie HttpOnly/Secure/SameSite=Strict assinado;
+  5 erros seguidos por IP+usuário bloqueiam 15 min. Reforço: regra de Rate limiting do WAF em `/login`.
 - No GitHub Pages / arquivo local continua a palavra-chave antiga (`admin`). Helper 3.6 aceita o endereço do Cloudflare.
