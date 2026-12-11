@@ -1,0 +1,1 @@
+{"t":"Stop Transmission Quality Report (STP TRANSQUALITYRPT)","f":"<p>Use this command to stop counting transmission quality reports.</p>","nt":"<p>[NodeB]You can run this command only after counting transmission quality reports is started.</p>","ex":"To stop collecting statistics about the transmission quality report, run the following command:\nSTP TRANSQUALITYRPT:;"}

@@ -1,0 +1,1 @@
+{"t":"Reset Web LMT (RST WEBLMT)","f":"<p>Use this command to reset the Web LMT.</p>","nt":"<ul><li><p>[NodeB]This command takes no effect to local Web LMT.</p></li><li><p>[NodeB]Running this command will reboot the Web LMT.</p></li></ul>","ex":"Reset Web LMT:\nRST WEBLMT:;"}

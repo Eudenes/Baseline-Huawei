@@ -737,19 +737,21 @@ no setor, já que não existe `EUCELLSECTOREQM` —, e `LST RHUB` (formato `Camp
 O núcleo (`SRANCONV` em `js/sran_conv.js`) não usa DOM e roda também no node:
 `node -e "const C=require('./js/sran_conv.js'); const r=C.convert(require('fs').readFileSync('ENBCFG.XML','latin1')); require('fs').writeFileSync(r.fileName, Buffer.from(C.finish(r.body).bytes))"`
 
-## Aba 16 · Comandos MML (editor de comandos, como o Command Editor do MAE)
+## Aba 16 · Comandos MML (editor de comandos no arranjo do MAE)
 
-- Base **RAN20 (BTS3900_5900 V100R020C10SPC270)** extraída do próprio software do site (`.csp`, ajuda MML do WebLMT):
-  **eNodeB** (1.718 comandos, `rat_l.csp`) e **NodeB** (168, `rat_u.csp`). Comandos comuns da BBU (COMM) e RNC entram quando
-  houver os arquivos (`comm.csp`/`comm2.csp` divididos em partes ≤ 300 MB; software da BSC6910).
-- Digite parte do nome ou da descrição (autocomplete) ou cole uma linha MML e Enter (preenche os campos).
-- Obrigatórios com `*`; opcionais num bloco que abre/fecha; campos que dependem de outro (ex.: `ULEARFCNCFGIND=CFG` abre `ULEARFCN`)
-  aparecem só quando o "pai" é escolhido. Listas, switches (`SW-1&SW-0`), sub-campos (`HH&MM&SS`) e faixas validadas.
-- Avisos de risco do MAE aparecem quando o parâmetro que dispara o aviso é preenchido. **?** ao lado do parâmetro = significado (ajuda Huawei).
-- **+ Adicionar ao script** → caixa Script. **▶ Consultar (LST/DSP)** roda só as leituras no NE (campo NE; vazio = site da Entrada)
-  e mostra a resposta (clique no comando → resposta). **▶ Executar no site** roda o script inteiro (alterações pedem confirmação).
-- Favoritos (★) e recentes ficam no navegador de cada um. Atualizar a base: `python tools/mml_extract.py <arquivo.csp> <ne>` e subir `DATA_V` em `js/mml.js`.
-
+- Base **RAN20 (BTS3900_5900 V100R020C10SPC270)** extraída do software do site (`.csp`, ajuda MML do WebLMT):
+  **eNodeB** (1.718 comandos), **BBU/comum – COMM** (1.795: `DSP BRD`, `LST RRU`, `DLD/ACT SOFTWARE`, `DSP CLKSTAT`…) e **NodeB** (168).
+  Base **Site LTE** = eNodeB + COMM (3.513 comandos); **Site 3G** = NodeB + COMM. RNC entra quando houver o software da BSC6910.
+- **Esquerda**: árvore de comandos (grupos do MAE), busca, ★ favoritos e recentes.
+- **Direita, em cima**: RESPOSTA (respostas acumuladas; clique no comando do Script → resposta), SCRIPT (▶ Consultar LST/DSP,
+  ▶ Executar no site), HISTÓRICO (o que rodou na sessão; clique volta o comando para o editor) e AJUDA MML (função, observações,
+  significado de cada parâmetro, exemplo, campos da saída).
+- **Direita, embaixo**: editor — comando com autocomplete (ou cole uma linha MML e Enter), ☆, NE (vazio = site da Entrada) e
+  **▶ Executar** (LST/DSP rodam direto; alterações abrem a janela de execução com confirmação). Grade de parâmetros como no MAE:
+  obrigatórios em vermelho com `*`, campos que dependem de outro aparecem quando ele é escolhido, listas, switches e escolha
+  múltipla (ex.: `ATL=NodeB&eNodeB`) em lista suspensa, faixas validadas, avisos de risco do MAE. “Mostrar opcionais” liga/desliga.
+  Passar o mouse no rótulo mostra o significado; clicar abre a Ajuda MML no parâmetro.
+- Atualizar a base: `python tools/mml_extract.py <arquivo.csp>[,<outro.csp>] <pasta>` e subir `DATA_V` em `js/mml.js`.
 
 ## Login no Cloudflare (worker/index.js)
 

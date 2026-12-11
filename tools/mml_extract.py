@@ -71,15 +71,32 @@ def carve(path, out=None):
             if flg & 4:
                 j += 2 + (d[j] | d[j + 1] << 8)
             if flg & 8:
-                e = d.index(b"\0", j)
-                fn = d[j:e].decode("latin1")
+                e = d.find(b"\0", j, j + 400)
+                fn = d[j:e].decode("latin1") if e > 0 else ""
                 j = e + 1
+            if flg & 16:
+                j = d.find(b"\0", j) + 1
+            if flg & 2:
+                j += 2
             if fn:
-                put(os.path.basename(fn), zlib.decompressobj(-15).decompress(d[j : j + 50000000]))
+                put(os.path.basename(fn), gunzip_at(d, j))
         except Exception:
             pass
         i += 3
     return out
+
+
+def gunzip_at(d, j, limit=300000000):
+    """Descompacta o deflate que começa em j, lendo aos poucos (rápido mesmo com o .csp de 2 GB em mmap)."""
+    do = zlib.decompressobj(-15)
+    res, tot, p = [], 0, j
+    while not do.eof and p < len(d) and tot < limit:
+        chunk = d[p : p + 1000000]
+        p += len(chunk)
+        r = do.decompress(chunk)
+        res.append(r)
+        tot += len(r)
+    return b"".join(res)
 
 
 CJK = re.compile(r"[　-鿿]")
@@ -122,6 +139,8 @@ def parse_macro(t):
             p["df"] = pa["default"]
         if pa.get("prompt"):
             p["pr"] = pa["prompt"]
+        if pa.get("multi_value") == "1":
+            p["mv"] = 1  # lista de escolha múltipla (ex.: ATL=NodeB&eNodeB)
         rg = [[attrs(r).get("min"), attrs(r).get("max")] for r in re.findall(r"<range ([^>]*)/>", re.sub(r"<complex.*?</complex>", "", body, flags=re.S))]
         if rg:
             p["r"] = [[_num(a), _num(b)] for a, b in rg]

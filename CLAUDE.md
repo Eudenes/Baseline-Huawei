@@ -56,11 +56,11 @@ Versões antigas ficam em `antigos/` (não usadas, não editar).
 | `js/sran_3g.js` | 2,5k | Aba 14 › 3G puro + LTE → SRAN. `SRAN3G` (+ `js/sran_3g_model.js`, 1,5 MB) |
 | `js/cfg_inspect.js` | 720 | Aba 14 · leitura/diagnóstico do backup (5900, 5G, LampSite) |
 | `js/engsi_core.js` / `js/engsi.js` | 780 / 2,2k | Aba 15 · leitor de ENG-SI sem DOM e tela do banco. `ENGSI_CORE`, `window.ENGSI` |
-| `js/mml.js` | 750 | Aba 16 · Comandos MML (Command Editor do MAE): autocomplete, obrigatórios/condicionais, ajuda, script, ▶ Consultar/Executar. `window.MML` |
-| `data/mml/<ne>/` | 2 MB + 24 MB | Base de comandos RAN20 extraída do software da BTS: `index.json` (comandos/parâmetros) + `help/<id>.json` (ajuda). Gerada por `tools/mml_extract.py <arquivo.csp> <ne>` — **não editar à mão** |
+| `js/mml.js` | 900 | Aba 16 · Comandos MML no arranjo do MAE: árvore de comandos à esquerda; Resposta/Script/Histórico/Ajuda em cima; editor (grade de parâmetros, ▶ Executar) embaixo. Bases = pastas juntadas (`BASES`, ex.: eNodeB + COMM). `window.MML` |
+| `data/mml/<pasta>/` | enodeb, nodeb, comm (~4 MB + 38 MB) | Base de comandos RAN20 extraída do software da BTS: `index.json` (comandos/parâmetros) + `help/<id>.json` (ajuda). Gerada por `tools/mml_extract.py <arquivo.csp>[,<outro.csp>] <pasta>` — **não editar à mão** (COMM = `comm.csp,comm2.csp`) |
 | `worker/index.js` + `wrangler.jsonc` + `.assetsignore` | 230 | **Login próprio no Cloudflare**: Worker na frente dos arquivos (`run_worker_first`), segredos `SESSION_SECRET` e `USERS` (hash PBKDF2), `/login`, `/login?gerar`, `/logout`, `/whoami`. Sem login nada é servido |
 | `js/mobile.js` | 140 | CSS para telas ≤ 820 px (todas as abas) |
-| `tools/mml_helper_v2.py` | 1,4k | Helper local Python (HTTP 127.0.0.1:8765 → MAE TCP 31114). `VERSION = "3.5"` |
+| `tools/mml_helper_v2.py` | 1,4k | Helper local Python (HTTP 127.0.0.1:8765 → MAE TCP 31114). `VERSION = "3.6"` |
 | `tools/instalador_modelo.txt` + `gerar_instalador.py` | — | Geram `tools/Instalar_Helper_MML.bat` (**não edite o .bat à mão**) |
 | `google-apps-script/*.gs` | — | Apps Script da planilha (histórico, ENG-SI, filtros de alarmes, regionais). Mudou? O usuário publica **nova versão** da implantação (mesmo /exec) |
 | `antigos/` | — | Versões antigas (`index_old.html`, `TELEBIT_RAN_Ferramenta_Huawei_v6_2.html`). Não usadas |
@@ -99,7 +99,7 @@ números antigos e não batem com a tela** — vale o `<span class="tn">` do bot
 | 12 | `s20` | New Site (planilha SRAN20) | `js/sran20.js` |
 | 14 | `s4g` | 3G/4G puro → SRAN | `js/sran_conv.js` + `js/sran_3g.js` + `js/cfg_inspect.js` |
 | 15 | `eng` | ENG-SI | `js/engsi_core.js` + `js/engsi.js` |
-| 16 | `mml` | Comandos MML (editor de comandos RAN20: eNodeB e NodeB; COMM e RNC quando houver o software) | `js/mml.js` + `data/mml/` (`tools/mml_extract.py`) |
+| 16 | `mml` | Comandos MML (editor de comandos RAN20: eNodeB, NodeB e BBU/COMM; RNC quando houver o software) | `js/mml.js` + `data/mml/` (`tools/mml_extract.py`) |
 
 **REGRA FIXA: não existe aba 13.** A numeração pula de 12 para 14. O código remove qualquer aba
 com número 13 e mostra um aviso vermelho (`engsi.js` também trava). Nova aba = **17**, 18, …
@@ -262,6 +262,12 @@ npx prettier@3.3.3 --check --print-width 140 --trailing-comma none --arrow-paren
 - Nomes curtos de estado (`S`, `M`, `K`, `R`, `ed`, `cur`…) são explicados num **glossário** comentado logo acima da
   declaração, no topo de cada módulo grande (`rs_4g`, `site_status`, `potencia`, `placas`, `ca`, `irat`, `engsi`, `entrada`).
   Variável nova de estado: nome descritivo ou entrada no glossário.
+
+## Tela nova ou mudança de tela: LEIA `docs/ui-padrao.md` ANTES (regra fixa, v7.50)
+
+- O usuário cobra padrão de qualidade internacional e o mesmo visual em todas as abas. Antes de escrever HTML/CSS de tela,
+  leia `docs/ui-padrao.md`, abra a aba de referência (3 · BKP/SW e 16 · Comandos MML) e, se ele mandou print do MAE, copie o arranjo.
+- Depois de pronto: tire print (Playwright) e confira contra a referência antes do commit.
 
 ## Visual: botões, cores, estilos (regra fixa, v7.45)
 

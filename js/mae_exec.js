@@ -46,6 +46,16 @@
     { id: "pwU3Script", after: "pwU3Copy", name: "Potência · 3G (UMTS)" },
     { id: "pwU3Rb", after: "pwU3CopyRb", name: "Potência · 3G rollback", label: "▶ Executar rollback" },
     {
+      id: "mmlOne",
+      after: "mmlOneAnchor",
+      name: "Comandos MML · editor (aba 16)",
+      askOnFail: true,
+      own: "Carregue o site na Entrada ou digite o NE na aba Comandos MML.",
+      site: function () {
+        return window.MML ? window.MML.neName() : "";
+      }
+    },
+    {
       id: "mmlScript",
       after: "mmlCopy",
       name: "Comandos MML (aba 16)",
