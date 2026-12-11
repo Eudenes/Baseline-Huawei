@@ -43,6 +43,8 @@
     { id: "retRmvCmds", after: "retRmvCopy", name: "Conexão física · remover RET", askOnFail: true, label: "▶ Remover no site" },
     { id: "pwScript", after: "pwCopy", name: "Potência · script" },
     { id: "pwRb", after: "pwCopyRb", name: "Potência · rollback", label: "▶ Executar rollback" },
+    { id: "pwU3Script", after: "pwU3Copy", name: "Potência · 3G (UMTS)" },
+    { id: "pwU3Rb", after: "pwU3CopyRb", name: "Potência · 3G rollback", label: "▶ Executar rollback" },
     { id: "output", after: "copy", name: "Baseline · saída gerada", retry: true },
     { id: "rs4Out", after: "rs4Copy", name: "RanSharing · script", guard: true, askOnFail: true, site: rs4Site },
     { id: "r4TxOut", after: "r4TxCopy", name: "RanSharing · TX VIVO", guard: "tx", askOnFail: true, site: rs4Site },

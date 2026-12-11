@@ -72,7 +72,8 @@
     '<div id="pwU3Tbl"></div>' +
     '<div class="pw-scripts"><div><div class="pw-sl">Aplicar no site <span id="pwU3Cnt" class="muted"></span></div><pre class="pw-pre" id="pwU3Script"></pre>' +
     '<div class="pw-row"><button class="primary" type="button" id="pwU3Copy">Copiar script 3G</button></div></div>' +
-    '<div><div class="pw-sl">Rollback (valores atuais)</div><pre class="pw-pre rb" id="pwU3Rb"></pre></div></div>';
+    '<div><div class="pw-sl">Rollback (valores atuais)</div><pre class="pw-pre rb" id="pwU3Rb"></pre>' +
+    '<div class="pw-row"><button class="ghost" type="button" id="pwU3CopyRb">Copiar rollback</button></div></div></div>';
   pane.appendChild(card);
 
   var last = { site: "", rows: [] };
@@ -295,9 +296,17 @@
     render();
   });
   $("pwU3Re").addEventListener("click", render);
-  $("pwU3Copy").addEventListener("click", function () {
-    var b = this,
-      t = $("pwU3Script").textContent,
+  // Copiar script 3G / Copiar rollback (mesmo código, muda só a caixa de origem)
+  function copyPre(src) {
+    return function () {
+      copyText(this, $(src).textContent);
+    };
+  }
+  $("pwU3Copy").addEventListener("click", copyPre("pwU3Script"));
+  $("pwU3CopyRb").addEventListener("click", copyPre("pwU3Rb"));
+  // copia o texto e mostra "Copiado!" no botão por 1,4 s
+  function copyText(btn, t) {
+    var b = btn,
       o = b.textContent;
     (navigator.clipboard && window.isSecureContext ? navigator.clipboard.writeText(t) : Promise.reject())
       .catch(function () {
@@ -318,7 +327,7 @@
           b.textContent = o;
         }, 1400);
       });
-  });
+  }
   // redesenha quando a aba aparece, quando a Entrada muda e quando a planilha 3G chega
   new MutationObserver(function () {
     if (!pane.hidden) render();

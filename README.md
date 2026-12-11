@@ -313,6 +313,7 @@ Células UMTS da Entrada agrupadas por RRU e banda. Portadoras = maior entre o s
 Sugere **baixar** o `MAXPWR` quando a banda ganha portadora ou passa do limite por canal da doc (`PW_HW`: W/canal ÷ portadoras;
 sem doc: divide a potência atual); nunca sobe sozinho. Valor editável (0,1 dBm, `localStorage` `pwU3.<site>`). Gera `MOD ULOCELL …
 LOCELLTYPE=NORMAL_CELL,MAXPWR=` + rollback; os mesmos valores saem na RNC (seção 9). Ao baixar: RNC antes do site.
+Botões **▶ Executar no site** (script) e **▶ Executar rollback**, ao lado de Copiar script 3G / Copiar rollback.
 
 ## RS_4G — etapa 0: TX VIVO (configurar e testar)
 

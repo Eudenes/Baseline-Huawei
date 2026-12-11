@@ -3,7 +3,7 @@
 /* Versão do site — a cada publicação suba SITE_VERSION aqui E o "v" do version.json, sempre iguais.
    A página confere o version.json do servidor; se for mais nova, o selo fica laranja e um clique recarrega. */
 (function () {
-  var SITE_VERSION = "7.46";
+  var SITE_VERSION = "7.47";
   window.SITE_VERSION = SITE_VERSION;
   var el;
   // mostra a versão no rodapé e confere de tempos em tempos se há versão nova publicada
