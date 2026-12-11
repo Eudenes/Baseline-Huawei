@@ -210,6 +210,7 @@
     "#pane-sw .step{margin:0}",
     "#pane-sw .sw-f{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 12px;margin-top:10px}",
     "#pane-sw .sw-f label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--text-muted);font-weight:600}",
+    "#pane-sw .sw-atl{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-weight:400;color:var(--text)}#pane-sw .sw-atl label.chk{flex-direction:row;align-items:center;gap:5px;font-weight:400;color:var(--text)}",
     "#pane-sw .sw-f label.w2{grid-column:span 2}#pane-sw .sw-f label.wf{grid-column:1/-1}",
     "#pane-sw label.chk{display:flex;gap:7px;align-items:center;font-size:13.5px;color:var(--text);margin-top:10px;font-weight:400}",
     "#pane-sw label.chk input{width:auto}",
@@ -266,6 +267,8 @@
   ].join("\n");
   document.head.appendChild(st);
 
+  // ATL (Application Type List) do DLD/ACT SOFTWARE: mesmas opções e ordem da janela do MAE
+  var ATL_OPT = ["GBTS", "NodeB", "eNodeB", "RFA", "gNodeB"];
   // ---------- HTML ----------
   function fld(label, id, attrs, cls) {
     return (
@@ -357,7 +360,7 @@
     '<label>FOCDLD<select id="ccFoc"><option>TRUE</option><option>FALSE</option></select></label>' +
     "</div>" +
     '<label class="chk"><input type="checkbox" id="ccSame" checked> PWD do comando é a mesma senha do upload</label>' +
-    '<label class="chk"><input type="checkbox" id="ccAct"> Executar <b>ACT CFGFILE: MOD=IMMEDIATELY;</b> logo depois do download (o site reinicia)</label>' +
+    '<label class="chk"><input type="checkbox" id="ccAct"> Executar <b>ACT CFGFILE:MOD=XML,EFT=IMMEDIATELY;</b> logo depois do download (o site reinicia)</label>' +
     '<div class="row">' +
     '<button class="ghost" type="button" id="ccGen" disabled>Gerar comando</button>' +
     '<button class="primary" type="button" id="ccRun" disabled>Executar na BBU</button>' +
@@ -399,7 +402,13 @@
     fld("Diretório (DIR)", "swDir", 'type="text" class="mono"', "wf") +
     fld("Versão (SV)", "swSv", 'type="text" class="mono"', "w2") +
     fld("SWT", "swSwt", 'type="text" class="mono"') +
-    fld("ATL (vazio = não envia)", "swAtl", 'type="text" class="mono"') +
+    '<label class="wf">ATL — Application Type List (nenhum = não envia)<input id="swAtl" type="hidden">' +
+    '<span class="sw-atl" id="swAtlBox">' +
+    ATL_OPT.map(function (a) {
+      return '<label class="chk"><input type="checkbox" data-atl="' + a + '"> ' + a + "</label>";
+    }).join("") +
+    '<button class="ghost sm" type="button" data-atlall="1">Todos</button><button class="ghost sm" type="button" data-atlall="0">Nenhum</button>' +
+    "</span></label>" +
     "</div>" +
     '<label class="chk" id="swAutoL"><input type="checkbox" id="swAuto"> Executar <b>ACT SOFTWARE</b> automaticamente ao fim do download (o site reinicia)</label>' +
     '<p class="sw-note" id="swProfNote"></p>' +
@@ -1377,6 +1386,7 @@
       $("swSwt").value = p.swt;
       $("swAtl").value = p.atl;
     }
+    atlShow();
     var spl = p.kind === "spl";
     $("swAuto").disabled = spl;
     if (spl) $("swAuto").checked = false;
@@ -1409,6 +1419,37 @@
   }
   ["swProf"].forEach(function (i) {
     $(i).addEventListener("change", applyProf);
+  });
+  // caixas do ATL ↔ campo #swAtl (ex.: "NodeB&eNodeB")
+  function atlShow() {
+    var on = ($("swAtl").value || "").split("&").map(function (x) {
+      return x.trim().toLowerCase();
+    });
+    [].forEach.call($("swAtlBox").querySelectorAll("[data-atl]"), function (c) {
+      c.checked = on.indexOf(c.getAttribute("data-atl").toLowerCase()) >= 0;
+    });
+  }
+  function atlRead() {
+    $("swAtl").value = [].filter
+      .call($("swAtlBox").querySelectorAll("[data-atl]"), function (c) {
+        return c.checked;
+      })
+      .map(function (c) {
+        return c.getAttribute("data-atl");
+      })
+      .join("&");
+    refreshPrev();
+  }
+  $("swAtlBox").addEventListener("change", atlRead);
+  $("swAtlBox").addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-atlall]");
+    if (!b) return;
+    e.preventDefault();
+    var all = b.getAttribute("data-atlall") === "1";
+    [].forEach.call($("swAtlBox").querySelectorAll("[data-atl]"), function (c) {
+      c.checked = all;
+    });
+    atlRead();
   });
   ["swIp", "swUser", "swDir", "swSv", "swSwt", "swAtl", "swAuto"].forEach(function (i) {
     $(i).addEventListener("input", refreshPrev);
@@ -2209,7 +2250,7 @@
       ";"
     );
   }
-  var ACT_CFG = "ACT CFGFILE: MOD=IMMEDIATELY;";
+  var ACT_CFG = "ACT CFGFILE:MOD=XML,EFT=IMMEDIATELY;";
   $("ccSame").addEventListener("change", function () {
     $("ccPwd").disabled = this.checked;
   });
@@ -2243,7 +2284,7 @@
       "</dl><pre>" +
       esc(ACT_CFG) +
       "</pre>" +
-      '<div class="dg">⚠ ACT CFGFILE com MOD=IMMEDIATELY faz o site REINICIAR já com a configuração nova: haverá indisponibilidade.' +
+      '<div class="dg">⚠ ACT CFGFILE com EFT=IMMEDIATELY faz o site REINICIAR já com a configuração nova: haverá indisponibilidade.' +
       (extra || "") +
       "</div>"
     );

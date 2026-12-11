@@ -1045,6 +1045,13 @@
         histMsg("Rodada 2 de " + cur.ne + " registrada em " + fmt(cur.r2At) + ".", "ok");
       }
       if (window.PW_TOOL) window.PW_TOOL.render();
+      // Rodada 2 → aba 2 · Status do site (DSP CLKSTAT com a placa de controle → card Sincronismo)
+      if (window.SITE_STATUS && window.SITE_STATUS.addText && $("in2").value.trim())
+        try {
+          window.SITE_STATUS.addText($("in2").value, cur.r2At || Date.now());
+        } catch (x) {
+          console.warn("[Status]", x);
+        }
       badges();
       if (jump) show("st");
     }, 0);

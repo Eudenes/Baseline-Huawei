@@ -2269,6 +2269,28 @@
     return true;
   }
 
+  // Rodada 2 (DSP CLKSTAT:SRN=…,SN=… e outros): junta as respostas à leitura atual da aba sem trocar o que já está na tela
+  function addText(text, at) {
+    var ne = loadedSite();
+    if (!ne) return false;
+    var add = C.respFromText(text);
+    if (!Object.keys(add).length) return false;
+    if (!S.resp || S.site !== ne) return loadText(text, at);
+    Object.keys(add).forEach(function (k) {
+      // comando com parâmetros (DSP CLKSTAT:SRN=0,SN=7;) substitui o mesmo comando lido sem parâmetro
+      var pre = k.split(":")[0] + ":";
+      if (/:\s*\S/.test(k.replace(/;$/, "")))
+        Object.keys(S.resp).forEach(function (o) {
+          if (o !== k && o.indexOf(pre) === 0 && !/:\s*\S/.test(o.replace(/;$/, ""))) delete S.resp[o];
+        });
+      S.resp[k] = add[k];
+    });
+    rebuild(false);
+    var mb = C.mainBoard(S.model && S.model.hw);
+    if (mb && !S.mainSlot[S.site]) S.mainSlot[S.site] = "SRN=" + mb.srn + ",SN=" + mb.slot;
+    return true;
+  }
+
   // ---------------------------------------------------------------- API
   // ---------------------------------------------------------------- copiar como texto (WhatsApp)
   // Tabelas viram texto em bloco ``` (fonte fixa no WhatsApp), com colunas alinhadas pelo maior valor.
@@ -2549,6 +2571,7 @@
       refresh(false);
     },
     loadText: loadText,
+    addText: addText,
     refresh: function () {
       return refresh(true);
     },

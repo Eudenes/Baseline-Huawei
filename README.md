@@ -550,9 +550,12 @@ da conexão feita no painel **Executar no MAE** da aba Entrada. Sub-abas: **Soft
   **Main Area** (Application Type + versão) e o BLS (Software Type). Perfis RAN19 SPC220, RAN19 SPC260,
   RAN20 SPC270, Supply, BLS e Personalizado; avisa se a versão escolhida já está ativa. Gera
   `DLD SOFTWARE` / `SPL SOFTWARE` e, se pedido, `ACT SOFTWARE`.
+  **ATL** em caixas de seleção (GBTS, NodeB, eNodeB, RFA, gNodeB; Todos/Nenhum), igual ao MAE: vale para o DLD e o ACT
+  (`ATL=NodeB&eNodeB`); nenhuma marcada = não envia ATL.
 - **CFGFILE** — envia um XML ao servidor de arquivos (FTP ou SFTP, pelo helper), confere o tamanho e só
   então libera o `DLD CFGFILE`. O servidor do **upload** (padrão `10.220.30.9`, SFTP 22) e o IP que vai
   **no comando** (padrão `10.220.4.134`, visto só pelos sites) são campos diferentes.
+  Ativação: `ACT CFGFILE:MOD=XML,EFT=IMMEDIATELY;`.
 - **3G puro (WCDMA)** — antes de todo ULD/DLD (BKP XML, DLD CFGFILE, DLD/SPL SOFTWARE e o backup da aba 14)
   a aba roda `LST NODE:;` no site. Product Type com **WCDMA** e sem LTE = 3G puro: só o comando do site muda,
   com `IP="10.220.30.134"` e `USR="ftpuser"` (mesma senha e DIR). O lado do PC (conferir a pasta, renomear o
