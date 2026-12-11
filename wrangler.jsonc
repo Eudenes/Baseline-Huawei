@@ -9,5 +9,6 @@
     "binding": "ASSETS",
     "run_worker_first": true
   },
+  "keep_vars": true, // não apaga as variáveis criadas no painel a cada publicação pelo GitHub
   "observability": { "enabled": true }
 }

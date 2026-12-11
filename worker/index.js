@@ -141,11 +141,38 @@ export default {
     const ip = req.headers.get("CF-Connecting-IP") || "?";
 
     if (url.pathname === "/login" && url.searchParams.has("gerar")) return page(genPage());
+    // diagnóstico da configuração (mostra só se cada segredo existe e quantos usuários há — nunca os valores)
+    if (url.pathname === "/login" && url.searchParams.has("diag")) {
+      let n = "—",
+        ok = false;
+      try {
+        n = Object.keys(JSON.parse(env.USERS || "")).join(", ") || "(vazio)";
+        ok = true;
+      } catch (e) {
+        n = env.USERS ? "JSON inválido" : "não existe";
+      }
+      const L = [
+        "SESSION_SECRET: " + (env.SESSION_SECRET ? "OK (" + String(env.SESSION_SECRET).length + " caracteres)" : "NÃO EXISTE"),
+        "USERS: " + (env.USERS ? (ok ? "OK · usuários: " + n : n) : "NÃO EXISTE"),
+        "ASSETS: " + (env.ASSETS ? "OK" : "faltando (wrangler.jsonc não aplicado)")
+      ];
+      return new Response(L.join("\n"), { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", ...SEC } });
+    }
     if (url.pathname === "/logout")
       return new Response(null, { status: 302, headers: { Location: "/login", "Set-Cookie": `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`, ...SEC } });
 
     if (url.pathname === "/login" && req.method === "POST") {
-      if (!env.SESSION_SECRET || !env.USERS) return page(loginPage("Login ainda não configurado (segredos SESSION_SECRET e USERS)."), 503);
+      if (!env.SESSION_SECRET || !env.USERS) {
+        var falta = ["SESSION_SECRET", "USERS"].filter(function (k) {
+          return !env[k];
+        });
+        return page(loginPage("Login ainda não configurado: o Worker não está vendo " + falta.join(" e ") + ". Veja /login?diag"), 503);
+      }
+      try {
+        JSON.parse(env.USERS);
+      } catch (e) {
+        return page(loginPage("USERS não é um JSON válido (confira chaves { }, aspas e vírgulas). Veja /login?diag"), 503);
+      }
       const f = await req.formData();
       const user = String(f.get("u") || "")
         .trim()
