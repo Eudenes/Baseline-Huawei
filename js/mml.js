@@ -119,6 +119,7 @@
     "#pane-mml .mm-split{height:12px;cursor:row-resize;display:flex;align-items:center;justify-content:center;flex:none;user-select:none}",
     "#pane-mml .mm-split::before{content:'';width:56px;height:4px;border-radius:3px;background:var(--c-border)}#pane-mml .mm-split:hover::before,#pane-mml .mm-split.drag::before{background:var(--c-accent)}",
     "#pane-mml .mm-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}",
+    "#pane-mml .mm-find{display:flex;gap:4px;align-items:center}#pane-mml .mm-find input{width:220px;padding:5px 8px;font-family:var(--mono);font-size:12.5px}",
     "#pane-mml .mm-scroll{flex:1;overflow:auto;min-height:0}",
     "#pane-mml .mm-help{font-size:12.5px;line-height:1.5}#pane-mml .mm-help h3{margin:0 0 6px;font-size:14px}",
     "#pane-mml .mm-help h4{margin:12px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--c-muted)}",
@@ -185,7 +186,10 @@
     "</nav>" +
     '<div class="mm-pan" id="mmlPan">' +
     '<div data-p="resp"><textarea id="mmlResp" readonly spellcheck="false" placeholder="As respostas aparecem aqui (a mais nova embaixo). Clique num LST/DSP do script para ir à resposta dele."></textarea>' +
-    '<div class="mm-row"><button class="ghost sm" type="button" id="mmlRespCopy">Copiar resposta</button><button class="ghost sm" type="button" id="mmlRespClr">Limpar</button><span class="muted u-fs-12" id="mmlSt"></span></div></div>' +
+    '<div class="mm-row"><button class="ghost sm" type="button" id="mmlRespCopy">Copiar resposta</button><button class="ghost sm" type="button" id="mmlRespClr">Limpar</button>' +
+    '<span class="mm-find"><input id="mmlRespQ" type="search" placeholder="Pesquisar na resposta" autocomplete="off" spellcheck="false"><button class="ghost sm" type="button" id="mmlRespPrev" title="Anterior (Shift+Enter)">▲</button><button class="ghost sm" type="button" id="mmlRespNext" title="Próxima (Enter / F3)">▼</button><span class="muted u-fs-12" id="mmlRespN"></span></span>' +
+    '<button class="ghost sm" type="button" id="mmlRespTxt" title="Baixa toda a resposta num arquivo .txt">Exportar TXT</button>' +
+    '<span class="muted u-fs-12" id="mmlSt"></span></div></div>' +
     '<div data-p="hist" hidden><div class="mm-scroll" id="mmlHist"></div></div>' +
     '<div data-p="help" hidden><div class="mm-scroll mm-help" id="mmlHelp"><div class="empty-note">Escolha um comando.</div></div></div>' +
     "</div>" +
@@ -202,6 +206,7 @@
     "</div>" +
     '<div class="mm-meta" id="mmlMeta"></div>' +
     '<div class="mm-grid" id="mmlForm"><div class="empty-note mm-empty">Escolha um comando na árvore ou digite acima.</div></div>' +
+    '<div class="mm-split" id="mmlHSplit" title="Arraste para aumentar ou diminuir o script (duplo clique volta ao padrão)"></div>' +
     '<div class="mm-sh"><b>Script</b><span>um comando por linha · pode colar uma lista · a linha do comando aberto acompanha os campos · clique numa linha para editá-la nos campos · <b class="u-fs-12">Alt + arrastar</b> seleciona em coluna · linhas // são ignoradas</span></div>' +
     '<div class="mm-swrap"><textarea id="mmlScript" class="mm-script" wrap="off" spellcheck="false" placeholder="LST CELL:;"></textarea><div class="mm-blk" id="mmlBlk"></div></div>' +
     '<div class="mm-warn" id="mmlWarn"></div>' +
@@ -330,7 +335,7 @@
       q = $("mmlFind").value.trim();
     if (!DB) return;
     if (q) {
-      var L = suggest(q, 300);
+      var L = suggest(q);
       el.innerHTML = L.length ? L.map(leaf).join("") : '<div class="empty-note">Nenhum comando com “' + esc(q) + "”.</div>";
       markLeaf();
       return;
@@ -471,7 +476,7 @@
       )
         c.push(x);
     });
-    return a.concat(b, c).slice(0, max || 40);
+    return a.concat(b, c); // sem limite: mostra todos os que casam
   }
   function drawSug() {
     var el = $("mmlSug");
@@ -522,16 +527,24 @@
       S.sel = (S.sel + (e.key === "ArrowDown" ? 1 : S.sug.length - 1)) % S.sug.length;
       drawSug();
     } else if (e.key === "Enter") {
+      // Enter: abre o comando e leva o foco ao ▶ Executar (o 2º Enter executa); Ctrl+Enter: põe como comando novo no script
       e.preventDefault();
-      var v = this.value.trim();
+      var v = this.value.trim(),
+        nova = e.ctrlKey || e.metaKey;
       S.hi = -1;
-      if (/[:;]/.test(v)) return pasteLine(v);
+      if (nova) S.touched = true; // linha atual fica; o comando vai numa linha nova
+      if (/[:;]/.test(v)) {
+        pasteLine(v);
+        if (!nova) $("mmlRun").focus();
+        return;
+      }
       var ex = DB && DB.by[v.toUpperCase().replace(/\s+/g, " ")];
       var pick = ex || S.sug[S.sel];
-      if (pick) {
-        openCmd(pick);
-        S.touched = true; // Enter no comando = escolha de verdade (fica na linha)
-      }
+      if (!pick) return;
+      if (pick !== S.cmd || nova) openCmd(pick);
+      $("mmlSug").hidden = true;
+      S.touched = true; // Enter no comando = escolha de verdade (fica na linha)
+      if (!nova) $("mmlRun").focus();
     } else if (e.key === "Escape") $("mmlSug").hidden = true;
   });
   $("mmlSug").addEventListener("mousedown", function (e) {
@@ -1246,32 +1259,42 @@
     if (ms.busy) return (stEl.textContent = "O painel do MAE está ocupado — tente em instantes.");
     stEl.textContent = "executando " + cmds.length + " comando(s) em " + ne + "…";
     M.setBusy(true, "a aba Comandos MML");
-    var h = hora();
+    var h = hora(),
+      ta = $("mmlResp"),
+      feitos = 0;
+    // um comando por vez: cada resposta entra na tela assim que chega e a resposta rola até o fim
     try {
-      var r = await M.api("/run", { ne: ne, cmds: cmds });
-      if (!Array.isArray(r)) throw new Error("resposta inválida do helper");
-      if (r[0] && /^REG NE/i.test(r[0].cmd || "") && !r[0].ok) throw new Error("REG NE falhou para " + ne);
-      r = r.filter(function (y) {
-        return !/^(REG|UNREG) NE/i.test(y.cmd || "");
-      });
-      var ta = $("mmlResp");
-      ta.value =
-        (ta.value ? ta.value.replace(/\s+$/, "") + "\n\n" : "") +
-        r
-          .map(function (y) {
-            S.hist.unshift({ t: h, ne: ne, cmd: y.cmd || "", ok: /RETCODE\s*=\s*0\b/.test(y.resp || "") });
-            return "%%/*0*/" + (y.cmd || "") + "%%\n" + (y.resp || "");
-          })
-          .join("\n");
-      ta.scrollTop = ta.scrollHeight;
-      stEl.textContent = ne + " · " + h + " ✓";
+      for (var k = 0; k < cmds.length; k++) {
+        stEl.textContent = "executando " + (k + 1) + " de " + cmds.length + " em " + ne + "…";
+        var r = await M.api("/run", { ne: ne, cmds: [cmds[k]] });
+        if (!Array.isArray(r)) throw new Error("resposta inválida do helper");
+        if (r[0] && /^REG NE/i.test(r[0].cmd || "") && !r[0].ok) throw new Error("REG NE falhou para " + ne);
+        r = r.filter(function (y) {
+          return !/^(REG|UNREG) NE/i.test(y.cmd || "");
+        });
+        ta.value =
+          (ta.value ? ta.value.replace(/\s+$/, "") + "\n\n" : "") +
+          r
+            .map(function (y) {
+              S.hist.unshift({ t: hora(), ne: ne, cmd: y.cmd || "", ok: /RETCODE\s*=\s*0\b/.test(y.resp || "") });
+              return "%%/*0*/" + (y.cmd || "") + "%%\n" + (y.resp || "");
+            })
+            .join("\n");
+        ta.scrollTop = ta.scrollHeight;
+        RF.hits = [];
+        RF.q = "";
+        feitos++;
+        drawHist();
+      }
+      stEl.textContent = ne + " · " + feitos + " comando(s) · " + h + " ✓";
     } catch (e) {
-      stEl.textContent = "✖ " + e.message;
-      S.hist.unshift({ t: h, ne: ne, cmd: cmds.join(" "), ok: false, msg: e.message });
+      stEl.textContent = "✖ " + e.message + (feitos ? " (" + feitos + " de " + cmds.length + " executados)" : "");
+      S.hist.unshift({ t: hora(), ne: ne, cmd: cmds.slice(feitos).join(" "), ok: false, msg: e.message });
     } finally {
       await M.api("/unreg", {}).catch(function () {});
       M.setBusy(false);
       drawHist();
+      ta.scrollTop = ta.scrollHeight; // terminou: vai para o fim da resposta
     }
   }
   // ▶ Executar: roda o script (ou só as linhas selecionadas). Só leituras → resposta aqui; com alteração → janela de execução
@@ -1342,7 +1365,132 @@
   $("mmlRespClr").addEventListener("click", function () {
     $("mmlResp").value = "";
     $("mmlSt").textContent = "";
+    $("mmlRespN").textContent = "";
   });
+
+  // ------------------------------------------------------------------ pesquisar e exportar a resposta
+  var RF = { q: "", hits: [], k: -1 }; // busca na resposta: texto, posições achadas, posição atual
+  // acha todas as ocorrências (sem diferenciar maiúsculas) e seleciona a próxima/anterior, rolando até ela
+  function respFind(dir) {
+    var ta = $("mmlResp"),
+      q = $("mmlRespQ").value;
+    if (!q) {
+      $("mmlRespN").textContent = "";
+      return;
+    }
+    if (q !== RF.q || !RF.hits.length) {
+      RF.q = q;
+      RF.hits = [];
+      RF.k = -1;
+      var T = ta.value.toLowerCase(),
+        Q = q.toLowerCase(),
+        i = T.indexOf(Q);
+      while (i >= 0) {
+        RF.hits.push(i);
+        i = T.indexOf(Q, i + Q.length);
+      }
+    }
+    if (!RF.hits.length) {
+      $("mmlRespN").textContent = "nada encontrado";
+      return;
+    }
+    RF.k = (RF.k + (dir < 0 ? RF.hits.length - 1 : 1)) % RF.hits.length;
+    var p = RF.hits[RF.k];
+    ta.focus();
+    ta.setSelectionRange(p, p + q.length);
+    var lh = parseFloat(getComputedStyle(ta).lineHeight) || 17,
+      ln = ta.value.slice(0, p).split("\n").length - 1;
+    ta.scrollTop = Math.max(0, ln * lh - ta.clientHeight / 2);
+    $("mmlRespN").textContent = RF.k + 1 + " de " + RF.hits.length;
+  }
+  $("mmlRespQ").addEventListener("input", function () {
+    RF.hits = [];
+    RF.q = "";
+    $("mmlRespN").textContent = "";
+  });
+  $("mmlRespQ").addEventListener("keydown", function (e) {
+    if (e.key === "Enter" || e.key === "F3") {
+      e.preventDefault();
+      respFind(e.shiftKey ? -1 : 1);
+    }
+  });
+  // com o foco na resposta (depois de achar), Enter/F3 seguem para a próxima e Shift volta
+  $("mmlResp").addEventListener("keydown", function (e) {
+    if ((e.key === "Enter" || e.key === "F3") && $("mmlRespQ").value) {
+      e.preventDefault();
+      respFind(e.shiftKey ? -1 : 1);
+    }
+  });
+  $("mmlRespNext").addEventListener("click", function () {
+    respFind(1);
+  });
+  $("mmlRespPrev").addEventListener("click", function () {
+    respFind(-1);
+  });
+  // baixa a resposta inteira em .txt (nome: NE_MML_AAAAMMDD_HHMM.txt)
+  $("mmlRespTxt").addEventListener("click", function () {
+    var t = $("mmlResp").value;
+    if (!t.trim()) {
+      $("mmlSt").textContent = "Resposta vazia — nada para exportar.";
+      return;
+    }
+    var d = new Date(),
+      z = function (n) {
+        return (n < 10 ? "0" : "") + n;
+      };
+    var nome =
+      (neName() ? neName().replace(/[^\w.-]+/g, "_") + "_" : "") +
+      "MML_" +
+      d.getFullYear() +
+      z(d.getMonth() + 1) +
+      z(d.getDate()) +
+      "_" +
+      z(d.getHours()) +
+      z(d.getMinutes()) +
+      ".txt";
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([t.replace(/\n/g, "\r\n")], { type: "text/plain;charset=utf-8" }));
+    a.download = nome;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      URL.revokeObjectURL(a.href);
+      a.remove();
+    }, 1000);
+  });
+
+  // ------------------------------------------------------------------ altura do script (barra entre a grade e o script)
+  (function () {
+    var bar = $("mmlHSplit"),
+      ta = $("mmlScript"),
+      y0 = 0,
+      h0 = 0;
+    var sh = LS.get("sh", 0);
+    if (sh) ta.style.height = sh + "px";
+    function move(e) {
+      var ed = pane.querySelector(".mm-ed");
+      var h = Math.max(70, Math.min(ed.clientHeight - 230, h0 - (e.clientY - y0)));
+      ta.style.height = h + "px";
+    }
+    function up() {
+      bar.classList.remove("drag");
+      document.removeEventListener("mousemove", move);
+      document.removeEventListener("mouseup", up);
+      LS.set("sh", ta.offsetHeight);
+    }
+    bar.addEventListener("mousedown", function (e) {
+      e.preventDefault();
+      y0 = e.clientY;
+      h0 = ta.offsetHeight;
+      bar.classList.add("drag");
+      document.addEventListener("mousemove", move);
+      document.addEventListener("mouseup", up);
+    });
+    bar.addEventListener("dblclick", function () {
+      ta.style.height = "";
+      LS.set("sh", 0);
+    });
+  })();
 
   // ------------------------------------------------------------------ divisória árvore | editor (arrastar para os lados)
   (function () {

@@ -754,6 +754,11 @@ O núcleo (`SRANCONV` em `js/sran_conv.js`) não usa DOM e roda também no node:
   campos; clicar numa linha abre aquele comando nos campos e na árvore (e, se for LST/DSP, mostra a resposta dele).
   Escolher outro comando na árvore só navegando reaproveita a linha; depois de mexer nos campos (ou Enter no comando) o próximo vai
   numa linha nova (**+ Nova linha** também).
+- No campo do comando: **Enter** abre o comando e leva o foco ao **▶ Executar** (o 2º Enter executa); **Ctrl+Enter** põe o
+  comando numa linha nova do script. As sugestões mostram todos os comandos que casam (sem limite).
+- Barra entre os campos e o script: arraste para mudar a altura do script (duplo clique volta ao padrão).
+- RESPOSTA: cada comando aparece assim que responde (não espera o bloco todo) e a tela rola até o fim; **Pesquisar**
+  (Enter/F3 = próxima, Shift+Enter = anterior, ▲▼, “2 de 4”) e **Exportar TXT** (`<NE>_MML_AAAAMMDD_HHMM.txt`).
 - **Alt + arrastar** no script seleciona em coluna (como no Notepad++): digitar escreve em todas as linhas, Backspace/Delete
   apagam, Ctrl+C/X/V copiam, recortam e colam (colar com o mesmo número de linhas distribui uma por linha).
 - **↑ / ↓** no campo do comando (sem a lista de sugestões aberta) trazem os comandos já executados, do mais novo para o mais
