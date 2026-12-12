@@ -709,7 +709,7 @@
       out.push({ t: "sub", s: "Licença de emergência" });
       out.push({
         t: "table",
-        head: ["Campo", "Valor"],
+        head: null, // sem cabeçalho: campo à esquerda, valor à direita
         rows: [
           [{ s: "Emergency Switch State" }, { s: L.state || "—", l: L.on ? "warn" : L.state ? "ok" : "na", pill: true }],
           [
@@ -721,7 +721,7 @@
       });
     }
     if (D) {
-      out.push({ t: "sub", s: "Check Result · CHK DATA2LIC" });
+      out.push({ t: "sub", s: "CHK DATA2LIC" });
       out.push({
         t: "table",
         head: ["Check Result"],

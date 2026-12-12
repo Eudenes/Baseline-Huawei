@@ -151,7 +151,8 @@
     '<div class="dm-rcp" id="dmRcp"></div>' +
     '<div class="dm-act"><button class="ghost sm" type="button" id="dmCpTo">Copiar Para</button><button class="ghost sm" type="button" id="dmCpCc">Copiar Cc</button></div>' +
     '<h3 class="u-m-14-0-4 u-fs-14">Prints</h3>' +
-    '<div class="dm-act"><button class="primary" type="button" id="dmRead">📷 Ler prints no MAE</button><button class="ghost" type="button" id="dmFromLog">Ler do TXT de logs</button></div>' +
+    '<div class="dm-act"><button class="primary" type="button" id="dmRead">📷 Ler prints no MAE</button><button class="ghost" type="button" id="dmFromLog">Ler do TXT de logs</button>' +
+    '<button class="ghost" type="button" data-tab2="all" title="Os três prints com o que a aba 2 já leu deste site (sem rodar nada no MAE)">⇢ Importar tudo da aba 2</button></div>' +
     '<p class="muted u-fs-12_5 u-m-4-0">Roda no site (só leitura) o <span class="mono">CHK DATA2LIC:;</span> e os comandos da aba 2 (células, usuários e alarmes). ' +
     "Os três prints saem no visual da nossa plataforma, com a logo da Telebit (a licença é o quadro Status da Licença da aba 2: emergência + Check Result). " +
     "Sem MAE: “Ler do TXT de logs” usa o TXT anexado (células e alarmes) e a licença pode ser colada na caixa.</p>" +
@@ -184,9 +185,9 @@
       '<button class="ghost sm" type="button" data-cpimg="' +
       k +
       '" title="Copia só esta imagem">Copiar imagem</button></h4>' +
-      (k === "lic"
-        ? '<div class="u-mb-6"><button class="ghost sm" type="button" id="dmLicTab2" title="Usa o quadro Status da Licença que a aba 2 já leu deste site">⇢ Importar da aba 2</button></div>'
-        : "") +
+      '<div class="u-mb-6"><button class="ghost sm" type="button" data-tab2="' +
+      k +
+      '" title="Monta este print com o que a aba 2 já leu deste site (sem rodar nada no MAE)">⇢ Importar da aba 2</button></div>' +
       '<div class="im" id="dmIm-' +
       k +
       '"><div class="e">sem print</div></div>' +
@@ -828,6 +829,11 @@
     // largura de cada coluna (maior entre cabeçalho e células, com teto por coluna)
     blocks.forEach(function (b) {
       if (b.t !== "table") return;
+      b.hh = b.head ? thH : 0; // tabela sem cabeçalho (campo · valor)
+      if (!b.head)
+        b.head = (b.rows[0] || []).map(function () {
+          return "";
+        });
       b.w = b.head.map(function (h, i) {
         g0.font = "700 11.5px " + FONT;
         var w = g0.measureText(h || "").width,
@@ -849,7 +855,7 @@
     blocks.forEach(function (b) {
       if (b.t === "table") {
         W = Math.max(W, b.tw + pad * 2);
-        H += thH + b.rows.length * rh + 12;
+        H += b.hh + b.rows.length * rh + 12;
       } else {
         g0.font = (b.t === "h" ? "700 14px " : b.t === "sub" ? "700 12.5px " : "12.5px ") + FONT;
         W = Math.max(W, Math.ceil(g0.measureText(b.s).width) + pad * 2 + 10);
@@ -887,27 +893,29 @@
         return;
       }
       var tw = Math.min(b.tw, W - pad * 2),
-        th = thH + b.rows.length * rh;
+        th = b.hh + b.rows.length * rh;
       g.save();
       g.strokeStyle = K.line;
       rr(g, pad + 0.5, y + 0.5, tw - 1, th - 1, 8);
       g.stroke();
       g.clip();
-      g.fillStyle = "#f7f8fb";
-      g.fillRect(pad, y, tw, thH);
-      var x = pad;
-      g.fillStyle = "#344054";
-      g.font = "700 11.5px " + FONT;
-      b.head.forEach(function (h, i) {
-        g.fillText(fit(g, h, b.w[i] - 16), x + 9, y + thH / 2);
-        x += b.w[i];
-      });
-      g.strokeStyle = K.line;
-      g.beginPath();
-      g.moveTo(pad, y + thH - 0.5);
-      g.lineTo(pad + tw, y + thH - 0.5);
-      g.stroke();
-      var yy = y + thH;
+      if (b.hh) {
+        g.fillStyle = "#f7f8fb";
+        g.fillRect(pad, y, tw, thH);
+        var x = pad;
+        g.fillStyle = "#344054";
+        g.font = "700 11.5px " + FONT;
+        b.head.forEach(function (h, i) {
+          g.fillText(fit(g, h, b.w[i] - 16), x + 9, y + thH / 2);
+          x += b.w[i];
+        });
+        g.strokeStyle = K.line;
+        g.beginPath();
+        g.moveTo(pad, y + thH - 0.5);
+        g.lineTo(pad + tw, y + thH - 0.5);
+        g.stroke();
+      }
+      var yy = y + b.hh;
       b.rows.forEach(function (r, ri) {
         if (ri % 2) {
           g.fillStyle = "#fbfcfd";
@@ -1001,28 +1009,38 @@
     var t = licShot(site() || "SITE", text);
     setShot("lic", t || consoleShot("CHK DATA2LIC:;", site() || "SITE", text, !/RETCODE\s*=\s*[1-9]/.test(text)), text);
   }
-  // botão "Importar da aba 2": usa as respostas que a aba 2 já leu (mesmo site)
-  async function licFromTab2() {
+  // "⇢ Importar da aba 2": monta o print (k = lic / ue / alm, ou "all" = os três) com o que a aba 2 já leu do mesmo site
+  async function fromTab2(k) {
     var SS = window.SITE_STATUS && window.SITE_STATUS._t && window.SITE_STATUS._t.S,
       ne = site();
     await LOGO_OK;
     if (!SS || !SS.model || !SS.resp) return say("dmMsg", "err", "A aba 2 ainda não leu este site.");
     if (ne && SS.site && SS.site.toUpperCase() !== ne.toUpperCase())
       return say("dmMsg", "err", "A aba 2 está em " + SS.site + ", não em " + ne + ".");
-    var txt = ["LST LICENSECTRL:FUNCTIONTYPE=eNodeB;", "CHK DATA2LIC:;"]
-      .map(function (c) {
-        return SS.resp[c] ? String(SS.resp[c].resp || "") : "";
-      })
-      .filter(Boolean)
-      .join("\n\n");
-    if (!txt) return say("dmMsg", "err", "A aba 2 ainda não tem LST LICENSECTRL / CHK DATA2LIC deste site.");
-    pane("lic").value = txt;
-    setLic(txt);
-    say("dmMsg", "ok", "Licença importada da aba 2.");
+    var feitos = [];
+    if (k === "lic" || k === "all") {
+      var txt = ["LST LICENSECTRL:FUNCTIONTYPE=eNodeB;", "CHK DATA2LIC:;"]
+        .map(function (c) {
+          return SS.resp[c] ? String(SS.resp[c].resp || "") : "";
+        })
+        .filter(Boolean)
+        .join("\n\n");
+      if (txt) {
+        pane("lic").value = txt;
+        setLic(txt);
+        feitos.push("licença");
+      }
+    }
+    if (k !== "lic") {
+      var n = await fromResp(SS.resp, k === "all" ? "" : k);
+      if (n) feitos.push(k === "ue" ? "células" : k === "alm" ? "alarmes" : "células e alarmes");
+    }
+    if (!feitos.length) return say("dmMsg", "err", "A aba 2 ainda não tem esses comandos deste site.");
+    say("dmMsg", "ok", "Importado da aba 2: " + feitos.join(", ") + ".");
     redo();
   }
   // resp = { "LST ALMAF:;": {resp}, "DSP CELL:;": {resp}, … } → modelo da aba 2 → prints de células e alarmes
-  async function fromResp(resp) {
+  async function fromResp(resp, only) {
     var C = window.SITE_STATUS_CORE;
     if (!C) throw new Error("núcleo da aba 2 não carregado");
     await LOGO_OK;
@@ -1035,11 +1053,11 @@
       })
       .join("\n\n");
     var got = 0;
-    if (m.cmd.cell.st === "ok" || m.cmd.uloc.st === "ok" || m.cmd.nrdu.st === "ok") {
+    if (only !== "alm" && (m.cmd.cell.st === "ok" || m.cmd.uloc.st === "ok" || m.cmd.nrdu.st === "ok")) {
       setShot("ue", cellsShot(ne, m), raw);
       got++;
     }
-    if (m.cmd.alm.st === "ok") {
+    if (only !== "ue" && m.cmd.alm.st === "ok") {
       var list = m.visible.slice().sort(function (a, b) {
         return (ord[a.sev] || 9) - (ord[b.sev] || 9) || String(b.time).localeCompare(String(a.time));
       });
@@ -1772,7 +1790,7 @@
     if (id === "dmCpTo") return copyTxt(addrTxt(reg().to), "Para");
     if (id === "dmCpCc") return copyTxt(addrTxt(reg().cc), "Cc");
     if (t.getAttribute("data-cpimg")) return copyImg(t.getAttribute("data-cpimg"));
-    if (t.id === "dmLicTab2") return licFromTab2();
+    if (t.getAttribute("data-tab2")) return fromTab2(t.getAttribute("data-tab2"));
     if (t.getAttribute("data-rm")) {
       delete S.files[t.getAttribute("data-rm")];
       return drawAtt();

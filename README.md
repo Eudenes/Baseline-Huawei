@@ -101,7 +101,7 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
 - **Status da Licença (v8.0):**
   - *Licença de emergência* (`LST LICENSECTRL:FUNCTIONTYPE=eNodeB;`): `Emergency Switch State` (ON em laranja,
     e entra na linha do topo como atenção), `Remaining Emergency Times` e `Remaining Emergency Days`.
-  - *Check Result* (`CHK DATA2LIC:;`, lido na 1ª leitura e de novo depois de ativar/desativar a emergência): uma linha por
+  - *CHK DATA2LIC* (`CHK DATA2LIC:;`, lido na 1ª leitura e de novo depois de ativar/desativar a emergência): uma linha por
     *Check Result* (verde se "not out of range") e, quando houver, a tabela **Itens acima do licenciado** (License Identifier,
     License Item, Allocated × MO Amount em vermelho, MO Information). Com pendência, entra na linha do topo como atenção.
   - **⚡ Ativar emergência** roda `SET LICENSECTRL:FUNCTIONTYPE=eNodeB;` e **Desativar** roda `SET LICENSECTRL:SWITCH=OFF,FUNCTIONTYPE=eNodeB;`,
@@ -479,7 +479,8 @@ licença → Mauricio Parussini · log → Marco Fiorani · CDD + BULKLOAD → V
 2. **📷 Ler prints no MAE** roda `LST LICENSECTRL`, `CHK DATA2LIC:;` e os comandos da aba 2 (células, usuários, alarmes), só leitura.
    - **Células e tráfego** e **Alarmes ativos** saem no visual da nossa plataforma, com a logo da Telebit (usuários no canto direito; alarmes com os mesmos filtros da aba 2).
    - **Licença** sai como o quadro **Status da Licença** da aba 2 (emergência + Check Result + itens acima do licenciado), com a logo.
-     **⇢ Importar da aba 2** usa o que a aba 2 já leu do mesmo site, sem rodar nada no MAE.
+   - **⇢ Importar da aba 2** (em cada print) e **⇢ Importar tudo da aba 2** (os três): montam os prints com o que a aba 2 já leu
+     do mesmo site, sem rodar nada no MAE (v8.1).
    - Sem MAE: **Ler do TXT de logs** (células e alarmes) e cole a licença na caixa “Colar a resposta manualmente”.
 3. Ajuste o comentário do alarme e, se quiser, o texto na prévia (para guardar o texto para as próximas vezes, veja abaixo).
 4. **📋 Copiar e-mail** → no Outlook, abra o e-mail recebido → *Responder a todos* → Ctrl+V. Se um print não colar, use **Copiar imagem** no quadro dele.

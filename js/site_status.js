@@ -1849,8 +1849,7 @@
             .join("") +
           "</tbody></table></div>";
     }
-    $("ssLicSec").innerHTML =
-      hd + st + '<div class="sub">Licença de emergência</div>' + em + '<div class="sub">Check Result · CHK DATA2LIC</div>' + ck;
+    $("ssLicSec").innerHTML = hd + st + '<div class="sub">Licença de emergência</div>' + em + '<div class="sub">CHK DATA2LIC</div>' + ck;
   }
   // ativa/desativa a licença de emergência no site (confirma antes)
   async function licSwitch(on) {
