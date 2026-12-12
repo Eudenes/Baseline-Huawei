@@ -138,14 +138,18 @@
     "#pane-mml .mm-risk{font-size:11px;font-weight:700;border-radius:10px;padding:1px 8px;background:var(--c-warnbg);color:var(--c-warn)}#pane-mml .mm-risk.r3{background:var(--c-danger);color:#fff}",
     "#pane-mml .mm-sw{margin-left:auto;display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:600;color:var(--c-text);cursor:pointer}",
     // grade de parâmetros (rótulo à direita, controle ao lado — como no MAE)
-    "#pane-mml .mm-grid{flex:1 1 0;min-height:70px;display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));align-content:start;gap:8px 18px;overflow:auto;border:1px solid var(--c-border);border-radius:8px;padding:12px 12px 12px 6px}",
-    "#pane-mml .mm-f{display:grid;grid-template-columns:46% minmax(0,1fr);gap:8px;align-items:center}",
-    "#pane-mml .mm-f .lb{text-align:right;font-size:12px;line-height:1.25;color:var(--c-text);cursor:help}",
-    "#pane-mml .mm-f .lb span{display:block;font:11px var(--mono);color:var(--c-muted)}#pane-mml .mm-f.req .lb,#pane-mml .mm-f.req .lb span{color:var(--c-danger)}",
-    "#pane-mml .mm-f input,#pane-mml .mm-f select{width:100%;font-family:var(--mono);font-size:12.5px;padding:5px 8px;min-width:0}",
+    "#pane-mml .mm-grid{flex:1 1 0;min-height:70px;display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));align-content:start;gap:10px 26px;overflow:auto;border:1px solid var(--c-border);border-radius:8px;padding:12px 12px 12px 6px}",
+    // legibilidade: rótulo em fonte normal 12,5 px (peso 500) e nome técnico menor em maiúsculas espaçadas, campo com fonte
+    // normal 13 px e altura 32 px; obrigatório em vermelho com * (como no MAE)
+    "#pane-mml .mm-f{display:grid;grid-template-columns:44% minmax(0,1fr);gap:10px;align-items:center;min-height:34px}",
+    "#pane-mml .mm-f .lb{text-align:right;font-size:12.5px;font-weight:500;line-height:1.3;color:var(--c-text);cursor:help}",
+    "#pane-mml .mm-f .lb span{display:block;margin-top:1px;font:600 10.5px var(--font);letter-spacing:.04em;color:var(--c-muted)}",
+    "#pane-mml .mm-f.req .lb{color:var(--c-danger)}#pane-mml .mm-f.req .lb span{color:var(--c-danger);opacity:.75}",
+    "#pane-mml .mm-f input,#pane-mml .mm-f select{width:100%;height:32px;font-family:var(--font);font-size:13px;font-variant-numeric:tabular-nums;padding:5px 9px;min-width:0}",
+    "#pane-mml .mm-f input::placeholder{color:var(--c-muted);opacity:.7}",
     "#pane-mml .mm-f.bad input,#pane-mml .mm-f.bad select,#pane-mml .mm-f.bad summary{border-color:var(--c-danger)}",
     "#pane-mml .mm-cx{display:flex;gap:4px}#pane-mml .mm-cx input{flex:1}",
-    "#pane-mml .mm-dd{position:relative;min-width:0}#pane-mml .mm-dd summary{list-style:none;cursor:pointer;border:1px solid var(--c-border);border-radius:6px;padding:6px 22px 6px 8px;font:12px var(--mono);background:var(--c-surface);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}",
+    "#pane-mml .mm-dd{position:relative;min-width:0}#pane-mml .mm-dd summary{list-style:none;cursor:pointer;border:1px solid var(--c-border);border-radius:6px;height:32px;padding:7px 22px 6px 9px;font:13px var(--font);background:var(--c-surface);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}",
     "#pane-mml .mm-dd summary::-webkit-details-marker{display:none}#pane-mml .mm-dd summary::after{content:'▾';position:absolute;right:8px;color:var(--c-muted)}",
     "#pane-mml .mm-dd .pn{position:absolute;z-index:35;left:0;min-width:100%;width:max-content;max-width:460px;max-height:280px;overflow:auto;background:var(--c-surface);border:1px solid var(--c-border);border-radius:8px;box-shadow:0 10px 28px rgba(0,0,0,.16);padding:6px 8px}",
     "#pane-mml .mm-dd label{display:flex;gap:6px;align-items:center;font:11.5px var(--mono);padding:2px 0;white-space:nowrap}#pane-mml .mm-dd label input{width:auto}#pane-mml .mm-dd select{width:64px;flex:none}",
@@ -202,16 +206,17 @@
     '<div class="mm-bar u-mt-8">' +
     '<span class="mm-star" id="mmlFav" title="Favoritar">☆</span>' +
     '<div class="mm-q"><input id="mmlQ" type="text" autocomplete="off" spellcheck="false" placeholder="Digite o comando (ex.: LST CELL) ou cole uma linha MML e Enter"><div class="mm-sug" id="mmlSug" hidden></div></div>' +
+    '<span class="mm-risk" id="mmlRisk" hidden></span>' +
     '<button class="run" type="button" id="mmlRun" title="Roda o script (ou só as linhas selecionadas). Só LST/DSP: resposta aqui. Com alteração: janela de execução, com confirmação.">▶ Executar</button>' +
     "</div>" +
-    '<div class="mm-meta" id="mmlMeta"></div>' +
+    '<div class="mm-meta" id="mmlMeta" hidden></div>' +
     '<div class="mm-grid" id="mmlForm"><div class="empty-note mm-empty">Escolha um comando na árvore ou digite acima.</div></div>' +
     '<div class="mm-split" id="mmlHSplit" title="Arraste para aumentar ou diminuir o script (duplo clique volta ao padrão)"></div>' +
     '<div class="mm-sh"><b>Script</b><span>um comando por linha · pode colar uma lista · a linha do comando aberto acompanha os campos · clique numa linha para editá-la nos campos · <b class="u-fs-12">Alt + arrastar</b> seleciona em coluna · linhas // são ignoradas</span></div>' +
     '<div class="mm-swrap"><textarea id="mmlScript" class="mm-script" wrap="off" spellcheck="false" placeholder="LST CELL:;"></textarea><div class="mm-blk" id="mmlBlk"></div></div>' +
-    '<div class="mm-warn" id="mmlWarn"></div>' +
+    '<div id="mmlWarn" hidden></div>' +
     '<div class="mm-row"><button class="ghost sm" type="button" id="mmlNew" title="Começa uma linha nova no script para o próximo comando">+ Nova linha</button>' +
-    '<button class="ghost sm" type="button" id="mmlReset">Limpar campos</button><button class="ghost sm" type="button" id="mmlCopy">Copiar script</button><button class="ghost sm" type="button" id="mmlClr">Limpar script</button>' +
+    '<button class="ghost sm" type="button" id="mmlBack" title="Volta para o script o último bloco executado" disabled>↶ Voltar script</button><button class="ghost sm" type="button" id="mmlCopy">Copiar script</button><button class="ghost sm" type="button" id="mmlClr">Limpar script</button>' +
     '<textarea id="mmlOne" hidden></textarea><span id="mmlOneAnchor"></span></div>' +
     "</section>" +
     "</div></div>";
@@ -736,16 +741,11 @@
     $("mmlQ").value = c.n;
     $("mmlSug").hidden = true;
     pushRecent(c.U);
-    $("mmlMeta").innerHTML =
-      "<b>" +
-      esc(c.d) +
-      "</b><span>·</span><span>" +
-      esc(c.g || "") +
-      "</span>" +
-      (c.r ? '<span class="mm-risk r' + c.r + '">' + (c.r >= 3 ? "risco alto" : "risco") + "</span>" : "") +
-      '<span class="muted">· linha ' +
-      (S.line + 1) +
-      " do script</span>";
+    $("mmlMeta").hidden = true;
+    $("mmlQ").title = c.n + " — " + c.d + "\n" + (c.g || "");
+    $("mmlRisk").hidden = !c.r;
+    $("mmlRisk").className = "mm-risk" + (c.r >= 3 ? " r3" : "");
+    $("mmlRisk").textContent = c.r >= 3 ? "risco alto" : "risco";
     drawStar();
     drawForm(lineIdx != null);
     if ($("mmlFind").value.trim() && !$("mmlTree").querySelector('[data-c="' + c.U + '"]')) {
@@ -950,9 +950,10 @@
   function onField(e) {
     var t = e.target,
       i = t.getAttribute && t.getAttribute("data-i");
-    if (i == null) return;
+    if (i == null || !S.cmd) return; // campo saindo da tela (editor limpo) não conta
     i = +i;
     var p = P(i);
+    if (!p) return;
     if (t.hasAttribute("data-m"))
       S.V[i] = [].filter
         .call($("mmlForm").querySelectorAll('[data-i="' + i + '"][data-m]'), function (x) {
@@ -1013,24 +1014,56 @@
     LS.set("all", S.all);
     drawForm(true);
   });
-  $("mmlReset").addEventListener("click", function () {
-    if (!S.cmd) return;
-    S.V = {};
-    drawForm();
-  });
-  $("mmlNew").addEventListener("click", function () {
+  // fecha a linha atual do script e deixa o editor livre para o próximo comando
+  function newLine() {
     var ta = $("mmlScript");
     if (ta.value && !/\n$/.test(ta.value)) ta.value += "\n";
     S.line = lines().length - 1;
     S.cmd = null;
     S.V = {};
     $("mmlQ").value = "";
-    $("mmlMeta").innerHTML = '<span class="muted">Linha ' + (S.line + 1) + " do script: escolha o próximo comando.</span>";
-    $("mmlForm").innerHTML = '<div class="empty-note mm-empty">Escolha um comando na árvore ou digite acima.</div>';
-    $("mmlWarn").innerHTML = "";
-    markLeaf();
+    clearEditor();
     $("mmlQ").focus();
+  }
+  $("mmlNew").addEventListener("click", newLine);
+  // editor vazio (sem comando aberto)
+  function clearEditor() {
+    S.cmd = null;
+    S.V = {};
+    $("mmlQ").value = "";
+    $("mmlQ").title = "";
+    $("mmlRisk").hidden = true;
+    $("mmlForm").innerHTML = '<div class="empty-note mm-empty">Escolha um comando na árvore ou digite acima.</div>';
+    drawStar();
+    markLeaf();
+  }
+  // Ctrl+Enter num campo: o comando fica no script e o editor fica livre para o próximo
+  $("mmlForm").addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      if (!S.cmd) return;
+      S.touched = true;
+      newLine();
+    }
   });
+  // ↶ Voltar script: devolve o último bloco executado (acrescenta se já houver algo no script)
+  $("mmlBack").addEventListener("click", function () {
+    var last = LS.get("lastScript", "");
+    if (!last) return;
+    var ta = $("mmlScript");
+    ta.value = (ta.value.replace(/\s+$/, "") ? ta.value.replace(/\s+$/, "") + "\n" : "") + last;
+    S.line = -1;
+    clearEditor();
+  });
+  // depois de executar: guarda o bloco para o ↶ Voltar e limpa o script e o editor
+  function afterRun(block) {
+    LS.set("lastScript", block);
+    $("mmlBack").disabled = false;
+    $("mmlScript").value = "";
+    S.line = -1;
+    S.touched = false;
+    clearEditor();
+  }
 
   // ------------------------------------------------------------------ ajuda
   // ajuda do comando: função, observações, significado de cada parâmetro, exemplo e campos da saída
@@ -1131,6 +1164,7 @@
   function pasteLine(line) {
     var r = parseLine(line);
     if (!r) {
+      $("mmlMeta").hidden = false;
       $("mmlMeta").innerHTML = '<span class="u-c-c-danger">✖ Comando não encontrado na base: ' + esc(line.split(":")[0]) + "</span>";
       return;
     }
@@ -1317,7 +1351,7 @@
       var b = buildLine();
       if (
         b.errs.length &&
-        cmds.indexOf(lines()[S.line].trim()) >= 0 &&
+        cmds.indexOf((lines()[S.line] || "").trim()) >= 0 &&
         !confirm("Linha " + (S.line + 1) + " com pendências:\n\n" + b.errs.join("\n") + "\n\nExecutar assim mesmo?")
       )
         return;
@@ -1338,6 +1372,7 @@
     var reads = cmds.every(function (l) {
       return /^(LST|DSP)\s/i.test(l);
     });
+    afterRun(ta.value.replace(/\s+$/, ""));
     if (reads) return runRead(cmds);
     $("mmlOne").value = cmds.join("\n");
     S.hist.unshift({
@@ -1684,6 +1719,7 @@
 
   // ------------------------------------------------------------------ início
   drawHist();
+  $("mmlBack").disabled = !LS.get("lastScript", "");
   var started = false;
   // carrega a base na primeira vez que a aba abre; a cada abertura ajusta a altura e a lista de sites
   function onShow() {

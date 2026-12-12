@@ -763,6 +763,9 @@ O núcleo (`SRANCONV` em `js/sran_conv.js`) não usa DOM e roda também no node:
   apagam, Ctrl+C/X/V copiam, recortam e colam (colar com o mesmo número de linhas distribui uma por linha).
 - **↑ / ↓** no campo do comando (sem a lista de sugestões aberta) trazem os comandos já executados, do mais novo para o mais
   antigo, como no terminal; Enter abre o comando nos campos e no script.
+- **Ctrl+Enter** num campo de parâmetro: o comando fica no script e o editor fica livre para o próximo.
+- Depois de executar, o script e o editor ficam limpos; **↶ Voltar script** devolve o último bloco executado.
+- Pendências (obrigatório vazio, fora da faixa) aparecem só no próprio campo (vermelho) e numa confirmação ao executar.
 - **▶ Executar** roda o script inteiro, ou só as linhas selecionadas: só LST/DSP → resposta na aba Resposta; com alteração →
   janela de execução (confirmação).
 - Atualizar a base: `python tools/mml_extract.py <arquivo.csp>[,<outro.csp>] <pasta>` e subir `DATA_V` em `js/mml.js`.
