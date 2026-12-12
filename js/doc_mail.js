@@ -153,7 +153,7 @@
     '<h3 class="u-m-14-0-4 u-fs-14">Prints</h3>' +
     '<div class="dm-act"><button class="primary" type="button" id="dmRead">📷 Ler prints no MAE</button><button class="ghost" type="button" id="dmFromLog">Ler do TXT de logs</button></div>' +
     '<p class="muted u-fs-12_5 u-m-4-0">Roda no site (só leitura) o <span class="mono">CHK DATA2LIC:;</span> e os comandos da aba 2 (células, usuários e alarmes). ' +
-    "Células e alarmes saem no visual da nossa plataforma, com a logo da Telebit; a licença sai no visual do MAE. " +
+    "Os três prints saem no visual da nossa plataforma, com a logo da Telebit (a licença é o quadro Status da Licença da aba 2: emergência + Check Result). " +
     "Sem MAE: “Ler do TXT de logs” usa o TXT anexado (células e alarmes) e a licença pode ser colada na caixa.</p>" +
     '<div id="dmMsg" class="doc-status" aria-live="polite"></div>' +
     '<div class="dm-shots">' +
@@ -184,13 +184,20 @@
       '<button class="ghost sm" type="button" data-cpimg="' +
       k +
       '" title="Copia só esta imagem">Copiar imagem</button></h4>' +
+      (k === "lic"
+        ? '<div class="u-mb-6"><button class="ghost sm" type="button" id="dmLicTab2" title="Usa o quadro Status da Licença que a aba 2 já leu deste site">⇢ Importar da aba 2</button></div>'
+        : "") +
       '<div class="im" id="dmIm-' +
       k +
       '"><div class="e">sem print</div></div>' +
       '<details><summary>Colar a resposta manualmente</summary><textarea data-raw="' +
       k +
       '" placeholder="' +
-      (k === "lic" ? "Cole a resposta do CHK DATA2LIC:;" : k === "ue" ? "Cole DSP CELL:; + DSP CELLUECNT:;" : "Cole o LST ALMAF:;") +
+      (k === "lic"
+        ? "Cole o CHK DATA2LIC:; (e, se quiser, o LST LICENSECTRL)"
+        : k === "ue"
+          ? "Cole DSP CELL:; + DSP CELLUECNT:;"
+          : "Cole o LST ALMAF:;") +
       '"></textarea></details></div>'
     );
   }
@@ -807,6 +814,149 @@
     }
     return t;
   }
+  // print genérico no visual da plataforma: blocos = subtítulo (sub), título de quadro (h), texto (text) e tabelas
+  // (head + rows de células {s, l = ok/warn/down/na, pill, sev, mono, max}). badge = {s, l} no canto direito do cabeçalho.
+  // Usado pelos botões 🖼 da aba 2 e pelo print de licença do e-mail.
+  function blocksShot(title, ne, blocks, badge) {
+    var pad = 16,
+      rh = 28,
+      thH = 30,
+      g0 = canvas(10, 10).g;
+    var cellFont = function (c) {
+      return c.pill || c.sev ? "600 12px " + FONT : c.mono ? "12px " + FMONO : "12.5px " + FONT;
+    };
+    // largura de cada coluna (maior entre cabeçalho e células, com teto por coluna)
+    blocks.forEach(function (b) {
+      if (b.t !== "table") return;
+      b.w = b.head.map(function (h, i) {
+        g0.font = "700 11.5px " + FONT;
+        var w = g0.measureText(h || "").width,
+          cap = 420;
+        b.rows.forEach(function (r) {
+          var c = r[i] || { s: "" };
+          if (c.max) cap = c.max;
+          g0.font = cellFont(c);
+          w = Math.max(w, g0.measureText(c.s || "").width + (c.pill || c.sev ? 16 : 0));
+        });
+        return Math.min(cap, Math.ceil(w) + 20);
+      });
+      b.tw = b.w.reduce(function (a, x) {
+        return a + x;
+      }, 0);
+    });
+    var W = 560,
+      H = HEAD + 10;
+    blocks.forEach(function (b) {
+      if (b.t === "table") {
+        W = Math.max(W, b.tw + pad * 2);
+        H += thH + b.rows.length * rh + 12;
+      } else {
+        g0.font = (b.t === "h" ? "700 14px " : b.t === "sub" ? "700 12.5px " : "12.5px ") + FONT;
+        W = Math.max(W, Math.ceil(g0.measureText(b.s).width) + pad * 2 + 10);
+        H += b.t === "h" ? 34 : b.t === "sub" ? 26 : 24;
+      }
+    });
+    W = Math.min(W, 1600);
+    H += 8;
+    var t = frame(W, H, title, ne, function (g, w) {
+        if (!badge || !badge.s) return;
+        g.font = "700 12px " + FONT;
+        var c = pillC(badge.l),
+          bw = Math.ceil(g.measureText(badge.s).width) + 22;
+        chip(g, w - 18 - bw, 21, badge.s, c[0], c[1], "700 12px " + FONT, 11, 24);
+      }),
+      g = t.g,
+      y = HEAD + 10;
+    blocks.forEach(function (b) {
+      g.textBaseline = "middle";
+      g.textAlign = "left";
+      if (b.t === "h") {
+        g.fillStyle = K.accent;
+        g.fillRect(pad, y + 9, 3, 18);
+        g.fillStyle = K.txt;
+        g.font = "700 14px " + FONT;
+        g.fillText(b.s, pad + 10, y + 18);
+        y += 34;
+        return;
+      }
+      if (b.t === "sub" || b.t === "text") {
+        g.fillStyle = b.t === "sub" ? "#344054" : b.l ? pillC(b.l)[1] : K.muted;
+        g.font = (b.t === "sub" ? "700 12.5px " : "12.5px ") + FONT;
+        g.fillText(fit(g, b.s, W - pad * 2), pad, y + 13);
+        y += b.t === "sub" ? 26 : 24;
+        return;
+      }
+      var tw = Math.min(b.tw, W - pad * 2),
+        th = thH + b.rows.length * rh;
+      g.save();
+      g.strokeStyle = K.line;
+      rr(g, pad + 0.5, y + 0.5, tw - 1, th - 1, 8);
+      g.stroke();
+      g.clip();
+      g.fillStyle = "#f7f8fb";
+      g.fillRect(pad, y, tw, thH);
+      var x = pad;
+      g.fillStyle = "#344054";
+      g.font = "700 11.5px " + FONT;
+      b.head.forEach(function (h, i) {
+        g.fillText(fit(g, h, b.w[i] - 16), x + 9, y + thH / 2);
+        x += b.w[i];
+      });
+      g.strokeStyle = K.line;
+      g.beginPath();
+      g.moveTo(pad, y + thH - 0.5);
+      g.lineTo(pad + tw, y + thH - 0.5);
+      g.stroke();
+      var yy = y + thH;
+      b.rows.forEach(function (r, ri) {
+        if (ri % 2) {
+          g.fillStyle = "#fbfcfd";
+          g.fillRect(pad, yy, tw, rh);
+        }
+        x = pad;
+        b.head.forEach(function (_, i) {
+          var c = r[i] || { s: "" },
+            cw = b.w[i];
+          g.font = cellFont(c);
+          if ((c.pill && c.l) || c.sev) {
+            var col = c.sev ? [(SEV[c.sev] || SEV.warning)[0], (SEV[c.sev] || SEV.warning)[1]] : pillC(c.l);
+            chip(g, x + 7, yy + 5, fit(g, c.s, cw - 30), col[0], col[1], cellFont(c), 8, rh - 10);
+          } else {
+            g.fillStyle = c.l === "ok" ? K.okfg : c.l === "warn" ? K.wrfg : c.l === "down" ? K.dn : K.txt;
+            if (c.l === "down" || c.l === "warn") g.font = "700 " + g.font;
+            g.textBaseline = "middle";
+            g.fillText(fit(g, c.s, cw - 16), x + 9, yy + rh / 2);
+          }
+          x += cw;
+        });
+        g.strokeStyle = "#eef0f4";
+        g.beginPath();
+        g.moveTo(pad, yy + rh - 0.5);
+        g.lineTo(pad + tw, yy + rh - 0.5);
+        g.stroke();
+        yy += rh;
+      });
+      g.restore();
+      y += th + 12;
+    });
+    return t;
+  }
+  // print "Status da Licença" a partir das respostas (LST LICENSECTRL e/ou CHK DATA2LIC), igual ao da aba 2
+  function licShot(ne, text) {
+    var C = window.SITE_STATUS_CORE;
+    if (!C) return null;
+    var L = C.licCtrl(text),
+      D = C.licCheck(text);
+    if (!L && !D) return null;
+    return blocksShot("Status da Licença", ne, C.licBlocks(L, D), licBadge(L, D));
+  }
+  // selo do canto do print de licença: OK / acima da licença / emergência ativa
+  function licBadge(L, D) {
+    if (L && L.on) return { s: "Emergência ATIVA", l: "warn" };
+    if (D && !D.ok) return { s: D.items.length ? D.items.length + " item(ns) acima da licença" : "Fora da licença", l: "down" };
+    if (D) return { s: "Licença OK", l: "ok" };
+    return null;
+  }
   function setShot(k, t, raw) {
     S.shots[k] = { url: t.c.toDataURL("image/png"), w: t.w, h: t.h, canvas: t.c, raw: raw || "" };
     $("dmIm-" + k).innerHTML = '<img alt="" src="' + S.shots[k].url + '" width="' + t.w + '" height="' + t.h + '">';
@@ -846,8 +996,30 @@
       return "GPS. ";
     return "";
   }
+  // print de licença no visual da aba 2 (Status da Licença); sem nada reconhecível, cai no visual do MAE
   function setLic(text) {
-    setShot("lic", consoleShot("CHK DATA2LIC:;", site() || "SITE", text, !/RETCODE\s*=\s*[1-9]/.test(text)), text);
+    var t = licShot(site() || "SITE", text);
+    setShot("lic", t || consoleShot("CHK DATA2LIC:;", site() || "SITE", text, !/RETCODE\s*=\s*[1-9]/.test(text)), text);
+  }
+  // botão "Importar da aba 2": usa as respostas que a aba 2 já leu (mesmo site)
+  async function licFromTab2() {
+    var SS = window.SITE_STATUS && window.SITE_STATUS._t && window.SITE_STATUS._t.S,
+      ne = site();
+    await LOGO_OK;
+    if (!SS || !SS.model || !SS.resp) return say("dmMsg", "err", "A aba 2 ainda não leu este site.");
+    if (ne && SS.site && SS.site.toUpperCase() !== ne.toUpperCase())
+      return say("dmMsg", "err", "A aba 2 está em " + SS.site + ", não em " + ne + ".");
+    var txt = ["LST LICENSECTRL:FUNCTIONTYPE=eNodeB;", "CHK DATA2LIC:;"]
+      .map(function (c) {
+        return SS.resp[c] ? String(SS.resp[c].resp || "") : "";
+      })
+      .filter(Boolean)
+      .join("\n\n");
+    if (!txt) return say("dmMsg", "err", "A aba 2 ainda não tem LST LICENSECTRL / CHK DATA2LIC deste site.");
+    pane("lic").value = txt;
+    setLic(txt);
+    say("dmMsg", "ok", "Licença importada da aba 2.");
+    redo();
   }
   // resp = { "LST ALMAF:;": {resp}, "DSP CELL:;": {resp}, … } → modelo da aba 2 → prints de células e alarmes
   async function fromResp(resp) {
@@ -884,7 +1056,7 @@
   // texto colado (uma ou várias respostas MML) → mapa por comando
   function respMap(txt) {
     var out = {},
-      cmds = statusCmds().concat(["CHK DATA2LIC:;"]);
+      cmds = statusCmds().concat(["LST LICENSECTRL:FUNCTIONTYPE=eNodeB;", "CHK DATA2LIC:;"]);
     cmds.forEach(function (c) {
       var b = logBlock(txt, c.replace(/:.*$/, ""));
       if (b) out[c] = { resp: b };
@@ -908,7 +1080,11 @@
     M.setBusy(true, "E-mail de resposta");
     say("dmMsg", "", "Lendo licença, células e alarmes de " + ne + "…");
     try {
-      var r = await M.api("/run", { ne: ne, cmds: ["CHK DATA2LIC:;"].concat(statusCmds()), stopOnError: false });
+      var r = await M.api("/run", {
+        ne: ne,
+        cmds: ["LST LICENSECTRL:FUNCTIONTYPE=eNodeB;", "CHK DATA2LIC:;"].concat(statusCmds()),
+        stopOnError: false
+      });
       if (!Array.isArray(r)) throw new Error("resposta inesperada do helper");
       var resp = {};
       r.forEach(function (x) {
@@ -916,8 +1092,14 @@
       });
       var n = 0;
       if (resp["CHK DATA2LIC:;"]) {
-        pane("lic").value = resp["CHK DATA2LIC:;"].resp || "";
-        setLic(pane("lic").value);
+        pane("lic").value = [resp["LST LICENSECTRL:FUNCTIONTYPE=eNodeB;"], resp["CHK DATA2LIC:;"]]
+          .map(function (x) {
+            return x && /RETCODE\s*=\s*0\b/.test(x.resp || "") ? x.resp : "";
+          })
+          .filter(Boolean)
+          .join("\n\n");
+        await LOGO_OK;
+        setLic(pane("lic").value || resp["CHK DATA2LIC:;"].resp || "");
         n++;
       }
       n += await fromResp(resp);
@@ -959,7 +1141,10 @@
         resp = respMap(txt),
         n = 0;
       if (resp["CHK DATA2LIC:;"]) {
-        pane("lic").value = resp["CHK DATA2LIC:;"].resp;
+        pane("lic").value =
+          (resp["LST LICENSECTRL:FUNCTIONTYPE=eNodeB;"] ? resp["LST LICENSECTRL:FUNCTIONTYPE=eNodeB;"].resp + "\n\n" : "") +
+          resp["CHK DATA2LIC:;"].resp;
+        await LOGO_OK;
         setLic(pane("lic").value);
         n++;
       }
@@ -1587,6 +1772,7 @@
     if (id === "dmCpTo") return copyTxt(addrTxt(reg().to), "Para");
     if (id === "dmCpCc") return copyTxt(addrTxt(reg().cc), "Cc");
     if (t.getAttribute("data-cpimg")) return copyImg(t.getAttribute("data-cpimg"));
+    if (t.id === "dmLicTab2") return licFromTab2();
     if (t.getAttribute("data-rm")) {
       delete S.files[t.getAttribute("data-rm")];
       return drawAtt();
@@ -1668,6 +1854,10 @@
     setLogs: setLogs,
     regionais: function () {
       return REGS;
+    },
+    blocksShot: blocksShot,
+    logoReady: function () {
+      return LOGO_OK;
     },
     _t: {
       S: S,

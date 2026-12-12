@@ -29,7 +29,8 @@
     { key: "retsub", cmd: "DSP RETSUBUNIT:;" },
     { key: "lnrdu", cmd: "LST NRDUCELL:;", cfg: true },
     { key: "almport", cmd: "LST ALMPORT:CT=ALL;", cfg: true },
-    { key: "lic", cmd: "LST LICENSECTRL:FUNCTIONTYPE=eNodeB;" } // licença de emergência (Emergency Switch State)
+    { key: "lic", cmd: "LST LICENSECTRL:FUNCTIONTYPE=eNodeB;" }, // licença de emergência (Emergency Switch State)
+    { key: "d2l", cmd: "CHK DATA2LIC:;", cfg: true } // configuração × licença (Check Result + itens acima do licenciado)
   ];
 
   // Filtro padrão: tudo que fala de X2 (X2 Interface Fault, gNodeB X2 Interface Fault, SCTP com Service Type=X2-AP).
@@ -656,6 +657,99 @@
     });
     return b[0] || null;
   }
+  // LST LICENSECTRL (formato vertical): estado da licença de emergência e quanto resta dela
+  function licCtrl(text) {
+    var lt = normalize(text),
+      lg = function (re) {
+        var mm = lt.match(re);
+        return mm ? mm[1].trim() : "";
+      };
+    var L = {
+      state: lg(/Emergency Switch State\s*=\s*(\S+)/i).toUpperCase(),
+      times: num(lg(/Remaining Emergency Times\s*=\s*(\S+)/i)),
+      days: num(lg(/Remaining Emergency Days\s*=\s*(\S+)/i))
+    };
+    if (!L.state && L.times == null && L.days == null) return null;
+    L.on = L.state === "ON";
+    L.level = L.on ? "warn" : L.state ? "ok" : "na";
+    return L;
+  }
+  // CHK DATA2LIC:; — "Check Result" (uma ou várias linhas) e a tabela "Check Result with Resource Item"
+  // (cada linha = item da licença que a configuração usa além do comprado: Allocated × MO Amount)
+  function licCheck(text) {
+    var results = [],
+      items = [];
+    parseTables(text).forEach(function (t) {
+      t.rows.forEach(function (r) {
+        if (r["License Identifier"] || r["License Item"])
+          items.push({
+            op: r["Operator Name"] || r["Operator Index"] || "",
+            id: r["License Identifier"] || "",
+            item: r["License Item"] || "",
+            type: r["Item Type"] || "",
+            alloc: num(r["Allocated"]),
+            amount: num(r["MO Amount"]),
+            mo: r["MO Information"] || ""
+          });
+        else if (r["Check Result"]) results.push(r["Check Result"]);
+      });
+    });
+    if (!results.length && !items.length) return null;
+    // sem a linha "Check Result" (só a tabela de itens): resume em português
+    if (!results.length) results.push("Configuração acima do licenciado em " + items.length + " item(ns)");
+    var fine = results.every(function (x) {
+      return /not out of range/i.test(x);
+    });
+    return { results: results, items: items, ok: fine && !items.length };
+  }
+  // blocos do print "Status da Licença" (mesmo desenho na aba 2 e no e-mail da aba 9; quem desenha é o DOC_MAIL)
+  function licBlocks(L, D) {
+    var out = [];
+    if (L) {
+      out.push({ t: "sub", s: "Licença de emergência" });
+      out.push({
+        t: "table",
+        head: ["Campo", "Valor"],
+        rows: [
+          [{ s: "Emergency Switch State" }, { s: L.state || "—", l: L.on ? "warn" : L.state ? "ok" : "na", pill: true }],
+          [
+            { s: "Remaining Emergency Times" },
+            { s: L.times == null ? "—" : String(L.times), l: L.times === 0 ? "down" : L.times === 1 ? "warn" : "" }
+          ],
+          [{ s: "Remaining Emergency Days" }, { s: L.days == null ? "—" : String(L.days) }]
+        ]
+      });
+    }
+    if (D) {
+      out.push({ t: "sub", s: "Check Result · CHK DATA2LIC" });
+      out.push({
+        t: "table",
+        head: ["Check Result"],
+        rows: (D.results.length ? D.results : ["—"]).map(function (x) {
+          return [{ s: x, l: /not out of range/i.test(x) ? "ok" : "warn", pill: true }];
+        })
+      });
+      if (D.items.length) {
+        out.push({ t: "sub", s: "Itens acima do licenciado (" + D.items.length + ")" });
+        out.push({
+          t: "table",
+          head: ["Operador", "License Identifier", "License Item", "Allocated", "MO Amount", "MO Information"],
+          rows: D.items.map(function (i) {
+            return [
+              { s: i.op },
+              { s: i.id, mono: true },
+              { s: i.item },
+              { s: i.alloc == null ? "—" : String(i.alloc) },
+              { s: i.amount == null ? "—" : String(i.amount), l: i.amount != null && i.alloc != null && i.amount > i.alloc ? "down" : "" },
+              { s: i.mo, mono: true, max: 360 }
+            ];
+          })
+        });
+      }
+    }
+    if (!out.length) out.push({ t: "text", s: "Sem resposta do LST LICENSECTRL / CHK DATA2LIC." });
+    return out;
+  }
   // monta o modelo completo da aba a partir das respostas: estado de cada comando, hardware, células,
   // VSWR, RET, sincronismo, licença, alarmes (com filtros) e o veredito do site (OK / ATENÇÃO / FALHA)
   function build(resp, opts) {
@@ -925,23 +1019,18 @@
     if (sync.isGnss && sync.gnss && sync.gnss.gpsN != null && sync.gnss.satN < 4)
       issues.push({ l: "warn", t: "GNSS com " + sync.gnss.satN + " satélite(s)" });
     // Licença de emergência (LST LICENSECTRL:FUNCTIONTYPE=eNodeB;) — formato vertical "Campo = valor"
-    var lic = null;
-    if (cmd.lic.st === "ok") {
-      var lt = normalize(cmd.lic.text),
-        lg = function (re) {
-          var mm = lt.match(re);
-          return mm ? mm[1].trim() : "";
-        };
-      lic = {
-        state: lg(/Emergency Switch State\s*=\s*(\S+)/i).toUpperCase(),
-        times: num(lg(/Remaining Emergency Times\s*=\s*(\S+)/i)),
-        days: num(lg(/Remaining Emergency Days\s*=\s*(\S+)/i))
-      };
-      lic.on = lic.state === "ON";
-      lic.level = lic.on ? "warn" : lic.state ? "ok" : "na";
+    var lic = cmd.lic.st === "ok" ? licCtrl(cmd.lic.text) : null;
+    if (lic) {
       if (lic.on)
         issues.push({ l: "warn", t: "Licença de emergência ATIVA" + (lic.days != null ? " (" + lic.days + " dia(s) restante(s))" : "") });
     }
+    // Configuração × licença (CHK DATA2LIC:;): itens configurados acima do licenciado
+    var d2l = cmd.d2l.st === "ok" ? licCheck(cmd.d2l.text) : null;
+    if (d2l && !d2l.ok)
+      issues.push({
+        l: "warn",
+        t: d2l.items.length ? "Licença: " + d2l.items.length + " item(ns) acima do licenciado" : "Licença: configuração fora da licença"
+      });
     var rd = rets.filter(function (o) {
       return o.level !== "ok";
     }).length;
@@ -964,6 +1053,7 @@
       rets: rets,
       sync: sync,
       lic: lic,
+      d2l: d2l,
       ports: ports,
       alarms: alarms,
       visible: vis,
@@ -1096,6 +1186,9 @@
     EXT_ALARMS: EXT_ALARMS,
     parseVswrTest: parseVswrTest,
     parseTables: parseTables,
+    licCtrl: licCtrl,
+    licCheck: licCheck,
+    licBlocks: licBlocks,
     parseAlarms: parseAlarms,
     classify: classify,
     build: build,

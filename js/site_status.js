@@ -464,6 +464,10 @@
     P + ".tb tr.down td{background:var(--c-danger-bg2)}" + P + ".tb tr.warn td{background:var(--c-note-bg)}",
     P + ".tb td.led-c{width:18px;padding-right:0}",
     P +
+      ".lic-it{max-height:340px;overflow:auto}" +
+      P +
+      ".lic-it td.mo{max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+    P +
       ".pos{font:700 13.5px var(--mono)!important;white-space:nowrap}" +
       P +
       ".pos i{font-style:normal;color:#c0c6d0;margin:0 3px;font-weight:400}",
@@ -559,7 +563,7 @@
     '<div class="ss-clock"><div class="ring" id="ssRing"><svg viewBox="0 0 48 48"><circle class="bg" cx="24" cy="24" r="20"/>' +
     '<circle class="fg" id="ssArc" cx="24" cy="24" r="20" stroke-dasharray="125.66" stroke-dashoffset="125.66"/></svg><b id="ssSec">–</b></div>' +
     '<div class="ss-ctx"><b id="ssPhase">Aguardando</b><span id="ssLast">Nenhuma leitura ainda</span></div></div>' +
-    '<div class="ss-act"><button class="ghost" type="button" id="ssCopyAll" title="Copia o status inteiro como texto alinhado, pronto para colar no WhatsApp">📋 Copiar tudo</button><button class="primary" type="button" id="ssNow">⟳ Atualizar agora</button><button class="ghost" type="button" id="ssPause">Pausar</button></div>' +
+    '<div class="ss-act"><button class="ghost" type="button" id="ssCopyAll" title="Copia o status inteiro como texto alinhado, pronto para colar no WhatsApp">📋 Copiar tudo</button><button class="ghost" type="button" id="ssImgAll" title="Copia o status inteiro como uma imagem com a logo da Telebit">🖼 Copiar como imagem</button><button class="primary" type="button" id="ssNow">⟳ Atualizar agora</button><button class="ghost" type="button" id="ssPause">Pausar</button></div>' +
     "</div>" +
     '<div id="ssMsg"></div>' +
     '<section class="ss-card" id="ssAlmSec"></section>' +
@@ -1742,33 +1746,37 @@
   // ---------------------------------------------------------------- licença de emergência (LST/SET LICENSECTRL)
   var LIC_ON = "SET LICENSECTRL:FUNCTIONTYPE=eNodeB;",
     LIC_OFF = "SET LICENSECTRL:SWITCH=OFF,FUNCTIONTYPE=eNodeB;";
-  // card Licença de emergência: estado e botões Ativar/Desativar
+  // card Status da Licença: licença de emergência (LST LICENSECTRL, botões Ativar/Desativar) +
+  // configuração × licença (CHK DATA2LIC: Check Result e itens acima do licenciado)
   function renderLic(m) {
     var L = m && m.lic,
+      D = m && m.d2l,
       busy = S.licBusy || S.running || S.vswrJob || S.clearing;
     var onDis = busy || !L || L.on || L.times === 0,
       offDis = busy || !L || !L.on;
     var hd =
-      '<div class="ss-h"><h3>Licença de emergência</h3><span class="sp"></span>' +
+      '<div class="ss-h"><h3>Status da Licença</h3><span class="sp"></span>' +
       '<button class="primary sm" type="button" id="ssLicOn"' +
       (onDis ? " disabled" : "") +
       ' title="' +
       esc(LIC_ON + (L && L.times === 0 ? " — sem ativações restantes" : " (pede confirmação; ativações limitadas)")) +
-      '">⚡ Ativar</button>' +
+      '">⚡ Ativar emergência</button>' +
       '<button class="ghost sm" type="button" id="ssLicOff"' +
       (offDis ? " disabled" : "") +
       ' title="' +
       esc(LIC_OFF + " (pede confirmação)") +
-      '">Desativar</button></div>';
+      '">Desativar emergência</button></div>';
     var st = S.licMsg ? '<div class="vmsg ' + (S.licMsg.c || "") + '">' + S.licMsg.t + "</div>" : "";
     if (!m) {
       $("ssLicSec").innerHTML = hd + st + waitBox();
       return;
     }
-    if (!L) {
-      $("ssLicSec").innerHTML =
-        hd +
-        st +
+    var row = function (k, v) {
+      return '<tr><td class="sk">' + k + "</td><td>" + v + "</td></tr>";
+    };
+    var em;
+    if (!L)
+      em =
         '<div class="ss-empty">' +
         (m.cmd.lic.st === "na"
           ? "LST LICENSECTRL não se aplica a este site (sem eNodeB?)."
@@ -1776,24 +1784,73 @@
             ? "LST LICENSECTRL ainda não leu."
             : "Sem resposta do LST LICENSECTRL.") +
         "</div>";
-      return;
+    else {
+      var tl = L.times == null ? "na" : L.times === 0 ? "down" : L.times === 1 ? "warn" : "ok";
+      em =
+        '<table class="tb sy"><tbody>' +
+        row(
+          "Emergency Switch State",
+          pill({ v: L.state || "—", l: L.on ? "warn" : L.state ? "ok" : "na" }) +
+            (L.on ? ' <span class="muted">· licença de emergência ativa</span>' : "")
+        ) +
+        row("Remaining Emergency Times", '<span class="vw ' + tl + '">' + (L.times == null ? "—" : L.times) + "</span>") +
+        row("Remaining Emergency Days", '<span class="vw">' + (L.days == null ? "—" : L.days) + "</span>") +
+        "</tbody></table>";
     }
-    var row = function (k, v) {
-      return '<tr><td class="sk">' + k + "</td><td>" + v + "</td></tr>";
-    };
-    var tl = L.times == null ? "na" : L.times === 0 ? "down" : L.times === 1 ? "warn" : "ok";
+    // CHK DATA2LIC: uma linha por "Check Result" e, se houver, a tabela dos itens acima do licenciado
+    var ck;
+    if (!D)
+      ck =
+        '<div class="ss-empty">' +
+        (m.cmd.d2l.st === "na"
+          ? "CHK DATA2LIC não se aplica a este site."
+          : m.cmd.d2l.st === "skip"
+            ? "CHK DATA2LIC ainda não leu."
+            : "Sem resposta do CHK DATA2LIC.") +
+        "</div>";
+    else {
+      ck =
+        '<table class="tb sy"><thead><tr><th>Check Result</th></tr></thead><tbody>' +
+        (D.results.length ? D.results : ["—"])
+          .map(function (x) {
+            return "<tr><td>" + pill({ v: x, l: /not out of range/i.test(x) ? "ok" : "warn" }) + "</td></tr>";
+          })
+          .join("") +
+        "</tbody></table>";
+      if (D.items.length)
+        ck +=
+          '<div class="sub">Itens acima do licenciado (' +
+          D.items.length +
+          ")</div>" +
+          '<div class="lic-it"><table class="tb sy"><thead><tr><th>Operador</th><th>License Identifier</th><th>License Item</th><th>Allocated</th><th>MO Amount</th><th>MO Information</th></tr></thead><tbody>' +
+          D.items
+            .map(function (i) {
+              var over = i.amount != null && i.alloc != null && i.amount > i.alloc;
+              return (
+                "<tr><td>" +
+                esc(i.op) +
+                '</td><td class="mono">' +
+                esc(i.id) +
+                "</td><td>" +
+                esc(i.item) +
+                "</td><td>" +
+                (i.alloc == null ? "—" : i.alloc) +
+                '</td><td><span class="vw ' +
+                (over ? "down" : "ok") +
+                '">' +
+                (i.amount == null ? "—" : i.amount) +
+                '</span></td><td class="mono mo" title="' +
+                esc(i.mo) +
+                '">' +
+                esc(i.mo) +
+                "</td></tr>"
+              );
+            })
+            .join("") +
+          "</tbody></table></div>";
+    }
     $("ssLicSec").innerHTML =
-      hd +
-      st +
-      '<table class="tb sy"><tbody>' +
-      row(
-        "Emergency Switch State",
-        pill({ v: L.state || "—", l: L.on ? "warn" : L.state ? "ok" : "na" }) +
-          (L.on ? ' <span class="muted">· licença de emergência ativa</span>' : "")
-      ) +
-      row("Remaining Emergency Times", '<span class="vw ' + tl + '">' + (L.times == null ? "—" : L.times) + "</span>") +
-      row("Remaining Emergency Days", '<span class="vw">' + (L.days == null ? "—" : L.days) + "</span>") +
-      "</tbody></table>";
+      hd + st + '<div class="sub">Licença de emergência</div>' + em + '<div class="sub">Check Result · CHK DATA2LIC</div>' + ck;
   }
   // ativa/desativa a licença de emergência no site (confirma antes)
   async function licSwitch(on) {
@@ -1839,6 +1896,7 @@
         ri = C.retInfo(x.resp);
       if (ri && ri.code === 0) {
         S.licMsg = { c: "ok", t: "✔ Licença de emergência " + (on ? "ativada" : "desativada") + ". Relendo o status…" };
+        if (S.cfg[site]) delete S.cfg[site]["CHK DATA2LIC:;"]; // relê o CHK DATA2LIC na próxima leitura
         M.log("Licença de emergência " + (on ? "ativada" : "desativada") + " em " + site, "ok");
         S.events.unshift({
           at: Date.now(),
@@ -2319,8 +2377,8 @@
       .replace(/\s+/g, " ")
       .trim();
   }
-  // tabela → texto alinhado para o WhatsApp (bloco ```), sem as colunas marcadas .ncp
-  function tableText(tb, onlyRows) {
+  // tabela da tela → cabeçalho, linhas (texto e <td>) e as colunas que valem copiar (sem .ncp nem colunas vazias)
+  function tableGrid(tb, onlyRows) {
     var ths = tb.querySelectorAll("thead th"),
       skip = [].map.call(ths, function (th) {
         return th.classList.contains("ncp");
@@ -2329,14 +2387,13 @@
       var t = plain(th);
       return HALIAS[t.toLowerCase()] || t;
     });
-    var rows = [].filter
-      .call(tb.querySelectorAll("tbody tr"), function (tr) {
-        return tr.children.length > 1 && (!onlyRows || onlyRows.indexOf(tr) >= 0);
-      })
-      .map(function (tr) {
-        return [].map.call(tr.children, plain);
-      });
-    if (!rows.length) return "";
+    var trs = [].filter.call(tb.querySelectorAll("tbody tr"), function (tr) {
+      return (tr.children.length > 1 || ths.length === 1) && (!onlyRows || onlyRows.indexOf(tr) >= 0);
+    });
+    var rows = trs.map(function (tr) {
+      return [].map.call(tr.children, plain);
+    });
+    if (!rows.length) return null;
     var n = Math.max(head.length, rows[0].length);
     var keep = [];
     for (var c = 0; c < n; c++) {
@@ -2357,6 +2414,15 @@
       )
         keep.push(c);
     }
+    return { head: head, rows: rows, trs: trs, keep: keep };
+  }
+  // tabela → texto alinhado para o WhatsApp (bloco ```), sem as colunas marcadas .ncp
+  function tableText(tb, onlyRows) {
+    var G = tableGrid(tb, onlyRows);
+    if (!G) return "";
+    var head = G.head,
+      rows = G.rows,
+      keep = G.keep;
     var all = [
       keep.map(function (c) {
         return head[c] || "";
@@ -2455,6 +2521,133 @@
     });
     return out.length ? "*" + title + "*\n" + out.join("\n") : "";
   }
+  // ---------------------------------------------------------------- copiar como imagem (logo Telebit, desenho do DOC_MAIL)
+  // nível (ok/warn/down/na) de uma célula da tela, pelas classes do selo/valor/linha
+  function cellLevel(td) {
+    var el = td.querySelector(".pl, .vw, .led") || td.parentNode,
+      c = (el && el.className) || "";
+    var m = String(c).match(/\b(ok|warn|down)\b/);
+    return m ? m[1] : "";
+  }
+  // tabela da tela → bloco de tabela do print
+  function tableBlock(tb) {
+    var G = tableGrid(tb);
+    if (!G || !G.keep.length) return null;
+    return {
+      t: "table",
+      head: G.keep.map(function (c) {
+        return G.head[c] || "";
+      }),
+      rows: G.trs.map(function (tr, ri) {
+        return G.keep.map(function (c) {
+          var td = tr.children[c];
+          if (!td) return { s: "" };
+          return {
+            s: G.rows[ri][c] || "",
+            l: cellLevel(td),
+            pill: !!td.querySelector(".pl"),
+            mono: td.classList.contains("mono") || !!td.querySelector(".mono")
+          };
+        });
+      })
+    };
+  }
+  // alarmes do modelo → bloco de tabela (mesmas colunas do print de alarmes do e-mail)
+  function alarmBlocks() {
+    var m = S.model;
+    if (!m || m.cmd.alm.st !== "ok") return [];
+    var list = m.alarms.filter(function (a) {
+      return S.showHidden || !a.hidden;
+    });
+    if (!list.length) return [{ t: "text", s: "✓ Nenhum alarme ativo", l: "ok" }];
+    return [
+      {
+        t: "table",
+        head: ["Severidade", "ID", "Alarme", "Hora", "Local"],
+        rows: list.map(function (a) {
+          return [
+            { s: SEVTXT[a.sev] || a.sev, sev: a.sev },
+            { s: String(a.id), mono: true },
+            { s: a.name },
+            { s: shortT(a.time).replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">") },
+            {
+              s: (a.locKv || [])
+                .map(function (p) {
+                  return (p.k ? p.k + "=" : "") + p.v;
+                })
+                .join(", "),
+              mono: true,
+              max: 460
+            }
+          ];
+        })
+      }
+    ];
+  }
+  // um quadro da aba → blocos do print (licença e alarmes saem do modelo; o resto, das tabelas da tela)
+  function sectionBlocks(sec) {
+    if (sec.id === "ssAlmSec") return alarmBlocks();
+    if (sec.id === "ssLicSec") return S.model ? C.licBlocks(S.model.lic, S.model.d2l) : [];
+    var out = [];
+    [].forEach.call(sec.querySelectorAll(".sub, table, .ss-empty, .na-note"), function (el) {
+      if (el.closest("table") && el.tagName !== "TABLE") return;
+      if (el.classList.contains("sub")) return out.push({ t: "sub", s: el.textContent.replace(/\s+/g, " ").trim() }); // sem o MAIÚSCULAS do CSS
+      if (el.tagName === "TABLE") {
+        var b = tableBlock(el);
+        if (b) out.push(b);
+        return;
+      }
+      var tx = plain(el);
+      if (tx && !/aguardando|^sem células/i.test(tx)) out.push({ t: "text", s: tx });
+    });
+    // subtítulo sem nada embaixo não entra
+    return out.filter(function (b, i) {
+      return b.t !== "sub" || (out[i + 1] && out[i + 1].t !== "sub");
+    });
+  }
+  function secTitle(sec) {
+    var h3 = sec.querySelector(".ss-h h3");
+    return h3 ? h3.textContent.trim() : "";
+  }
+  // desenha os blocos e copia o PNG (sem permissão de copiar: baixa o arquivo)
+  function copyImage(title, blocks, badge, btn) {
+    var D = window.DOC_MAIL;
+    if (!D || !D.blocksShot) return;
+    var name = (S.site || "SITE") + "_" + title.replace(/[^\w]+/g, "_") + ".png";
+    var done = function (t) {
+      if (!btn) return;
+      var o = btn.textContent;
+      btn.textContent = t;
+      setTimeout(function () {
+        btn.textContent = o;
+      }, 1600);
+    };
+    var blob = D.logoReady().then(function () {
+      var t = D.blocksShot(title, S.site || "—", blocks.length ? blocks : [{ t: "text", s: "Sem dados." }], badge);
+      return new Promise(function (r) {
+        t.c.toBlob(r, "image/png");
+      });
+    });
+    function baixar() {
+      blob.then(function (b) {
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(b);
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () {
+          URL.revokeObjectURL(a.href);
+          a.remove();
+        }, 4000);
+        done("⬇ PNG baixado");
+      });
+    }
+    if (navigator.clipboard && window.ClipboardItem && window.isSecureContext)
+      navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]).then(function () {
+        done("✓ Imagem copiada");
+      }, baixar);
+    else baixar();
+  }
   var SECS = ["ssAlmSec", "ssHwSec", "ssCellSec", "ssVswrSec", "ssSyncSec", "ssRetSec", "ssLicSec"];
   // verdict = true só no "Copiar tudo"; o 📋 de cada quadro leva só o site e a hora (o conteúdo é o do quadro)
   function headTxt(verdict) {
@@ -2499,10 +2692,17 @@
       ta.remove();
     }
   }
-  // botão 📋 em cada quadro (colocado de novo sempre que o quadro é redesenhado)
+  // botões 📋 e 🖼 em cada quadro (colocados de novo sempre que o quadro é redesenhado)
   function addCopyBtn(sec) {
     var h = sec.querySelector(".ss-h");
     if (!h || h.querySelector(".cpy")) return;
+    var im = document.createElement("button");
+    im.type = "button";
+    im.className = "ghost sm cpy";
+    im.textContent = "🖼 Imagem";
+    im.title = "Copia este quadro como imagem (com a logo da Telebit), pronta para colar no WhatsApp ou no e-mail";
+    im.setAttribute("data-img", sec.id);
+    h.appendChild(im);
     var b = document.createElement("button");
     b.type = "button";
     b.className = "ghost sm cpy";
@@ -2520,6 +2720,24 @@
     }).observe(sec, { childList: true });
   });
   pane.addEventListener("click", function (e) {
+    var bi = e.target.closest("[data-img]");
+    if (bi) {
+      e.stopPropagation();
+      var sc = $(bi.getAttribute("data-img"));
+      copyImage(secTitle(sc), sectionBlocks(sc), null, bi);
+      return;
+    }
+    if (e.target.id === "ssImgAll") {
+      var all = [];
+      SECS.forEach(function (id) {
+        var sc = $(id),
+          bl = sc ? sectionBlocks(sc) : [];
+        if (bl.length) all = all.concat([{ t: "h", s: secTitle(sc) }], bl);
+      });
+      var v = S.model ? S.model.verdict : "na";
+      copyImage("Status do site", all, { s: VDTXT[v], l: v }, e.target);
+      return;
+    }
     var b = e.target.closest("[data-copy]");
     if (b) {
       e.stopPropagation();

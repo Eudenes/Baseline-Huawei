@@ -98,10 +98,14 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
   `DSP NRCELL:;` · `DSP NRDUCELL:;` · `DSP CELLUECNT:;` · `DSP NRCELLUENUMBER:;` · `DSP CLKSTAT:SRN=0,SN=<slot>;` · `DSP GNSS:;` · `DSP VSWR:;` · `DSP RET:;` · `DSP RETSUBUNIT:;` · `LST LICENSECTRL:FUNCTIONTYPE=eNodeB;`. **Só na 1ª leitura do site**
   (nomes): `LST RRU:;` · `LST ULOCELL:MODE=ALLLOCALCELL;` · `LST NRDUCELL:;` · `LST ALMPORT:CT=ALL;`. Comando que o site não suporta (ex.: 5G num site sem NR) é pulado nas atualizações automáticas.
   Lista em `CMDS` de `js/site_status_core.js`.
-- **Licença de emergência (LST LICENSECTRL:FUNCTIONTYPE=eNodeB;):** mostra `Emergency Switch State` (ON em laranja,
-  e entra na linha do topo como atenção), `Remaining Emergency Times` e `Remaining Emergency Days`.
-  **⚡ Ativar** roda `SET LICENSECTRL:FUNCTIONTYPE=eNodeB;` e **Desativar** roda `SET LICENSECTRL:SWITCH=OFF,FUNCTIONTYPE=eNodeB;`,
-  os dois com confirmação (a de ativar lembra quantas ativações restam, pois são limitadas). Ativar fica travado com o
+- **Status da Licença (v8.0):**
+  - *Licença de emergência* (`LST LICENSECTRL:FUNCTIONTYPE=eNodeB;`): `Emergency Switch State` (ON em laranja,
+    e entra na linha do topo como atenção), `Remaining Emergency Times` e `Remaining Emergency Days`.
+  - *Check Result* (`CHK DATA2LIC:;`, lido na 1ª leitura e de novo depois de ativar/desativar a emergência): uma linha por
+    *Check Result* (verde se "not out of range") e, quando houver, a tabela **Itens acima do licenciado** (License Identifier,
+    License Item, Allocated × MO Amount em vermelho, MO Information). Com pendência, entra na linha do topo como atenção.
+  - **⚡ Ativar emergência** roda `SET LICENSECTRL:FUNCTIONTYPE=eNodeB;` e **Desativar** roda `SET LICENSECTRL:SWITCH=OFF,FUNCTIONTYPE=eNodeB;`,
+  (**Desativar emergência**), os dois com confirmação (a de ativar lembra quantas ativações restam, pois são limitadas). Ativar fica travado com o
   switch já ON ou sem ativações restantes. Depois do SET a aba relê o status sozinha.
 - **Topo:** nome do site, selo *Site OK* / *Atenção* / *Falha* e uma linha com o que está errado
   (ex.: "3 rádio(s) fora · 9 célula(s) 4G fora · 2 placa(s) com alarme").
@@ -161,6 +165,8 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
 ### Copiar para o WhatsApp (v7.8)
 - **📋 Copiar** em cada quadro (só o site, a hora e o conteúdo do quadro) e **📋 Copiar tudo** na barra do site (com OK/Atenção/Falha): copia como texto. Tabelas vão num bloco ```` ``` ```` (fonte fixa
   no WhatsApp) com as colunas alinhadas pelo maior valor; alarmes vão em lista (🔴 Critical · 🟠 Major · 🟡 Minor · 🔵 Warning).
+- **🖼 Imagem** em cada quadro e **🖼 Copiar como imagem** na barra do site (v8.0): mesmo conteúdo em PNG com a logo da Telebit,
+  no visual dos prints da aba 9 (copia para a área de transferência; se o navegador não deixar, baixa o PNG).
 - Selecionar linhas de uma tabela com o mouse e dar Ctrl+C também copia já alinhado (só as linhas marcadas, com o cabeçalho).
 - **VSWR** copiado leva só RRU, RRU Name, porta TX e VSWR — o limiar, a hora do teste e o *Último STR* ficam só na tela (v7.10).
 
@@ -470,9 +476,10 @@ Resposta padrão do e-mail de REUSO / TECH LINE, com as pessoas da regional marc
 licença → Mauricio Parussini · log → Marco Fiorani · CDD + BULKLOAD → ValidationHub · tráfego → Elisabeth da Silva Martins · alarme (print + comentário).
 
 1. Gere o card 4 (BULKLOAD + CDD + Logs): os três arquivos entram sozinhos em **Anexos** (ou use “+ Adicionar arquivo do PC”).
-2. **📷 Ler prints no MAE** roda `CHK DATA2LIC:;` e os comandos da aba 2 (células, usuários, alarmes), só leitura.
+2. **📷 Ler prints no MAE** roda `LST LICENSECTRL`, `CHK DATA2LIC:;` e os comandos da aba 2 (células, usuários, alarmes), só leitura.
    - **Células e tráfego** e **Alarmes ativos** saem no visual da nossa plataforma, com a logo da Telebit (usuários no canto direito; alarmes com os mesmos filtros da aba 2).
-   - **Licença** sai no visual da tela do MAE (por enquanto).
+   - **Licença** sai como o quadro **Status da Licença** da aba 2 (emergência + Check Result + itens acima do licenciado), com a logo.
+     **⇢ Importar da aba 2** usa o que a aba 2 já leu do mesmo site, sem rodar nada no MAE.
    - Sem MAE: **Ler do TXT de logs** (células e alarmes) e cole a licença na caixa “Colar a resposta manualmente”.
 3. Ajuste o comentário do alarme e, se quiser, o texto na prévia (para guardar o texto para as próximas vezes, veja abaixo).
 4. **📋 Copiar e-mail** → no Outlook, abra o e-mail recebido → *Responder a todos* → Ctrl+V. Se um print não colar, use **Copiar imagem** no quadro dele.
