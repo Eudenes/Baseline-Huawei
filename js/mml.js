@@ -35,13 +35,29 @@
   //   S.touched a linha atual já foi trabalhada (campo mexido, Enter no comando, linha do script) — senão o próximo comando escolhido
   //   na árvore usa a mesma linha (só navegando)
   //   S.sug sugestões do autocomplete · S.sel sugestão destacada · S.all mostrar opcionais · S.tab aba de cima
-  //   S.hist execuções da sessão [{t, ne, cmd, ok, msg}]
+  //   S.hist execuções da sessão [{t, ne, cmd, ok, msg}] · S.hi posição no histórico do ↑ (−1 = fora) · S.hiKeep texto antes do ↑
+  //   S.blk seleção em coluna no script {a:{l,c}, b:{l,c}} (Alt + arrastar) ou null
   // Comando (index.json): n nome, d descrição, g grupo "A › B", r risco, cf avisos [{p, m}], h id da ajuda, m obrigatórios,
   //   src pasta de origem, p parâmetros. Parâmetro: i índice, n nome, d descrição, t tipo (enum/fieldarray/string/complex/
   //   IPv4/IPv6/password; sem t = número), df padrão, r faixas, l tamanho, e lista, mv escolha múltipla, f switches,
   //   c sub-campos, cs condicionais [{v, x, o: abre, m: obriga}], pr formato.
   var DB = null,
-    S = { cmd: null, V: {}, help: null, line: -1, sync: false, touched: false, sug: [], sel: 0, all: true, tab: "resp", hist: [] };
+    S = {
+      cmd: null,
+      V: {},
+      help: null,
+      line: -1,
+      sync: false,
+      touched: false,
+      hi: -1,
+      hiKeep: "",
+      blk: null,
+      sug: [],
+      sel: 0,
+      all: true,
+      tab: "resp",
+      hist: []
+    };
   var LS = {
     get: function (k, d) {
       try {
@@ -65,7 +81,11 @@
     "#pane-mml input[type=text],#pane-mml input[type=search],#pane-mml input[type=number],#pane-mml input[type=password],#pane-mml select,#pane-mml textarea{font-family:var(--font);font-size:13px;padding:7px 9px;border:1px solid var(--c-border);border-radius:6px;background:var(--c-surface);color:var(--c-text)}",
     "#pane-mml input:focus,#pane-mml select:focus,#pane-mml textarea:focus{outline:none;border-color:var(--c-accent);box-shadow:0 0 0 3px rgba(199,0,11,.12)}",
     // arranjo de tela cheia: altura calculada pelo JS (fit) até o fim da janela
-    "#pane-mml .mm-app{display:grid;grid-template-columns:310px minmax(0,1fr);gap:12px;height:600px}",
+    "#pane-mml .mm-app{display:grid;grid-template-columns:var(--mm-nav-w,310px) 12px minmax(0,1fr);height:600px}",
+    "#pane-mml .mm-vsplit{cursor:col-resize;display:flex;align-items:center;justify-content:center;user-select:none}",
+    "#pane-mml .mm-vsplit::before{content:'';width:4px;height:56px;border-radius:3px;background:var(--c-border)}#pane-mml .mm-vsplit:hover::before,#pane-mml .mm-vsplit.drag::before{background:var(--c-accent)}",
+    // rodapé some só nesta aba (ela ocupa a tela toda)
+    "body.mml-on .app-foot{display:none}",
     "#pane-mml .mm-nav{display:flex;flex-direction:column;min-height:0;margin:0}",
     "#pane-mml .mm-main{display:flex;flex-direction:column;min-width:0;min-height:0}",
     "#pane-mml .mm-f-lbl{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600;color:var(--c-muted);margin-top:8px}",
@@ -131,7 +151,10 @@
     "#pane-mml .mm-empty{grid-column:1/-1}",
     // script: caixa escura editável (um comando por linha)
     "#pane-mml .mm-sh{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--c-muted)}#pane-mml .mm-sh b{color:var(--c-text);font-size:12.5px;text-transform:uppercase;letter-spacing:.05em}",
-    "#pane-mml textarea.mm-script{flex:0 0 auto;height:130px;min-height:70px;margin-top:4px;resize:vertical;background:var(--mono-bg);border-color:var(--mono-border);color:var(--mono-text);font-family:var(--mono);font-size:13px;line-height:1.55;padding:9px 12px}",
+    "#pane-mml .mm-swrap{position:relative;flex:0 0 auto;margin-top:4px}#pane-mml .mm-swrap textarea{width:100%;display:block}",
+    "#pane-mml .mm-blk{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:6px}#pane-mml .mm-blk i{position:absolute;background:rgba(120,170,255,.35);min-width:2px}",
+    "#pane-mml textarea.mm-script.blk{caret-color:transparent}#pane-mml textarea.mm-script.blk::selection{background:transparent}",
+    "#pane-mml textarea.mm-script{white-space:pre;overflow-wrap:normal;overflow-x:auto;flex:0 0 auto;height:130px;min-height:70px;resize:vertical;background:var(--mono-bg);border-color:var(--mono-border);color:var(--mono-text);font-family:var(--mono);font-size:13px;line-height:1.55;padding:9px 12px}",
     "#pane-mml textarea.mm-script:focus{border-color:var(--c-accent)}",
     "#pane-mml .mm-warn{font-size:12px;margin-top:6px;max-height:70px;overflow:auto;flex:none}#pane-mml .mm-warn div{padding:2px 0}#pane-mml .mm-warn .w{color:var(--c-warn)}#pane-mml .mm-warn .e{color:var(--c-danger)}",
     "#pane-mml #mx-mmlOne{display:none}",
@@ -151,6 +174,7 @@
     '<div class="mm-tree" id="mmlTree"><div class="empty-note">Carregando…</div></div>' +
     '<p class="instr u-mt-8 u-m-0" id="mmlInfo"></p>' +
     "</aside>" +
+    '<div class="mm-vsplit" id="mmlVSplit" title="Arraste para alargar ou estreitar a árvore (duplo clique volta ao padrão)"></div>' +
     '<div class="mm-main">' +
     // ----- direita, em cima: Resposta / Histórico / Ajuda
     "<section>" +
@@ -178,8 +202,8 @@
     "</div>" +
     '<div class="mm-meta" id="mmlMeta"></div>' +
     '<div class="mm-grid" id="mmlForm"><div class="empty-note mm-empty">Escolha um comando na árvore ou digite acima.</div></div>' +
-    '<div class="mm-sh"><b>Script</b><span>um comando por linha · pode colar uma lista · a linha do comando aberto acompanha os campos · clique numa linha para editá-la nos campos · linhas // são ignoradas</span></div>' +
-    '<textarea id="mmlScript" class="mm-script" spellcheck="false" placeholder="LST CELL:;"></textarea>' +
+    '<div class="mm-sh"><b>Script</b><span>um comando por linha · pode colar uma lista · a linha do comando aberto acompanha os campos · clique numa linha para editá-la nos campos · <b class="u-fs-12">Alt + arrastar</b> seleciona em coluna · linhas // são ignoradas</span></div>' +
+    '<div class="mm-swrap"><textarea id="mmlScript" class="mm-script" wrap="off" spellcheck="false" placeholder="LST CELL:;"></textarea><div class="mm-blk" id="mmlBlk"></div></div>' +
     '<div class="mm-warn" id="mmlWarn"></div>' +
     '<div class="mm-row"><button class="ghost sm" type="button" id="mmlNew" title="Começa uma linha nova no script para o próximo comando">+ Nova linha</button>' +
     '<button class="ghost sm" type="button" id="mmlReset">Limpar campos</button><button class="ghost sm" type="button" id="mmlCopy">Copiar script</button><button class="ghost sm" type="button" id="mmlClr">Limpar script</button>' +
@@ -474,12 +498,25 @@
     if (on) on.scrollIntoView({ block: "nearest" });
   }
   $("mmlQ").addEventListener("input", function () {
+    S.hi = -1;
     S.sug = /:/.test(this.value) ? [] : suggest(this.value);
     S.sel = 0;
     drawSug();
   });
   $("mmlQ").addEventListener("keydown", function (e) {
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && $("mmlSug").hidden) {
+      // ↑/↓ sem lista de sugestões aberta: comandos executados antes (mais novo primeiro), como no terminal
+      e.preventDefault();
+      var rh = LS.get("runhist", []);
+      if (!rh.length) return;
+      if (S.hi < 0) S.hiKeep = this.value;
+      S.hi = e.key === "ArrowUp" ? Math.min(S.hi + 1, rh.length - 1) : S.hi - 1;
+      if (S.hi < 0) {
+        S.hi = -1;
+        this.value = S.hiKeep || "";
+      } else this.value = rh[S.hi];
+      this.setSelectionRange(this.value.length, this.value.length);
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       if (!S.sug.length) return;
       S.sel = (S.sel + (e.key === "ArrowDown" ? 1 : S.sug.length - 1)) % S.sug.length;
@@ -487,6 +524,7 @@
     } else if (e.key === "Enter") {
       e.preventDefault();
       var v = this.value.trim();
+      S.hi = -1;
       if (/[:;]/.test(v)) return pasteLine(v);
       var ex = DB && DB.by[v.toUpperCase().replace(/\s+/g, " ")];
       var pick = ex || S.sug[S.sel];
@@ -1106,7 +1144,9 @@
     if (r) openCmd(r.c, r.V, i);
     else if (i !== S.line) S.line = -1;
   }
-  $("mmlScript").addEventListener("click", syncFromScript);
+  $("mmlScript").addEventListener("click", function (e) {
+    if (!e.altKey) syncFromScript();
+  });
   $("mmlScript").addEventListener("keyup", function (e) {
     if (/^(Arrow|Page|Home|End)/.test(e.key)) syncFromScript();
   });
@@ -1259,6 +1299,19 @@
       )
         return;
     }
+    // guarda os comandos executados para o ↑ do campo do comando (mais novo primeiro, sem repetir)
+    var rh = LS.get("runhist", []);
+    cmds
+      .slice()
+      .reverse()
+      .forEach(function (l) {
+        rh = [l].concat(
+          rh.filter(function (x) {
+            return x !== l;
+          })
+        );
+      });
+    LS.set("runhist", rh.slice(0, 200));
     var reads = cmds.every(function (l) {
       return /^(LST|DSP)\s/i.test(l);
     });
@@ -1291,6 +1344,196 @@
     $("mmlSt").textContent = "";
   });
 
+  // ------------------------------------------------------------------ divisória árvore | editor (arrastar para os lados)
+  (function () {
+    var bar = $("mmlVSplit"),
+      app = $("mmlApp"),
+      x0 = 0,
+      w0 = 0;
+    var w = LS.get("navw", 0);
+    if (w) app.style.setProperty("--mm-nav-w", w + "px");
+    function move(e) {
+      var nw = Math.max(220, Math.min(app.clientWidth - 560, w0 + (e.clientX - x0)));
+      app.style.setProperty("--mm-nav-w", nw + "px");
+    }
+    function up() {
+      bar.classList.remove("drag");
+      document.removeEventListener("mousemove", move);
+      document.removeEventListener("mouseup", up);
+      LS.set("navw", pane.querySelector(".mm-nav").offsetWidth);
+    }
+    bar.addEventListener("mousedown", function (e) {
+      e.preventDefault();
+      x0 = e.clientX;
+      w0 = pane.querySelector(".mm-nav").offsetWidth;
+      bar.classList.add("drag");
+      document.addEventListener("mousemove", move);
+      document.addEventListener("mouseup", up);
+    });
+    bar.addEventListener("dblclick", function () {
+      app.style.removeProperty("--mm-nav-w");
+      LS.set("navw", 0);
+    });
+  })();
+
+  // ------------------------------------------------------------------ seleção em coluna no script (Alt + arrastar, como no Notepad++)
+  // com a coluna selecionada: digitar escreve em todas as linhas, Backspace/Delete apagam, Ctrl+C/X/V copiam/recortam/colam
+  var BLK = (function () {
+    var ta = $("mmlScript"),
+      lay = $("mmlBlk"),
+      drag = false;
+    // medidas da fonte mono do script: largura de 1 caractere, altura da linha e recuos
+    function metrics() {
+      var cs = getComputedStyle(ta),
+        cv = metrics.cv || (metrics.cv = document.createElement("canvas")),
+        cx = cv.getContext("2d");
+      cx.font = cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+      var lh = parseFloat(cs.lineHeight);
+      if (isNaN(lh)) lh = parseFloat(cs.fontSize) * 1.55;
+      return { cw: cx.measureText("MMMMMMMMMM").width / 10, lh: lh, pl: parseFloat(cs.paddingLeft) + 1, pt: parseFloat(cs.paddingTop) + 1 };
+    }
+    // posição do mouse → {l: linha, c: coluna}
+    function at(e) {
+      var m = metrics(),
+        r = ta.getBoundingClientRect();
+      var l = Math.floor((e.clientY - r.top - m.pt + ta.scrollTop) / m.lh),
+        c = Math.round((e.clientX - r.left - m.pl + ta.scrollLeft) / m.cw);
+      return { l: Math.max(0, Math.min(lines().length - 1, l)), c: Math.max(0, c) };
+    }
+    function box() {
+      var b = S.blk;
+      return { l0: Math.min(b.a.l, b.b.l), l1: Math.max(b.a.l, b.b.l), c0: Math.min(b.a.c, b.b.c), c1: Math.max(b.a.c, b.b.c) };
+    }
+    // desenha o destaque da coluna (ou o cursor em várias linhas, quando a largura é zero)
+    function draw() {
+      if (!S.blk) {
+        lay.innerHTML = "";
+        ta.classList.remove("blk");
+        return;
+      }
+      ta.classList.add("blk");
+      var m = metrics(),
+        B = box(),
+        h = "";
+      for (var l = B.l0; l <= B.l1; l++)
+        h +=
+          '<i style="top:' +
+          (m.pt + l * m.lh - ta.scrollTop) +
+          "px;left:" +
+          (m.pl + B.c0 * m.cw - ta.scrollLeft) +
+          "px;width:" +
+          Math.max(2, (B.c1 - B.c0) * m.cw) +
+          "px;height:" +
+          m.lh +
+          'px"></i>';
+      lay.innerHTML = h;
+    }
+    function clear() {
+      if (!S.blk) return;
+      S.blk = null;
+      draw();
+    }
+    // aplica a mudança em cada linha do bloco (linha curta é completada com espaços até a coluna)
+    function edit(fn, nc) {
+      var L = lines(),
+        B = box();
+      for (var l = B.l0; l <= B.l1; l++) {
+        var t = L[l] || "";
+        while (t.length < B.c0) t += " ";
+        L[l] = fn(t, l - B.l0).replace(/\s+$/, "");
+      }
+      ta.value = L.join("\n");
+      S.blk = { a: { l: B.l0, c: nc }, b: { l: B.l1, c: nc } };
+      draw();
+      ta.dispatchEvent(new Event("input"));
+    }
+    function text() {
+      var L = lines(),
+        B = box(),
+        out = [];
+      for (var l = B.l0; l <= B.l1; l++) out.push((L[l] || "").slice(B.c0, B.c1));
+      return out.join("\n");
+    }
+    function del() {
+      var B = box();
+      edit(function (t) {
+        return t.slice(0, B.c0) + t.slice(B.c1);
+      }, B.c0);
+    }
+    function put(str) {
+      var B = box(),
+        parts = String(str).replace(/\r/g, "").replace(/\n$/, "").split("\n"),
+        n = B.l1 - B.l0 + 1;
+      var w = parts.length === n ? parts[0].length : parts[0].length;
+      edit(function (t, k) {
+        var ins = parts.length === n ? parts[k] : parts[0];
+        return t.slice(0, B.c0) + ins + t.slice(B.c1);
+      }, B.c0 + w);
+    }
+    ta.addEventListener("mousedown", function (e) {
+      if (!e.altKey || e.button !== 0) return clear();
+      e.preventDefault();
+      ta.focus();
+      var p = at(e);
+      S.blk = { a: p, b: p };
+      drag = true;
+      draw();
+    });
+    document.addEventListener("mousemove", function (e) {
+      if (!drag) return;
+      S.blk.b = at(e);
+      draw();
+    });
+    document.addEventListener("mouseup", function () {
+      drag = false;
+    });
+    ta.addEventListener("scroll", draw);
+    ta.addEventListener("blur", function () {
+      setTimeout(function () {
+        if (document.activeElement !== ta) clear();
+      }, 0);
+    });
+    ta.addEventListener("keydown", function (e) {
+      if (!S.blk) return;
+      var B = box(),
+        k = e.key,
+        mod = e.ctrlKey || e.metaKey;
+      if (mod && (k === "c" || k === "C" || k === "x" || k === "X")) {
+        e.preventDefault();
+        var t = text();
+        (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).catch(function () {});
+        if (k === "x" || k === "X") del();
+        return;
+      }
+      if (mod && (k === "v" || k === "V")) return; // vai pelo evento paste
+      if (mod || k === "Alt" || k === "Shift" || k === "Control" || k === "Meta") return;
+      if (k === "Backspace" || k === "Delete") {
+        e.preventDefault();
+        if (B.c1 > B.c0) return del();
+        var c = k === "Backspace" ? B.c0 - 1 : B.c0;
+        if (c < 0) return;
+        edit(
+          function (t) {
+            return t.slice(0, c) + t.slice(c + 1);
+          },
+          k === "Backspace" ? B.c0 - 1 : B.c0
+        );
+        return;
+      }
+      if (k.length === 1) {
+        e.preventDefault();
+        return put(k);
+      }
+      clear(); // setas, Esc, Enter… voltam à edição normal
+    });
+    ta.addEventListener("paste", function (e) {
+      if (!S.blk) return;
+      e.preventDefault();
+      put((e.clipboardData || window.clipboardData).getData("text"));
+    });
+    return { clear: clear };
+  })();
+
   // ------------------------------------------------------------------ início
   drawHist();
   var started = false;
@@ -1303,8 +1546,10 @@
     loadBase();
   }
   new MutationObserver(function () {
+    document.body.classList.toggle("mml-on", !pane.hidden); // esconde o rodapé só nesta aba
     if (!pane.hidden) onShow();
   }).observe(pane, { attributes: true, attributeFilter: ["hidden"] });
+  document.body.classList.toggle("mml-on", !pane.hidden);
   if (!pane.hidden) onShow();
 
   window.MML = {

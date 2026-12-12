@@ -61,6 +61,11 @@ body{font-family:var(--font);background:var(--c-bg);color:var(--c-text);font-siz
   body.side-mini .app-tab{justify-content:center;margin-right:6px;padding:9px 0}
   body.side-mini .app-tab .tl, body.side-mini .app-tab .bdg, body.side-mini #sideToggle .stl{display:none}
   body main.app, body .app-foot{margin-left:var(--side-w);margin-right:0;max-width:none;transition:margin-left .15s}
+  #sideGrip{position:fixed;top:var(--head-h,64px);bottom:0;left:calc(var(--side-w) - 3px);width:7px;cursor:col-resize;z-index:60}
+  #sideGrip:hover,body.side-drag #sideGrip{background:linear-gradient(90deg,transparent 2px,var(--c-accent) 2px,var(--c-accent) 5px,transparent 5px)}
+  body.side-mini #sideGrip{display:none}
+  body.side-drag,body.side-drag *{cursor:col-resize!important;user-select:none}
+  body.side-drag .app-tabs,body.side-drag main.app,body.side-drag .app-foot{transition:none}
 }
 main.app{padding:14px 16px 20px;max-width:1800px;margin:0 auto}
 .pane[hidden]{display:none!important}

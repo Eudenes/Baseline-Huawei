@@ -26,6 +26,9 @@
   // recolhe/expande o menu lateral e guarda a escolha
   function setMini(on) {
     document.body.classList.toggle("side-mini", on);
+    // largura escolhida na alça só vale com o menu aberto
+    if (on) document.body.style.removeProperty("--side-w");
+    else if (sideW) document.body.style.setProperty("--side-w", sideW + "px");
     var t = document.getElementById("sideToggle");
     t.querySelector(".sti").textContent = on ? "»" : "«";
     try {
@@ -35,6 +38,43 @@
       window.dispatchEvent(new Event("resize"));
     }, 200); // diagramas (Conexão física etc.) se ajustam
   }
+  // largura do menu ajustável: alça na borda direita do menu (arrastar; duplo clique volta ao padrão)
+  var WKEY = "baselineHuawei.sideW",
+    sideW = 0;
+  try {
+    sideW = +localStorage.getItem(WKEY) || 0;
+  } catch (e) {}
+  var grip = document.createElement("div");
+  grip.id = "sideGrip";
+  grip.title = "Arraste para alargar ou estreitar o menu (duplo clique volta ao padrão)";
+  document.body.appendChild(grip);
+  grip.addEventListener("mousedown", function (e) {
+    e.preventDefault();
+    document.body.classList.add("side-drag");
+    function move(ev) {
+      sideW = Math.max(170, Math.min(420, ev.clientX));
+      document.body.style.setProperty("--side-w", sideW + "px");
+    }
+    function up() {
+      document.body.classList.remove("side-drag");
+      document.removeEventListener("mousemove", move);
+      document.removeEventListener("mouseup", up);
+      try {
+        localStorage.setItem(WKEY, sideW);
+      } catch (x) {}
+      window.dispatchEvent(new Event("resize"));
+    }
+    document.addEventListener("mousemove", move);
+    document.addEventListener("mouseup", up);
+  });
+  grip.addEventListener("dblclick", function () {
+    sideW = 0;
+    document.body.style.removeProperty("--side-w");
+    try {
+      localStorage.removeItem(WKEY);
+    } catch (x) {}
+    window.dispatchEvent(new Event("resize"));
+  });
   var mini = false;
   try {
     mini = localStorage.getItem(KEY) === "1";

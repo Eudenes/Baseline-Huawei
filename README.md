@@ -742,7 +742,8 @@ O núcleo (`SRANCONV` em `js/sran_conv.js`) não usa DOM e roda também no node:
 - Base **RAN20 (BTS3900_5900 V100R020C10SPC270)** extraída do software do site (`.csp`, ajuda MML do WebLMT), **uma base só**:
   BBU/comum (COMM: `DSP BRD`, `LST RRU`, `DLD/ACT SOFTWARE`, `DSP CLKSTAT`…) + eNodeB + NodeB = 3.681 comandos.
   Comando que o NE não aceita volta com erro na resposta. RNC entra quando houver o software da BSC6910.
-- A aba ocupa a tela até embaixo.
+- A aba ocupa a tela até embaixo (o rodapé some só nela). **Arraste** a divisória entre a árvore e o editor para os lados
+  (duplo clique volta ao padrão). O menu de abas da esquerda também alarga/estreita arrastando a borda dele (vale para o site todo).
 - **Bloco 1 (esquerda)**: **Site (NE)** onde executar (lista do MAE, inclusive RNC, + histórico; vazio = site da Entrada),
   busca, ★ favoritos, recentes e a árvore (BBU / eNodeB / NodeB → grupos do MAE, com setas, linhas-guia e contagem).
 - **Em cima**: RESPOSTA, HISTÓRICO e AJUDA MML. **Arraste a barra** entre a resposta e o editor para aumentar/diminuir
@@ -753,6 +754,10 @@ O núcleo (`SRANCONV` em `js/sran_conv.js`) não usa DOM e roda também no node:
   campos; clicar numa linha abre aquele comando nos campos e na árvore (e, se for LST/DSP, mostra a resposta dele).
   Escolher outro comando na árvore só navegando reaproveita a linha; depois de mexer nos campos (ou Enter no comando) o próximo vai
   numa linha nova (**+ Nova linha** também).
+- **Alt + arrastar** no script seleciona em coluna (como no Notepad++): digitar escreve em todas as linhas, Backspace/Delete
+  apagam, Ctrl+C/X/V copiam, recortam e colam (colar com o mesmo número de linhas distribui uma por linha).
+- **↑ / ↓** no campo do comando (sem a lista de sugestões aberta) trazem os comandos já executados, do mais novo para o mais
+  antigo, como no terminal; Enter abre o comando nos campos e no script.
 - **▶ Executar** roda o script inteiro, ou só as linhas selecionadas: só LST/DSP → resposta na aba Resposta; com alteração →
   janela de execução (confirmação).
 - Atualizar a base: `python tools/mml_extract.py <arquivo.csp>[,<outro.csp>] <pasta>` e subir `DATA_V` em `js/mml.js`.
