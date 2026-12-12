@@ -3,8 +3,8 @@
    à direita, em cima, Resposta / Histórico / Ajuda MML (altura ajustável arrastando a barra) e, embaixo, o editor:
    comando com autocomplete, grade de parâmetros e o SCRIPT (caixa escura editável, um comando por linha, aceita listas
    grandes). A linha do comando aberto acompanha o formulário e vice-versa; clicar numa linha do script abre aquele
-   comando no formulário e na árvore. ▶ Executar roda o script (ou só as linhas selecionadas): só LST/DSP → resposta
-   aqui; com alteração → janela de execução com confirmação (js/mae_exec.js, campo mmlOne).
+   comando no formulário e na árvore. ▶ Executar roda o script (ou só as linhas selecionadas) e a resposta vem
+   direto no site, uma resposta por vez (ACT SOFTWARE/CFGFILE e RST de site pedem "ATIVAR <NE>").
    Base RAN20 extraída do software da BTS (tools/mml_extract.py → data/mml/<pasta>/index.json + help/<id>.json).
    Exporta window.MML. */
 (function () {
@@ -162,7 +162,6 @@
     "#pane-mml textarea.mm-script{white-space:pre;overflow-wrap:normal;overflow-x:auto;flex:0 0 auto;height:130px;min-height:70px;resize:vertical;background:var(--mono-bg);border-color:var(--mono-border);color:var(--mono-text);font-family:var(--mono);font-size:13px;line-height:1.55;padding:9px 12px}",
     "#pane-mml textarea.mm-script:focus{border-color:var(--c-accent)}",
     "#pane-mml .mm-warn{font-size:12px;margin-top:6px;max-height:70px;overflow:auto;flex:none}#pane-mml .mm-warn div{padding:2px 0}#pane-mml .mm-warn .w{color:var(--c-warn)}#pane-mml .mm-warn .e{color:var(--c-danger)}",
-    "#pane-mml #mx-mmlOne{display:none}",
     "@media (max-width:1100px){#pane-mml .mm-app{grid-template-columns:1fr;height:auto!important}#pane-mml .mm-nav{max-height:60vh}#pane-mml .mm-ed{min-height:520px}}"
   ].join("\n");
   document.head.appendChild(st);
@@ -217,7 +216,7 @@
     '<div id="mmlWarn" hidden></div>' +
     '<div class="mm-row"><button class="ghost sm" type="button" id="mmlNew" title="Começa uma linha nova no script para o próximo comando">+ Nova linha</button>' +
     '<button class="ghost sm" type="button" id="mmlBack" title="Volta para o script o último bloco executado" disabled>↶ Voltar script</button><button class="ghost sm" type="button" id="mmlCopy">Copiar script</button><button class="ghost sm" type="button" id="mmlClr">Limpar script</button>' +
-    '<textarea id="mmlOne" hidden></textarea><span id="mmlOneAnchor"></span></div>' +
+    "</div>" +
     "</section>" +
     "</div></div>";
   $("mmlAll").checked = S.all;
@@ -1331,7 +1330,7 @@
       ta.scrollTop = ta.scrollHeight; // terminou: vai para o fim da resposta
     }
   }
-  // ▶ Executar: roda o script (ou só as linhas selecionadas). Só leituras → resposta aqui; com alteração → janela de execução
+  // ▶ Executar: roda o script (ou só as linhas selecionadas) direto no site, resposta a resposta na aba Resposta
   $("mmlRun").addEventListener("click", function () {
     var ta = $("mmlScript"),
       txt = ta.selectionEnd > ta.selectionStart ? ta.value.slice(ta.selectionStart, ta.selectionEnd) : ta.value;
@@ -1369,22 +1368,17 @@
         );
       });
     LS.set("runhist", rh.slice(0, 200));
-    var reads = cmds.every(function (l) {
-      return /^(LST|DSP)\s/i.test(l);
+    // tudo roda direto aqui (sem janela vigiada); só o que reinicia o site pede "ATIVAR <NE>" (regra fixa)
+    var boot = cmds.filter(function (l) {
+      return /^(ACT\s+(SOFTWARE|CFGFILE)|RST\s+(BTS|NE|BTSNODE|SYS))\b/i.test(l);
     });
+    if (boot.length) {
+      var alvo = "ATIVAR " + (neName() || "").toUpperCase();
+      var dig = prompt(boot.join("\n") + "\n\nEstes comandos reiniciam o site. Para confirmar, digite: " + alvo);
+      if ((dig || "").trim().toUpperCase() !== alvo) return;
+    }
     afterRun(ta.value.replace(/\s+$/, ""));
-    if (reads) return runRead(cmds);
-    $("mmlOne").value = cmds.join("\n");
-    S.hist.unshift({
-      t: hora(),
-      ne: neName(),
-      cmd: cmds.length > 1 ? cmds.length + " comandos" : cmds[0],
-      ok: true,
-      msg: "enviado para a janela de execução"
-    });
-    drawHist();
-    var x = $("mx-mmlOne");
-    if (x) x.click();
+    runRead(cmds);
   });
   $("mmlCopy").addEventListener("click", function () {
     copyTxt($("mmlScript").value, this);

@@ -766,8 +766,9 @@ O núcleo (`SRANCONV` em `js/sran_conv.js`) não usa DOM e roda também no node:
 - **Ctrl+Enter** num campo de parâmetro: o comando fica no script e o editor fica livre para o próximo.
 - Depois de executar, o script e o editor ficam limpos; **↶ Voltar script** devolve o último bloco executado.
 - Pendências (obrigatório vazio, fora da faixa) aparecem só no próprio campo (vermelho) e numa confirmação ao executar.
-- **▶ Executar** roda o script inteiro, ou só as linhas selecionadas: só LST/DSP → resposta na aba Resposta; com alteração →
-  janela de execução (confirmação).
+- **▶ Executar** roda o script inteiro, ou só as linhas selecionadas: qualquer comando (leitura ou alteração) roda direto,
+  sem janela de execução, e cada resposta entra na aba Resposta assim que chega. Só `ACT SOFTWARE`, `ACT CFGFILE` e `RST` de site
+  pedem digitar `ATIVAR <NE>` antes.
 - Atualizar a base: `python tools/mml_extract.py <arquivo.csp>[,<outro.csp>] <pasta>` e subir `DATA_V` em `js/mml.js`.
 
 ## Login no Cloudflare (worker/index.js)
