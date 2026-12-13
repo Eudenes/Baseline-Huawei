@@ -767,7 +767,7 @@ O núcleo (`SRANCONV` em `js/sran_conv.js`) não usa DOM e roda também no node:
 - Base **RAN20 (BTS3900_5900 V100R020C10SPC270)** extraída do software do site (`.csp`, ajuda MML do WebLMT), **uma base só**:
   BBU/comum (COMM: `DSP BRD`, `LST RRU`, `DLD/ACT SOFTWARE`, `DSP CLKSTAT`…) + eNodeB + NodeB = 3.686 comandos (inclui os de uma palavra só: `PING`, `TRACERT`, `UDPECHO`, `CFMPING`, `CFMTRACE` — v8.2).
   Comando que o NE não aceita volta com erro na resposta. RNC entra quando houver o software da BSC6910.
-- A aba ocupa a tela até embaixo (o rodapé some só nela). **Arraste** a divisória entre a árvore e o editor para os lados
+- A aba ocupa exatamente a altura da janela, sem rolar a página (o rodapé some só nela; v8.8: em janela baixa a área da resposta encolhe para o editor caber). **Arraste** a divisória entre a árvore e o editor para os lados
   (duplo clique volta ao padrão). O menu de abas da esquerda também alarga/estreita arrastando a borda dele (vale para o site todo).
 - **Bloco 1 (esquerda)**: **Site (NE)** onde executar (lista do MAE, inclusive RNC, + histórico; vazio = site da Entrada),
   busca, ★ favoritos, recentes e a árvore (BBU / eNodeB / NodeB → grupos do MAE, com setas, linhas-guia e contagem).

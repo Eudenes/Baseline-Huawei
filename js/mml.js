@@ -113,7 +113,9 @@
     "#pane-mml .mm-sub [role=tab]{font:700 12.5px var(--font);text-transform:uppercase;letter-spacing:.06em;background:var(--c-ghost);border:1px solid var(--c-ghost-h);border-bottom:0;border-radius:9px 9px 0 0;padding:8px 16px;cursor:pointer;color:#3d4656;user-select:none}",
     "#pane-mml .mm-sub [role=tab]:hover{background:var(--c-alt);color:var(--c-text)}",
     "#pane-mml .mm-sub [role=tab][aria-selected=true]{background:var(--c-accent);border-color:var(--c-accent);color:#fff;padding-top:10px}",
-    "#pane-mml .mm-pan{border:1px solid var(--c-border);border-top:3px solid var(--c-accent);border-radius:0 10px 10px 10px;background:var(--c-surface);padding:10px 12px;height:280px;display:flex;flex-direction:column;min-height:110px}",
+    "#pane-mml .mm-pan{border:1px solid var(--c-border);border-top:3px solid var(--c-accent);border-radius:0 10px 10px 10px;background:var(--c-surface);padding:10px 12px;height:280px;display:flex;flex-direction:column;min-height:110px;flex:0 1 auto}",
+    // a resposta encolhe (até 110 px) quando a janela é baixa, para o editor caber sem rolar a página
+    "#pane-mml .mm-out{display:flex;flex-direction:column;flex:0 1 auto;min-height:0}",
     "#pane-mml .mm-pan>[data-p]{flex:1;display:flex;flex-direction:column;min-height:0}#pane-mml .mm-pan>[data-p][hidden]{display:none}",
     "#pane-mml .mm-pan textarea{flex:1;width:100%;resize:none;font-family:var(--mono);font-size:12px;line-height:1.45;min-height:0;background:var(--c-alt)}",
     "#pane-mml .mm-split{height:12px;cursor:row-resize;display:flex;align-items:center;justify-content:center;flex:none;user-select:none}",
@@ -126,7 +128,7 @@
     "#pane-mml .mm-help p{margin:3px 0}#pane-mml .mm-help pre{white-space:pre-wrap;font:12px var(--mono);background:var(--c-alt);padding:8px;border-radius:6px}",
     "#pane-mml .mm-help .hp{border-top:1px solid var(--c-line2);padding:6px 4px}#pane-mml .mm-help .hp b{font-family:var(--mono)}#pane-mml .mm-help .hp.on{background:var(--c-note-bg)}",
     // editor (ocupa o resto da altura)
-    "#pane-mml .mm-ed{flex:1;display:flex;flex-direction:column;min-height:0;margin:0}",
+    "#pane-mml .mm-ed{flex:1;display:flex;flex-direction:column;min-height:auto;margin:0}",
     "#pane-mml .mm-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}",
     "#pane-mml .mm-q{position:relative;flex:1;min-width:260px}#pane-mml .mm-q input{width:100%;font-family:var(--mono);font-size:14px;font-weight:600;padding:8px 10px}",
     "#pane-mml .mm-star{font-size:20px;line-height:1;cursor:pointer;color:var(--c-muted);user-select:none;padding:4px}#pane-mml .mm-star.on{color:var(--c-gold)}",
@@ -181,7 +183,7 @@
     '<div class="mm-vsplit" id="mmlVSplit" title="Arraste para alargar ou estreitar a árvore (duplo clique volta ao padrão)"></div>' +
     '<div class="mm-main">' +
     // ----- direita, em cima: Resposta / Histórico / Ajuda
-    "<section>" +
+    '<section class="mm-out">' +
     '<nav class="mm-sub" role="tablist" id="mmlTabs">' +
     '<span role="tab" tabindex="0" data-t="resp" aria-selected="true">Resposta</span>' +
     '<span role="tab" tabindex="0" data-t="hist" aria-selected="false">Histórico</span>' +
@@ -222,12 +224,19 @@
   $("mmlAll").checked = S.all;
 
   // ------------------------------------------------------------------ altura: tela cheia + barra de arrastar
-  // a aba vai até o fim da janela; a área da resposta tem a altura escolhida na barra (guardada no navegador)
+  // a aba ocupa exatamente a altura da janela (do topo da aba até a borda de baixo, sem rolar a página);
+  // a área da resposta tem a altura escolhida na barra (guardada no navegador) e encolhe se não couber
   function fit() {
     var app = $("mmlApp");
     if (pane.hidden || window.innerWidth <= 1100) return;
-    var top = app.getBoundingClientRect().top;
-    app.style.height = Math.max(560, window.innerHeight - top - 10) + "px";
+    var doc = document.documentElement,
+      top = app.getBoundingClientRect().top + window.scrollY,
+      h = Math.max(360, window.innerHeight - top - 10);
+    app.style.height = h + "px";
+    // o que ainda passar da janela (margens de baixo da página, cabeçalho maior) sai da altura da aba
+    var over = doc.scrollHeight - window.innerHeight;
+    if (over > 0) app.style.height = Math.max(360, h - over) + "px";
+    if (window.scrollY) window.scrollTo(0, 0);
   }
   window.addEventListener("resize", fit);
   var ph = LS.get("ph", 0);
