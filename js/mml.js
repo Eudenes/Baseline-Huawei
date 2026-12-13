@@ -574,7 +574,8 @@
     if (c.x != null && c.v != null && !isNaN(+val)) return +val >= +c.v && +val <= +c.x;
     return String(val).toUpperCase() === String(c.v).toUpperCase();
   }
-  // quem aparece e quem é obrigatório: parâmetro citado em algum child_select só aparece quando o "pai" escolhe o valor
+  // quem aparece e quem é obrigatório: parâmetro citado em algum child_select só aparece quando o "pai" tem o valor
+  // (escolhido ou, se vazio, o padrão do pai)
   function layout() {
     var ctl = {},
       vis = {},
@@ -595,7 +596,8 @@
       S.cmd.p.forEach(function (p) {
         if (!vis[p.i] || !p.cs) return;
         p.cs.forEach(function (c) {
-          if (!csHit(c, S.V[p.i])) return;
+          var cur = S.V[p.i] === "" || S.V[p.i] == null ? p.df : S.V[p.i]; // vazio = vale o padrão (como no MAE: ALMTP padrão ALL já abre os filhos)
+          if (!csHit(c, cur)) return;
           (c.o || []).forEach(function (i) {
             if (!vis[i]) {
               vis[i] = 1;
