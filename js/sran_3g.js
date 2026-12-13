@@ -1453,6 +1453,9 @@ var SRAN3G = (function () {
       bbpSlots[k] = 1;
     });
 
+    // ---- trocas do card 4 nos MOs de operadora/TA/S1/X2/SCTP/rotas (por último: a lista do card mostra o estado final)
+    applyMo(Nout, Eout, ex.mo || {}, rep);
+
     // ---- escreve
     var L = [];
     L.push('<?xml version="1.0" encoding="ISO-8859-1"?>');
@@ -1498,47 +1501,103 @@ var SRAN3G = (function () {
     rep.moList = moList(Nout, Eout);
     return { text: text, bytes: CV.latin1(text), crc: crc, report: rep, name: S.name, name3g: name3g };
   }
-  // MOs de operadora, TA, S1/X2 e transmissão (SCTP/EPGROUP/rotas) como saem no FullScript — para conferir MNC, TAC e IPs
-  // de peer, que variam por regional, antes de importar. Lista lida da saída do build (nada é trocado aqui).
+  // MOs de operadora, TA, S1/X2 e transmissão (SCTP/EPGROUP/rotas) como saem no FullScript — MNC, TAC e IPs de peer variam
+  // por regional, então o card 4 lista e deixa trocar qualquer valor antes de gerar. [seção, classe, atributos que identificam a linha]
   var MO_LIST = [
-    ["LTE", "ENodeBSharingMode"],
-    ["LTE", "CnOperator"],
-    ["LTE", "CnOperatorTa"],
-    ["LTE", "CellOp"],
-    ["LTE", "S1"],
-    ["LTE", "X2"],
-    ["NODE", "EPGROUP"],
-    ["NODE", "SCTPHOST"],
-    ["NODE", "SCTPPEER"],
-    ["NODE", "USERPLANEHOST"],
-    ["NODE", "USERPLANEPEER"],
-    ["NODE", "IPRT"]
+    ["LTE", "ENodeBSharingMode", []],
+    ["LTE", "CnOperator", ["CnOperatorId"]],
+    ["LTE", "CnOperatorTa", ["TrackingAreaId"]],
+    ["LTE", "CellOp", ["LocalCellId", "TrackingAreaId"]],
+    ["LTE", "S1", ["S1Id"]],
+    ["LTE", "X2", ["X2Id"]],
+    ["NODE", "EPGROUP", ["EPGROUPID"]],
+    ["NODE", "SCTPHOST", ["SCTPHOSTID"]],
+    ["NODE", "SCTPPEER", ["SCTPPEERID"]],
+    ["NODE", "USERPLANEHOST", ["UPHOSTID"]],
+    ["NODE", "USERPLANEPEER", ["UPPEERID"]],
+    ["NODE", "IPRT", ["RTIDX"]]
   ];
+  // identificação da linha (classe|valores-chave), usada para guardar as trocas do card 4
+  function moRowKey(x, m, i) {
+    var k = x[2].map(function (a) {
+      return gs(m, a) || "";
+    });
+    return x[1] + "|" + (k.length ? k.join(",") : String(i));
+  }
+  // lista (ex.: SCTPPEERREFS) em texto: "70000, 70001"; elemento com vários campos fica "a/b"
+  function listTxt(v) {
+    return v
+      .map(function (el) {
+        return el
+          .map(function (f) {
+            return f[1];
+          })
+          .join("/");
+      })
+      .join(", ");
+  }
+  // MOs da lista como estão na saída: linhas com chave e atributos em texto
   function moList(N, E) {
     return MO_LIST.map(function (x) {
       return {
         sec: x[0],
         cls: x[1],
-        rows: list(x[0] === "LTE" ? E : N, x[1]).map(function (m) {
-          return m.a.map(function (p) {
-            // listas (ex.: SCTPPEERREFS) viram "70000, 70001"; elemento com vários campos fica "a/b"
-            var v =
-              typeof p[1] === "string"
-                ? p[1]
-                : p[1]
-                    .map(function (el) {
-                      return el
-                        .map(function (f) {
-                          return f[1];
-                        })
-                        .join("/");
-                    })
-                    .join(", ");
-            return [p[0], v];
-          });
+        rows: list(x[0] === "LTE" ? E : N, x[1]).map(function (m, i) {
+          return {
+            key: moRowKey(x, m, i),
+            a: m.a.map(function (p) {
+              return [p[0], typeof p[1] === "string" ? p[1] : listTxt(p[1])];
+            })
+          };
         })
       };
     });
+  }
+  // aplica as trocas do card 4 ("classe|chave|atributo" → valor) nos MOs da saída; vazio tira o atributo.
+  // Lista volta ao formato de elementos usando os nomes de campo do valor original.
+  function applyMo(N, E, ed, rep) {
+    var n = 0,
+      todo = [];
+    MO_LIST.forEach(function (x) {
+      list(x[0] === "LTE" ? E : N, x[1]).forEach(function (m, i) {
+        todo.push([moRowKey(x, m, i), m]);
+      });
+    });
+    todo.forEach(function (t) {
+      Object.keys(ed).forEach(function (k) {
+        if (k.indexOf(t[0] + "|") !== 0) return;
+        var at = k.slice(t[0].length + 1),
+          v = String(ed[k] == null ? "" : ed[k]).trim(),
+          cur = g(t[1], at);
+        if (Array.isArray(cur)) {
+          var f = (cur[0] || []).map(function (q) {
+            return q[0];
+          });
+          if (!f.length) return;
+          var els = v
+            .split(",")
+            .map(function (z) {
+              return z.trim();
+            })
+            .filter(Boolean)
+            .map(function (z) {
+              var p = z.split("/");
+              return f.map(function (nm, j) {
+                return [nm, (p[j] || "").trim()];
+              });
+            });
+          if (listTxt(cur) === listTxt(els)) return;
+          if (els.length) set(t[1], at, els);
+          else del(t[1], at);
+        } else {
+          if ((cur == null ? "" : cur) === v) return;
+          if (v === "") del(t[1], at);
+          else set(t[1], at, v);
+        }
+        n++;
+      });
+    });
+    if (n) rep.added.push(n + " valor(es) trocado(s) nos MOs do card 4 (operadora, TA, S1/X2, SCTP, rotas).");
   }
   // classe com cara de hardware (tem SRN/CN ou é SECTOR/BASEBANDEQM/RRUCHAIN…)
   function hwLike(cls) {
@@ -1782,7 +1841,7 @@ var SRAN3G = (function () {
     "#s4Mode3g .rv input.chg{border-color:var(--c-warn);background:#fff8eb}#s4Mode3g .rv input:disabled{background:#f6f7f9;color:var(--c-faint)}",
     "#s4Mode3g .rv tr.add td{background:#f4fbf6}#s4Mode3g .rv .bar{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}",
     "#s4Mode3g .rv details{margin:4px 0}#s4Mode3g .rv summary{cursor:pointer;padding:3px 0}#s4Mode3g .rv summary .mo{font-family:var(--mono);font-size:12.5px}",
-    "#s4Mode3g .rv details td.org{white-space:nowrap}"
+    "#s4Mode3g .rv details td{padding:2px 4px}#s4Mode3g .rv details input[type=text]{width:auto;min-width:0}"
   ].join("\n");
   document.head.appendChild(css);
 
@@ -2257,7 +2316,7 @@ var SRAN3G = (function () {
   // ---------------------------------------------------------------- 4. revisão editável (eRPD · ENG-SI) + MOs para conferir
   // ED = edições do site atual (salvas por site em localStorage "s3g.ed.<SITE>"):
   //   v = eNodeB/IP trocados · cells = campos trocados por célula · del = células tiradas · add = células novas
-  //   routes = IPRT novas
+  //   routes = IPRT novas · mo = trocas nos MOs de operadora/TA/S1/X2/SCTP/rotas ("classe|chave|atributo" → valor)
   var ED = null,
     edSite = "",
     revSig = "";
@@ -2269,7 +2328,7 @@ var SRAN3G = (function () {
     try {
       d = JSON.parse(localStorage.getItem(edKey(n)) || "null");
     } catch (e) {}
-    return Object.assign({ v: {}, cells: {}, del: {}, add: [], routes: [] }, d || {});
+    return Object.assign({ v: {}, cells: {}, del: {}, add: [], routes: [], mo: {} }, d || {});
   }
   var edT = 0;
   function edSave() {
@@ -2574,7 +2633,8 @@ var SRAN3G = (function () {
     else if (t.id === "s3gUndel") ED.del = {};
     else if (t.id === "s3gEdReset") {
       if (!confirm("Apagar todas as trocas feitas aqui para " + edSite + " e voltar aos valores do eRPD/ENG-SI?")) return;
-      ED = { v: {}, cells: {}, del: {}, add: [], routes: [] };
+      ED = { v: {}, cells: {}, del: {}, add: [], routes: [], mo: {} };
+      moSig = "";
     } else return;
     edSave();
     drawRev();
@@ -2808,7 +2868,8 @@ var SRAN3G = (function () {
             nh: (r.nh || "").trim() || (S.ip && S.ip.gw) || "",
             desc: (r.desc || "").trim()
           };
-        })
+        }),
+        mo: (ED && ED.mo) || {}
       },
       opts: {
         params3g: $("s3gP3g").checked ? "model" : "site",
@@ -2818,10 +2879,12 @@ var SRAN3G = (function () {
       }
     };
   }
-  // MOs para conferir (operadora, TA, S1/X2, SCTP/EPGROUP, rotas) exatamente como vão sair no FullScript.
-  // Refaz o build (sem gerar o zip) só quando algo da entrada muda; meio segundo depois da última troca.
+  // MOs de operadora, TA, S1/X2, SCTP/EPGROUP e rotas como vão sair no FullScript, editáveis como os valores do eRPD.
+  // A lista vem de um build sem as trocas daqui (moBase); os campos mostram a troca por cima (amarelo, salva em ED.mo).
+  // Refaz o build só quando muda algo de fora destes MOs; meio segundo depois da última troca.
   var moSig = "",
-    moT = 0;
+    moT = 0,
+    moBase = {};
   function drawMoLater(ok) {
     clearTimeout(moT);
     if (!ok) {
@@ -2840,7 +2903,10 @@ var SRAN3G = (function () {
     } catch (e) {
       return;
     }
-    var sig = JSON.stringify([revSig, ED, inp.ex, inp.opts, st.bkp.info.name, st.model.prof.site, st.model.text.length]);
+    var edM = (ED.mo = ED.mo || {});
+    inp.ex.mo = {};
+    var edRest = Object.assign({}, ED, { mo: null });
+    var sig = JSON.stringify([revSig, edRest, inp.ex.routes, inp.opts, st.bkp.info.name, st.model.prof.site, st.model.text.length]);
     if (sig === moSig) return;
     moSig = sig;
     var L;
@@ -2850,24 +2916,59 @@ var SRAN3G = (function () {
       $("s3gMo").innerHTML = '<div class="s4-msg er">MOs não listados: ' + esc(e.message || e) + "</div>";
       return;
     }
+    moBase = {};
     var h =
-      '<h3>MOs para conferir <span class="muted u-fs-12">· como vão no FullScript: MNC, TAC, TAs das células, S1/X2, IPs de SCTPPEER/USERPLANEPEER e rotas — confira antes de gerar</span></h3>';
+      '<h3>Operadora, TA, S1/X2, SCTP e rotas <span class="muted u-fs-12">· como vão no FullScript (modelo + backup) — troque o que for da regional (MNC, TAC, IPs de peer…); amarelo = trocado aqui</span></h3>';
     h += L.map(function (c) {
-      var keys = [];
+      var keys = [],
+        nEd = 0;
       c.rows.forEach(function (r) {
-        r.forEach(function (p) {
+        r.a.forEach(function (p) {
           if (keys.indexOf(p[0]) < 0) keys.push(p[0]);
         });
       });
+      var body = c.rows
+        .map(function (r) {
+          var o = {};
+          r.a.forEach(function (p) {
+            o[p[0]] = p[1];
+          });
+          return (
+            "<tr>" +
+            keys
+              .map(function (k) {
+                var id = r.key + "|" + k,
+                  org = o[k] == null ? "" : o[k],
+                  val = edM[id] != null ? String(edM[id]) : org;
+                moBase[id] = org;
+                if (val !== org) nEd++;
+                return (
+                  '<td><input type="text" spellcheck="false" data-m="' +
+                  esc(id) +
+                  '" size="' +
+                  Math.min(40, Math.max(4, val.length + 1)) +
+                  '" value="' +
+                  esc(val) +
+                  '"' +
+                  (val !== org ? ' class="chg" title="Modelo/backup: ' + esc(org || "—") + '"' : "") +
+                  "></td>"
+                );
+              })
+              .join("") +
+            "</tr>"
+          );
+        })
+        .join("");
       return (
         "<details" +
-        (c.rows.length && c.rows.length <= 10 ? " open" : "") +
+        ((c.rows.length && c.rows.length <= 10) || nEd ? " open" : "") +
         '><summary><b class="mo">' +
         esc(c.cls) +
         '</b> <span class="muted u-fs-12">' +
         (c.sec === "LTE" ? "eNodeBFunction" : "NODE") +
         " · " +
         c.rows.length +
+        (nEd ? " · " + nEd + " trocado(s)" : "") +
         "</span></summary>" +
         (c.rows.length
           ? '<div class="tw"><table><thead><tr>' +
@@ -2877,30 +2978,38 @@ var SRAN3G = (function () {
               })
               .join("") +
             "</tr></thead><tbody>" +
-            c.rows
-              .map(function (r) {
-                var o = {};
-                r.forEach(function (p) {
-                  o[p[0]] = p[1];
-                });
-                return (
-                  "<tr>" +
-                  keys
-                    .map(function (k) {
-                      return '<td class="org">' + esc(o[k] == null ? "" : o[k]) + "</td>";
-                    })
-                    .join("") +
-                  "</tr>"
-                );
-              })
-              .join("") +
+            body +
             "</tbody></table></div>"
           : '<div class="empty-note">Não vai no FullScript.</div>') +
         "</details>"
       );
     }).join("");
+    h +=
+      '<div class="bar"><button class="ghost sm" type="button" id="s3gMoReset" title="Apaga só as trocas destes MOs e volta ao modelo/backup">↺ Voltar MOs ao modelo/backup</button></div>';
     $("s3gMo").innerHTML = h;
   }
+  // troca num campo dos MOs: guarda (igual ao original = tira a troca), pinta de amarelo e salva por site
+  $("s3gMo").addEventListener("input", function (e) {
+    var t = e.target,
+      id = t.dataset.m;
+    if (!ED || id == null) return;
+    ED.mo = ED.mo || {};
+    var org = moBase[id] == null ? "" : moBase[id];
+    if (t.value === org) delete ED.mo[id];
+    else ED.mo[id] = t.value;
+    t.classList.toggle("chg", t.value !== org);
+    t.title = t.value !== org ? "Modelo/backup: " + (org || "—") : "";
+    t.size = Math.min(40, Math.max(4, t.value.length + 1));
+    edSave();
+  });
+  $("s3gMo").addEventListener("click", function (e) {
+    if (!e.target.closest("#s3gMoReset") || !ED) return;
+    if (!confirm("Apagar as trocas feitas nos MOs de operadora/TA/S1/X2/SCTP/rotas de " + edSite + "?")) return;
+    ED.mo = {};
+    edSave();
+    moSig = "";
+    drawMo();
+  });
   $("s3gGo").addEventListener("click", async function () {
     var b = this;
     b.disabled = true;

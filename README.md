@@ -689,16 +689,17 @@ O resultado segue o padrão dos sites já integrados e funcionando (comparado co
   A gerência (OMCH) continua a do 3G. Célula do modelo fora do eRPD sai.
 - Classes e parâmetros aceitos: modelo de NE do MAE (BTS3900 V100R020C10SPC270) que vem no próprio FullScript.
 
-**Card 4 · Revisar e gerar (v8.4, v8.6)** — antes de gerar, mostra tudo o que vem do eRPD e da ENG-SI e onde entra no FullScript
+**Card 4 · Revisar e gerar (v8.4, v8.6, v8.7)** — antes de gerar, mostra tudo o que vem do eRPD e da ENG-SI e onde entra no FullScript
 (MO.atributo), editável (amarelo = trocado; fica salvo por site no navegador; **↺ Voltar tudo ao eRPD/ENG-SI** apaga):
 - *eNodeB e transmissão LTE*: nome e ID do eNodeB, TAC LTE/NB-IoT, IP infra, máscara, gateway, VLAN e loopback S1/X2 (o IP OAM só aparece: fica o OMCH do 3G).
 - *Células LTE*: nome, PCI, RSI, DL EARFCN, banda e BW; **✕** tira a célula, **+ Célula** acrescenta uma célula que existe no modelo
   (LocalCellId da lista). Célula do eRPD que não existe no modelo aparece como pendência antes de gerar.
 - *Rotas novas*: IPRT no formato das rotas do LTE (próximo RTIDX livre; próximo salto vazio = gateway LTE).
-- *MOs para conferir (v8.6)*: lista, só para leitura, como vão sair no FullScript os MOs que variam por regional —
+- *Operadora, TA, S1/X2, SCTP e rotas (v8.6, editável na v8.7)*: mostra como vão sair no FullScript (modelo + backup + eRPD/ENG-SI)
   `ENodeBSharingMode`, `CnOperator` (MCC/MNC), `CnOperatorTa` (TAC), `CellOp`, `S1`, `X2`, `EPGROUP`, `SCTPHOST`, `SCTPPEER`
-  (IPs dos peers), `USERPLANEHOST`, `USERPLANEPEER` e `IPRT`. Atualiza sozinha meio segundo depois de cada troca no card.
-  Nada é alterado nesses MOs: valem o modelo e o backup (+ eRPD/ENG-SI e rotas novas acima).
+  (IPs dos peers), `USERPLANEHOST`, `USERPLANEPEER` e `IPRT` — todo valor é editável, como os do eRPD (amarelo = trocado,
+  salvo por site; **↺ Voltar MOs ao modelo/backup** apaga só estas trocas). Listas (ex.: `SCTPPEERREFS`) separadas por vírgula.
+  Campo vazio tira o atributo. As trocas entram por último no FullScript e aparecem em "Ajustes automáticos".
 
 ### 4G puro → SRAN
 
