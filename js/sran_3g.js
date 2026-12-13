@@ -1963,7 +1963,7 @@ var SRAN3G = (function () {
     '<div id="s3gBInfo"></div></section>' +
     '<section class="card"><h2><span class="n">2</span>eRPD e ENG-SI</h2>' +
     '<div class="s4-drop" id="s3gDropX" tabindex="0" role="button" aria-label="Escolher o eRPD"><div class="ic">📊</div><b>eRPD (células LTE)</b>' +
-    '<span>a planilha com a aba <code>eRPD</code>. A ENG-SI só se o site ainda não estiver no banco da aba ENG-SI (o arquivo vale por cima)</span><input type="file" id="s3gFileX" hidden multiple accept=".xlsx,.xlsm,.xls"></div>' +
+    '<span>a planilha com a aba <code>eRPD</code> (ou o RF Consolidado, aba <code>Dados Logicos</code>). A ENG-SI só se o site ainda não estiver no banco da aba ENG-SI (o arquivo vale por cima)</span><input type="file" id="s3gFileX" hidden multiple accept=".xlsx,.xlsm,.xls"></div>' +
     '<div id="s3gXInfo"></div>' +
     '<div id="s3gEInfo" class="prog u-mt-8"></div>' +
     '<div class="row u-mt-10"><label class="fld">Site SRAN (nome no eRPD)<input id="s3gSr" list="s3gSrList" placeholder="ex.: SR-RISU02" spellcheck="false" autocomplete="off"><datalist id="s3gSrList"></datalist></label></div>' +
@@ -2303,13 +2303,22 @@ var SRAN3G = (function () {
         var did = false;
         if (
           wb.SheetNames.some(function (n) {
-            return /erpd/i.test(n);
+            return /erpd|dados l[oó]gicos/i.test(n); // eRPD ou RF Consolidado (aba Dados Logicos)
           })
         ) {
           st.erpd = SRAN20Core.parseERPD(XLSX, wb);
           st.erpdName = f.name;
           did = true;
-          notes.push("✓ eRPD: " + esc(f.name) + " — " + st.erpd.sites.size + " sites");
+          notes.push(
+            "✓ " +
+              (st.erpd.kind === "dadosLogicos" ? "RF Consolidado (aba Dados Logicos, no lugar do eRPD)" : "eRPD") +
+              ": " +
+              esc(f.name) +
+              " — " +
+              st.erpd.sites.size +
+              " sites" +
+              (st.erpd.warns.length ? " · " + st.erpd.warns.map(esc).join(" · ") : "")
+          );
         }
         if (
           wb.SheetNames.some(function (n) {

@@ -177,7 +177,14 @@
       findSheet(wb, function (n) {
         return n.indexOf('ERPD') >= 0;
       });
-    if (!name) throw new Error('Aba "eRPD" não encontrada na planilha de RF.');
+    if (!name) {
+      // planilha "Dados Lógicos RF Consolidado" (aba Dados Logicos) também vale como eRPD
+      var dl = findSheet(wb, function (n) {
+        return n.indexOf('DADOS LOGICOS') >= 0;
+      });
+      if (dl) return parseDadosLogicos(XLSX, wb, dl);
+      throw new Error('Aba "eRPD" (ou "Dados Logicos") não encontrada na planilha de RF.');
+    }
     var rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: null, raw: true });
     var hr = findHeaderRow(rows, ['Cell Name', 'PCI', 'CEllID(DEC)'], 15);
     if (hr < 0) throw new Error('Cabeçalho da aba eRPD não reconhecido (esperado "Cell Name", "PCI", "CEllID(DEC)").');
@@ -266,6 +273,107 @@
       sheet: name,
       sites: sites,
       warns: warns,
+      earfcnRows: et || DEFAULT_EARFCN,
+      earfcnFromSheet: !!et,
+      earfcn: earfcnMap(et || DEFAULT_EARFCN)
+    };
+  }
+
+  // banda LTE pelo DL EARFCN (3GPP 36.101); sem EARFCN, pela tecnologia (LTE700, LTE1800…)
+  var BAND_RANGES = [
+    [1, 0, 599],
+    [3, 1200, 1949],
+    [5, 2400, 2649],
+    [7, 2750, 3449],
+    [8, 3450, 3799],
+    [28, 9210, 9659]
+  ];
+  var BAND_TECH = { 700: 28, 850: 5, 900: 8, 1800: 3, 2100: 1, 2600: 7 };
+  function bandOf(dl, tech) {
+    for (var i = 0; dl != null && i < BAND_RANGES.length; i++)
+      if (dl >= BAND_RANGES[i][1] && dl <= BAND_RANGES[i][2]) return BAND_RANGES[i][0];
+    var m = /(\d{3,4})/.exec(tech || '');
+    return m ? BAND_TECH[+m[1]] || null : null;
+  }
+  // planilha "Dados Lógicos RF Consolidado" (aba Dados Logicos) no lugar do eRPD — equivalências:
+  //   SITE ID → site · CellID → LocalCellId/CellId · Cellname → nome (eNodeB Name = "4G-XXXX01", começo do Cellname)
+  //   eNodeBID/gNodeBID → eNodeB ID · EARFCN/NARFCN → DL EARFCN · PCI · TAC · Root Sequence Index → RSI
+  //   BW "20MHz" → 20 · TECH → banda (pelo EARFCN; sem EARFCN, LTE700=28, 1800=3, 2100=1, 2600=7) · TECH IoT = NB-IoT
+  //   Linhas NR (5G) ficam de fora. A portadora NB-IoT sai da tabela EARFCN pela célula LTE âncora (igual ao eRPD).
+  function parseDadosLogicos(XLSX, wb, name) {
+    var rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: null, raw: true });
+    var hr = findHeaderRow(rows, ['SITE ID', 'Cellname', 'CellID', 'PCI'], 15);
+    if (hr < 0) throw new Error('Cabeçalho da aba Dados Logicos não reconhecido (esperado "SITE ID", "Cellname", "CellID", "PCI").');
+    var I = headerIndex(rows[hr]);
+    var g = function (r, k) {
+      var i = I[keyH(k)];
+      return i == null ? null : r[i];
+    };
+    var sites = new Map(),
+      nr = 0;
+    for (var ri = hr + 1; ri < rows.length; ri++) {
+      var r = rows[ri];
+      if (!r) continue;
+      var site = norm(g(r, 'SITE ID')).toUpperCase(),
+        cellId = toNum(g(r, 'CellID')),
+        tech = norm(g(r, 'TECH')).toUpperCase();
+      if (!site || cellId == null) continue;
+      if (/^NR/.test(tech)) {
+        nr++;
+        continue;
+      }
+      var cname = norm(g(r, 'Cellname')),
+        bw = norm(g(r, 'BW')).replace(/\s*MHz$/i, ''),
+        iot = /IOT|NB/.test(tech) || bw === '0.2',
+        dl = toNum(g(r, 'EARFCN/NARFCN'));
+      var cell = {
+        row: ri + 1,
+        cellId: cellId,
+        name: cname,
+        sector: (cname.split('-').pop() || '').toUpperCase(),
+        pci: toNum(g(r, 'PCI')),
+        rsi: toNum(g(r, 'Root Sequence Index')),
+        dl: iot ? null : dl,
+        ulIot: null,
+        bw: bw,
+        band: iot ? null : bandOf(dl, tech),
+        tac: toNum(g(r, 'TAC')),
+        iot: iot
+      };
+      var s = sites.get(site);
+      if (!s) {
+        s = { site: site, enbName: '', enbId: null, cells: new Map(), dups: [] };
+        sites.set(site, s);
+      }
+      var en = (/^(4G-[^-]+)/i.exec(cname) || [])[1] || '',
+        ei = toNum(g(r, 'eNodeBID/gNodeBID'));
+      if (en && s.enbName && en.toUpperCase() !== s.enbName.toUpperCase())
+        s.dups.push('Nomes de célula com eNodeB diferente: ' + s.enbName + ' × ' + en + ' (linha ' + (ri + 1) + ').');
+      if (ei != null && s.enbId != null && ei !== s.enbId)
+        s.dups.push('eNodeB ID diferente entre linhas: ' + s.enbId + ' × ' + ei + ' (linha ' + (ri + 1) + ') — usado ' + ei + '.');
+      s.enbName = s.enbName || en.toUpperCase();
+      s.enbId = ei != null ? ei : s.enbId;
+      if (s.cells.has(cellId))
+        s.dups.push(
+          'Célula ' + cellId + ' aparece mais de uma vez (linhas ' + s.cells.get(cellId).row + ' e ' + cell.row + ') — usada a última.'
+        );
+      s.cells.set(cellId, cell);
+    }
+    sites.forEach(function (s) {
+      var lte = [],
+        iot = [];
+      s.cells.forEach(function (c) {
+        (c.iot ? iot : lte).push(c);
+      });
+      s.tacLte = lte.length ? lte[0].tac : null;
+      s.tacNb = iot.length ? iot[0].tac : null;
+    });
+    var et = parseEarfcnSheet(XLSX, wb);
+    return {
+      sheet: name,
+      kind: 'dadosLogicos',
+      sites: sites,
+      warns: nr ? [nr + ' linha(s) NR (5G) da aba Dados Logicos ficaram de fora (só LTE e NB-IoT).'] : [],
       earfcnRows: et || DEFAULT_EARFCN,
       earfcnFromSheet: !!et,
       earfcn: earfcnMap(et || DEFAULT_EARFCN)
@@ -1325,6 +1433,7 @@
 
   var api = {
     parseERPD: parseERPD,
+    parseDadosLogicos: parseDadosLogicos,
     parseENGSI: parseENGSI,
     loadTemplate: loadTemplate,
     ENGSI_FIELDS: ENGSI_FIELDS,
@@ -1796,7 +1905,7 @@
       '    <div class="step-head"><span class="step-num">1</span><h2>Arquivos — eRPD, ENG-SI e templates</h2></div>' +
       '    <p class="instr">Selecione ou arraste os arquivos em qualquer quadro (pode ser vários de uma vez): cada um é reconhecido pelo conteúdo. RF vem da aba <strong>eRPD</strong> (arquivo). Os IPs vêm sozinhos do <strong>banco da aba ENG-SI</strong>; só solte a ENG-SI aqui se o site ainda não estiver no banco (o arquivo vale por cima do banco).</p>' +
       '    <div class="s20-files">' +
-      '      <label class="s20-drop" data-k="erpd"><div class="ic">📡</div><b>RF — TSL RF Planning</b><small>aba eRPD</small><div class="s20-st">Clique ou arraste</div><input type="file" accept=".xlsx,.xlsm,.xls" multiple><a class="s20-x" title="Limpar">✕</a></label>' +
+      '      <label class="s20-drop" data-k="erpd"><div class="ic">📡</div><b>RF — TSL RF Planning</b><small>aba eRPD ou Dados Logicos (RF Consolidado)</small><div class="s20-st">Clique ou arraste</div><input type="file" accept=".xlsx,.xlsm,.xls" multiple><a class="s20-x" title="Limpar">✕</a></label>' +
       '      <label class="s20-drop" data-k="engsi"><div class="ic">🌐</div><b>IPs — ENG-SI</b><small>do banco da aba ENG-SI · arquivo opcional</small><div class="s20-st">Clique ou arraste</div><input type="file" accept=".xlsx,.xlsm,.xls" multiple><a class="s20-x" title="Limpar">✕</a></label>' +
       '      <label class="s20-drop" data-k="tpl"><div class="ic">📄</div><b>Templates SRAN20</b><small>planilhas e XMLs modelo (MAE) — embutidos</small><div class="s20-st"></div><input type="file" accept=".xlsx,.xml" multiple><a class="s20-x" title="Voltar aos embutidos">✕</a></label>' +
       '    </div>' +
@@ -1959,7 +2068,8 @@
         return 'tpl';
       if (
         names.some(function (n) {
-          return n.trim().toUpperCase() === 'ERPD';
+          var u = stripU(n);
+          return u.trim() === 'ERPD' || u.indexOf('DADOS LOGICOS') >= 0; // eRPD ou RF Consolidado (aba Dados Logicos)
         })
       )
         return 'erpd';
@@ -2186,7 +2296,9 @@
                 var names = X.read(bytes, { type: 'array', bookSheets: true }).SheetNames;
                 var type = classify(names);
                 if (!type) {
-                  problems.push(f.name + ': não reconhecido (sem aba eRPD, PROJETO LÓGICO AUTOMÁTICO ou Base Station Transport Data).');
+                  problems.push(
+                    f.name + ': não reconhecido (sem aba eRPD/Dados Logicos, PROJETO LÓGICO AUTOMÁTICO ou Base Station Transport Data).'
+                  );
                   return;
                 }
                 if (type === 'tpl') {
@@ -2197,6 +2309,9 @@
                   type === 'erpd'
                     ? names.filter(function (n) {
                         return n.trim().toUpperCase() === 'ERPD';
+                      })[0] ||
+                      names.filter(function (n) {
+                        return stripU(n).indexOf('DADOS LOGICOS') >= 0;
                       })[0]
                     : names.filter(function (n) {
                         var u = stripU(n);

@@ -655,6 +655,11 @@ Para colocar o LTE na mesma BBU de um site 3G puro, já que o MAE não converte 
 - o **backup do site 3G** — feito pela própria aba (botão *Fazer backup pelo MAE*, que usa a sub-aba BKP da aba 3:
   `BKP CFGFILE` + `ULD CFGFILE`) ou solto como arquivo (`…BKPFileOf_swmengine…tar.gz`, `NodeBCfg.xml`, `CFGDATA.XML`);
 - o **eRPD** (células LTE) e a **ENG-SI** (IPs do LTE, aba PROJETO LÓGICO AUTOMÁTICO) — os mesmos parsers da aba 12 (New Site);
+  no lugar do eRPD também vale o **RF Consolidado** (`…DadosLogicos_RF_Consolidado….xlsx`, aba *Dados Logicos*, v8.5 — abas 12 e 14):
+  SITE ID → site · CellID → LocalCellId/CellId · Cellname → nome da célula (eNodeB Name = começo do Cellname, ex. `4G-MRCA17`) ·
+  eNodeBID → eNodeB ID · EARFCN → DL EARFCN · PCI · TAC · Root Sequence Index → RSI · BW `20MHz` → 20 ·
+  banda pelo EARFCN (sem EARFCN, pela TECH: LTE700 = 28, 1800 = 3, 2100 = 1, 2600 = 7) · TECH IoT = NB-IoT (portadora pela
+  tabela EARFCN e a célula LTE âncora) · linhas NR (5G) ficam de fora. Colunas de mobilidade e MME&AMF não são usadas;
 - um **site SRAN modelo** 3G+4G (padrão embutido: FullScript do SR-MFRP01; dá para usar outro).
 
 Sai o `NaoDeletar_FullScript_RuleCheckSuccessed_….zip` (FullExport com CRC + `ScriptNeModel` + `manifest.xml`/`scriptcfg.xml`)
