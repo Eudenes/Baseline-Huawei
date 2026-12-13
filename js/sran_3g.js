@@ -1358,10 +1358,9 @@ var SRAN3G = (function () {
       };
     });
 
-    // ---- extras da revisão (card 4): rotas novas e RAN Sharing TIM × VIVO (o mesmo do script da aba 10, já no FullScript)
+    // ---- extras da revisão (card 4): rotas novas
     var ex = o.ex || {};
     addRoutes(ex.routes || []);
-    if (ex.rs && ex.rs.on) addRs(ex.rs);
     // IPRT novas: copiam o formato de uma rota do LTE (mesmo gateway) e ganham o próximo RTIDX livre
     function addRoutes(rs) {
       if (!rs.length) return;
@@ -1386,211 +1385,6 @@ var SRAN3G = (function () {
         rep.added.push("IPRT " + idx + ": " + r.dst + "/" + r.mask + " via " + r.nh + (r.desc ? " (" + r.desc + ")" : "") + ".");
       });
       Nout.by.IPRT = all;
-    }
-    // RAN Sharing: modo SHARED_FREQ, operadoras TIM (2) e VIVO (3) com o 0 virando DUMMY, TAs, CELLOP em todas as células,
-    // S1/X2 da TIM no operador 2 e S1/X2 da VIVO (EPGROUP + SCTPPEER dos MMEs VIVO). Valores = os da tabela do card 4.
-    function addRs(R) {
-      var used = function (sc, cls, k, v) {
-        return list(sc, cls).some(function (m) {
-          return gs(m, k) === String(v);
-        });
-      };
-      var push = function (sc, cls, m) {
-        if (!sc.by[cls]) {
-          sc.by[cls] = [];
-          sc.order.push(cls);
-        }
-        sc.by[cls].push(m);
-      };
-      var sm = list(Eout, "ENodeBSharingMode")[0];
-      if (sm) set(sm, "ENodeBSharingMode", String(R.mode));
-      // operadoras (CnOperatorType 1 = secundária; OperatorFunSwitch 969 = trace, CMAS e HO inter-PLMN LTE/3G/2G/NR, como no script)
-      var op0 = list(Eout, "CnOperator").filter(function (m) {
-        return gs(m, "CnOperatorId") === "0";
-      })[0];
-      if (!op0) return rep.warn.push("Modelo sem CnOperator 0 — RAN Sharing não entrou.");
-      var base = clone(op0);
-      set(op0, "CnOperatorName", R.op0Name);
-      set(op0, "Mnc", R.op0Mnc);
-      [
-        [R.timId, "TIM", R.mncTim],
-        [R.vivoId, "VIVO", R.mncVivo]
-      ].forEach(function (x) {
-        if (used(Eout, "CnOperator", "CnOperatorId", x[0])) return rep.warn.push("CnOperator " + x[0] + " já existe no modelo — mantido.");
-        var n = clone(base);
-        set(n, "CnOperatorId", String(x[0]));
-        set(n, "CnOperatorName", x[1]);
-        set(n, "CnOperatorType", "1");
-        set(n, "Mcc", "724");
-        set(n, "Mnc", x[2]);
-        set(n, "OperatorFunSwitch", "969");
-        push(Eout, "CnOperator", n);
-      });
-      // TAs: um por operadora, com o TAC do TA do operador 0 (LTE e, se houver, NB-IoT)
-      var ta0 = list(Eout, "CnOperatorTa").filter(function (m) {
-          return gs(m, "CnOperatorId") === "0" && gs(m, "NbIotTaFlag") !== "1";
-        })[0],
-        taNb = list(Eout, "CnOperatorTa").filter(function (m) {
-          return gs(m, "CnOperatorId") === "0" && gs(m, "NbIotTaFlag") === "1";
-        })[0];
-      var newTa = function (t, ta, op) {
-        if (!t || ta === "" || ta == null) return;
-        if (used(Eout, "CnOperatorTa", "TrackingAreaId", ta)) return rep.warn.push("TrackingAreaId " + ta + " já existe — mantido.");
-        var n = clone(t);
-        set(n, "TrackingAreaId", String(ta));
-        set(n, "CnOperatorId", String(op));
-        push(Eout, "CnOperatorTa", n);
-      };
-      newTa(ta0, R.taTim, R.timId);
-      newTa(ta0, R.taVivo, R.vivoId);
-      newTa(taNb, R.nbTim, R.timId);
-      newTa(taNb, R.nbVivo, R.vivoId);
-      // CELLOP: cada célula ganha os TAs TIM e VIVO (NB-IoT: os TAs de NB), copiando o CELLOP que ela já tem
-      var nCop = 0;
-      list(Eout, "Cell").forEach(function (c) {
-        var id = gs(c, "LocalCellId"),
-          nb = gs(c, "NbCellFlag") === "1",
-          t = list(Eout, "CellOp").filter(function (m) {
-            return gs(m, "LocalCellId") === id;
-          })[0];
-        if (!t) return rep.warn.push("Célula " + id + " sem CELLOP no modelo — sem CELLOP TIM/VIVO.");
-        (nb ? [R.nbTim, R.nbVivo] : [R.taTim, R.taVivo]).forEach(function (ta) {
-          if (ta === "" || ta == null) return;
-          if (
-            list(Eout, "CellOp").some(function (m) {
-              return gs(m, "LocalCellId") === id && gs(m, "TrackingAreaId") === String(ta);
-            })
-          )
-            return;
-          var n = clone(t);
-          set(n, "TrackingAreaId", String(ta));
-          set(n, "MMECfgNum", "0");
-          push(Eout, "CellOp", n);
-          nCop++;
-        });
-      });
-      // S1/X2 da TIM passam para o operador TIM
-      var s1t = list(Eout, "S1")[0],
-        x2t = list(Eout, "X2")[0];
-      list(Eout, "S1").forEach(function (m) {
-        if (gs(m, "CnOperatorId") === "0") {
-          set(m, "CnOperatorId", String(R.timId));
-          set(m, "UserLabel", "S1_TIM");
-        }
-      });
-      list(Eout, "X2").forEach(function (m) {
-        if (gs(m, "CnOperatorId") === "0") {
-          set(m, "CnOperatorId", String(R.timId));
-          set(m, "UserLabel", "X2_TIM");
-        }
-      });
-      // EPGROUP S1 VIVO (mesmos SCTPHOST/UPHOST do S1 TIM + os 2 SCTPPEER dos MMEs VIVO) e EPGROUP X2 VIVO
-      var epg = function (id) {
-        return list(Nout, "EPGROUP").filter(function (m) {
-          return gs(m, "EPGROUPID") === String(id);
-        })[0];
-      };
-      var eS1 = s1t && epg(gs(s1t, "CpEpGroupId")),
-        eX2 = x2t && epg(gs(x2t, "CpEpGroupId"));
-      var pTpl = list(Nout, "SCTPPEER").filter(function (m) {
-        return gs(m, "PN") === "36412";
-      })[0];
-      [
-        [R.peer1, R.mme1, "MME_1_VIVO"],
-        [R.peer2, R.mme2, "MME_2_VIVO"]
-      ].forEach(function (x) {
-        if (!pTpl || !x[1]) return;
-        if (used(Nout, "SCTPPEER", "SCTPPEERID", x[0])) return rep.warn.push("SCTPPEER " + x[0] + " já existe — mantido.");
-        var n = clone(pTpl);
-        set(n, "SCTPPEERID", String(x[0]));
-        set(n, "SIGIP1V4", x[1]);
-        set(n, "SIGIP2V4", "0.0.0.0");
-        set(n, "PN", "36412");
-        set(n, "USERLABEL", x[2]);
-        set(n, "CTRLMODE", "0");
-        set(n, "AUTOCFGFLAG", "0");
-        del(n, "REMOTEID");
-        push(Nout, "SCTPPEER", n);
-      });
-      var newEpg = function (t, id, peers) {
-        if (!t) return false;
-        if (epg(id)) {
-          rep.warn.push("EPGROUP " + id + " já existe — mantido.");
-          return true;
-        }
-        var n = clone(t);
-        set(n, "EPGROUPID", String(id));
-        del(n, "USERPLANEPEERREFS");
-        if (peers.length)
-          set(
-            n,
-            "SCTPPEERREFS",
-            peers.map(function (p) {
-              return [["SCTPPEERID", String(p)]];
-            })
-          );
-        else del(n, "SCTPPEERREFS");
-        push(Nout, "EPGROUP", n);
-        return true;
-      };
-      var okS1 = newEpg(
-          eS1,
-          R.epgS1,
-          [R.mme1 ? R.peer1 : null, R.mme2 ? R.peer2 : null].filter(function (x) {
-            return x != null;
-          })
-        ),
-        okX2 = newEpg(eX2, R.epgX2, []);
-      if (s1t && okS1 && !used(Eout, "S1", "S1Id", R.s1Id)) {
-        var n1 = clone(s1t);
-        set(n1, "S1Id", String(R.s1Id));
-        set(n1, "CnOperatorId", String(R.vivoId));
-        set(n1, "EpGroupCfgFlag", "2");
-        set(n1, "CpEpGroupId", String(R.epgS1));
-        set(n1, "UpEpGroupId", String(R.epgS1));
-        set(n1, "UserLabel", "S1_VIVO");
-        push(Eout, "S1", n1);
-      } else rep.warn.push("S1 VIVO não entrou (sem S1/EPGROUP de molde ou S1Id " + R.s1Id + " já existe).");
-      if (x2t && okX2 && !used(Eout, "X2", "X2Id", R.x2Id)) {
-        var n2 = clone(x2t);
-        set(n2, "X2Id", String(R.x2Id));
-        set(n2, "CnOperatorId", String(R.vivoId));
-        set(n2, "EpGroupCfgFlag", "2");
-        set(n2, "CpEpGroupId", String(R.epgX2));
-        set(n2, "UpEpGroupId", String(R.epgX2));
-        set(n2, "TargetENodeBRelease", "7");
-        set(n2, "UserLabel", "X2_VIVO");
-        push(Eout, "X2", n2);
-      } else rep.warn.push("X2 VIVO não entrou (sem X2/EPGROUP de molde ou X2Id " + R.x2Id + " já existe).");
-      rep.added.push(
-        "RAN Sharing: SHARED_FREQ · CnOperator 0 " +
-          R.op0Name +
-          "/" +
-          R.op0Mnc +
-          ", TIM " +
-          R.timId +
-          " (MNC " +
-          R.mncTim +
-          "), VIVO " +
-          R.vivoId +
-          " (MNC " +
-          R.mncVivo +
-          ") · TAs " +
-          [R.taTim, R.taVivo, R.nbTim, R.nbVivo].filter(Boolean).join("/") +
-          " · " +
-          nCop +
-          " CELLOP · S1/X2 VIVO " +
-          R.s1Id +
-          "/" +
-          R.x2Id +
-          " (EPGROUP " +
-          R.epgS1 +
-          "/" +
-          R.epgX2 +
-          ", MME " +
-          [R.mme1, R.mme2].filter(Boolean).join(", ") +
-          ")."
-      );
     }
 
     // ---- conferências
@@ -1701,7 +1495,50 @@ var SRAN3G = (function () {
         return k + x[1].by[c].length;
       }, 0);
     });
+    rep.moList = moList(Nout, Eout);
     return { text: text, bytes: CV.latin1(text), crc: crc, report: rep, name: S.name, name3g: name3g };
+  }
+  // MOs de operadora, TA, S1/X2 e transmissão (SCTP/EPGROUP/rotas) como saem no FullScript — para conferir MNC, TAC e IPs
+  // de peer, que variam por regional, antes de importar. Lista lida da saída do build (nada é trocado aqui).
+  var MO_LIST = [
+    ["LTE", "ENodeBSharingMode"],
+    ["LTE", "CnOperator"],
+    ["LTE", "CnOperatorTa"],
+    ["LTE", "CellOp"],
+    ["LTE", "S1"],
+    ["LTE", "X2"],
+    ["NODE", "EPGROUP"],
+    ["NODE", "SCTPHOST"],
+    ["NODE", "SCTPPEER"],
+    ["NODE", "USERPLANEHOST"],
+    ["NODE", "USERPLANEPEER"],
+    ["NODE", "IPRT"]
+  ];
+  function moList(N, E) {
+    return MO_LIST.map(function (x) {
+      return {
+        sec: x[0],
+        cls: x[1],
+        rows: list(x[0] === "LTE" ? E : N, x[1]).map(function (m) {
+          return m.a.map(function (p) {
+            // listas (ex.: SCTPPEERREFS) viram "70000, 70001"; elemento com vários campos fica "a/b"
+            var v =
+              typeof p[1] === "string"
+                ? p[1]
+                : p[1]
+                    .map(function (el) {
+                      return el
+                        .map(function (f) {
+                          return f[1];
+                        })
+                        .join("/");
+                    })
+                    .join(", ");
+            return [p[0], v];
+          });
+        })
+      };
+    });
   }
   // classe com cara de hardware (tem SRN/CN ou é SECTOR/BASEBANDEQM/RRUCHAIN…)
   function hwLike(cls) {
@@ -1935,7 +1772,7 @@ var SRAN3G = (function () {
     "#s4Mode3g .rep h3{font-size:13.5px;margin:12px 0 4px}#s4Mode3g .cells{font-family:Consolas,'Courier New',monospace;font-size:12px}",
     "#s4Mode3g .ok{color:var(--c-ok)}#s4Mode3g .wa{color:var(--c-warn)}#s4Mode3g .er{color:var(--c-accent)}",
     "#s4Mode3g .prog{font-size:12.5px;color:var(--text-muted);margin-top:6px;min-height:18px}",
-    // revisão do card 4 (valores do eRPD/ENG-SI/RAN Sharing editáveis)
+    // revisão do card 4 (valores do eRPD/ENG-SI editáveis) e MOs de operadora/S1/X2/SCTP para conferir
     "#s4Mode3g .rv h3{font-size:13.5px;margin:14px 0 6px;display:flex;align-items:center;gap:8px}#s4Mode3g .rv h3:first-child{margin-top:4px}",
     "#s4Mode3g .rv .tw{overflow:auto}#s4Mode3g .rv table{border-collapse:collapse;font-size:12.5px;width:100%}",
     "#s4Mode3g .rv th{text-align:left;font-weight:600;color:var(--c-muted);padding:5px 8px;border-bottom:1px solid var(--c-border);white-space:nowrap}",
@@ -1943,7 +1780,9 @@ var SRAN3G = (function () {
     "#s4Mode3g .rv td.org{font-family:var(--mono);font-size:12px}",
     "#s4Mode3g .rv input[type=text]{font:inherit;font-family:var(--mono);font-size:12.5px;padding:4px 7px;border:1px solid var(--c-border);border-radius:6px;width:100%;min-width:70px;background:#fff;color:var(--c-text)}",
     "#s4Mode3g .rv input.chg{border-color:var(--c-warn);background:#fff8eb}#s4Mode3g .rv input:disabled{background:#f6f7f9;color:var(--c-faint)}",
-    "#s4Mode3g .rv tr.add td{background:#f4fbf6}#s4Mode3g .rv .bar{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}"
+    "#s4Mode3g .rv tr.add td{background:#f4fbf6}#s4Mode3g .rv .bar{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}",
+    "#s4Mode3g .rv details{margin:4px 0}#s4Mode3g .rv summary{cursor:pointer;padding:3px 0}#s4Mode3g .rv summary .mo{font-family:var(--mono);font-size:12.5px}",
+    "#s4Mode3g .rv details td.org{white-space:nowrap}"
   ].join("\n");
   document.head.appendChild(css);
 
@@ -1982,6 +1821,7 @@ var SRAN3G = (function () {
     "</div></section>" +
     '<section class="card"><h2><span class="n">4</span>Revisar e gerar o FullScript</h2>' +
     '<div class="rv" id="s3gRev"></div>' +
+    '<div class="rv" id="s3gMo"></div>' +
     '<div class="row"><button class="primary" type="button" id="s3gGo" disabled>Gerar FullScript SRAN</button><span class="muted u-fs-12_5" id="s3gGoSt"></span></div>' +
     '<div id="s3gOut"></div></section>' +
     '<section class="card"><h2><span class="n">5</span>De onde vem cada parte</h2><div class="rules">' +
@@ -2414,10 +2254,10 @@ var SRAN3G = (function () {
     if (!n || !st.erpd) return null;
     return SRAN20Core.buildSite(n, st.erpd, engsiAll());
   }
-  // ---------------------------------------------------------------- 4. revisão editável (eRPD · ENG-SI · RAN Sharing)
+  // ---------------------------------------------------------------- 4. revisão editável (eRPD · ENG-SI) + MOs para conferir
   // ED = edições do site atual (salvas por site em localStorage "s3g.ed.<SITE>"):
   //   v = eNodeB/IP trocados · cells = campos trocados por célula · del = células tiradas · add = células novas
-  //   routes = IPRT novas · rs = RAN Sharing (on + valores trocados)
+  //   routes = IPRT novas
   var ED = null,
     edSite = "",
     revSig = "";
@@ -2429,7 +2269,7 @@ var SRAN3G = (function () {
     try {
       d = JSON.parse(localStorage.getItem(edKey(n)) || "null");
     } catch (e) {}
-    return Object.assign({ v: {}, cells: {}, del: {}, add: [], routes: [], rs: { on: false } }, d || {});
+    return Object.assign({ v: {}, cells: {}, del: {}, add: [], routes: [] }, d || {});
   }
   var edT = 0;
   function edSave() {
@@ -2524,89 +2364,7 @@ var SRAN3G = (function () {
     });
     return T;
   }
-  // valores padrão do RAN Sharing (iguais aos do script da aba 10): MNC da planilha MOU, MMEs VIVO salvos por UF
-  function rsDefaults(S) {
-    var info = null;
-    try {
-      info = (window.RS4G && window.RS4G.ready() && (window.RS4G.siteInfo(S.name) || window.RS4G.siteInfo(S.enbName))) || null;
-    } catch (e) {}
-    var mm = {};
-    try {
-      mm = (JSON.parse(localStorage.getItem("rs4g.mme.v1") || "{}") || {})[(info && info.uf) || "_"] || {};
-    } catch (e) {}
-    var t = (st.model && st.model.text) || "",
-      mncT = (/<CnOperatorId>0<\/CnOperatorId>[\s\S]{0,200}?<Mnc>(\d+)<\/Mnc>/.exec(t) || [])[1] || "",
-      taNb = (/<TrackingAreaId>(\d+)<\/TrackingAreaId>\s*<CnOperatorId>0<\/CnOperatorId>\s*<Tac>\d+<\/Tac>\s*<NbIotTaFlag>1</.exec(t) ||
-        [])[1];
-    return {
-      mode: "1",
-      op0Name: "DUMMY",
-      op0Mnc: "99",
-      timId: "2",
-      vivoId: "3",
-      mncTim: (info && info.mncTim) || mncT,
-      mncVivo: (info && info.mncVivo) || "",
-      taTim: "2",
-      taVivo: "3",
-      nbTim: S.tacNb != null && taNb != null ? String(+taNb + 10) : "",
-      nbVivo: S.tacNb != null && taNb != null ? String(+taNb + 20) : "",
-      mme1: mm.ip1 || "10.69.210.140",
-      mme2: mm.ip2 || "10.69.7.140",
-      peer1: "1500",
-      peer2: "2300",
-      epgS1: "10",
-      epgX2: "11",
-      s1Id: "3",
-      x2Id: "3",
-      _uf: (info && info.uf) || "",
-      _mmeDef: !(mm.ip1 || mm.ip2)
-    };
-  }
-  // linhas do RAN Sharing: [chave, parâmetro, onde entra no FullScript]
-  var RS_ROWS = [
-    ["mode", "Modo de compartilhamento (1 = SHARED_FREQ)", "ENodeBSharingMode.ENodeBSharingMode"],
-    ["op0Name", "Operador 0 · nome", "CnOperator 0 .CnOperatorName"],
-    ["op0Mnc", "Operador 0 · MNC", "CnOperator 0 .Mnc"],
-    ["timId", "TIM · CN Operator ID", "CnOperator.CnOperatorId (secundária)"],
-    ["mncTim", "TIM · MNC", "CnOperator TIM .Mnc (MCC 724)"],
-    ["vivoId", "VIVO · CN Operator ID", "CnOperator.CnOperatorId (secundária)"],
-    ["mncVivo", "VIVO · MNC", "CnOperator VIVO .Mnc (MCC 724)"],
-    ["taTim", "TA TIM (LTE)", "CnOperatorTa + CellOp das células LTE"],
-    ["taVivo", "TA VIVO (LTE)", "CnOperatorTa + CellOp das células LTE"],
-    ["nbTim", "TA TIM (NB-IoT)", "CnOperatorTa NB + CellOp NB"],
-    ["nbVivo", "TA VIVO (NB-IoT)", "CnOperatorTa NB + CellOp NB"],
-    ["mme1", "MME VIVO 1 (IP)", "SCTPPEER.SIGIP1V4 · porta 36412"],
-    ["peer1", "SCTPPEER do MME 1", "SCTPPEER.SCTPPEERID"],
-    ["mme2", "MME VIVO 2 (IP)", "SCTPPEER.SIGIP1V4 · porta 36412"],
-    ["peer2", "SCTPPEER do MME 2", "SCTPPEER.SCTPPEERID"],
-    ["epgS1", "EPGROUP S1 VIVO", "EPGROUP (SCTPHOST/UPHOST do S1 TIM + peers VIVO)"],
-    ["s1Id", "S1 VIVO · S1Id", "S1 (CnOperatorId VIVO, CP/UP = EPGROUP S1 VIVO)"],
-    ["epgX2", "EPGROUP X2 VIVO", "EPGROUP (SCTPHOST/UPHOST do X2 TIM)"],
-    ["x2Id", "X2 VIVO · X2Id", "X2 (CnOperatorId VIVO, Release 15)"]
-  ];
-  // RAN Sharing que vai para o FullScript (null = desligado)
-  function rsVals(S) {
-    var E = edFor(S.name);
-    if (!E.rs.on) return null;
-    var d = rsDefaults(S),
-      R = { on: true };
-    RS_ROWS.forEach(function (r) {
-      var x = E.rs[r[0]];
-      R[r[0]] = String(x != null ? x : d[r[0]]).trim();
-    });
-    R.mode = +R.mode || 1;
-    return R;
-  }
-  function rsMissing(S) {
-    var R = S && rsVals(S);
-    if (!R) return [];
-    var m = [];
-    if (!R.mncTim) m.push("MNC TIM");
-    if (!R.mncVivo) m.push("MNC VIVO");
-    if (!R.mme1 && !R.mme2) m.push("IP do MME VIVO");
-    return m;
-  }
-  // desenha o card 4: eNodeB/IP, células LTE, rotas novas e RAN Sharing — tudo editável
+  // desenha o card 4: eNodeB/IP, células LTE e rotas novas — tudo editável
   function drawRev() {
     var B = null;
     try {
@@ -2776,36 +2534,7 @@ var SRAN3G = (function () {
           "</tbody></table></div>"
         : '<div class="empty-note">Nenhuma rota nova — o FullScript leva só as rotas do backup e do modelo.</div>') +
       '<div class="bar"><button class="ghost sm" type="button" id="s3gAddRt">+ Rota</button></div>';
-    // RAN Sharing (aba 10)
-    var d = rsDefaults(B),
-      on = !!E.rs.on;
     h +=
-      '<h3><label><input type="checkbox" id="s3gRsOn"' +
-      (on ? " checked" : "") +
-      "> RAN Sharing TIM × VIVO no FullScript</label>" +
-      '<span class="muted u-fs-12">· o mesmo que o script 7 LTE da aba 10 faria depois, já embutido' +
-      (d._uf ? " · UF " + esc(d._uf) + " (planilha MOU)" : " · planilha MOU sem este site: confira os MNC") +
-      "</span></h3>" +
-      '<div class="tw"><table><thead><tr><th>Parâmetro</th><th>Vai para</th><th>Padrão</th><th>No FullScript</th></tr></thead><tbody>' +
-      RS_ROWS.map(function (r) {
-        var dv = d[r[0]],
-          x = E.rs[r[0]] != null ? E.rs[r[0]] : dv;
-        return (
-          "<tr><td>" +
-          r[1] +
-          '</td><td class="mo">' +
-          r[2] +
-          '</td><td class="org">' +
-          esc(dv === "" ? "—" : dv) +
-          (/^mme/.test(r[0]) && d._mmeDef ? ' <span class="wa" title="exemplo do roteiro — confirme para a regional">⚠</span>' : "") +
-          "</td><td>" +
-          inp('data-rs="' + r[0] + '"' + (on ? "" : " disabled"), x, dv) +
-          "</td></tr>"
-        );
-      }).join("") +
-      "</tbody></table></div>" +
-      '<p class="muted u-fs-12 u-m-6-0-0">Com RAN Sharing: o operador 0 vira DUMMY, TIM e VIVO entram como secundárias, cada célula ganha CELLOP nos TAs TIM e VIVO, o S1/X2 do modelo passa para a TIM e o S1/X2 VIVO usam os mesmos SCTPHOST/UPHOST do LTE. ' +
-      "A TX própria da VIVO (etapa 0 da aba 10) continua sendo feita no site.</p>" +
       '<div class="bar"><button class="ghost sm" type="button" id="s3gEdReset" title="Apaga todas as trocas deste site e volta aos valores do eRPD/ENG-SI">↺ Voltar tudo ao eRPD/ENG-SI</button></div>';
     host.innerHTML = h;
   }
@@ -2829,16 +2558,8 @@ var SRAN3G = (function () {
     else if (d.c) (ED.cells[d.c] = ED.cells[d.c] || {})[d.f] = t.value;
     else if (d.a != null) ED.add[+d.a][d.f] = t.value;
     else if (d.r != null) ED.routes[+d.r][d.f] = t.value;
-    else if (d.rs) ED.rs[d.rs] = t.value;
     else return;
     edSave();
-    refresh(true);
-  });
-  $("s3gRev").addEventListener("change", function (e) {
-    if (e.target.id !== "s3gRsOn" || !ED) return;
-    ED.rs.on = e.target.checked;
-    edSave();
-    drawRev();
     refresh(true);
   });
   $("s3gRev").addEventListener("click", function (e) {
@@ -2853,7 +2574,7 @@ var SRAN3G = (function () {
     else if (t.id === "s3gUndel") ED.del = {};
     else if (t.id === "s3gEdReset") {
       if (!confirm("Apagar todas as trocas feitas aqui para " + edSite + " e voltar aos valores do eRPD/ENG-SI?")) return;
-      ED = { v: {}, cells: {}, del: {}, add: [], routes: [], rs: { on: false } };
+      ED = { v: {}, cells: {}, del: {}, add: [], routes: [] };
     } else return;
     edSave();
     drawRev();
@@ -3061,10 +2782,9 @@ var SRAN3G = (function () {
     if (!st.engsi.length && !bankSites().size) miss.push("ENG-SI (banco da aba ENG-SI ou arquivo)");
     if (!S && st.erpd) miss.push("site SRAN do eRPD");
     if (S && S.errors.length) miss.push("corrigir: " + S.errors.join(" · "));
-    var rm = rsMissing(S);
-    if (S && rm.length) miss.push("RAN Sharing sem " + rm.join(", "));
     if (!st.model) miss.push("modelo");
     $("s3gGo").disabled = !!miss.length;
+    drawMoLater(!miss.length);
     $("s3gGoSt").textContent = miss.length
       ? "Falta: " + miss.join(", ") + "."
       : st.bkp.info.name + " + " + S.name + " com o modelo " + st.model.prof.site;
@@ -3072,6 +2792,114 @@ var SRAN3G = (function () {
       (st.bkp ? chip("ok", "3G " + st.bkp.info.name) : chip("", "sem backup 3G")) +
       (S && !S.errors.length ? chip("ok", S.name) : chip("", "sem site SRAN")) +
       (st.model ? chip("in", "modelo " + st.model.prof.site) : "");
+  }
+  // entrada do build: modelo + backup + site (eRPD/ENG-SI com as trocas do card 4) + rotas novas + opções do card 3
+  function buildIn(S) {
+    return {
+      model: st.model.text,
+      bkp: st.bkp.text,
+      S: S,
+      g3: st.map3g[(st.bkp.info.name || "").toUpperCase()] || null,
+      ex: {
+        routes: (ED ? ED.routes : []).map(function (r) {
+          return {
+            dst: (r.dst || "").trim(),
+            mask: (r.mask || "").trim(),
+            nh: (r.nh || "").trim() || (S.ip && S.ip.gw) || "",
+            desc: (r.desc || "").trim()
+          };
+        })
+      },
+      opts: {
+        params3g: $("s3gP3g").checked ? "model" : "site",
+        hw3g: $("s3gHw").checked ? "model" : "site",
+        clock: $("s3gClk").checked ? "model" : "site",
+        keepExtraCells: $("s3gKeep").checked
+      }
+    };
+  }
+  // MOs para conferir (operadora, TA, S1/X2, SCTP/EPGROUP, rotas) exatamente como vão sair no FullScript.
+  // Refaz o build (sem gerar o zip) só quando algo da entrada muda; meio segundo depois da última troca.
+  var moSig = "",
+    moT = 0;
+  function drawMoLater(ok) {
+    clearTimeout(moT);
+    if (!ok) {
+      moSig = "";
+      $("s3gMo").innerHTML = "";
+      return;
+    }
+    moT = setTimeout(drawMo, 500);
+  }
+  function drawMo() {
+    var S = null,
+      inp = null;
+    try {
+      S = siteEd();
+      inp = buildIn(S);
+    } catch (e) {
+      return;
+    }
+    var sig = JSON.stringify([revSig, ED, inp.ex, inp.opts, st.bkp.info.name, st.model.prof.site, st.model.text.length]);
+    if (sig === moSig) return;
+    moSig = sig;
+    var L;
+    try {
+      L = G.build(inp).report.moList;
+    } catch (e) {
+      $("s3gMo").innerHTML = '<div class="s4-msg er">MOs não listados: ' + esc(e.message || e) + "</div>";
+      return;
+    }
+    var h =
+      '<h3>MOs para conferir <span class="muted u-fs-12">· como vão no FullScript: MNC, TAC, TAs das células, S1/X2, IPs de SCTPPEER/USERPLANEPEER e rotas — confira antes de gerar</span></h3>';
+    h += L.map(function (c) {
+      var keys = [];
+      c.rows.forEach(function (r) {
+        r.forEach(function (p) {
+          if (keys.indexOf(p[0]) < 0) keys.push(p[0]);
+        });
+      });
+      return (
+        "<details" +
+        (c.rows.length && c.rows.length <= 10 ? " open" : "") +
+        '><summary><b class="mo">' +
+        esc(c.cls) +
+        '</b> <span class="muted u-fs-12">' +
+        (c.sec === "LTE" ? "eNodeBFunction" : "NODE") +
+        " · " +
+        c.rows.length +
+        "</span></summary>" +
+        (c.rows.length
+          ? '<div class="tw"><table><thead><tr>' +
+            keys
+              .map(function (k) {
+                return "<th>" + esc(k) + "</th>";
+              })
+              .join("") +
+            "</tr></thead><tbody>" +
+            c.rows
+              .map(function (r) {
+                var o = {};
+                r.forEach(function (p) {
+                  o[p[0]] = p[1];
+                });
+                return (
+                  "<tr>" +
+                  keys
+                    .map(function (k) {
+                      return '<td class="org">' + esc(o[k] == null ? "" : o[k]) + "</td>";
+                    })
+                    .join("") +
+                  "</tr>"
+                );
+              })
+              .join("") +
+            "</tbody></table></div>"
+          : '<div class="empty-note">Não vai no FullScript.</div>') +
+        "</details>"
+      );
+    }).join("");
+    $("s3gMo").innerHTML = h;
   }
   $("s3gGo").addEventListener("click", async function () {
     var b = this;
@@ -3081,32 +2909,7 @@ var SRAN3G = (function () {
       setTimeout(r, 30);
     });
     try {
-      var S = siteEd(),
-        g3 = st.map3g[(st.bkp.info.name || "").toUpperCase()] || null;
-      var ex = {
-        routes: (ED ? ED.routes : []).map(function (r) {
-          return {
-            dst: (r.dst || "").trim(),
-            mask: (r.mask || "").trim(),
-            nh: (r.nh || "").trim() || (S.ip && S.ip.gw) || "",
-            desc: (r.desc || "").trim()
-          };
-        }),
-        rs: rsVals(S)
-      };
-      var res = G.build({
-        model: st.model.text,
-        bkp: st.bkp.text,
-        S: S,
-        g3: g3,
-        ex: ex,
-        opts: {
-          params3g: $("s3gP3g").checked ? "model" : "site",
-          hw3g: $("s3gHw").checked ? "model" : "site",
-          clock: $("s3gClk").checked ? "model" : "site",
-          keepExtraCells: $("s3gKeep").checked
-        }
-      });
+      var res = G.build(buildIn(siteEd()));
       var pk = await G.fullScript(window.JSZip, st.model.zip, res, { subnet: $("s3gSub").value.trim() });
       st.results.unshift({ res: res, pk: pk, when: new Date() });
       drawOut();
