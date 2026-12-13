@@ -684,6 +684,17 @@ O resultado segue o padrão dos sites já integrados e funcionando (comparado co
   A gerência (OMCH) continua a do 3G. Célula do modelo fora do eRPD sai.
 - Classes e parâmetros aceitos: modelo de NE do MAE (BTS3900 V100R020C10SPC270) que vem no próprio FullScript.
 
+**Card 4 · Revisar e gerar (v8.4)** — antes de gerar, mostra tudo o que vem do eRPD e da ENG-SI e onde entra no FullScript
+(MO.atributo), editável (amarelo = trocado; fica salvo por site no navegador; **↺ Voltar tudo ao eRPD/ENG-SI** apaga):
+- *eNodeB e transmissão LTE*: nome e ID do eNodeB, TAC LTE/NB-IoT, IP infra, máscara, gateway, VLAN e loopback S1/X2 (o IP OAM só aparece: fica o OMCH do 3G).
+- *Células LTE*: nome, PCI, RSI, DL EARFCN, banda e BW; **✕** tira a célula, **+ Célula** acrescenta uma célula que existe no modelo
+  (LocalCellId da lista). Célula do eRPD que não existe no modelo aparece como pendência antes de gerar.
+- *Rotas novas*: IPRT no formato das rotas do LTE (próximo RTIDX livre; próximo salto vazio = gateway LTE).
+- *RAN Sharing TIM × VIVO* (opcional, o mesmo do script 7 LTE da aba 10): SHARED_FREQ, operador 0 → DUMMY/99, TIM e VIVO
+  secundárias (MNC da planilha MOU da aba 10 quando o site está nela), TAs TIM/VIVO (e NB-IoT), CELLOP em todas as células,
+  S1/X2 do modelo para a TIM, EPGROUP + SCTPPEER dos MMEs VIVO (IPs salvos por UF na aba 10; ⚠ = exemplo do roteiro) e S1/X2 VIVO.
+  A TX própria da VIVO (etapa 0 da aba 10) continua sendo feita no site.
+
 ### 4G puro → SRAN
 
 Converte o backup de configuração da BBU no formato **4G puro** (eNodeB só LTE: `ENBCFG.XML`, producttype 3,
