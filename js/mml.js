@@ -26,7 +26,7 @@
     { id: "enodeb", name: "eNodeB · LTE" },
     { id: "nodeb", name: "NodeB · 3G" }
   ];
-  var DATA_V = "20261211b"; // sobe quando a base em data/mml mudar (cache do navegador)
+  var DATA_V = "20261213a"; // sobe quando a base em data/mml mudar (cache do navegador)
 
   // Glossário do estado:
   //   DB = base única {cmds (sem repetidos), by: {NOME: cmd}, parts: {pasta: [cmds]}}
@@ -718,7 +718,7 @@
   }
   // linha só com o comando (CMD:; sem parâmetros)
   function bareLine(t) {
-    return !t.trim() || /^[A-Z]{2,4}\s+[A-Z0-9_]+\s*:?\s*;?\s*$/i.test(t.trim());
+    return !t.trim() || /^([A-Z]{2,4}\s+[A-Z0-9_]+|[A-Z][A-Z0-9_]+)\s*:?\s*;?\s*$/i.test(t.trim());
   }
   // escolhe a linha do script para um comando novo: a atual se estiver vazia ou se foi só navegação (sem mexer);
   // senão, linha nova no fim
@@ -1131,7 +1131,7 @@
   function parseLine(line) {
     var m = String(line || "")
       .trim()
-      .match(/^([A-Z]{2,4}\s+[A-Z0-9_]+)\s*:?(.*?);?\s*$/i);
+      .match(/^([A-Z]{2,4}\s+[A-Z0-9_]+|[A-Z][A-Z0-9_]+(?=\s*[:;]|\s*$))\s*:?(.*?);?\s*$/i); // "LST CELL:…" ou de uma palavra só ("PING:…")
     var c = m && DB && DB.by[m[1].toUpperCase().replace(/\s+/g, " ")];
     if (!c) return null;
     var V = {};

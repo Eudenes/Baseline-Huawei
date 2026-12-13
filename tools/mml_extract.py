@@ -277,7 +277,7 @@ def main():
                 trees.update(parse_tree(t))
     cmds = {}
     for n, b in files.items():
-        if not re.match(r"^[A-Z]{2,4} [A-Za-z0-9_]+\.xml$", n):
+        if not re.match(r"^[A-Z][A-Z0-9]{1,15}( [A-Za-z0-9_]+)?\.xml$", n):  # "ADD CELL.xml" e também os de uma palavra só (PING, TRACERT…)
             continue
         t = en_of(b)
         c = parse_macro(t) if t else None
@@ -293,7 +293,7 @@ def main():
     nh = 0
     for n, b in files.items():
         hid = n[:-4] if n.endswith(".xml") else None
-        if hid in helps and re.match(r"^[a-z]{2,4}_[a-z0-9_]+$", hid):
+        if hid in helps and re.match(r"^[a-z][a-z0-9]{1,15}(_[a-z0-9_]+)?$", hid):
             t = en_of(b)
             if t and "<mmlref" in t:
                 json.dump(parse_help(t), open(os.path.join(outdir, "help", hid + ".json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))

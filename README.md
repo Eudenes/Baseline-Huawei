@@ -748,7 +748,7 @@ O núcleo (`SRANCONV` em `js/sran_conv.js`) não usa DOM e roda também no node:
 ## Aba 16 · Comandos MML (editor de comandos no arranjo do MAE)
 
 - Base **RAN20 (BTS3900_5900 V100R020C10SPC270)** extraída do software do site (`.csp`, ajuda MML do WebLMT), **uma base só**:
-  BBU/comum (COMM: `DSP BRD`, `LST RRU`, `DLD/ACT SOFTWARE`, `DSP CLKSTAT`…) + eNodeB + NodeB = 3.681 comandos.
+  BBU/comum (COMM: `DSP BRD`, `LST RRU`, `DLD/ACT SOFTWARE`, `DSP CLKSTAT`…) + eNodeB + NodeB = 3.686 comandos (inclui os de uma palavra só: `PING`, `TRACERT`, `UDPECHO`, `CFMPING`, `CFMTRACE` — v8.2).
   Comando que o NE não aceita volta com erro na resposta. RNC entra quando houver o software da BSC6910.
 - A aba ocupa a tela até embaixo (o rodapé some só nela). **Arraste** a divisória entre a árvore e o editor para os lados
   (duplo clique volta ao padrão). O menu de abas da esquerda também alarga/estreita arrastando a borda dele (vale para o site todo).
