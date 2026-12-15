@@ -1407,7 +1407,7 @@
     if (!M) return (stEl.textContent = "Painel do MAE não carregado.");
     var ms = M.state();
     if (!ms.online || !ms.logged) return (stEl.textContent = "Conecte no MAE (aba Entrada → Executar no MAE).");
-    if (ms.busy) return (stEl.textContent = "O painel do MAE está ocupado — tente em instantes.");
+    if (ms.busy) return (stEl.textContent = window.MAE.busyText());
     stEl.textContent = "executando " + cmds.length + " comando(s) em " + ne + "…";
     M.setBusy(true, "a aba Comandos MML");
     var h = hora(),

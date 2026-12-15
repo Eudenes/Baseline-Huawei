@@ -30,6 +30,10 @@
     abort = false,
     busy = false,
     busyWho = "",
+    busySince = 0, // quando o painel ficou ocupado (para mostrar há quanto tempo e achar trava)
+    inflight = 0, // chamadas ao helper em andamento
+    lastApi = 0, // fim da última chamada ao helper
+    goRunning = false, // a leitura Rodada 1+2 desta aba está rodando (o Parar interrompe ela)
     online = false,
     logged = false,
     logLines = [],
@@ -142,7 +146,13 @@
   // chama o helper local (GET sem body, POST com JSON); helper fora do ar → marca offline e lança erro
   function api(path, body) {
     var opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+    inflight++;
+    var done = function () {
+      inflight = Math.max(0, inflight - 1);
+      lastApi = Date.now();
+    };
     return fetch(CFG.helper + path, opt)
+      .finally(done)
       .then(
         function (r) {
           return r.json();
@@ -182,6 +192,19 @@
         : "helper OK · não conectado";
     if (online && helperVersion !== null)
       $("maeSt").textContent += " · helper v" + helperVersion + (helperVersion < CFG.latest ? " (nova: v" + CFG.latest + ")" : "");
+    // quem está usando o painel (v8.18): sem isso o "ocupado" não dizia quem — e um ocupado preso sem chamada ao helper há
+    // mais de 2 min é trava (a tarefa terminou sem liberar): o Parar libera
+    if (busy) {
+      var secs = busySince ? Math.round((Date.now() - busySince) / 1000) : 0,
+        stuck = !inflight && lastApi && Date.now() - Math.max(lastApi, busySince) > 120000;
+      $("maeSt").textContent +=
+        " · ⏳ ocupado: " +
+        (busyWho || "outra tarefa") +
+        " (há " +
+        (secs < 90 ? secs + " s" : Math.round(secs / 60) + " min") +
+        ")" +
+        (stuck ? " — parece travado: clique em Parar para liberar" : "");
+    }
     $("maeHelp").hidden = online;
     $("maeLogin").disabled = !online || busy;
     $("maeLogout").disabled = !online || !logged || busy;
@@ -480,6 +503,8 @@
     abort = false;
     busy = true;
     busyWho = "a leitura do site " + ne + " (aba Entrada)";
+    busySince = Date.now();
+    goRunning = true;
     transcript = [];
     refresh();
     var t0 = Date.now();
@@ -523,6 +548,8 @@
       await api("/unreg", {}).catch(function () {});
       busy = false;
       busyWho = "";
+      busySince = 0;
+      goRunning = false;
       refresh();
     }
     return result;
@@ -620,9 +647,35 @@
   $("maeOnly1").addEventListener("click", function () {
     go(false);
   });
+  // Parar: interrompe a leitura desta aba; se o ocupado é de outra aba, oferece liberar o painel (trava que não soltou)
   $("maeStop").addEventListener("click", function () {
-    abort = true;
-    log("Parando após o bloco atual…", "er");
+    if (goRunning) {
+      abort = true;
+      log("Parando após o bloco atual…", "er");
+      return;
+    }
+    if (!busy) return;
+    var desde = busySince ? new Date(busySince).toLocaleTimeString("pt-BR") : "?";
+    if (
+      !confirm(
+        "O painel está marcado como ocupado por: " +
+          (busyWho || "outra tarefa") +
+          " (desde " +
+          desde +
+          ")" +
+          (inflight
+            ? ".\n\nHá " + inflight + " comando(s) em andamento no helper agora."
+            : ".\n\nNenhum comando está em andamento no helper agora.") +
+          "\n\nSe nada está rodando de verdade (a janela daquela execução foi fechada ou travou), liberar o painel?"
+      )
+    )
+      return;
+    busy = false;
+    busyWho = "";
+    busySince = 0;
+    api("/unreg", {}).catch(function () {});
+    log("Painel liberado à mão (estava preso como ocupado).", "in");
+    refresh();
   });
   $("maeExport").addEventListener("click", exportLog);
   $("maeInstall").href = $("maeInstall2").href = CFG.installer + "?v=" + CFG.latest; // ?v= evita baixar o instalador antigo do cache
@@ -677,7 +730,15 @@
   window.MAE = {
     api: api,
     state: function () {
-      return { online: online, logged: logged, busy: busy, user: $("maeUser").value, version: helperVersion, latest: CFG.latest };
+      return {
+        online: online,
+        logged: logged,
+        busy: busy,
+        who: busyWho,
+        user: $("maeUser").value,
+        version: helperVersion,
+        latest: CFG.latest
+      };
     },
     installer: CFG.installer,
     neList: function () {
@@ -686,7 +747,16 @@
     setBusy: function (v, who) {
       busy = !!v;
       busyWho = busy ? String(who || "") : "";
+      busySince = busy ? Date.now() : 0;
       refresh();
+    },
+    // texto padrão de "ocupado" para as abas: diz quem está usando e como liberar se travou
+    busyText: function () {
+      return (
+        "O painel do MAE está ocupado com " +
+        (busyWho || "outra tarefa") +
+        " — tente em instantes (se estiver preso: aba Entrada › Executar no MAE › Parar libera)."
+      );
     },
     // carrega o site na aba Entrada (Rodada 1 + Rodada 2) — usado pela aba RanSharing
     loadSite: function (ne, both) {

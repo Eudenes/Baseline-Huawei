@@ -1191,7 +1191,7 @@
       return;
     }
     if (s.busy) {
-      st.textContent = "O painel do MAE está ocupado — tente em instantes.";
+      st.textContent = window.MAE.busyText();
       return;
     }
     var r2cmds = ($("cmdsRound2").textContent || "")

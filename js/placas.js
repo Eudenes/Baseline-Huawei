@@ -5368,7 +5368,7 @@
         return;
       }
       if (s0.busy) {
-        stx.textContent = "O painel do MAE está ocupado — tente em instantes.";
+        stx.textContent = window.MAE.busyText();
         return;
       }
       if (!ne || /^—|^-$/.test(ne)) {

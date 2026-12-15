@@ -3930,9 +3930,7 @@
       '<div class="row u-mt-8">' +
       sum.join(" ") +
       "</div>" +
-      (M.cellsFrom
-        ? '<p class="muted u-fs-12 u-m-2-0-0">Células lidas de: ' + esc(M.cellsFrom) + " (" + M.cells.length + ")</p>"
-        : "");
+      (M.cellsFrom ? '<p class="muted u-fs-12 u-m-2-0-0">Células lidas de: ' + esc(M.cellsFrom) + " (" + M.cells.length + ")</p>" : "");
     render3g();
     renderRnc();
     renderTx();
@@ -4981,7 +4979,7 @@
       return;
     }
     if (s.busy) {
-      st.textContent = "O painel do MAE está ocupado — tente em instantes.";
+      st.textContent = window.MAE.busyText();
       return;
     }
     btn.disabled = true;
@@ -5293,7 +5291,7 @@
       return;
     }
     if (s.busy) {
-      st.textContent = "O painel do MAE está ocupado — tente em instantes.";
+      st.textContent = window.MAE.busyText();
       return;
     }
     btn.disabled = true;
@@ -5955,9 +5953,7 @@
           "</div>"
         : "");
     $("r4NewTbl").innerHTML = !cs.length
-      ? '<p class="muted u-fs-12_5">' +
-        (MOU3 ? "Nenhuma célula nova para este site." : "Carregue a planilha MOU 3G (seção 1).") +
-        "</p>"
+      ? '<p class="muted u-fs-12_5">' + (MOU3 ? "Nenhuma célula nova para este site." : "Carregue a planilha MOU 3G (seção 1).") + "</p>"
       : '<div class="tw r4-nt"><table class="r4t"><thead><tr><th title="marque as células que vão ser criadas">Criar</th><th>Célula</th><th>Cell ID</th><th>Banda · setor</th><th>DL / UL</th><th>PSC</th><th>LAC / RAC</th><th>Setor sugerido por</th><th>Site</th><th>RNC</th>' +
         NC_PAR.map(function (x) {
           return "<th>" + esc(x[1]) + "</th>";
@@ -6792,7 +6788,7 @@
       return;
     }
     if (s.busy) {
-      st.textContent = "O painel do MAE está ocupado — tente em instantes.";
+      st.textContent = window.MAE.busyText();
       return;
     }
     btn.disabled = true;

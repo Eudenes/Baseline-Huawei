@@ -296,6 +296,13 @@ salvas por site. "Só as ligadas (ON)" filtra.
 - Aviso quando o mesmo Alarm ID fica em mais de uma porta ligada.
 - **▶ Executar no site** (pode mudar a ordem depois de falha); terminou sem erro → relê as portas sozinho.
 
+## Painel do MAE ocupado: quem está usando e como liberar (v8.18)
+
+Quando uma aba usa o MAE, o painel **Executar no MAE** (aba 1) mostra na linha de status **"⏳ ocupado: <quem> (há N s)"** e as
+mensagens de "ocupado" das abas dizem quem é. Se ficar ocupado sem nenhum comando em andamento no helper por mais de 2 min, a linha
+avisa **"parece travado"**. **Parar**: na leitura da própria aba 1 interrompe; quando o ocupado é de outra aba, pergunta (mostrando quem
+e desde quando) e **libera o painel** — use quando a execução já foi fechada/travou e as outras abas ficaram presas em "ocupado".
+
 ## Janela "Executar no site": mudar a ordem depois de uma falha (v8.10)
 
 Em todos os scripts **menos o Baseline** (que continua com a 2ª tentativa no fim e a análise de ordem): quando a execução termina
