@@ -116,6 +116,8 @@
     "#mxBody td.c{word-break:break-all}#mxBody td.m{color:var(--c-warn);width:34%;font-family:'Segoe UI',Arial,sans-serif}",
     "#mxBody tr.run td{background:var(--c-warnbg)}#mxBody tr.er td{background:var(--c-danger-bg2)}#mxBody tr.rt td{background:var(--c-info-bg)}",
     "#mxBody.onlyfail tr.ok,#mxBody.onlyfail tr.pd{display:none}",
+    "#mxBody.reord td.n{width:96px;white-space:nowrap}#mxBody.reord td.n button{padding:0 6px;margin-right:2px}",
+    "#mxBody tr.mv td{cursor:grab}#mxBody tr.mv:not(.er) td{background:var(--c-note-bg)}#mxBody tr.dov td{box-shadow:inset 0 3px 0 var(--c-info)}",
     "#mxFoot{padding:10px 18px;border-top:1px solid var(--c-border);display:flex;gap:8px;flex-wrap:wrap;align-items:center}",
     "#mxFoot .sp{flex:1}",
     "#mxFoot label{color:var(--c-muted);display:flex;gap:5px;align-items:center}",
@@ -214,7 +216,8 @@
     labelOk = null,
     stopAt = null,
     askRes = null,
-    endTxt = "";
+    endTxt = "",
+    reord = false; // reord = modo "mudar a ordem" ligado (só fora do Baseline, depois de uma falha)
   // abre a janela de execução com a lista de comandos (estado de cada um)
   function openScreen(f, cmds, skipped) {
     field = f;
@@ -265,19 +268,7 @@
         : "") +
       '<div id="mxAna"></div>' +
       '<table><thead><tr><th>#</th><th>Status</th><th>Comando</th><th>Mensagem do MAE</th></tr></thead><tbody id="mxRows">' +
-      items
-        .map(function (it) {
-          return (
-            '<tr class="pd" id="mxr' +
-            it.idx +
-            '"><td class="n">' +
-            it.line +
-            '</td><td class="s">• aguardando</td><td class="c">' +
-            esc(it.cmd) +
-            '</td><td class="m"></td></tr>'
-          );
-        })
-        .join("") +
+      items.map(rowHtml).join("") +
       "</tbody></table></div>" +
       '<div id="mxFoot">' +
       '<button class="run" id="mxGo">▶ Executar agora em ' +
@@ -288,6 +279,8 @@
       '<button class="ghost" id="mxMin" hidden title="Esconde esta janela para navegar nas outras abas; a execução continua. Use o aviso no canto da tela para voltar.">⤓ Minimizar (navegar nas abas)</button>' +
       '<label><input type="checkbox" id="mxOnlyFail"> só falhas</label>' +
       '<span class="sp"></span>' +
+      '<button class="ghost" id="mxReord" hidden title="Arraste as linhas que não rodaram (ou use ↑ ↓) e continue só com elas, na nova ordem">⇅ Mudar a ordem</button>' +
+      '<button class="ghost" id="mxCopyOrd" hidden>Copiar script nesta ordem</button>' +
       '<button class="ghost" id="mxCopyFail" disabled>Copiar falhas</button>' +
       '<button class="ghost" id="mxReorder" disabled hidden>Copiar script com ordem sugerida</button>' +
       '<button class="ghost" id="mxExport" disabled>Exportar log (.txt)</button>' +
@@ -334,6 +327,157 @@
       );
     };
     $("mxExport").onclick = exportLog;
+    reord = false;
+    $("mxReord").onclick = function () {
+      setReord(!reord);
+    };
+    $("mxCopyOrd").onclick = function () {
+      copy(
+        items
+          .map(function (it) {
+            return it.cmd;
+          })
+          .join("\n"),
+        this
+      );
+    };
+    // ↑ ↓ e arrastar (só no modo "mudar a ordem"; só as linhas que não deram certo se movem)
+    $("mxRows").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-mv]");
+      if (!b || !reord || running) return;
+      var i = +b.closest("tr").getAttribute("data-i"),
+        d = +b.getAttribute("data-mv"),
+        j = i + d; // pode passar por cima das que já deram certo (elas não rodam de novo)
+      if (j < 0 || j >= items.length) return;
+      moveItem(i, j);
+    });
+    var dragI = null;
+    $("mxRows").addEventListener("dragstart", function (e) {
+      var tr = e.target.closest("tr");
+      if (!reord || running || !tr) return;
+      dragI = +tr.getAttribute("data-i");
+      e.dataTransfer.effectAllowed = "move";
+      try {
+        e.dataTransfer.setData("text/plain", String(dragI));
+      } catch (x) {}
+    });
+    $("mxRows").addEventListener("dragover", function (e) {
+      if (dragI == null) return;
+      e.preventDefault();
+      var tr = e.target.closest("tr");
+      Array.prototype.forEach.call($("mxRows").querySelectorAll("tr.dov"), function (x) {
+        if (x !== tr) x.classList.remove("dov");
+      });
+      if (tr) tr.classList.add("dov");
+    });
+    $("mxRows").addEventListener("drop", function (e) {
+      if (dragI == null) return;
+      e.preventDefault();
+      var tr = e.target.closest("tr"),
+        from = dragI;
+      dragI = null;
+      if (tr) moveItem(from, +tr.getAttribute("data-i"));
+    });
+    $("mxRows").addEventListener("dragend", function () {
+      dragI = null;
+      Array.prototype.forEach.call($("mxRows").querySelectorAll("tr.dov"), function (x) {
+        x.classList.remove("dov");
+      });
+    });
+  }
+  // linha da tabela de um comando (no modo "mudar a ordem" ganha ↑ ↓ e pode ser arrastada)
+  function rowHtml(it) {
+    var mv = reord && movable(it);
+    return (
+      '<tr class="pd' +
+      (mv ? " mv" : "") +
+      '" id="mxr' +
+      it.idx +
+      '" data-i="' +
+      it.idx +
+      '"' +
+      (mv ? ' draggable="true" title="Arraste para mudar a ordem"' : "") +
+      '><td class="n">' +
+      (mv
+        ? '<button class="ghost sm" type="button" data-mv="-1" title="Subir">↑</button><button class="ghost sm" type="button" data-mv="1" title="Descer">↓</button> '
+        : "") +
+      it.line +
+      (it.moved ? ' <span class="mx-rt" title="Linha movida">↕</span>' : "") +
+      '</td><td class="s">• aguardando</td><td class="c">' +
+      esc(it.cmd) +
+      '</td><td class="m"></td></tr>'
+    );
+  }
+  // ainda pode mudar de lugar (não rodou ou falhou)
+  function movable(it) {
+    return it.st !== "ok" && it.st !== "rt";
+  }
+  // redesenha a tabela inteira (depois de mudar a ordem) mantendo o estado de cada linha
+  function renderRows() {
+    items.forEach(function (it, i) {
+      it.idx = i;
+    });
+    $("mxRows").innerHTML = items.map(rowHtml).join("");
+    items.forEach(setRow);
+    $("mxBody").classList.toggle("reord", reord);
+  }
+  // move um comando que não rodou para a posição de outro e refaz o botão de continuar
+  function moveItem(from, to) {
+    if (from === to || !items[from] || !items[to] || !movable(items[from])) return;
+    var it = items.splice(from, 1)[0];
+    items.splice(to, 0, it);
+    it.moved = true;
+    renderRows();
+    resumeBtn();
+    var tr = $("mxr" + it.idx);
+    if (tr) tr.scrollIntoView({ block: "nearest" });
+  }
+  // liga/desliga o modo "mudar a ordem"
+  function setReord(v) {
+    reord = !!v;
+    $("mxReord").textContent = reord ? "✔ Terminar de mudar a ordem" : "⇅ Mudar a ordem";
+    $("mxCopyOrd").hidden = !reord;
+    var tip = $("mxRTip");
+    if (reord && !tip)
+      $("mxAna").insertAdjacentHTML(
+        "beforebegin",
+        '<div class="mx-warn" id="mxRTip">⇅ Arraste as linhas que falharam ou não rodaram (ou use ↑ ↓). As que já deram certo não rodam de novo; o botão verde executa as que faltam na ordem da tabela.</div>'
+      );
+    else if (!reord && tip) tip.remove();
+    renderRows();
+  }
+  // botão "Continuar": roda só o que não deu certo, na ordem da tabela, a partir da 1ª linha pendente/com falha
+  function resumeBtn() {
+    var rf = null;
+    for (var q = 0; q < items.length; q++)
+      if (movable(items[q])) {
+        rf = q;
+        break;
+      }
+    var rb = $("mxResume");
+    if (rf == null) {
+      rb.hidden = true;
+      return;
+    }
+    var moved = items.some(function (it) {
+      return it.moved;
+    });
+    var nPend = items.filter(movable).length;
+    rb.hidden = false;
+    rb.textContent = moved
+      ? nPend === 1
+        ? "▶ Executar a que falta"
+        : "▶ Executar as " + nPend + " que faltam nesta ordem"
+      : "▶ Continuar da linha " + items[rf].line;
+    rb.title =
+      "Executa de novo o comando da linha " +
+      items[rf].line +
+      " (" +
+      items[rf].cmd +
+      ") e segue com os próximos que ainda não deram certo, na ordem da tabela";
+    rb.onclick = function () {
+      run(rf);
+    };
   }
 
   // atualiza a linha de um comando na janela
@@ -348,7 +492,7 @@
       rt: field && field.retry ? "↻ ok na 2ª" : "↻ ok ao repetir",
       er2: "✖ falhou 2×"
     }[it.st];
-    tr.className = it.st === "er2" ? "er" : it.st;
+    tr.className = (it.st === "er2" ? "er" : it.st) + (reord && movable(it) ? " mv" : "");
     tr.children[1].innerHTML =
       '<span class="' + ({ ok: "mx-ok", er: "mx-er", er2: "mx-er", rt: "mx-rt" }[it.st] || "") + '">' + lab + "</span>";
     tr.children[3].textContent = it.st === "rt" ? "1ª: " + it.msg1 : it.msg;
@@ -1030,7 +1174,14 @@
         setRow(it);
       });
     }
-    var list = resume ? items.slice(from) : items;
+    if (reord) setReord(false);
+    $("mxReord").hidden = true;
+    $("mxCopyOrd").hidden = true;
+    var list = resume
+      ? items.slice(from).filter(function (it) {
+          return movable(it); // o que já deu certo não roda de novo
+        })
+      : items;
     if (resume)
       list.forEach(function (it) {
         if (it.st !== "ok" && it.st !== "rt") {
@@ -1121,20 +1272,13 @@
             rf = q;
             break;
           }
-      if (rf != null) {
-        var rb = $("mxResume");
-        rb.hidden = false;
-        rb.textContent = "▶ Continuar da linha " + items[rf].line;
-        rb.title =
-          "Executa de novo o comando da linha " +
-          items[rf].line +
-          " (" +
-          items[rf].cmd +
-          ") e segue com os próximos, sem repetir o que já deu certo";
-        rb.onclick = function () {
-          run(rf);
-        };
-      }
+      if (rf != null) resumeBtn();
+    }
+    // fora do Baseline (que tem a própria análise de ordem): com falha ou pendente, dá para mudar a ordem e continuar
+    if (!field.retry && items.some(movable)) {
+      $("mxReord").hidden = false;
+      $("mxReord").textContent = "⇅ Mudar a ordem";
+      if (!$("mxResume").hidden || items.some(movable)) resumeBtn();
     }
     endTxt = err || stopMsg ? "✖ Parado" : abort ? "✖ Interrompido" : "✔ Concluído";
     $("mxSite").insertAdjacentHTML(

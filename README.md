@@ -231,7 +231,9 @@ Script gerado (campo de comandos da aba, **▶ Executar no site** pergunta se co
 1. `DEA CELL` das células LTE/NB-IoT dos **SECTOREQMs alterados** (`DEA NRDUCELL` no NR; 3G sai como comentário para desativar no RNC).
    Mexer só no SECTOR sem tocar SECTOREQM (ex.: só acrescentar porta no SECTOR) não derruba célula;
 2. `MOD SECTOR …OPMODE=ADD` das portas novas que estão livres;
-3. `MOD SECTOREQM …OPMODE=DELETE` das portas que saem e `…OPMODE=ADD` (`ANTTYPE1` = modo atual; porta nova = RXTX_MODE) das que já estão no SECTOR;
+3. `MOD SECTOREQM …OPMODE=ADD` (`ANTTYPE1` = modo atual; porta nova = RXTX_MODE) das portas que já estão no SECTOR e **depois**
+   `MOD SECTOREQM …OPMODE=DELETE` das que saem (v8.10: o MAE recusa tirar a última porta do SECTOREQM — erro 1108537493 — e o
+   `MOD SECTOR DELETE` só passa quando nenhum SECTOREQM usa mais a porta);
 4. `MOD SECTOR …OPMODE=DELETE` das portas que saem;
 5. `MOD SECTOR …OPMODE=ADD` das portas que estavam presas em outro SECTOR da mesma troca (ex.: AB/CD → AC/BD) e o `MOD SECTOREQM ADD` delas;
 6. `ACT` das mesmas células.
@@ -249,6 +251,13 @@ LST SECTOREQM (com a tabela de antenas) na rodada 1 e do **LST SECTOR:SECTORID=n
 - Banda do SECTOR no card: banda das células dos SECTOREQMs dele (ex.: `B3 · 1800 MHz`); sem célula, pelo nome (`L1800_SEC01` → 1800 MHz).
 - Coleta antiga do histórico com `DSP SECTOR` continua abrindo (portas e faixa TX/RX vêm dela).
 
+### ⟳ Atualizar do MAE (v8.10)
+
+Botão vermelho no começo da barra do diagrama: roda a **Rodada 1 + Rodada 2** do site carregado pelo painel Executar no MAE
+(o mesmo da aba 1: DSP BRD, LST RRUCHAIN, LST RRU, LST SECTOR, LST SECTOREQM, células… e os `LST SECTOR:SECTORID=n`) e atualiza
+todas as abas, sem sair da Conexão física. As edições pendentes da aba (portas, chains, nomes, lixeira) são descartadas — pede
+confirmação se houver alguma. Use depois de executar um script para ver o site como ficou.
+
 ### Lixeira (v8.9)
 
 🗑 no card da **BBP**, da **RRU**, do **SECTOR** e do **SECTOREQM**, e na porta da placa que tem **RRU Chain** (aparece ao passar o mouse,
@@ -261,6 +270,14 @@ desfaz; entra no histórico como `__rmv`). Script, depois das outras edições d
 5. `RMV RRUCHAIN:RCN=n;` — comentado se ainda houver RRU nessa chain fora da lixeira;
 6. `RMV BRD:CN=,SRN=,SN=;` (BBP) — comentado se ainda houver RRU Chain nessa placa fora da lixeira;
 7. `ACT` das células que continuam com outro SECTOREQM (as que ficaram sem nenhum continuam desativadas, com comentário).
+
+## Janela "Executar no site": mudar a ordem depois de uma falha (v8.10)
+
+Em todos os scripts **menos o Baseline** (que continua com a 2ª tentativa no fim e a análise de ordem): quando a execução termina
+com falha ou parada, aparece **⇅ Mudar a ordem**. As linhas que falharam ou não rodaram ganham **↑ ↓** e podem ser arrastadas
+(ficam amarelas; ↕ = movida). As que já deram certo não se movem e **não rodam de novo**. O botão verde vira
+**▶ Executar as N que faltam nesta ordem** (ou **Continuar da linha N** se nada foi movido). **Copiar script nesta ordem** copia o
+script inteiro na ordem da tabela.
 
 ## RET (aba Conexão física)
 

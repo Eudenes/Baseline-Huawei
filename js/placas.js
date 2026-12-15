@@ -3205,7 +3205,14 @@
     });
     eqIds.forEach(function (id) {
       if (!eqCh[id].now.length) out.warn.push("SECTOREQM " + id + " fica sem nenhuma porta (o MAE recusa): deixe ao menos uma.");
-      else if (eqCh[id].rm.length >= eqCh[id].orig.length)
+      else if (
+        eqCh[id].rm.length >= eqCh[id].orig.length &&
+        eqCh[id].ad.every(function (a) {
+          // porta que só entra no SECTOR depois do DELETE (estava presa em outro SECTOR da troca) → o ADD dela vem no fim
+          var sc = secCh[String(phys.secEqs[id].sector)];
+          return !!sc && antHas(sc.ad, a) && !!releasing[antKey(a)];
+        })
+      )
         out.warn.push("SECTOREQM " + id + " fica sem nenhuma porta entre o DELETE e o ADD (o MAE pode recusar).");
     });
     var eqAff = {};
@@ -3286,7 +3293,10 @@
           .map(antOpTxt)
           .join(" · ")
     ];
-    [dea, addFirst, eqDel.concat(eqAddEarly), secDel, addLate, eqAddLate, act].forEach(function (g) {
+    // SECTOREQM: ADD das portas novas ANTES do DELETE das que saem — o MAE recusa tirar a última porta do SECTOREQM
+    // ("When ANTCFGMODE is set to ANTENNAPORT, at least one sector equipment antenna must be configured") e o
+    // MOD SECTOR DELETE só passa depois que nenhum SECTOREQM usa mais a porta.
+    [dea, addFirst, eqAddEarly, eqDel, secDel, addLate, eqAddLate, act].forEach(function (g) {
       if (g.length) {
         cmds = cmds.concat(g);
         cmds.push("");
@@ -5176,6 +5186,68 @@
     });
     $("zoomFit").addEventListener("click", fitAll);
     $("zoomWidth").addEventListener("click", fitWidth);
+    // ⟳ Atualizar do MAE: relê o site inteiro (Rodada 1 + Rodada 2 pela aba 1) e redesenha a Conexão física.
+    // As edições pendentes da aba são descartadas (depois de executar, o site já está com elas).
+    $("physRefresh").addEventListener("click", async function () {
+      var btn = this,
+        stx = $("physRefreshSt"),
+        M = window.MAE;
+      var ne = (($("neLbl") && $("neLbl").textContent) || "").split("·")[0].trim();
+      if (!M || !M.loadSite) {
+        stx.textContent = "Painel do MAE não carregado.";
+        return;
+      }
+      var s0 = M.state();
+      if (!s0.online || !s0.logged) {
+        stx.textContent = "Conecte no MAE (aba Entrada → Executar no MAE).";
+        return;
+      }
+      if (s0.busy) {
+        stx.textContent = "O painel do MAE está ocupado — tente em instantes.";
+        return;
+      }
+      if (!ne || /^—|^-$/.test(ne)) {
+        stx.textContent = "Nenhum site carregado: leia o site na aba Entrada primeiro.";
+        return;
+      }
+      var pend = Object.keys(rruEdits).length + chainOps.length + antOps.length + Object.keys(rmvSet).length;
+      if (
+        pend &&
+        !confirm(
+          "Atualizar " +
+            ne +
+            " do MAE?\n\nAs " +
+            pend +
+            " edição(ões) pendentes desta aba (portas, chains, nomes, lixeira) serão descartadas."
+        )
+      )
+        return;
+      btn.disabled = true;
+      var t0 = Date.now();
+      stx.textContent = "lendo " + ne + " no MAE (Rodada 1 + Rodada 2)…";
+      try {
+        var r = await M.loadSite(ne, true);
+        if (!r || !r.ok) throw new Error((r && r.error) || "falha na leitura");
+        rruEdits = {};
+        chainOps = [];
+        antOps = [];
+        rmvSet = {};
+        applyAntOps();
+        physDirty = false;
+        renderPhys(true);
+        renderConsolidated();
+        stx.textContent =
+          "✔ atualizado às " +
+          new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) +
+          " (" +
+          Math.round((Date.now() - t0) / 1000) +
+          " s)";
+      } catch (e) {
+        stx.textContent = "✖ " + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
     $("zoomFull").addEventListener("click", function () {
       var sec = $("physSec");
       if (document.fullscreenElement) document.exitFullscreen();
