@@ -271,6 +271,10 @@ desfaz; entra no histórico como `__rmv`). Script, depois das outras edições d
 6. `RMV BRD:CN=,SRN=,SN=;` (BBP) — comentado se ainda houver RRU Chain nessa placa fora da lixeira;
 7. `ACT` das células que continuam com outro SECTOREQM (as que ficaram sem nenhum continuam desativadas, com comentário).
 
+## Navegação entre abas (v8.11)
+
+Cada aba lembra onde estava rolada: ao voltar para ela a página abre no mesmo ponto (a aba 11 · Relatórios continua abrindo no topo).
+
 ## Janela "Executar no site": mudar a ordem depois de uma falha (v8.10)
 
 Em todos os scripts **menos o Baseline** (que continua com a 2ª tentativa no fim e a análise de ordem): quando a execução termina
@@ -407,6 +411,11 @@ helper **v2.2+** com `paramiko` (o instalador já instala; para atualizar, rode 
 
 Rotas do helper: `POST /sftp/login {user,pwd,useMml}`, `POST /sftp/logout`, `GET /sftp/ls?path=`,
 `GET /sftp/scan?root=&depth=`, `GET /sftp/peek?path=`, `GET /sftp/probe?root=&depth=`.
+
+## Potência (aba 7) — células marcadas (v8.11)
+
+Ao abrir, só vêm **marcadas** as células em que o script muda alguma coisa (RS, PA ou PB). Célula sem mudança começa
+desmarcada — marque à mão se quiser que entre mesmo assim (fica guardado no histórico).
 
 ## Potência (aba 7) — limites da documentação Huawei
 
@@ -818,9 +827,10 @@ O núcleo (`SRANCONV` em `js/sran_conv.js`) não usa DOM e roda também no node:
 - **Bloco 2 (editor)**: comando com autocomplete (ou cole uma linha MML e Enter), ☆ e **▶ Executar**; grade de parâmetros como
   no MAE (obrigatórios em vermelho com `*`, condicionais, listas, switches, escolha múltipla `ATL=NodeB&eNodeB`, faixas, avisos de risco).
 - **SCRIPT** (caixa escura, editável): um comando por linha, aceita colar listas grandes. A linha do comando aberto acompanha os
-  campos; clicar numa linha abre aquele comando nos campos e na árvore (e, se for LST/DSP, mostra a resposta dele).
+  campos; clicar numa linha abre aquele comando nos campos e na árvore (v8.11: o script não liga mais com as respostas).
   Escolher outro comando na árvore só navegando reaproveita a linha; depois de mexer nos campos (ou Enter no comando) o próximo vai
   numa linha nova (**+ Nova linha** também).
+- Depois do **▶ Executar** o cursor volta para o campo do comando (pronto para o próximo).
 - No campo do comando: **Enter** abre o comando e leva o foco ao **▶ Executar** (o 2º Enter executa); **Ctrl+Enter** põe o
   comando numa linha nova do script. As sugestões mostram todos os comandos que casam (sem limite).
 - Barra entre os campos e o script: arraste para mudar a altura do script (duplo clique volta ao padrão).

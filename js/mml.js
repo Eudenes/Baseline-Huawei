@@ -190,7 +190,7 @@
     '<span role="tab" tabindex="0" data-t="help" aria-selected="false">Ajuda MML</span>' +
     "</nav>" +
     '<div class="mm-pan" id="mmlPan">' +
-    '<div data-p="resp"><textarea id="mmlResp" readonly spellcheck="false" placeholder="As respostas aparecem aqui (a mais nova embaixo). Clique num LST/DSP do script para ir à resposta dele."></textarea>' +
+    '<div data-p="resp"><textarea id="mmlResp" readonly spellcheck="false" placeholder="As respostas aparecem aqui (a mais nova embaixo)."></textarea>' +
     '<div class="mm-row"><button class="ghost sm" type="button" id="mmlRespCopy">Copiar resposta</button><button class="ghost sm" type="button" id="mmlRespClr">Limpar</button>' +
     '<span class="mm-find"><input id="mmlRespQ" type="search" placeholder="Pesquisar na resposta" autocomplete="off" spellcheck="false"><button class="ghost sm" type="button" id="mmlRespPrev" title="Anterior (Shift+Enter)">▲</button><button class="ghost sm" type="button" id="mmlRespNext" title="Próxima (Enter / F3)">▼</button><span class="muted u-fs-12" id="mmlRespN"></span></span>' +
     '<button class="ghost sm" type="button" id="mmlRespTxt" title="Baixa toda a resposta num arquivo .txt">Exportar TXT</button>' +
@@ -1339,6 +1339,8 @@
       M.setBusy(false);
       drawHist();
       ta.scrollTop = ta.scrollHeight; // terminou: vai para o fim da resposta
+      var ae = document.activeElement;
+      if (!$("pane-mml").hidden && (!ae || ae === document.body || ae.id === "mmlRun")) $("mmlQ").focus();
     }
   }
   // ▶ Executar: roda o script (ou só as linhas selecionadas) direto no site, resposta a resposta na aba Resposta
@@ -1389,6 +1391,7 @@
       if ((dig || "").trim().toUpperCase() !== alvo) return;
     }
     afterRun(ta.value.replace(/\s+$/, ""));
+    $("mmlQ").focus(); // cursor de volta no campo do comando para o próximo
     runRead(cmds);
   });
   $("mmlCopy").addEventListener("click", function () {

@@ -1250,14 +1250,14 @@
     ordAp.forEach(function (r) {
       if (r.block || !r.k) return;
       if (ed.g.onlyChg && !r.chg) return;
-      if (ed.off[r.id]) return;
+      if (!isOn(r)) return;
       ap = ap.concat(ordered(r, { rsMml: r.k.rsMml, pb: r.pb, pa: r.pa }, { rsMml: r.cur.rsMml, pb: r.cur.pb, pa: r.cur.pa }));
       n++;
     });
     ordRb.forEach(function (r) {
       if (r.block || !r.k) return;
       if (ed.g.onlyChg && !r.chg) return;
-      if (ed.off[r.id]) return;
+      if (!isOn(r)) return;
       var to = { rsMml: r.k.rsMml, pb: r.pb, pa: r.pa },
         from = { rsMml: r.cur.rsMml, pb: r.cur.pb, pa: r.cur.pa };
       if (from.rsMml != null && from.pb != null && from.pa != null && PA_ENUM[paKey(from.pa)]) rb = rb.concat(ordered(r, from, to));
@@ -1337,6 +1337,14 @@
       '<div class="pw-chip"><b>' +
       R.iot.length +
       "</b><span>NB-IoT (fora)</span></div>";
+  }
+  // célula marcada para o script? ed.off[id]: true = desmarcada · false = marcada à mão · sem valor = padrão:
+  // marcada só quando muda algo (célula "já certa" começa desmarcada, para não sugerir mudança onde não há)
+  function isOn(r) {
+    if (r.block) return false;
+    if (ed.off[r.id] === true) return false;
+    if (ed.off[r.id] === false) return true;
+    return !!r.chg;
   }
   // avisos do topo: comandos que faltaram na Rodada 1/2 e outras pendências
   function msgs(R) {
@@ -1423,7 +1431,7 @@
         '<td class="ck"><input type="checkbox" data-ck="' +
         esc(r.id) +
         '"' +
-        (r.block ? " disabled" : ed.off[r.id] ? "" : " checked") +
+        (r.block ? " disabled" : isOn(r) ? " checked" : "") +
         "></td>" +
         '<td class="st"><b class="mono">' +
         esc(r.id) +
@@ -1585,9 +1593,7 @@
     var ok = R.rows.filter(function (r) {
         return !r.block;
       }),
-      on = ok.filter(function (r) {
-        return !ed.off[r.id];
-      }).length,
+      on = ok.filter(isOn).length,
       all = $("pwAll");
     all.checked = ok.length > 0 && on === ok.length;
     all.indeterminate = on > 0 && on < ok.length;
@@ -1755,8 +1761,7 @@
         var on = t.checked;
         (last ? last.rows : []).forEach(function (r) {
           if (!r.block) {
-            if (on) delete ed.off[r.id];
-            else ed.off[r.id] = true;
+            ed.off[r.id] = !on; // false = marcada à mão (vale também para a que não muda nada)
           }
         });
         setTimeout(changed, 0);
@@ -1778,8 +1783,7 @@
       }
       var ck = t.getAttribute && t.getAttribute("data-ck");
       if (ck) {
-        if (t.checked) delete ed.off[ck];
-        else ed.off[ck] = true;
+        ed.off[ck] = !t.checked;
         setTimeout(changed, 0);
         return;
       }

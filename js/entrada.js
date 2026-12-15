@@ -126,8 +126,22 @@
     });
   }
   // mostra a aba t (esconde as outras), atualiza aria e o hash da URL e chama o gancho onShow da aba
+  // tabScroll = posição da rolagem de cada aba ao sair dela (volta no mesmo ponto quando a aba abre de novo)
+  var tabScroll = {};
+  // volta a rolagem da página para y (de novo nos 2 quadros seguintes: algumas abas redesenham ao abrir)
+  function restoreScroll(y) {
+    var go = function () {
+      window.scrollTo({ top: y, left: 0, behavior: "instant" });
+    };
+    go();
+    requestAnimationFrame(function () {
+      go();
+      requestAnimationFrame(go);
+    });
+  }
   function show(t) {
     var prev = curTab;
+    if (prev && prev !== t) tabScroll[prev] = window.scrollY;
     TABS.forEach(function (x) {
       var on = x === t;
       $("tab-" + x).setAttribute("aria-selected", on ? "true" : "false");
@@ -162,6 +176,7 @@
     var tip = $("tip");
     if (tip) tip.style.display = "none";
     if (prev && prev !== t) cascata($("pane-" + t));
+    if (prev && prev !== t && t !== "rs") restoreScroll(tabScroll[t] || 0);
   }
   TABS.forEach(function (t, i) {
     var b = $("tab-" + t);
