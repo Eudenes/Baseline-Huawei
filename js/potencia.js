@@ -1349,7 +1349,7 @@
           " — sem eles não sei o valor atual (o script sai mesmo assim; o rollback não)."
       );
     if (!R.M.hasPhys)
-      m.push("Sem LST SECTOREQM / DSP SECTOR / LST RRU na rodada 1: não consigo ligar célula → RRU. Usei " + ed.g.defW + " W em todas.");
+      m.push("Sem LST SECTOREQM / LST SECTOR (rodada 2) / LST RRU: não consigo ligar célula → RRU. Usei " + ed.g.defW + " W em todas.");
     var ul = R.rows.some(function (r) {
       return r.needUl;
     });

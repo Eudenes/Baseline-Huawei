@@ -237,8 +237,30 @@ Script gerado (campo de comandos da aba, **▶ Executar no site** pergunta se co
 6. `ACT` das mesmas células.
 
 Avisos: porta nova que continua em outro SECTOR, SECTOR/SECTOREQM sem porta (no fim ou entre DELETE e ADD), porta nova do SECTOR
-sem nenhum SECTOREQM, SECTOREQM que não é ANTENNAPORT, SECTOREQM alterado sem célula encontrada. Precisa de DSP SECTOR e
-LST SECTOREQM (com a tabela de antenas) na rodada 1.
+sem nenhum SECTOREQM, SECTOREQM que não é ANTENNAPORT, SECTOREQM alterado sem célula encontrada. Precisa de LST SECTOR e
+LST SECTOREQM (com a tabela de antenas) na rodada 1 e do **LST SECTOR:SECTORID=n** de cada setor na rodada 2.
+
+### SECTOR pelo LST (v8.9)
+
+- Rodada 1: `LST SECTOR:;` (lista de setores com o **Sector Name**). O `DSP SECTOR` saiu.
+- Rodada 2: a aba 1 gera um `LST SECTOR:SECTORID=n;` por setor. A resposta aberta traz as **portas de antena** (tabela
+  "List Sector Antenna Configuration": CN/SRN/SN + porta) e os **SECTOREQMs** que usam o setor. Sem a rodada 2 o card do SECTOR
+  avisa "portas: rode a rodada 2".
+- Banda do SECTOR no card: banda das células dos SECTOREQMs dele (ex.: `B3 · 1800 MHz`); sem célula, pelo nome (`L1800_SEC01` → 1800 MHz).
+- Coleta antiga do histórico com `DSP SECTOR` continua abrindo (portas e faixa TX/RX vêm dela).
+
+### Lixeira (v8.9)
+
+🗑 no card da **BBP**, da **RRU**, do **SECTOR** e do **SECTOREQM**, e na porta da placa que tem **RRU Chain** (aparece ao passar o mouse,
+ao lado da tomadinha). Clique marca para remover (card riscado em vermelho, ↺ desfaz; lista "Remoções (lixeira)" embaixo também
+desfaz; entra no histórico como `__rmv`). Script, depois das outras edições da aba:
+1. `DEA CELL` / `DEA NRDUCELL` das células dos SECTOREQMs removidos e dos SECTOREQMs dos SECTORs removidos (3G: comentário para o RNC);
+2. `RMV SECTOREQM:SECTOREQMID=n;`
+3. `RMV SECTOR:SECTORID=n;` — se algum SECTOREQM que usa o setor não está na lixeira, sai **comentado** com o motivo;
+4. `RMV RRU:CN=,SRN=,SN=;` (sem dependência);
+5. `RMV RRUCHAIN:RCN=n;` — comentado se ainda houver RRU nessa chain fora da lixeira;
+6. `RMV BRD:CN=,SRN=,SN=;` (BBP) — comentado se ainda houver RRU Chain nessa placa fora da lixeira;
+7. `ACT` das células que continuam com outro SECTOREQM (as que ficaram sem nenhum continuam desativadas, com comentário).
 
 ## RET (aba Conexão física)
 
@@ -700,6 +722,9 @@ O resultado segue o padrão dos sites já integrados e funcionando (comparado co
   (IPs dos peers), `USERPLANEHOST`, `USERPLANEPEER` e `IPRT` — todo valor é editável, como os do eRPD (amarelo = trocado,
   salvo por site; **↺ Voltar MOs ao modelo/backup** apaga só estas trocas). Listas (ex.: `SCTPPEERREFS`) separadas por vírgula.
   Campo vazio tira o atributo. As trocas entram por último no FullScript e aparecem em "Ajustes automáticos".
+- *DEVIP (v8.9)*: na mesma lista, os IPs do site como no `LST DEVIP` do MAE (Cabinet, Subrack, Slot, Subboard Type, Port Type,
+  Port No., VRF Index, IP Address, Mask, Borrow IFIP, Control Mode, User Label) — os do **3G** (Iub/OMCH) e os do **LTE novo**
+  (S1/X2, serviço, OMCH), todos editáveis do mesmo jeito.
 
 ### 4G puro → SRAN
 

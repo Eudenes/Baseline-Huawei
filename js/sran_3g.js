@@ -1515,8 +1515,27 @@ var SRAN3G = (function () {
     ["NODE", "SCTPPEER", ["SCTPPEERID"]],
     ["NODE", "USERPLANEHOST", ["UPHOSTID"]],
     ["NODE", "USERPLANEPEER", ["UPPEERID"]],
+    // DEVIP: IPs do 3G (Iub/OMCH) e do LTE novo (S1/X2, serviço, OMCH) — a chave usa o IP lido, porque o MAE repete PN (loopback 1 de 2 IPs)
+    ["NODE", "DEVIP", ["SN", "PT", "PN", "IP"]],
     ["NODE", "IPRT", ["RTIDX"]]
   ];
+  // colunas do DEVIP como no LST DEVIP do MAE (ordem e nome); as outras classes mostram o nome do atributo
+  var MO_COLS = {
+    DEVIP: [
+      ["CN", "Cabinet No."],
+      ["SRN", "Subrack No."],
+      ["SN", "Slot No."],
+      ["SBT", "Subboard Type"],
+      ["PT", "Port Type"],
+      ["PN", "Port No."],
+      ["VRFIDX", "VRF Index"],
+      ["IP", "IP Address"],
+      ["MASK", "Mask"],
+      ["BORROWIFIP", "Borrow IFIP"],
+      ["CTRLMODE", "Control Mode"],
+      ["USERLABEL", "User Label"]
+    ]
+  };
   // identificação da linha (classe|valores-chave), usada para guardar as trocas do card 4
   function moRowKey(x, m, i) {
     var k = x[2].map(function (a) {
@@ -1597,7 +1616,7 @@ var SRAN3G = (function () {
         n++;
       });
     });
-    if (n) rep.added.push(n + " valor(es) trocado(s) nos MOs do card 4 (operadora, TA, S1/X2, SCTP, rotas).");
+    if (n) rep.added.push(n + " valor(es) trocado(s) nos MOs do card 4 (operadora, TA, S1/X2, SCTP, DEVIP, rotas).");
   }
   // classe com cara de hardware (tem SRN/CN ou é SECTOR/BASEBANDEQM/RRUCHAIN…)
   function hwLike(cls) {
@@ -1798,7 +1817,8 @@ var SRAN3G = (function () {
     profile: profile,
     bkpInfo: bkpInfo,
     readDoc: readDoc,
-    schema: SCH
+    schema: SCH,
+    MO_COLS: MO_COLS
   };
 })();
 
@@ -2918,10 +2938,17 @@ var SRAN3G = (function () {
     }
     moBase = {};
     var h =
-      '<h3>Operadora, TA, S1/X2, SCTP e rotas <span class="muted u-fs-12">· como vão no FullScript (modelo + backup) — troque o que for da regional (MNC, TAC, IPs de peer…); amarelo = trocado aqui</span></h3>';
+      '<h3>Operadora, TA, S1/X2, SCTP, DEVIP e rotas <span class="muted u-fs-12">· como vão no FullScript (modelo + backup) — troque o que for da regional (MNC, TAC, IPs de peer, IPs do DEVIP 3G e LTE…); amarelo = trocado aqui</span></h3>';
     h += L.map(function (c) {
       var keys = [],
-        nEd = 0;
+        nEd = 0,
+        cols = G.MO_COLS[c.cls] || [],
+        lbl = {};
+      // DEVIP: todas as colunas do LST DEVIP (mesmo vazias, para poder preencher) na ordem do MAE
+      cols.forEach(function (x) {
+        keys.push(x[0]);
+        lbl[x[0]] = x[1];
+      });
       c.rows.forEach(function (r) {
         r.a.forEach(function (p) {
           if (keys.indexOf(p[0]) < 0) keys.push(p[0]);
@@ -2974,7 +3001,7 @@ var SRAN3G = (function () {
           ? '<div class="tw"><table><thead><tr>' +
             keys
               .map(function (k) {
-                return "<th>" + esc(k) + "</th>";
+                return lbl[k] ? '<th title="' + esc(k) + '">' + esc(lbl[k]) + "</th>" : "<th>" + esc(k) + "</th>";
               })
               .join("") +
             "</tr></thead><tbody>" +

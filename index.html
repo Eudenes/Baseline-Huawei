@@ -7,7 +7,7 @@
 c="width=1280, initial-scale="+(Math.round(sw/1280*1000)/1000)+", minimum-scale=0.1, maximum-scale=5, user-scalable=yes";}}catch(e){}document.write('<meta name="viewport" content="'+c+'">');})();</script>
 <title>TELEBIT RAN - Ferramenta Huawei</title>
 <link rel="icon" type="image/png" href="https://i.imgur.com/S6EvitM.png">
-<link rel="stylesheet" href="css/app.css?v=20261212a">
+<link rel="stylesheet" href="css/app.css?v=20261214a">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="js/mobile.js?v=20261210c" defer></script>
 </head>
@@ -54,7 +54,7 @@ c="width=1280, initial-scale="+(Math.round(sw/1280*1000)/1000)+", minimum-scale=
     <button type="button" id="sideToggle" title="Recolher / expandir as abas"><span class="sti">«</span><span class="stl">Recolher abas</span></button>
   </nav>
 </header>
-<script src="js/versao.js?v=20261213d"></script>
+<script src="js/versao.js?v=20261214a"></script>
 <script src="js/abas_lateral.js?v=20261212a"></script>
 
 <main class="app">
@@ -444,7 +444,7 @@ c="width=1280, initial-scale="+(Math.round(sw/1280*1000)/1000)+", minimum-scale=
 <div class="pane scB" id="pane-ph" role="tabpanel" aria-labelledby="tab-ph" hidden>
   <section class="phys" id="physSec">
     <h2>Conexão física — Placa → RRU/AAU → Sector → SECTOREQM → Célula</h2>
-    <p class="instr">Laranja = fibra (LST RRUCHAIN); RRU com RRU Position &gt; 0 aparece recuada logo abaixo e ligada na saída de cascata da RRU anterior da mesma chain — <strong>clique numa linha laranja</strong> para destacar a RRU Chain inteira. Portas de antena livres aparecem tracejadas (nº de portas pelo 4T4R/2T2R do DSP BRDMFRINFO). <strong>Conexões de antena (cada ligação é um objeto):</strong> passe o mouse numa porta — <b>tomadinha</b> desconecta a ponta e liga em outro lugar (Del ou 🗑 remove a ligação), <b>+</b> cria uma ligação nova (porta livre da RRU, “+ porta” do SECTOR, porta do SECTOR → SECTOREQM, “+ porta” do SECTOREQM). O SECTOREQM só liga em portas do seu SECTOR, quantas quiser. O script sai com DEA das células dos SECTOREQMs alterados → MOD SECTOR / MOD SECTOREQM → ACT. Azul tracejado = porta de antena RRU → SECTOR (DSP SECTOR). Verde = porta do SECTOR → porta do Sector Equipment (LST SECTOREQM). Cinza = Sector Equipment → célula (LTE/NB-IoT via LST EUCELLSECTOREQM/EUPRBSECTOREQM, UMTS via LST ULOCELLSECTOREQM, NR via NRDUCELLCOVERAGE). Chips no Sector Equipment = portas efetivamente usadas (LST SECTOREQM). <strong>Clique</strong> num item para destacar a cascata; <strong>arraste</strong> para mover; <strong>roda</strong> rola para baixo/cima, <strong>Shift+roda</strong> para os lados, <strong>Ctrl+roda</strong> zoom. Edite o <strong>RRU Name</strong> para gerar o MOD RRU. <strong>RRU Chain:</strong> o nº (RCN) aparece ao lado da fibra; passe o mouse numa porta da placa — <strong>tomada com X</strong> desconecta a ponta da chain (ela fica tracejada seguindo o mouse até você clicar numa porta livre, Esc cancela → MOD RRUCHAIN) e <strong>+</strong> numa porta livre cria uma chain nova (ADD RRUCHAIN). Chain sem RRU aparece com a tomadinha solta (a RRU se associa quando for criada). Porta de placa não liga em outra placa; RRU tem 2 portas (entrada e cascata).</p>
+    <p class="instr">Laranja = fibra (LST RRUCHAIN); RRU com RRU Position &gt; 0 aparece recuada logo abaixo e ligada na saída de cascata da RRU anterior da mesma chain — <strong>clique numa linha laranja</strong> para destacar a RRU Chain inteira. Portas de antena livres aparecem tracejadas (nº de portas pelo 4T4R/2T2R do DSP BRDMFRINFO). <strong>Conexões de antena (cada ligação é um objeto):</strong> passe o mouse numa porta — <b>tomadinha</b> desconecta a ponta e liga em outro lugar (Del ou 🗑 remove a ligação), <b>+</b> cria uma ligação nova (porta livre da RRU, “+ porta” do SECTOR, porta do SECTOR → SECTOREQM, “+ porta” do SECTOREQM). O SECTOREQM só liga em portas do seu SECTOR, quantas quiser. O script sai com DEA das células dos SECTOREQMs alterados → MOD SECTOR / MOD SECTOREQM → ACT. Azul tracejado = porta de antena RRU → SECTOR (LST SECTOR:SECTORID=n da rodada 2). Verde = porta do SECTOR → porta do Sector Equipment (LST SECTOREQM). Cinza = Sector Equipment → célula (LTE/NB-IoT via LST EUCELLSECTOREQM/EUPRBSECTOREQM, UMTS via LST ULOCELLSECTOREQM, NR via NRDUCELLCOVERAGE). Chips no Sector Equipment = portas efetivamente usadas (LST SECTOREQM). <strong>Clique</strong> num item para destacar a cascata; <strong>arraste</strong> para mover; <strong>roda</strong> rola para baixo/cima, <strong>Shift+roda</strong> para os lados, <strong>Ctrl+roda</strong> zoom. Edite o <strong>RRU Name</strong> para gerar o MOD RRU. <strong>RRU Chain:</strong> o nº (RCN) aparece ao lado da fibra; passe o mouse numa porta da placa — <strong>tomada com X</strong> desconecta a ponta da chain (ela fica tracejada seguindo o mouse até você clicar numa porta livre, Esc cancela → MOD RRUCHAIN) e <strong>+</strong> numa porta livre cria uma chain nova (ADD RRUCHAIN). Chain sem RRU aparece com a tomadinha solta (a RRU se associa quando for criada). Porta de placa não liga em outra placa; RRU tem 2 portas (entrada e cascata). <strong>Lixeira</strong> (🗑 no card da BBP, RRU, SECTOR e SECTOREQM e na porta da placa para a RRU Chain): marca para remover; o script sai com DEA das células → RMV SECTOREQM → RMV SECTOR → RMV RRU → RMV RRUCHAIN → RMV BRD, e o que ainda tiver dependência sai comentado com o motivo.</p>
     <div class="navbar">
       <button class="ghost" type="button" id="zoomOut" title="Diminuir">−</button><span id="zoomPct">100%</span><button class="ghost" type="button" id="zoomIn" title="Aumentar">+</button>
       <button class="ghost" type="button" id="zoom100">100%</button><button class="ghost" type="button" id="zoomWidth">Ajustar largura</button>
@@ -457,6 +457,7 @@ c="width=1280, initial-scale="+(Math.round(sw/1280*1000)/1000)+", minimum-scale=
     <div id="modBox" style="display:none; margin-top:12px;">
       <div id="chainOpsBox"></div>
       <div id="antOpsBox"></div>
+      <div id="rmvOpsBox"></div>
       <div class="cmd-block"><pre id="modCmds"></pre><button class="copy-btn" type="button" id="copyMod">Copiar comandos</button></div>
       <div class="row"><button class="ghost" type="button" id="resetEdits">Desfazer edições</button></div>
     </div>
@@ -1279,11 +1280,11 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
 </footer>
 
 <script src="js/ca.js?v=20261210c"></script>
-<script src="js/placas.js?v=20261210c"></script>
+<script src="js/placas.js?v=20261214a"></script>
 <script src="js/baseline.js?v=20261210c"></script>
 <script src="js/relatorios_fonte.js?v=20261210c"></script>
 <script src="js/pw_hw.js?v=20261210c"></script>
-<script src="js/potencia.js?v=20261210c"></script>
+<script src="js/potencia.js?v=20261214a"></script>
 <script src="js/entrada.js?v=20261211b"></script>
 
 <script src="js/documentacao.js?v=20261210c"></script>
@@ -1308,7 +1309,7 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
 <script src="js/cfg_inspect.js?v=20261210c"></script>
 <script src="js/sran_conv.js?v=20261210c"></script>
 <script src="js/sran_3g_model.js?v=20261210c"></script>
-<script src="js/sran_3g.js?v=20261213f"></script>
+<script src="js/sran_3g.js?v=20261214a"></script>
 <script src="js/engsi_core.js?v=20261210c"></script>
 <script src="js/engsi.js?v=20261210c"></script>
 <script src="js/tabelas.js?v=20261210c"></script>

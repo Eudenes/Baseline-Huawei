@@ -398,6 +398,17 @@ table.hist{border-collapse:collapse;width:100%;font-size:12.5px}
 .scB .pport.sadd{ font-style: italic; }
 .scB .pport.sadd .pbtn{ display: inline-flex; opacity: .55; }
 .scB .pport.sadd:hover .pbtn{ opacity: 1; }
+/* Lixeira da Conexão física (RMV BRD / RRUCHAIN / RRU / SECTOR / SECTOREQM) */
+.scB .pdel{ float: right; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 18px; margin-left: 6px; border-radius: 4px; cursor: pointer; line-height: 1; color: var(--c-muted); font-size: 13px; font-weight: 700; text-decoration: none; }
+.scB .pdel:hover, .scB .pdel.on{ color: #fff; background: var(--c-danger); }
+.scB .pport .pdel{ float: none; position: absolute; right: 30px; top: 50%; transform: translateY(-50%); display: none; margin: 0; background: #fff; color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-faint); }
+.scB .pport .pdel:hover, .scB .pport .pdel.on{ background: var(--c-danger); color: #fff; }
+.scB .pport.bpt:hover .pdel, .scB .pport .pdel.on{ display: inline-flex; }
+.scB .pport.bpt.hasch{ padding-right: 58px; }
+.scB .pport.bpt.rmvch{ background: var(--c-danger-bg); color: var(--c-danger); text-decoration: line-through; }
+.scB .pcard.rmv{ border: 1px dashed var(--c-danger); background: var(--c-danger-bg2); }
+.scB .pcard.rmv > .pc-t{ color: var(--c-danger); text-decoration: line-through; }
+.scB #physStage.rewiring .pdel, .scB #physStage.antwiring .pdel{ display: none !important; }
 .scB #physStage.antwiring .pport.sadd:not(.adrop){ opacity: .3; }
 .scB path.lk.loose{ stroke-dasharray: none; }
 .scB path.lk.loose.new{ stroke: var(--c-ok2); }

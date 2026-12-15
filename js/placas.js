@@ -17,7 +17,8 @@
     { key: "ulsec", cmd: "LST ULOCELLSECTOREQM:;", title: "List Local Cell Sector Equipment", required: false },
     { key: "chain", cmd: "LST RRUCHAIN:;", title: "List RRUCHAIN Configure Information", required: false },
     { key: "rru", cmd: "LST RRU:;", title: "List RRU/RFU Configure Information", required: false },
-    { key: "sector", cmd: "DSP SECTOR:;", title: "Display Sector State", required: false },
+    // SECTOR pelo LST (nome do setor); as portas de antena de cada setor vêm na rodada 2 (LST SECTOR:SECTORID=n)
+    { key: "sector", cmd: "LST SECTOR:;", byCmd: true, required: false },
     { key: "seceq", cmd: "LST SECTOREQM:;", title: "List Sector Equipment Configuration", required: false },
     { key: "nrcell", cmd: "LST NRDUCELL:;", byCmd: true, required: false },
     { key: "nrtrp", cmd: "LST NRDUCELLTRP:;", byCmd: true, required: false },
@@ -427,6 +428,8 @@
     $("btn1").click();
   };
   var round2Cmds = [];
+  // secDet = detalhe de cada SECTOR lido na rodada 2 (LST SECTOR:SECTORID=n): { id: { name, ants:[{k,ch}], eqs:[ids] } }
+  var secDet = {};
   $("btn1").addEventListener("click", function () {
     var lines = normalize($("in1").value).split(/\r?\n/);
     boards = {};
@@ -439,6 +442,10 @@
       found[s.key] = p && p.rows.length ? p.rows : null;
       counts[s.key] = found[s.key] ? found[s.key].length : 0;
     });
+    // coleta antiga (histórico de antes da v8.9) com DSP SECTOR: ainda aceita, com as portas e a faixa TX/RX
+    var oldSec = parseTitledTables(lines, "Display Sector State");
+    found.sectorDsp = oldSec && oldSec.rows.length ? oldSec.rows : null;
+    secDet = {};
     var brdCmds = [],
       bbCmds = [];
     (found.brd || []).forEach(function (r) {
@@ -697,7 +704,18 @@
     // já veio na Rodada 1 (o Executar no MAE acrescenta depois do DSP BRD)? então não repete na Rodada 2
     var clkInR1 = /%%(?:\/\*\d+\*\/)?\s*DSP CLKSTAT:\s*SRN/i.test($("in1").value || "");
     var clkCmds = mpt && !clkInR1 ? ["DSP CLKSTAT:SRN=" + mpt.srn + ",SN=" + mpt.slot + ";"] : [];
-    round2Cmds = brdCmds.concat(bbCmds, ulCmds, clkCmds);
+    // LST SECTOR aberto por setor: traz as portas de antena (RRU/porta) e os SECTOREQMs de cada SECTOR
+    var secCmds = (found.sector || [])
+      .map(function (r) {
+        return nn(col(r, "Sector ID"));
+      })
+      .filter(function (id, i, a) {
+        return id !== "" && a.indexOf(id) === i;
+      })
+      .map(function (id) {
+        return "LST SECTOR:SECTORID=" + id + ";";
+      });
+    round2Cmds = brdCmds.concat(bbCmds, ulCmds, secCmds, clkCmds);
     round1Done = true;
     $("step2").classList.remove("locked");
     $("instr2").innerHTML =
@@ -709,6 +727,7 @@
       bbCmds.length +
       " LST BASEBANDEQM" +
       (ulCmds.length ? " + " + ulCmds.length + " LST ULOCELL" : "") +
+      (secCmds.length ? " + " + secCmds.length + " LST SECTOR" : "") +
       (clkCmds.length ? " + DSP CLKSTAT" : "") +
       ") e cole <strong>todas as respostas juntas</strong>.";
     $("cmdsRound2").textContent = round2Cmds.join("\n");
@@ -788,6 +807,35 @@
     if (!out.length && fv["Slot No."] !== undefined) add(fv["Cabinet No."], fv["Subrack No."], fv["Slot No."], id, type);
     return out;
   }
+  // resposta do LST SECTOR:SECTORID=n: nome, portas de antena (tabela "List Sector Antenna Configuration",
+  // sem a coluna Sector ID — por isso o setor vem do eco do comando) e os SECTOREQMs que usam este SECTOR
+  function parseSectorDetail(block, id) {
+    var bl = normalize(block).split(/\r?\n/),
+      fv = parseFieldValueBlock(block);
+    if (!/RETCODE\s*=\s*0\b/.test(block)) return null;
+    var out = { id: String(id), name: nn(fv["Sector Name"] || ""), ants: [], eqs: [] };
+    var at = parseTitledTables(bl, "List Sector Antenna Configuration");
+    (at ? at.rows : []).forEach(function (r) {
+      var k = rkey(col(r, "Cabinet No."), col(r, "Subrack No."), col(r, "Slot No.")),
+        ch = nn(col(r, "Antenna Channel No.")) || "BEAM";
+      if (
+        !out.ants.some(function (a) {
+          return a.k === k && a.ch === ch;
+        })
+      )
+        out.ants.push({ k: k, ch: ch });
+    });
+    // SECTOREQMs: formato vertical ("Sector Equipment ID  =  60") ou tabela quando há mais de um
+    var re = /Sector Equipment ID\s*=\s*(\d+)/g,
+      mm;
+    while ((mm = re.exec(block))) if (out.eqs.indexOf(mm[1]) < 0) out.eqs.push(mm[1]);
+    var et = parseTitledTables(bl, "List Sector Equipment Configuration");
+    (et ? et.rows : []).forEach(function (r) {
+      var v = nn(col(r, "Sector Equipment ID"));
+      if (v !== "" && out.eqs.indexOf(String(v)) < 0) out.eqs.push(String(v));
+    });
+    return out;
+  }
   var TYPE_LABEL = { "ULDL": "Combined UL and DL", "UL": "UL", "DL": "DL" };
   // UMTS UL Demodulation Mode por Baseband Equipment (2 = 2 canais/2R, 4 = 4 canais/4R) — rodada 2
   var bbDemod = {};
@@ -797,7 +845,9 @@
     var mfr = 0,
       bbPos = [],
       ignored = 0,
-      ulPw = 0;
+      ulPw = 0,
+      secN = 0;
+    secDet = {};
     Object.keys(boards).forEach(function (k) {
       boards[k].basebandList = [];
     });
@@ -860,13 +910,26 @@
           uc.links.push({ src: "ULSEC", sec: use, maxPower: "", prop: nn(uf["Sector Equipment Property"]) });
           refreshCell(uc);
         }
+      } else if ((m = cmd.match(/LST SECTOR:\s*SECTORID=(\d+)/i))) {
+        if (!/RETCODE/.test(block)) return; // eco do comando sem resposta (cópia do MAE repete o comando)
+        var sd = parseSectorDetail(block, m[1]);
+        if (!sd) {
+          ignored++;
+          return;
+        }
+        secDet[m[1]] = sd;
+        secN++;
       } else ignored++;
     });
     autoNrBaseband();
-    if (!mfr && !bbPos.length && !ulPw) {
+    if (phys) {
+      sectorFinish();
+      physDirty = true;
+    }
+    if (!mfr && !bbPos.length && !ulPw && !secN) {
       showMsg(
         "msg2",
-        "Não reconheci nenhuma resposta de DSP BRDMFRINFO nem de LST BASEBANDEQM:BASEBANDEQMID=... Confira se colou os blocos completos, com as linhas %%/*...*/.",
+        "Não reconheci nenhuma resposta de DSP BRDMFRINFO, LST BASEBANDEQM:BASEBANDEQMID=... nem LST SECTOR:SECTORID=... Confira se colou os blocos completos, com as linhas %%/*...*/.",
         "warn"
       );
       $("step2").classList.remove("done");
@@ -885,6 +948,7 @@
       bbPos.length +
       " posição(ões) de baseband" +
       (ulPw ? "; " + ulPw + " célula(s) 3G com Max Output Power" : "") +
+      (secN ? "; " + secN + " SECTOR(s) com as portas de antena" : "") +
       ".";
     if (multi.length)
       msg +=
@@ -1511,6 +1575,8 @@
     rruEdits = {};
     chainOps = [];
     antOps = [];
+    rmvSet = {};
+    secDet = {};
     antWire = null;
     rewire = null;
     physDirty = true;
@@ -2318,6 +2384,8 @@
   var antOps = [],
     antOpSeq = 0,
     antWire = null;
+  // rmvSet = objetos marcados na lixeira (remoção): "brd:CN_SRN_SN" · "chain:RCN" · "rru:CN_SRN_SN" · "sec:ID" · "eq:ID" → 1
+  var rmvSet = {};
   var view = { s: 1, x: 0, y: 0 };
   var NR_BAND_FREQ = {
     "1": "2100",
@@ -2354,20 +2422,39 @@
     { b: "78", f: "3500", lo: 3300, hi: 3800, nrOnly: true },
     { b: "77", f: "3700", lo: 3300, hi: 4200, nrOnly: true }
   ];
-  // banda a partir da faixa TX do setor (DSP SECTOR)
+  // banda do SECTOR: faixa TX (coleta antiga com DSP SECTOR) → banda das células dos SECTOREQMs dele → nome do setor ("L1800_SEC01")
   function bandFromSector(s) {
     var m = String(s.tx || "").match(/(\d+)~(\d+)/);
-    if (!m) return "";
-    var lo = m[1] / 10,
-      hi = m[2] / 10,
-      nr = (s.modes || []).some(function (x) {
-        return /NR/i.test(x);
-      });
-    for (var i = 0; i < RANGE_BANDS.length; i++) {
-      var b = RANGE_BANDS[i];
-      if (lo >= b.lo && hi <= b.hi && (!b.nrOnly || nr)) return (nr ? "n" : "B") + b.b + " · " + b.f + " MHz";
+    if (m) {
+      var lo = m[1] / 10,
+        hi = m[2] / 10,
+        nr = (s.modes || []).some(function (x) {
+          return /NR/i.test(x);
+        });
+      for (var i = 0; i < RANGE_BANDS.length; i++) {
+        var b = RANGE_BANDS[i];
+        if (lo >= b.lo && hi <= b.hi && (!b.nrOnly || nr)) return (nr ? "n" : "B") + b.b + " · " + b.f + " MHz";
+      }
     }
-    return "";
+    var eqs = phys ? eqsOfSector(s.id).concat(s.eqIds || []) : [];
+    var bs = uniq(
+      sortedCells()
+        .filter(function (c) {
+          return (c.sectorEqms || []).some(function (x) {
+            return eqs.indexOf(String(x)) >= 0;
+          });
+        })
+        .map(function (c) {
+          var bi = bandInfo(c);
+          if (!bi || !bi.freq) return "";
+          var t = cellTech(c);
+          return (t === "UMTS" ? "U" : t === "NR" ? "" : "B") + bi.num + " · " + bi.freq + " MHz";
+        })
+        .filter(Boolean)
+    );
+    if (bs.length) return bs.join(" / ");
+    var nm = /(?:^|[^0-9])(600|700|800|850|900|1500|1800|1900|2100|2300|2600|3500)(?![0-9])/.exec(s.name || "");
+    return nm ? nm[1] + " MHz (pelo nome)" : "";
   }
   // coluna por vários nomes possíveis
   function colAny(row, names) {
@@ -2422,6 +2509,50 @@
         return String(x).trim();
       })
       .join("_");
+  }
+  // junta as portas de antena de cada SECTOR (rodada 2: LST SECTOR:SECTORID=n; coleta antiga: DSP SECTOR), completa o
+  // SECTOREQM sem tabela de antenas com as portas do seu SECTOR e refaz o "original" das edições de antena.
+  // Roda no fim da rodada 1 e de novo depois da rodada 2 (idempotente).
+  function sectorFinish() {
+    if (!phys) return;
+    Object.keys(secDet).forEach(function (id) {
+      var d = secDet[id],
+        s = phys.sectors[id] || (phys.sectors[id] = { id: id, name: "", modes: [], rx: "", tx: "", ants: [], dspAnts: [] });
+      if (d.name) s.name = d.name;
+      s.eqIds = d.eqs.slice();
+    });
+    Object.keys(phys.sectors).forEach(function (id) {
+      var s = phys.sectors[id],
+        d = secDet[id];
+      s.ants = (d && d.ants.length ? d.ants : s.dspAnts || []).map(function (a) {
+        return { k: a.k, ch: a.ch };
+      });
+      s.antsRead = !!(d || (s.dspAnts && s.dspAnts.length));
+    });
+    Object.keys(phys.secEqs).forEach(function (id) {
+      var e = phys.secEqs[id],
+        s = phys.sectors[e.sector];
+      if (e.ownAnts) return;
+      e.ants = s
+        ? s.ants.map(function (a) {
+            return { k: a.k, ch: a.ch };
+          })
+        : [];
+      e.fromSector = !!(s && s.ants.length);
+    });
+    // original (para a troca de porta de antena: o efetivo = original + antOps)
+    phys.orig = { sec: {}, eq: {} };
+    Object.keys(phys.sectors).forEach(function (id) {
+      phys.orig.sec[id] = phys.sectors[id].ants.map(function (a) {
+        return { k: a.k, ch: a.ch };
+      });
+    });
+    Object.keys(phys.secEqs).forEach(function (id) {
+      phys.orig.eq[id] = phys.secEqs[id].ants.map(function (a) {
+        return { k: a.k, ch: a.ch, mode: a.mode };
+      });
+    });
+    applyAntOps();
   }
   // Conexão física: lê RRUCHAIN, RRU, SECTOR, SECTOREQM e células NR e monta o modelo placa → RRU → setor → célula
   function parsePhys(found, lines) {
@@ -2487,27 +2618,27 @@
         isRhub: true
       };
     });
-    function addPort(k, ch) {
-      var u = phys.rrus[k];
-      if (u && ch && u.ports.indexOf(ch) === -1) u.ports.push(ch);
-    }
+    // SECTOR: LST SECTOR (id + nome); coleta antiga com DSP SECTOR traz também portas, modo e faixa TX/RX
     (found.sector || []).forEach(function (r) {
+      var id = nn(col(r, "Sector ID"));
+      if (id === "") return;
+      var s = phys.sectors[id] || (phys.sectors[id] = { id: id, name: "", modes: [], rx: "", tx: "", ants: [] });
+      s.name = nn(col(r, "Sector Name")) || s.name;
+    });
+    (found.sectorDsp || []).forEach(function (r) {
       var id = col(r, "Sector ID");
       if (id === undefined) return;
-      var s = phys.sectors[id] || (phys.sectors[id] = { id: id, modes: [], rx: "", tx: "", ants: [] });
+      var s = phys.sectors[id] || (phys.sectors[id] = { id: id, name: "", modes: [], rx: "", tx: "", ants: [] });
       var m = col(r, "Mode");
       if (m && s.modes.indexOf(m) === -1) s.modes.push(m);
       s.rx = col(r, "RX Frequency Range(0.1MHz)") || s.rx;
       s.tx = col(r, "TX Frequency Range(0.1MHz)") || s.tx;
       var k = rkey(col(r, "Cabinet No."), col(r, "Subrack No."), col(r, "Slot No."));
       var ch = nn(col(r, "Antenna Channel No.")) || "BEAM";
-      if (
-        !s.ants.some(function (a) {
-          return a.k === k && a.ch === ch;
-        })
-      )
-        s.ants.push({ k: k, ch: ch });
-      addPort(k, ch);
+      if (!antHas(s.ants, { k: k, ch: ch })) s.ants.push({ k: k, ch: ch });
+    });
+    Object.keys(phys.sectors).forEach(function (id) {
+      phys.sectors[id].dspAnts = phys.sectors[id].ants.slice();
     });
     (found.seceq || []).forEach(function (r) {
       var id = col(r, "Sector Equipment ID");
@@ -2533,28 +2664,9 @@
       });
     });
     Object.keys(phys.secEqs).forEach(function (id) {
-      var e = phys.secEqs[id],
-        s = phys.sectors[e.sector];
-      if (!e.ants.length && s) {
-        e.ants = s.ants.map(function (a) {
-          return { k: a.k, ch: a.ch };
-        });
-        e.fromSector = true;
-      }
+      phys.secEqs[id].ownAnts = phys.secEqs[id].ants.length > 0;
     });
-    // original (para a troca de porta de antena: o efetivo = original + antOps)
-    phys.orig = { sec: {}, eq: {} };
-    Object.keys(phys.sectors).forEach(function (id) {
-      phys.orig.sec[id] = phys.sectors[id].ants.map(function (a) {
-        return { k: a.k, ch: a.ch };
-      });
-    });
-    Object.keys(phys.secEqs).forEach(function (id) {
-      phys.orig.eq[id] = phys.secEqs[id].ants.map(function (a) {
-        return { k: a.k, ch: a.ch, mode: a.mode };
-      });
-    });
-    applyAntOps();
+    sectorFinish();
     // NR: as células entram no mesmo mapa "cells" (tech NR) -> aparecem no consolidado ligadas à placa via Baseband do TRP
     var trpToCell = {};
     function nrc(id) {
@@ -2972,7 +3084,7 @@
           return;
         }
         if (!sc) {
-          op.bad = "SECTOR " + e.sector + " do SECTOREQM " + op.eq + " não foi lido (DSP SECTOR)";
+          op.bad = "SECTOR " + e.sector + " do SECTOREQM " + op.eq + " não foi lido (LST SECTOR)";
           return;
         }
         var ia = -1;
@@ -3802,6 +3914,198 @@
     });
     return out;
   }
+  // ================= LIXEIRA (RMV BRD / RRUCHAIN / RRU / SECTOR / SECTOREQM) =================
+  // nome legível de um item da lixeira ("SECTOR 81", "RRU 0/81/0")
+  function rmvTxt(key) {
+    var i = key.indexOf(":"),
+      t = key.slice(0, i),
+      v = key.slice(i + 1);
+    if (t === "brd") return "BBP " + v.split("_").join("/");
+    if (t === "chain") return "RRU Chain " + v;
+    if (t === "rru") {
+      var u = phys && phys.rrus[v];
+      return "RRU " + v.split("_").join("/") + (u && u.name ? " (" + u.name + ")" : "");
+    }
+    if (t === "sec") return "SECTOR " + v;
+    return "SECTOREQM " + v;
+  }
+  // SECTOREQMs que usam um SECTOR (LST SECTOREQM da rodada 1 + LST SECTOR:SECTORID da rodada 2)
+  function eqsUsingSector(id) {
+    var s = phys.sectors[id];
+    return uniq(
+      eqsOfSector(id)
+        .concat((s && s.eqIds) || [])
+        .map(String)
+    );
+  }
+  // células ligadas a uma lista de SECTOREQMs
+  function cellsOfEqs(eqs) {
+    return sortedCells().filter(function (c) {
+      return (c.sectorEqms || []).some(function (x) {
+        return eqs.indexOf(String(x)) >= 0;
+      });
+    });
+  }
+  // script de remoção, na ordem que o MAE aceita: DEA das células → RMV SECTOREQM → RMV SECTOR → RMV RRU → RMV RRUCHAIN → RMV BRD.
+  // Item com dependência que continua no site sai comentado (o MAE recusaria) e vira aviso.
+  function rmvCmds() {
+    var out = { cmds: [], warn: [] },
+      keys = Object.keys(rmvSet);
+    if (!phys || !keys.length) return out;
+    var of = function (t) {
+      return keys
+        .filter(function (k) {
+          return k.indexOf(t + ":") === 0;
+        })
+        .map(function (k) {
+          return k.slice(t.length + 1);
+        });
+    };
+    var eqR = of("eq"),
+      secR = of("sec"),
+      rruR = of("rru"),
+      chR = of("chain"),
+      brdR = of("brd");
+    // SECTOREQM/SECTOR só saem com as células dependentes desativadas (DEA)
+    var eqAll = eqR.slice();
+    secR.forEach(function (id) {
+      eqsUsingSector(id).forEach(function (e) {
+        if (eqAll.indexOf(e) < 0) eqAll.push(e);
+      });
+    });
+    var dea = [],
+      act = [];
+    cellsOfEqs(eqAll).forEach(function (c) {
+      var t = cellTech(c),
+        rest = (c.sectorEqms || []).filter(function (x) {
+          return (
+            eqR.indexOf(String(x)) < 0 &&
+            !secR.some(function (sid) {
+              return eqsUsingSector(sid).indexOf(String(x)) >= 0;
+            })
+          );
+        }).length;
+      if (t === "NR") {
+        dea.push("DEA NRDUCELL:NRDUCELLID=" + c.localCellId + ";");
+        act.push(
+          rest
+            ? "ACT NRDUCELL:NRDUCELLID=" + c.localCellId + ";"
+            : "// NRDUCELL " + c.localCellId + " ficou sem SECTOREQM: continua desativada"
+        );
+      } else if (t === "UMTS") {
+        dea.push(
+          "// 3G: ULOCELL " + c.localCellId + " usa SECTOREQM " + c.sectorEqms.join("/") + " — desative a célula no RNC (DEA UCELL) antes"
+        );
+        if (rest) act.push("// 3G: reative a célula da ULOCELL " + c.localCellId + " no RNC (ACT UCELL)");
+      } else {
+        dea.push("DEA CELL:LOCALCELLID=" + c.localCellId + ";");
+        act.push(
+          rest ? "ACT CELL:LOCALCELLID=" + c.localCellId + ";" : "// CELL " + c.localCellId + " ficou sem SECTOREQM: continua desativada"
+        );
+      }
+    });
+    if ((eqR.length || secR.length) && !dea.length)
+      out.warn.push(
+        "Nenhuma célula encontrada nos SECTOR/SECTOREQM da lixeira: confira LST CELL / EUCELLSECTOREQM / ULOCELLSECTOREQM antes de rodar."
+      );
+    var block = function (cmd, why) {
+      if (!why) return cmd;
+      out.warn.push(cmd.replace(/;$/, "") + ": " + why + ".");
+      return "// " + cmd + "   ← bloqueado: " + why;
+    };
+    var eqC = eqR.map(function (id) {
+      return "RMV SECTOREQM:SECTOREQMID=" + id + ";";
+    });
+    var secC = secR.map(function (id) {
+      var keep = eqsUsingSector(id).filter(function (e) {
+        return eqR.indexOf(e) < 0;
+      });
+      return block(
+        "RMV SECTOR:SECTORID=" + id + ";",
+        keep.length ? "ainda usado pelo SECTOREQM " + keep.join(", ") + " (ponha na lixeira também)" : ""
+      );
+    });
+    var rruC = rruR.map(function (k) {
+      var u = phys.rrus[k],
+        p = k.split("_");
+      return "RMV RRU:CN=" + (u ? u.cab : p[0]) + ",SRN=" + (u ? u.srn : p[1]) + ",SN=" + (u ? u.slot : p[2]) + ";";
+    });
+    var chC = chR.map(function (no) {
+      var keep = chainRrus(no).filter(function (u) {
+        return rruR.indexOf(u.k) < 0;
+      });
+      return block(
+        "RMV RRUCHAIN:RCN=" + no + ";",
+        keep.length
+          ? "a RRU " +
+              keep
+                .map(function (u) {
+                  return u.cab + "/" + u.srn + "/" + u.slot;
+                })
+                .join(", ") +
+              " ainda está nesta chain (ponha a RRU na lixeira também)"
+          : ""
+      );
+    });
+    var brdC = brdR.map(function (k) {
+      var p = k.split("_"),
+        keep = effChainNos().filter(function (no) {
+          var c = chainOf(no);
+          return c && rkey(c.cab, c.srn, c.slot) === k && chR.indexOf(String(no)) < 0;
+        });
+      return block(
+        "RMV BRD:CN=" + p[0] + ",SRN=" + p[1] + ",SN=" + p[2] + ";",
+        keep.length ? "ainda tem RRU Chain " + keep.join(", ") + " nesta placa (ponha a chain na lixeira também)" : ""
+      );
+    });
+    var cmds = ["// Remoção: " + keys.map(rmvTxt).join(" · ")];
+    [dea, eqC, secC, rruC, chC, brdC, act].forEach(function (g) {
+      if (g.length) {
+        cmds = cmds.concat(g);
+        cmds.push("");
+      }
+    });
+    while (cmds.length && cmds[cmds.length - 1] === "") cmds.pop();
+    out.cmds = cmds;
+    return out;
+  }
+  // botão da lixeira num card/porta do diagrama (marca/desmarca a remoção)
+  function rmvBtn(key, what) {
+    var on = !!rmvSet[key];
+    return (
+      '<span class="pdel' +
+      (on ? " on" : "") +
+      '" data-rmv="' +
+      escapeHtml(key) +
+      '" title="' +
+      escapeHtml(on ? "Desfazer a remoção de " + what : "Remover " + what + " (vai para o script de remoção)") +
+      '">' +
+      (on ? "↺" : TRASH_SVG) +
+      "</span>"
+    );
+  }
+  var TRASH_SVG =
+    '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M6 1h4l1 1h3v2H2V2h3zM3 5h10l-1 10H4zm3 2v6h1V7zm3 0v6h1V7z"/></svg>';
+  // lista dos itens na lixeira (com desfazer)
+  function renderRmvOps() {
+    var box = $("rmvOpsBox");
+    if (!box) return;
+    var ks = Object.keys(rmvSet);
+    box.innerHTML = ks.length
+      ? '<div class="cho-h">Remoções (lixeira)</div>' +
+        ks
+          .map(function (k) {
+            return (
+              '<div class="cho-r"><span class="cho-k ant del">remover</span> ' +
+              escapeHtml(rmvTxt(k)) +
+              ' <button class="ghost sm" type="button" data-rmvundo="' +
+              escapeHtml(k) +
+              '">desfazer</button></div>'
+            );
+          })
+          .join("")
+      : "";
+  }
   // todos os comandos de edição da Conexão física (chains, nomes de RRU, antenas)
   function modCmds() {
     var out = chainCmdsOrdered().cmds.slice();
@@ -3816,6 +4120,11 @@
       if (out.length) out.push("");
       out = out.concat(ac);
     }
+    var rc = rmvCmds().cmds;
+    if (rc.length) {
+      if (out.length) out.push("");
+      out = out.concat(rc);
+    }
     return out;
   }
   // atualiza a caixa de comandos da Conexão física e os avisos
@@ -3824,7 +4133,7 @@
       bad = Object.keys(rruEdits).filter(function (k) {
         return phys && phys.rrus[k] && !validName(rruEdits[k]);
       });
-    $("modBox").style.display = c.length || chainOps.length || antOps.length ? "" : "none";
+    $("modBox").style.display = c.length || chainOps.length || antOps.length || Object.keys(rmvSet).length ? "" : "none";
     $("modCmds").textContent = c.join("\n");
     var warn = [];
     if (bad.length)
@@ -3843,7 +4152,7 @@
     antOps.forEach(function (o) {
       if (o.bad) warn.push("Troca de porta ignorada (" + antOpTxt(o) + "): " + o.bad + ".");
     });
-    warn = warn.concat(antCmds().warn);
+    warn = warn.concat(antCmds().warn, rmvCmds().warn);
     if (chainCmdsOrdered().cyc)
       warn.push(
         "Troca circular de portas entre RRU Chains: os comandos não conseguem liberar a porta antes de ocupar. Passe uma das chains por uma porta livre."
@@ -3852,6 +4161,7 @@
     $("modWarn").className = warn.length ? "msg warn" : "msg";
     renderChainOps();
     renderAntOps();
+    renderRmvOps();
   }
   // desenha o diagrama da Conexão física (colunas placa → chain → RRU → setor → célula) e liga os eventos
   function renderPhys(keepView) {
@@ -3871,7 +4181,7 @@
         }))
     ) {
       stage.innerHTML =
-        '<p class="empty-note u-p-16">Inclua LST RRUCHAIN, LST RRU, DSP SECTOR e LST SECTOREQM na rodada 1 para montar o diagrama.</p>';
+        '<p class="empty-note u-p-16">Inclua LST RRUCHAIN, LST RRU, LST SECTOR e LST SECTOREQM na rodada 1 (e a rodada 2 para as portas dos setores) para montar o diagrama.</p>';
       $("modBox").style.display = "none";
       $("ptWrap").innerHTML = "";
       $("physSelInfo").textContent = "";
@@ -3891,12 +4201,16 @@
     M.order.B.forEach(function (id) {
       var b = M.nodes[id],
         bd = boards[key(b.cab, b.srn, b.slot)] || {};
+      var bbpRm = isBbpBoard(bd);
       h.push(
-        '<div class="pcard" data-node="' +
+        '<div class="pcard' +
+          (rmvSet["brd:" + b.k] ? " rmv" : "") +
+          '" data-node="' +
           E(id) +
           '" style="border-left:5px solid ' +
           physColorForBoardKey(b.k) +
           '"><div class="pc-t">' +
+          (bbpRm ? rmvBtn("brd:" + b.k, "a placa " + (bd.mfrType || bd.configType || "BBP") + " (RMV BRD)") : "") +
           E(bd.mfrType || bd.configType || "Placa") +
           '</div><div class="pc-s">CN' +
           E(b.cab) +
@@ -3928,7 +4242,8 @@
         }
         h.push(
           '<div class="pport r bpt' +
-            (c.isNew ? " newch" : c.moved ? " movedch" : "") +
+            (c.isNew ? " newch" : c.moved ? " movedch" : " hasch") +
+            (rmvSet["chain:" + c.no] ? " rmvch" : "") +
             '" data-n="bp:' +
             E(b.k + "_" + p) +
             '">Porta ' +
@@ -3944,7 +4259,9 @@
             E(c.no) +
             ' e ligar em outra porta">' +
             UNPLUG_SVG +
-            "</span></div>"
+            "</span>" +
+            (c.isNew || c.moved ? "" : rmvBtn("chain:" + c.no, "a RRU Chain " + c.no + " (RMV RRUCHAIN)")) +
+            "</div>"
         );
       });
       h.push("</div>");
@@ -4034,6 +4351,7 @@
       h.push(
         '<div class="pcard' +
           (prevU ? " cascaded" : "") +
+          (rmvSet["rru:" + u.k] ? " rmv" : "") +
           '" data-node="' +
           E(id) +
           '" style="border-left:5px solid ' +
@@ -4046,6 +4364,7 @@
           inTxt +
           "</div>" +
           '<div class="pc-t">' +
+          rmvBtn("rru:" + u.k, "a RRU " + u.cab + "/" + u.srn + "/" + u.slot + " (RMV RRU)") +
           E(mdl || u.type || "RRU") +
           ' <span class="pt">' +
           E(u.type || "") +
@@ -4118,19 +4437,20 @@
       var s = M.nodes[id].s,
         bf = bandFromSector(s);
       h.push(
-        '<div class="pcard" data-node="' +
+        '<div class="pcard' +
+          (rmvSet["sec:" + s.id] ? " rmv" : "") +
+          '" data-node="' +
           E(id) +
-          '"><div class="pc-t">SECTOR ' +
+          '"><div class="pc-t">' +
+          rmvBtn("sec:" + s.id, "o SECTOR " + s.id + " (RMV SECTOR; as células dele saem com DEA)") +
+          "SECTOR " +
           E(s.id) +
           ' <span class="pt">' +
-          E(s.modes.join("/")) +
+          E(s.name || s.modes.join("/")) +
           "</span></div>" +
           (bf ? '<div class="pc-b">' + E(bf) + "</div>" : "") +
-          '<div class="pc-s">RX ' +
-          E(freqTxt(s.rx)) +
-          "<br>TX " +
-          E(freqTxt(s.tx)) +
-          "</div>"
+          (s.tx || s.rx ? '<div class="pc-s">RX ' + E(freqTxt(s.rx)) + "<br>TX " + E(freqTxt(s.tx)) + "</div>" : "") +
+          (!s.antsRead ? '<div class="tag-warn pc-s">portas: rode a rodada 2 (LST SECTOR:SECTORID=' + E(s.id) + ")</div>" : "")
       );
       s.ants.forEach(function (a) {
         var u = phys.rrus[a.k],
@@ -4223,9 +4543,13 @@
     M.order.E.forEach(function (id) {
       var e = M.nodes[id].e;
       h.push(
-        '<div class="pcard" data-node="' +
+        '<div class="pcard' +
+          (rmvSet["eq:" + e.id] ? " rmv" : "") +
+          '" data-node="' +
           E(id) +
-          '"><div class="pc-t">SECTOREQM ' +
+          '"><div class="pc-t">' +
+          rmvBtn("eq:" + e.id, "o SECTOREQM " + e.id + " (RMV SECTOREQM; as células dele saem com DEA)") +
+          "SECTOREQM " +
           E(e.id) +
           ' <span class="pt">Sector ' +
           E(e.sector) +
@@ -4304,7 +4628,7 @@
             ) +
             "</div>"
         );
-      if (e.fromSector) h.push('<div class="pc-s muted">(portas do DSP SECTOR)</div>');
+      if (e.fromSector) h.push('<div class="pc-s muted">(portas do SECTOR)</div>');
       h.push('<div class="pport r" data-n="eo:' + E(e.id) + '">células</div></div>');
     });
     h.push("</div>");
@@ -4786,7 +5110,7 @@
     var w = $("physWrap"),
       drag = null;
     w.addEventListener("mousedown", function (e) {
-      if (e.button !== 0 || e.target.closest("input,button,textarea,select,.pbtn,.aundo")) return;
+      if (e.button !== 0 || e.target.closest("input,button,textarea,select,.pbtn,.aundo,.pdel")) return;
       drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false };
       w.classList.add("grabbing");
       e.preventDefault();
@@ -4883,6 +5207,15 @@
       }
     });
     $("physStage").addEventListener("click", function (e) {
+      var rb = e.target.closest(".pdel");
+      if (rb && phys && !rewire && !antWire) {
+        e.stopPropagation();
+        var rk = rb.getAttribute("data-rmv");
+        if (rmvSet[rk]) delete rmvSet[rk];
+        else rmvSet[rk] = 1;
+        renderPhys(true);
+        return;
+      }
       var ux = e.target.closest(".aundo");
       if (ux && phys) {
         e.stopPropagation();
@@ -4946,6 +5279,12 @@
       }
     });
     $("antRemove").addEventListener("click", removeAntWire);
+    $("rmvOpsBox").addEventListener("click", function (e) {
+      var u = e.target.closest("[data-rmvundo]");
+      if (!u) return;
+      delete rmvSet[u.getAttribute("data-rmvundo")];
+      renderPhys(true);
+    });
     $("antOpsBox").addEventListener("click", function (e) {
       var u = e.target.closest("[data-antundo]");
       if (!u) return;
@@ -4964,6 +5303,7 @@
       rruEdits = {};
       chainOps = [];
       antOps = [];
+      rmvSet = {};
       applyAntOps();
       renderPhys(true);
       renderConsolidated();
@@ -5196,6 +5536,7 @@
   window.PL_TOOL.getRru = function () {
     var o = JSON.parse(JSON.stringify(rruEdits));
     if (chainOps.length) o.__chains = JSON.parse(JSON.stringify(chainOps));
+    if (Object.keys(rmvSet).length) o.__rmv = Object.keys(rmvSet);
     if (antOps.length)
       o.__ants = antOps.map(function (x) {
         return { id: x.id, kind: x.kind, sec: x.sec, eq: x.eq, from: x.from, to: x.to };
@@ -5208,6 +5549,11 @@
     delete o.__chains;
     antOps = Array.isArray(o.__ants) ? o.__ants : [];
     delete o.__ants;
+    rmvSet = {};
+    (Array.isArray(o.__rmv) ? o.__rmv : []).forEach(function (k) {
+      rmvSet[k] = 1;
+    });
+    delete o.__rmv;
     antOpSeq = antOps.reduce(function (m, x) {
       return Math.max(m, +x.id || 0);
     }, 0);
