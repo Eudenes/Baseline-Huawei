@@ -136,7 +136,10 @@
     "#pane-mml .mm-sug div{padding:6px 10px;cursor:pointer;border-bottom:1px solid var(--c-line2);font-size:12.5px}#pane-mml .mm-sug div.on,#pane-mml .mm-sug div:hover{background:var(--c-alt)}",
     "#pane-mml .mm-sug b{font-family:var(--mono)}#pane-mml .mm-sug small{display:block;color:var(--c-muted);font-size:11px}",
     "#pane-mml .mm-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px;color:var(--c-muted);margin:8px 0;min-height:18px}",
-    "#pane-mml .mm-meta b{color:var(--c-text)}",
+    "#pane-mml .mm-meta b{color:var(--c-text)}#pane-mml .mm-meta[hidden]{display:none}",
+    "#pane-mml .mm-edh{display:flex;align-items:center;gap:12px;flex-wrap:nowrap;margin-bottom:10px}#pane-mml .mm-edh h2{white-space:nowrap;margin:0}",
+    "#pane-mml .mm-edh .mm-bar{flex:1;min-width:0;flex-wrap:nowrap}#pane-mml .mm-edh .mm-sw{margin-left:4px;white-space:nowrap}",
+    "#pane-mml #mmlSt{margin-left:auto;text-align:right}",
     "#pane-mml .mm-risk{font-size:11px;font-weight:700;border-radius:10px;padding:1px 8px;background:var(--c-warnbg);color:var(--c-warn)}#pane-mml .mm-risk.r3{background:var(--c-danger);color:#fff}",
     "#pane-mml .mm-sw{margin-left:auto;display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:600;color:var(--c-text);cursor:pointer}",
     // grade de parâmetros (rótulo à direita, controle ao lado — como no MAE)
@@ -202,14 +205,15 @@
     '<div class="mm-split" id="mmlSplit" title="Arraste para aumentar ou diminuir a área da resposta (duplo clique volta ao padrão)"></div>' +
     // ----- direita, embaixo: editor
     '<section class="step mm-ed">' +
-    '<div class="step-head"><span class="step-num">2</span><h2>Editor de comando</h2>' +
-    '<label class="mm-sw"><input type="checkbox" id="mmlAll"> Mostrar opcionais</label></div>' +
-    '<div class="mm-bar u-mt-8">' +
+    // cabeçalho do editor numa linha só: título · comando (ocupa o resto) · Executar · Mostrar opcionais (v8.12)
+    '<div class="step-head mm-edh"><span class="step-num">2</span><h2>Editor de comando</h2>' +
+    '<div class="mm-bar">' +
     '<span class="mm-star" id="mmlFav" title="Favoritar">☆</span>' +
     '<div class="mm-q"><input id="mmlQ" type="text" autocomplete="off" spellcheck="false" placeholder="Digite o comando (ex.: LST CELL) ou cole uma linha MML e Enter"><div class="mm-sug" id="mmlSug" hidden></div></div>' +
     '<span class="mm-risk" id="mmlRisk" hidden></span>' +
     '<button class="run" type="button" id="mmlRun" title="Roda o script (ou só as linhas selecionadas). Só LST/DSP: resposta aqui. Com alteração: janela de execução, com confirmação.">▶ Executar</button>' +
     "</div>" +
+    '<label class="mm-sw"><input type="checkbox" id="mmlAll"> Mostrar opcionais</label></div>' +
     '<div class="mm-meta" id="mmlMeta" hidden></div>' +
     '<div class="mm-grid" id="mmlForm"><div class="empty-note mm-empty">Escolha um comando na árvore ou digite acima.</div></div>' +
     '<div class="mm-split" id="mmlHSplit" title="Arraste para aumentar ou diminuir o script (duplo clique volta ao padrão)"></div>' +

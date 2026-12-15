@@ -428,6 +428,12 @@
     $("btn1").click();
   };
   var round2Cmds = [];
+  // BASEBANDEQM (card abaixo do Dimensionamento BBP): bbEqs = lidos no LST BASEBANDEQM (rodada 1) [{id, tp ULDL|UL|DL, dem}]
+  // edições: bbNew = novos [{id, tp, dem, brds:[chave CN_SRN_SN]}] · bbDel = removidos {"id|tp":1} · bbBrd = placas depois da edição {"id|tp":[chaves]}
+  var bbEqs = [],
+    bbNew = [],
+    bbDel = {},
+    bbBrd = {};
   // secDet = detalhe de cada SECTOR lido na rodada 2 (LST SECTOR:SECTORID=n): { id: { name, ants:[{k,ch}], eqs:[ids] } }
   var secDet = {};
   $("btn1").addEventListener("click", function () {
@@ -469,11 +475,16 @@
       var c = "DSP BRDMFRINFO:CN=" + cab + ",SRN=" + srn + ",SN=" + slot + ";";
       if (brdCmds.indexOf(c) === -1) brdCmds.push(c);
     });
+    bbEqs = [];
+    bbNew = [];
+    bbDel = {};
+    bbBrd = {};
     (found.bbeq || []).forEach(function (r) {
       var id = col(r, "Baseband Equipment ID");
       if (id === undefined || id === "") return;
       var type = (col(r, "Baseband Equipment Type") || "").trim();
-      var tp = type === "Combined UL and DL" ? "ULDL" : type === "UL" ? "UL" : type === "DL" ? "DL" : null;
+      var tp = type === "Combined UL and DL" || type === "ULDL" ? "ULDL" : type === "UL" ? "UL" : type === "DL" ? "DL" : null;
+      if (tp) bbEqs.push({ id: String(id), tp: tp, dem: demCode(col(r, "UMTS UL Demodulation Mode")) });
       if (tp) {
         var c = "LST BASEBANDEQM:BASEBANDEQMID=" + id + ",BASEBANDEQMTYPE=" + tp + ";";
         if (bbCmds.indexOf(c) === -1) bbCmds.push(c);
@@ -1325,6 +1336,7 @@
     renderLegend();
     renderDetails();
     renderBbp();
+    renderBbeq();
     var wrap = $("resultWrap");
     if (!allRows.length) {
       wrap.innerHTML = '<p class="empty-note">Ainda não há nada processado. Comece pela rodada 1.</p>';
@@ -1577,6 +1589,10 @@
     antOps = [];
     rmvSet = {};
     secDet = {};
+    bbEqs = [];
+    bbNew = [];
+    bbDel = {};
+    bbBrd = {};
     antWire = null;
     rewire = null;
     physDirty = true;
@@ -6375,6 +6391,383 @@
     });
     return out.length ? out.map(E).join(html ? "<br>" : " | ") : "—";
   }
+  // ================= BASEBANDEQM (aba 5 · card abaixo do Dimensionamento BBP) =================
+  // UMTS UL Demodulation Mode: texto do LST → valor do MML
+  var DEM_OPTS = [
+    ["NULL", "NULL"],
+    ["DEM_2_CHAN", "2-Channels Demodulation Mode"],
+    ["DEM_4_CHAN", "4-Channels Demodulation Mode"],
+    ["DEM_ECON_4_CHAN", "Economical 4-Channels Demodulation Mode"],
+    ["DEM_ADPT_CHAN", "Self-adaption Demodulation Mode"]
+  ];
+  function demCode(t) {
+    t = String(t || "").trim();
+    for (var i = 0; i < DEM_OPTS.length; i++)
+      if (DEM_OPTS[i][0] === t || DEM_OPTS[i][1].toLowerCase() === t.toLowerCase()) return DEM_OPTS[i][0];
+    return "NULL";
+  }
+  var TP_TXT = { ULDL: "Combined UL and DL", UL: "UL", DL: "DL" };
+  // tipo (ULDL/UL/DL) a partir do rótulo guardado na placa ("Combined UL and DL")
+  function tpOfLabel(l) {
+    l = String(l || "");
+    return /combined|ULDL/i.test(l) ? "ULDL" : /^UL$/i.test(l.trim()) ? "UL" : /^DL$/i.test(l.trim()) ? "DL" : "";
+  }
+  function bbKey(id, tp) {
+    return String(id) + "|" + tp;
+  }
+  // placas lidas (rodada 2) de um Baseband Equipment + tipo
+  function bbOrigBrds(id, tp) {
+    return sortedBoards()
+      .filter(function (b) {
+        return b.basebandList.some(function (x) {
+          return x.id === String(id) && (tpOfLabel(x.type) === tp || !tpOfLabel(x.type));
+        });
+      })
+      .map(function (b) {
+        return key(b.cab, b.srn, b.slot);
+      });
+  }
+  // lista efetiva (lidos + novos), com as placas antes e depois das edições
+  function bbList() {
+    var out = bbEqs.map(function (e) {
+      var k = bbKey(e.id, e.tp),
+        o = bbOrigBrds(e.id, e.tp);
+      return {
+        k: k,
+        id: e.id,
+        tp: e.tp,
+        dem: e.dem,
+        orig: o,
+        brds: bbBrd[k] ? bbBrd[k].slice() : o.slice(),
+        del: !!bbDel[k],
+        isNew: false
+      };
+    });
+    bbNew.forEach(function (n) {
+      out.push({ k: bbKey(n.id, n.tp), id: n.id, tp: n.tp, dem: n.dem, orig: [], brds: n.brds.slice(), del: false, isNew: true });
+    });
+    return out.sort(function (a, b) {
+      return +a.id - +b.id || a.tp.localeCompare(b.tp);
+    });
+  }
+  // placas BBP do site (as que podem entrar num Baseband Equipment)
+  function bbpBoards() {
+    return sortedBoards().filter(isBbpBoard);
+  }
+  function brdTxt(k) {
+    var b = boards[k],
+      p = k.split("_");
+    return p.join("/") + (b ? " · " + (b.mfrType || b.configType || "") : "");
+  }
+  // células que usam o Baseband Equipment (pelo ID)
+  function bbCells(id) {
+    return sortedCells().filter(function (c) {
+      return c.basebandIds.indexOf(String(id)) >= 0;
+    });
+  }
+  // próximo BASEBANDEQMID livre (0~23)
+  function bbNextId() {
+    var used = {};
+    bbList().forEach(function (e) {
+      used[e.id] = 1;
+    });
+    for (var i = 0; i <= 23; i++) if (!used[String(i)]) return String(i);
+    return "";
+  }
+  // comandos: ADD dos novos → MOD OPMODE=ADD das placas que entram → MOD OPMODE=DELETE das que saem → RMV dos removidos.
+  // Placa entra antes de sair (o Baseband Equipment nunca fica sem placa no meio do script). Bloqueado sai comentado + aviso.
+  function bbCmds() {
+    var out = { cmds: [], warn: [] },
+      add = [],
+      mAdd = [],
+      mDel = [],
+      rmv = [];
+    var L = bbList(),
+      parts = function (k) {
+        var p = k.split("_");
+        return { cn: p[0], srn: p[1], sn: p[2] };
+      };
+    var block = function (cmd, why) {
+      out.warn.push(cmd.replace(/;$/, "") + ": " + why + ".");
+      return "// " + cmd + "   ← bloqueado: " + why;
+    };
+    L.forEach(function (e) {
+      var head = "BASEBANDEQMID=" + e.id + ",BASEBANDEQMTYPE=" + e.tp;
+      if (e.isNew) {
+        var clash = L.filter(function (o) {
+          return o !== e && !o.del && o.id === e.id && (o.tp === e.tp || o.tp === "ULDL" || e.tp === "ULDL");
+        });
+        if (!e.brds.length) return out.warn.push("Novo BASEBANDEQM " + e.id + " (" + e.tp + ") sem placa: escolha ao menos uma.");
+        var c =
+          "ADD BASEBANDEQM:" +
+          head +
+          (e.tp === "DL" ? "" : ",UMTSDEMMODE=" + (e.dem || "NULL")) + // UMTSDEMMODE só existe para UL/ULDL
+          e.brds
+            .slice(0, 6)
+            .map(function (k, i) {
+              var q = parts(k);
+              return ",CN" + (i + 1) + "=" + q.cn + ",SRN" + (i + 1) + "=" + q.srn + ",SN" + (i + 1) + "=" + q.sn;
+            })
+            .join("") +
+          ";";
+        add.push(clash.length ? block(c, "o ID " + e.id + " já existe como " + clash[0].tp) : c);
+        if (e.brds.length > 6) out.warn.push("BASEBANDEQM " + e.id + ": o MAE aceita no máximo 6 placas (as demais ficaram de fora).");
+        return;
+      }
+      if (e.del) {
+        var cl = bbCells(e.id);
+        var r = "RMV BASEBANDEQM:" + head + ";";
+        rmv.push(
+          cl.length
+            ? block(
+                r,
+                "usado pelas células " +
+                  cl
+                    .map(function (c) {
+                      return cellTech(c) + " " + c.localCellId;
+                    })
+                    .join(", ") +
+                  " (troque o baseband delas antes)"
+              )
+            : r
+        );
+        return;
+      }
+      e.brds.forEach(function (k) {
+        if (e.orig.indexOf(k) >= 0) return;
+        var q = parts(k);
+        mAdd.push("MOD BASEBANDEQM:" + head + ",OPMODE=ADD,CN=" + q.cn + ",SRN=" + q.srn + ",SN=" + q.sn + ";");
+      });
+      e.orig.forEach(function (k) {
+        if (e.brds.indexOf(k) >= 0) return;
+        var q = parts(k),
+          c = "MOD BASEBANDEQM:" + head + ",OPMODE=DELETE,CN=" + q.cn + ",SRN=" + q.srn + ",SN=" + q.sn + ";";
+        mDel.push(e.brds.length ? c : block(c, "o BASEBANDEQM " + e.id + " ficaria sem placa (use a lixeira para remover o baseband)"));
+      });
+      if (e.brds.length > 6) out.warn.push("BASEBANDEQM " + e.id + ": mais de 6 placas (o MAE aceita no máximo 6).");
+    });
+    var all = [add, mAdd, mDel, rmv].filter(function (g) {
+      return g.length;
+    });
+    all.forEach(function (g, i) {
+      out.cmds = out.cmds.concat(g);
+      if (i < all.length - 1) out.cmds.push("");
+    });
+    return out;
+  }
+  // card BASEBANDEQM: uma linha por Baseband Equipment (ID + tipo) com as placas editáveis, células e lixeira
+  function renderBbeq() {
+    var wrap = $("bbeqWrap");
+    if (!wrap) return;
+    var E = escapeHtml,
+      L = bbList(),
+      bbps = bbpBoards(),
+      r2 = det2Ready;
+    if (!L.length && !bbps.length) {
+      wrap.innerHTML = '<p class="empty-note">Sem BASEBANDEQM lido. Inclua LST BASEBANDEQM na rodada 1 e rode a rodada 2.</p>';
+    } else {
+      wrap.innerHTML =
+        (r2 ? "" : '<p class="msg warn">Placas de cada baseband: rode a rodada 2 (LST BASEBANDEQM:BASEBANDEQMID=…).</p>') +
+        '<table class="bbeq-t"><thead><tr><th>Baseband ID</th><th>Tipo</th><th>Demodulação UMTS</th><th>Placas (process units)</th><th>Células</th><th>Situação</th><th></th></tr></thead><tbody>' +
+        (L.length
+          ? L.map(function (e) {
+              var cl = bbCells(e.id),
+                chg = e.isNew ? "novo" : e.del ? "remover" : e.brds.join() !== e.orig.join() ? "alterado" : "";
+              var chips = e.brds
+                .map(function (k) {
+                  var nw = e.orig.indexOf(k) < 0;
+                  return (
+                    '<span class="bbeq-chip' +
+                    (nw ? " nw" : "") +
+                    '">' +
+                    E(brdTxt(k)) +
+                    (e.del
+                      ? ""
+                      : ' <span class="bbeq-x" data-bbrm="' +
+                        E(e.k) +
+                        '" data-b="' +
+                        E(k) +
+                        '" title="Tirar esta placa do baseband">✕</span>') +
+                    "</span>"
+                  );
+                })
+                .concat(
+                  e.orig
+                    .filter(function (k) {
+                      return e.brds.indexOf(k) < 0;
+                    })
+                    .map(function (k) {
+                      return (
+                        '<span class="bbeq-chip out">' +
+                        E(brdTxt(k)) +
+                        ' <span class="bbeq-x" data-bbback="' +
+                        E(e.k) +
+                        '" data-b="' +
+                        E(k) +
+                        '" title="Desfazer: a placa volta">↺</span></span>'
+                      );
+                    })
+                )
+                .join("");
+              var free = bbps.filter(function (b) {
+                return e.brds.indexOf(key(b.cab, b.srn, b.slot)) < 0;
+              });
+              var sel =
+                e.del || !free.length
+                  ? ""
+                  : '<select class="bbeq-add" data-bbadd="' +
+                    E(e.k) +
+                    '"><option value="">+ placa…</option>' +
+                    free
+                      .map(function (b) {
+                        var k = key(b.cab, b.srn, b.slot);
+                        return '<option value="' + E(k) + '">' + E(brdTxt(k)) + "</option>";
+                      })
+                      .join("") +
+                    "</select>";
+              return (
+                '<tr data-bb="' +
+                E(e.k) +
+                '"' +
+                (e.del ? ' class="bbeq-del"' : e.isNew ? ' class="bbeq-new"' : "") +
+                "><td><b>" +
+                E(e.id) +
+                "</b></td><td>" +
+                E(TP_TXT[e.tp] || e.tp) +
+                "</td><td>" +
+                E(e.tp === "DL" ? "—" : e.dem) +
+                '</td><td><div class="bbeq-brds">' +
+                (chips || (r2 || e.isNew ? '<span class="muted">sem placa</span>' : '<span class="muted">rode a rodada 2</span>')) +
+                sel +
+                "</div></td><td>" +
+                E(
+                  cl
+                    .map(function (c) {
+                      return cellTech(c) + " " + c.localCellId;
+                    })
+                    .join(", ") || "—"
+                ) +
+                "</td><td>" +
+                (chg ? '<span class="tag-warn">' + chg + "</span>" : "") +
+                '</td><td><button class="' +
+                (e.del || e.isNew ? "ghost" : "danger") +
+                ' sm" type="button" data-bbdel="' +
+                E(e.k) +
+                '" title="' +
+                (e.isNew ? "Tirar o BASEBANDEQM novo" : e.del ? "Desfazer a remoção" : "Remover este BASEBANDEQM (RMV BASEBANDEQM)") +
+                '">' +
+                (e.del ? "↺ desfazer" : e.isNew ? "✕ tirar" : "🗑") +
+                "</button></td></tr>"
+              );
+            }).join("")
+          : '<tr><td colspan="7" class="muted">Nenhum BASEBANDEQM lido.</td></tr>') +
+        "</tbody></table>";
+    }
+    // formulário do novo BASEBANDEQM
+    var nf = $("bbeqNewBrd");
+    if (nf) {
+      var cur = nf.value;
+      nf.innerHTML =
+        '<option value="">placa…</option>' +
+        bbps
+          .map(function (b) {
+            var k = key(b.cab, b.srn, b.slot);
+            return '<option value="' + E(k) + '"' + (k === cur ? " selected" : "") + ">" + E(brdTxt(k)) + "</option>";
+          })
+          .join("");
+      if (
+        !$("bbeqNewId").value ||
+        bbList().some(function (e) {
+          return e.id === $("bbeqNewId").value;
+        })
+      )
+        $("bbeqNewId").value = bbNextId();
+      $("bbeqNewDem").disabled = $("bbeqNewTp").value === "DL";
+    }
+    var c = bbCmds();
+    $("bbeqBox").style.display = c.cmds.length || c.warn.length ? "" : "none";
+    $("bbeqCmds").textContent = c.cmds.join("\n");
+    $("bbeqWarn").textContent = c.warn.join(" · ");
+    $("bbeqWarn").className = c.warn.length ? "msg warn" : "msg";
+  }
+  // eventos do card BASEBANDEQM
+  (function bbeqEvents() {
+    var sec = $("bbeqSec");
+    if (!sec) return;
+    function brdsOf(k) {
+      var e = bbList().filter(function (x) {
+        return x.k === k;
+      })[0];
+      return e ? e : null;
+    }
+    // grava a nova lista de placas do baseband (novo: no próprio item; lido: em bbBrd, ou limpa se voltou ao original)
+    function setBrds(k, list) {
+      var n = bbNew.filter(function (x) {
+        return bbKey(x.id, x.tp) === k;
+      })[0];
+      if (n) n.brds = list;
+      else {
+        var e = brdsOf(k);
+        if (e && list.join() === e.orig.join()) delete bbBrd[k];
+        else bbBrd[k] = list;
+      }
+      renderBbeq();
+    }
+    sec.addEventListener("click", function (ev) {
+      var t = ev.target,
+        k;
+      if ((k = t.getAttribute("data-bbrm"))) {
+        var e = brdsOf(k);
+        if (e)
+          setBrds(
+            k,
+            e.brds.filter(function (x) {
+              return x !== t.getAttribute("data-b");
+            })
+          );
+      } else if ((k = t.getAttribute("data-bbback"))) {
+        var e2 = brdsOf(k);
+        if (e2) setBrds(k, e2.brds.concat([t.getAttribute("data-b")]));
+      } else if ((k = t.getAttribute("data-bbdel"))) {
+        var ni = bbNew.findIndex(function (x) {
+          return bbKey(x.id, x.tp) === k;
+        });
+        if (ni >= 0) bbNew.splice(ni, 1);
+        else if (bbDel[k]) delete bbDel[k];
+        else bbDel[k] = 1;
+        renderBbeq();
+      } else if (t.id === "bbeqNewAdd") {
+        var id = $("bbeqNewId").value.trim(),
+          tp = $("bbeqNewTp").value,
+          b = $("bbeqNewBrd").value;
+        if (!/^\d+$/.test(id) || +id > 23) return ($("bbeqNewMsg").textContent = "ID de 0 a 23.");
+        if (!b) return ($("bbeqNewMsg").textContent = "Escolha a placa.");
+        if (
+          bbList().some(function (e) {
+            return e.k === bbKey(id, tp);
+          })
+        )
+          return ($("bbeqNewMsg").textContent = "BASEBANDEQM " + id + " (" + tp + ") já existe.");
+        $("bbeqNewMsg").textContent = "";
+        bbNew.push({ id: id, tp: tp, dem: tp === "DL" ? "" : $("bbeqNewDem").value, brds: [b] });
+        $("bbeqNewId").value = "";
+        renderBbeq();
+      } else if (t.id === "bbeqReset") {
+        bbNew = [];
+        bbDel = {};
+        bbBrd = {};
+        renderBbeq();
+      } else if (t.id === "bbeqCopy") copyText($("bbeqCmds").textContent, t);
+    });
+    sec.addEventListener("change", function (ev) {
+      var t = ev.target,
+        k = t.getAttribute("data-bbadd");
+      if (k && t.value) {
+        var e = brdsOf(k);
+        if (e) setBrds(k, e.brds.concat([t.value]));
+      } else if (t.id === "bbeqNewTp") $("bbeqNewDem").disabled = t.value === "DL";
+    });
+  })();
   // card Dimensionamento BBP (situação de cada grupo de placas)
   function renderBbp() {
     var wrap = $("bbpWrap");

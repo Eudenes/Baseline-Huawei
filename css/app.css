@@ -765,3 +765,15 @@ button.sm{ padding:3px 9px; font-size:12px }
 .u-w-auto{width:auto!important}
 .u-ws-normal{white-space:normal!important}
 .u-ws-nowrap{white-space:nowrap!important}
+/* Aba 5 · BASEBANDEQM */
+#bbeqSec .bbeq-brds{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#bbeqSec .bbeq-chip{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12px;border:1px solid var(--c-border);border-radius:5px;padding:2px 7px;background:var(--c-surface)}
+#bbeqSec .bbeq-chip.nw{border-color:var(--c-ok);background:var(--c-okbg)}
+#bbeqSec .bbeq-chip.out{border-color:var(--c-danger-bd);background:var(--c-danger-bg);color:var(--c-danger);text-decoration:line-through}
+#bbeqSec .bbeq-x{cursor:pointer;font-weight:700;color:var(--c-danger);text-decoration:none}
+#bbeqSec .bbeq-x:hover{transform:scale(1.2)}
+#bbeqSec .bbeq-add{font-size:12px;padding:2px 4px}
+#bbeqSec tr.bbeq-del td{background:var(--c-danger-bg2);color:var(--c-danger)}
+#bbeqSec tr.bbeq-new td{background:var(--c-okbg)}
+#bbeqSec .bbeq-id{width:64px}
+#bbeqSec .toolbar label{display:flex;gap:6px;align-items:center;font-size:13px}

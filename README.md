@@ -345,6 +345,19 @@ A aba trocou de nome e de lugar com a 11 (Relatórios de RanSharing).
     Lista de células com checkbox acima do script (**Marcar todas / Desmarcar todas**): só as marcadas entram (USAC, LAC,
     DEA/MOD UCELLSETUP/ACT e licença). A marcação é a mesma da coluna **Criar** da seção 8 e fica salva por site.
 
+## Placas & Células (aba 5) — BASEBANDEQM (v8.12)
+
+Card abaixo do Dimensionamento BBP. Uma linha por Baseband Equipment (ID + tipo ULDL/UL/DL, lido no `LST BASEBANDEQM` da rodada 1)
+com a demodulação UMTS, as **placas** (process units, da rodada 2 `LST BASEBANDEQM:BASEBANDEQMID=…`) e as células que usam o ID.
+- **+ placa…** põe uma placa BBP no baseband (verde) · **✕** tira (fica riscada, **↺** desfaz) · **🗑** remove o baseband · **Novo BASEBANDEQM**:
+  ID (sugere o próximo livre, 0~23), tipo, demodulação UMTS (não vale para DL) e a 1ª placa.
+- Script (com **▶ Executar no site**, que aceita mudar a ordem depois de uma falha):
+  1. `ADD BASEBANDEQM:BASEBANDEQMID=n,BASEBANDEQMTYPE=…,UMTSDEMMODE=…,CN1=,SRN1=,SN1=…;` (até 6 placas);
+  2. `MOD BASEBANDEQM:…,OPMODE=ADD,CN=,SRN=,SN=;` das placas que entram;
+  3. `MOD BASEBANDEQM:…,OPMODE=DELETE,CN=,SRN=,SN=;` das que saem (bloqueado se o baseband ficaria sem placa);
+  4. `RMV BASEBANDEQM:BASEBANDEQMID=n,BASEBANDEQMTYPE=…;` (bloqueado se alguma célula usa o ID).
+- Bloqueado sai comentado com o motivo e vira aviso. As edições valem para o site carregado (somem ao processar outra rodada 1).
+
 ## Potência — ⟳ Reler potência do site (v7.43)
 
 Botão no topo da aba 7: roda no site **só** os comandos de potência e atualiza tudo sem refazer a Rodada 1 (segundos em vez de ~1 min):
@@ -824,7 +837,8 @@ O núcleo (`SRANCONV` em `js/sran_conv.js`) não usa DOM e roda também no node:
   busca, ★ favoritos, recentes e a árvore (BBU / eNodeB / NodeB → grupos do MAE, com setas, linhas-guia e contagem).
 - **Em cima**: RESPOSTA, HISTÓRICO e AJUDA MML. **Arraste a barra** entre a resposta e o editor para aumentar/diminuir
   (duplo clique volta ao padrão; a altura fica guardada).
-- **Bloco 2 (editor)**: comando com autocomplete (ou cole uma linha MML e Enter), ☆ e **▶ Executar**; grade de parâmetros como
+- **Bloco 2 (editor)**: v8.12 — título, campo do comando, **▶ Executar** e "Mostrar opcionais" numa linha só (mais espaço para a grade);
+  o status da execução fica à direita da barra da resposta. Comando com autocomplete (ou cole uma linha MML e Enter), ☆ e **▶ Executar**; grade de parâmetros como
   no MAE (obrigatórios em vermelho com `*`, condicionais, listas, switches, escolha múltipla `ATL=NodeB&eNodeB`, faixas, avisos de risco).
 - **SCRIPT** (caixa escura, editável): um comando por linha, aceita colar listas grandes. A linha do comando aberto acompanha os
   campos; clicar numa linha abre aquele comando nos campos e na árvore (v8.11: o script não liga mais com as respostas).

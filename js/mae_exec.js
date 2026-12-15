@@ -37,6 +37,7 @@
       },
       label: "▶ Executar na RNC"
     },
+    { id: "bbeqCmds", after: "bbeqCopy", name: "Placas · BASEBANDEQM", askOnFail: true },
     { id: "modCmds", after: "copyMod", name: "Conexão física · comandos", askOnFail: true },
     { id: "retCmds", after: "retCopy", name: "Conexão física · RET", guard: "ret", askOnFail: true },
     { id: "retPortCmds", after: "retPortCopy", name: "Conexão física · porta RET", askOnFail: true },

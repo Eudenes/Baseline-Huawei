@@ -7,7 +7,7 @@
 c="width=1280, initial-scale="+(Math.round(sw/1280*1000)/1000)+", minimum-scale=0.1, maximum-scale=5, user-scalable=yes";}}catch(e){}document.write('<meta name="viewport" content="'+c+'">');})();</script>
 <title>TELEBIT RAN - Ferramenta Huawei</title>
 <link rel="icon" type="image/png" href="https://i.imgur.com/S6EvitM.png">
-<link rel="stylesheet" href="css/app.css?v=20261214a">
+<link rel="stylesheet" href="css/app.css?v=20261214d">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="js/mobile.js?v=20261210c" defer></script>
 </head>
@@ -54,7 +54,7 @@ c="width=1280, initial-scale="+(Math.round(sw/1280*1000)/1000)+", minimum-scale=
     <button type="button" id="sideToggle" title="Recolher / expandir as abas"><span class="sti">«</span><span class="stl">Recolher abas</span></button>
   </nav>
 </header>
-<script src="js/versao.js?v=20261214c"></script>
+<script src="js/versao.js?v=20261214d"></script>
 <script src="js/abas_lateral.js?v=20261212a"></script>
 
 <main class="app">
@@ -437,6 +437,25 @@ c="width=1280, initial-scale="+(Math.round(sw/1280*1000)/1000)+", minimum-scale=
     <div class="toolbar"><div class="bbp-chips" id="bbpChips"></div><span class="u-flex-1"></span><button class="primary" type="button" id="bbpExport">Exportar CSV (Excel)</button></div>
     <div id="bbpWrap"></div>
     <details><summary>Tabela de referência (planilha "dimensionamento bbp")</summary><div id="bbpRef"></div></details>
+  </section>
+  <section class="result" id="bbeqSec">
+    <h2>BASEBANDEQM — placas de cada Baseband Equipment</h2>
+    <p class="instr">Lido no LST BASEBANDEQM (rodada 1) e nas placas de cada baseband (rodada 2). <strong>+ placa…</strong> põe uma placa BBP no baseband (MOD BASEBANDEQM OPMODE=ADD), <strong>✕</strong> tira (OPMODE=DELETE), <strong>🗑</strong> remove o baseband (RMV BASEBANDEQM — só se nenhuma célula usar). Embaixo, crie um BASEBANDEQM novo (ADD). Ordem do script: ADD → placas que entram → placas que saem → RMV.</p>
+    <div id="bbeqWrap"></div>
+    <div class="toolbar u-mt-8">
+      <b>Novo BASEBANDEQM</b>
+      <label>ID <input id="bbeqNewId" type="number" min="0" max="23" class="bbeq-id"></label>
+      <label>Tipo <select id="bbeqNewTp"><option value="ULDL">ULDL (Combined UL and DL)</option><option value="UL">UL</option><option value="DL">DL</option></select></label>
+      <label>Demodulação UMTS <select id="bbeqNewDem"><option value="NULL">NULL</option><option value="DEM_2_CHAN">2 canais</option><option value="DEM_4_CHAN">4 canais</option><option value="DEM_ECON_4_CHAN">4 canais econômico</option><option value="DEM_ADPT_CHAN">Adaptativo</option></select></label>
+      <label>Placa <select id="bbeqNewBrd"></select></label>
+      <button class="ghost" type="button" id="bbeqNewAdd">+ Adicionar BASEBANDEQM</button>
+      <span class="muted u-fs-12" id="bbeqNewMsg"></span>
+    </div>
+    <div class="msg" id="bbeqWarn"></div>
+    <div id="bbeqBox" style="display:none">
+      <div class="cmd-block"><pre id="bbeqCmds"></pre><button class="copy-btn" type="button" id="bbeqCopy">Copiar comandos</button></div>
+      <div class="row"><button class="ghost" type="button" id="bbeqReset">Desfazer edições</button></div>
+    </div>
   </section>
 </div>
 
@@ -1282,7 +1301,7 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
 </footer>
 
 <script src="js/ca.js?v=20261210c"></script>
-<script src="js/placas.js?v=20261214b"></script>
+<script src="js/placas.js?v=20261214d"></script>
 <script src="js/baseline.js?v=20261210c"></script>
 <script src="js/relatorios_fonte.js?v=20261210c"></script>
 <script src="js/pw_hw.js?v=20261210c"></script>
@@ -1301,8 +1320,8 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
 <script src="js/rs_4g.js?v=20261210c"></script>
 <script src="js/pw_umts.js?v=20261211a"></script>
 <script src="js/ret_ald.js?v=20261210c"></script>
-<script src="js/mml.js?v=20261214c"></script>
-<script src="js/mae_exec.js?v=20261214a"></script>
+<script src="js/mml.js?v=20261214d"></script>
+<script src="js/mae_exec.js?v=20261214d"></script>
 <script src="js/kpi_mae.js?v=20261210c"></script>
 <script src="js/sw_cfgfile.js?v=20261211a"></script>
 <script src="js/doc_mail.js?v=20261212f"></script>
