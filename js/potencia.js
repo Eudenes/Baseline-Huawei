@@ -27,7 +27,7 @@
   var PB_TXT = { 1: ["1", "4/5", "3/5", "2/5"], 2: ["5/4", "1", "3/4", "1/2"], 4: ["5/4", "1", "3/4", "1/2"] };
   var RB = { "1.4": 6, "3": 15, "5": 25, "10": 50, "15": 75, "20": 100 };
   var BWN = { N6: 1.4, N15: 3, N25: 5, N50: 10, N75: 15, N100: 20 };
-  var DEF = { pa: -3, pb: 1, split: "half", margin: 1, defW: 40, onlyChg: false, doc: true };
+  var DEF = { pa: -3, pb: 1, split: "half", margin: 1, defW: 40, onlyChg: false, doc: true, iot: true };
   // Estado da aba (nomes curtos usados no arquivo todo):
   //   ed   = edições do usuário (g: padrão da seção 1; c: por célula; off: células fora do script; p3g: potência 3G no mesmo PA; opt: opções)
   //   text = texto da Rodada 1 (PDSCHCFG, CELLDLPCPDSCHPA…)   sel = célula clicada   last = último resultado de compute() (R)
@@ -229,6 +229,16 @@
     return a.k + "#" + a.ch;
   }
   // duas células compartilham o mesmo PA? (mesmas portas de antena ou, sem portas, a mesma RRU)
+  // potência por porta da portadora NB-IoT a partir do RS atual dela (PDSCHCFG, 0,1 dBm): 1 PRB = 12 subportadoras.
+  // NPDSCH com PA < 0 fica abaixo do NRS → o pior símbolo é o do NRS (12 × NRS); PA > 0 sobe junto. Devolve { w, txt } ou null.
+  function iotPower(cu) {
+    if (!cu || cu.rsMml == null || isNaN(+cu.rsMml)) return null;
+    var rs = +cu.rsMml / 10,
+      pa = cu.pa != null && !isNaN(+cu.pa) ? +cu.pa : 0,
+      re = Math.pow(10, rs / 10) * Math.max(1, Math.pow(10, pa / 10)), // mW por subportadora (pior caso)
+      w = (re * 12) / 1000;
+    return { w: w, txt: fmt(rs, 1) + " dBm × 12 = " + fmt(xround(w, 2)) + " W" };
+  }
   function overlap(x, y) {
     if (x.ants.length && y.ants.length) {
       var s = {};
@@ -947,7 +957,43 @@
         var iotSame = iot.filter(function (o) {
           return overlap(o, c);
         });
-        if (iotSame.length)
+        // NB-IoT nas mesmas portas: a portadora (1 PRB = 12 subportadoras) sai do mesmo PA → reserva a potência dela
+        // antes de dividir entre as LTE (como o 3G). Só da mesma banda quando o PA é separado por banda.
+        var iotSh = iotSame.filter(function (o) {
+          return !sameBand || bOf(o) === bkey;
+        });
+        r.iotW = 0;
+        r.iotTxt = "";
+        if (iotSh.length && g.iot !== false) {
+          var it = [];
+          iotSh.forEach(function (o) {
+            var p = iotPower(cur.cells[o.id]);
+            if (!p) {
+              it.push("IoT " + o.id + ": sem RS atual (PDSCHCFG) — não descontei");
+              flags.push(["w", "NB-IoT " + o.id + " sem RS atual: potência dela não descontada"]);
+              warn = true;
+              return;
+            }
+            r.iotW += p.w;
+            it.push("IoT " + o.id + ": " + p.txt);
+          });
+          r.iotW = xround(r.iotW, 2);
+          r.iotTxt = it.join(" · ");
+          if (r.iotW)
+            flags.push([
+              "i",
+              "NB-IoT " +
+                iotSh
+                  .map(function (o) {
+                    return o.id;
+                  })
+                  .join(",") +
+                " reserva " +
+                fmt(r.iotW) +
+                " W/porta",
+              "hw"
+            ]);
+        } else if (iotSame.length)
           flags.push([
             "i",
             "IoT " +
@@ -956,7 +1002,9 @@
                   return o.id;
                 })
                 .join(",") +
-              " no mesmo setor (ignorado)"
+              " no mesmo setor (" +
+              (g.iot === false ? "desligado em 1 · Padrão" : "outra banda") +
+              ")"
           ]);
         if (r.n >= 3) {
           flags.push(["w", r.n + " LTE na mesma porta — confira", "hw"]);
@@ -1044,12 +1092,17 @@
             r.share = dm2.L;
             r.n = dm2.L.length;
           } else r.autoW = 0;
+          if (r.iotW && r.autoW) {
+            // limite conjunto da doc: a reserva do NB-IoT sai da parte das LTE que dividem a porta com ele
+            r.autoW = xrounddown(Math.max(0, r.autoW - r.iotW / Math.max(1, r.n)), 2);
+            r.splitTxt += " · −IoT " + fmt(xround(r.iotW / Math.max(1, r.n), 2)) + " W";
+          }
         } else {
           var ulr = dr.some(function (d) {
             return d.ulRule && d.ulRule[bkey];
           });
           var unit = r.rruW < 10 ? 0.001 : 1; // LampSite (mW): divide em mW
-          var total = Math.floor((r.rruW - (ulr ? 0 : r.umtsW)) / unit + 1e-9);
+          var total = Math.floor((r.rruW - (ulr ? 0 : r.umtsW) - (r.iotW || 0)) / unit + 1e-9);
           if (ulr && r.umtsW) flags.push(["i", "UMTS+LTE na mesma banda: LTE com o valor da doc"]);
           var part = splitW(
             total,
@@ -1067,7 +1120,7 @@
             });
           }
           r.autoW = part.w[c.id];
-          r.splitTxt = r.n > 1 ? part.txt : "";
+          r.splitTxt = (r.n > 1 ? part.txt : "") + (r.iotW ? (r.n > 1 ? " · " : "") + "−IoT " + fmt(r.iotW) + " W" : "");
         }
         r.W = r.man ? +e.w : r.autoW;
         if (
@@ -1336,7 +1389,9 @@
       "</b><span>não calculadas</span></div>" +
       '<div class="pw-chip"><b>' +
       R.iot.length +
-      "</b><span>NB-IoT (fora)</span></div>";
+      "</b><span>NB-IoT " +
+      (ed.g.iot !== false ? "(reservado)" : "(fora)") +
+      "</span></div>";
   }
   // célula marcada para o script? ed.off[id]: true = desmarcada · false = marcada à mão · sem valor = padrão:
   // marcada só quando muda algo (célula "já certa" começa desmarcada, para não sugerir mudança onde não há)
@@ -1584,7 +1639,9 @@
         (cu.pa != null ? fmt(cu.pa) : "—") +
         '</td><td class="mono">' +
         (cu.pb != null ? cu.pb : "—") +
-        '</td><td></td><td colspan="5" class="muted">não mexe</td><td><span class="flag">NB-IoT</span></td></tr>';
+        '</td><td></td><td colspan="5" class="muted">não mexe' +
+        (ed.g.iot !== false && iotPower(cu) ? " · reserva " + fmt(xround(iotPower(cu).w, 2)) + " W/porta no PA da LTE" : "") +
+        '</td><td><span class="flag">NB-IoT</span></td></tr>';
     });
     if (!R.rows.length && !R.iot.length)
       h +=
@@ -1645,6 +1702,7 @@
     $("pwDefW").value = ed.g.defW;
     $("pwOnlyChg").checked = !!ed.g.onlyChg;
     $("pwDoc").checked = ed.g.doc !== false;
+    $("pwIot").checked = ed.g.iot !== false;
   }
   function changed() {
     render();
@@ -1687,6 +1745,10 @@
     });
     $("pwDoc").addEventListener("change", function () {
       ed.g.doc = this.checked;
+      changed();
+    });
+    $("pwIot").addEventListener("change", function () {
+      ed.g.iot = this.checked;
       changed();
     });
     $("pwRestore").addEventListener("click", function () {

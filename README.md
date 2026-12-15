@@ -453,6 +453,17 @@ helper **v2.2+** com `paramiko` (o instalador já instala; para atualizar, rode 
 Rotas do helper: `POST /sftp/login {user,pwd,useMml}`, `POST /sftp/logout`, `GET /sftp/ls?path=`,
 `GET /sftp/scan?root=&depth=`, `GET /sftp/peek?path=`, `GET /sftp/probe?root=&depth=`.
 
+## Potência (aba 7) — NB-IoT na conta (v8.19)
+
+A portadora NB-IoT que usa as **mesmas portas** de uma célula LTE sai do mesmo PA. Com **Descontar NB-IoT** ligado (1 · Padrão,
+padrão ligado), a potência dela é **reservada antes de dividir** o PA entre as LTE, como o 3G:
+- potência por porta do NB-IoT = 12 subportadoras (1 PRB) × potência do RS **atual** dela (`LST PDSCHCFG`, 0,1 dBm);
+  com PA > 0 dB no NB-IoT, usa o RE de dados (pior caso). Ex.: RS 202 (20,2 dBm) → 104,7 mW × 12 = **1,26 W/porta**.
+- LTE: `(potência da RRU − 3G − NB-IoT)` e depois a divisão normal. Coluna de divisão mostra "−IoT x W"; selo "NB-IoT … reserva x W/porta".
+- RRU multibanda com limite conjunto da doc: a reserva sai da parte das LTE que dividem a porta. AAU Massive MIMO: NB-IoT não entra.
+- PA separado por banda: só desconta o NB-IoT da mesma banda. NB-IoT sem RS atual: não desconta e avisa.
+- A linha do NB-IoT continua "não mexe" (o script não altera o NB-IoT), mostrando quanto ele reserva. Desligue a opção para a conta antiga.
+
 ## Potência (aba 7) — células marcadas (v8.11)
 
 Ao abrir, só vêm **marcadas** as células em que o script muda alguma coisa (RS, PA ou PB). Célula sem mudança começa
