@@ -239,6 +239,13 @@
       w = (re * 12) / 1000;
     return { w: w, txt: fmt(rs, 1) + " dBm × 12 = " + fmt(xround(w, 2)) + " W" };
   }
+  // máximo da doc para a âncora NB-IoT, tirado da LTE que divide a porta com ela (texto da linha do NB-IoT)
+  function iotDocTxt(R, c) {
+    var r = R.rows.filter(function (x) {
+      return x.iotMax && overlap(x.c, c);
+    })[0];
+    return r ? " · máx. doc " + fmt(r.iotMax.c) + " W (LTE " + r.bw + " MHz, " + fmt(r.iotMax.b) + " W L+M)" : "";
+  }
   function overlap(x, y) {
     if (x.ants.length && y.ants.length) {
       var s = {};
@@ -966,16 +973,45 @@
         r.iotTxt = "";
         if (iotSh.length && g.iot !== false) {
           var it = [];
+          // doc L+M (aba "L+M Configuration Combination"): máximo da âncora NB-IoT para a LTE desta largura com a
+          // potência por canal da RRU (B). LTE = B − potência usada pelo NB-IoT; sem RS lido, reserva o máximo da doc.
+          var nbm = HW && HW.nbMax ? HW.nbMax(r.bw, r.rruW) : null;
+          r.iotMax = nbm;
           iotSh.forEach(function (o) {
             var p = iotPower(cur.cells[o.id]);
             if (!p) {
-              it.push("IoT " + o.id + ": sem RS atual (PDSCHCFG) — não descontei");
-              flags.push(["w", "NB-IoT " + o.id + " sem RS atual: potência dela não descontada"]);
+              if (nbm) {
+                r.iotW += nbm.c;
+                it.push("IoT " + o.id + ": sem RS atual — reservado o máximo da doc (" + fmt(nbm.c) + " W)");
+                flags.push(["w", "NB-IoT " + o.id + " sem RS atual: reservei o máximo da doc, " + fmt(nbm.c) + " W", "hw"]);
+              } else {
+                it.push("IoT " + o.id + ": sem RS atual (PDSCHCFG) — não descontei");
+                flags.push(["w", "NB-IoT " + o.id + " sem RS atual: potência dela não descontada"]);
+              }
               warn = true;
               return;
             }
             r.iotW += p.w;
             it.push("IoT " + o.id + ": " + p.txt);
+            if (nbm && p.w > nbm.c + 1e-6) {
+              flags.push([
+                "w",
+                "NB-IoT " +
+                  o.id +
+                  ": " +
+                  fmt(xround(p.w, 2)) +
+                  " W acima do máximo da doc (" +
+                  fmt(nbm.c) +
+                  " W com LTE " +
+                  r.bw +
+                  " MHz e " +
+                  fmt(nbm.b) +
+                  " W L+M) — baixe o RS do NB-IoT",
+                "hw"
+              ]);
+              warn = true;
+            } else if (nbm)
+              flags.push(["d", "doc L+M: NB-IoT até " + fmt(nbm.c) + " W (LTE " + r.bw + " MHz, " + fmt(nbm.b) + " W/canal)", "hw"]);
           });
           r.iotW = xround(r.iotW, 2);
           r.iotTxt = it.join(" · ");
@@ -1641,6 +1677,7 @@
         (cu.pb != null ? cu.pb : "—") +
         '</td><td></td><td colspan="5" class="muted">não mexe' +
         (ed.g.iot !== false && iotPower(cu) ? " · reserva " + fmt(xround(iotPower(cu).w, 2)) + " W/porta no PA da LTE" : "") +
+        iotDocTxt(R, c) +
         '</td><td><span class="flag">NB-IoT</span></td></tr>';
     });
     if (!R.rows.length && !R.iot.length)

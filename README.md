@@ -463,6 +463,12 @@ padrão ligado), a potência dela é **reservada antes de dividir** o PA entre a
 - RRU multibanda com limite conjunto da doc: a reserva sai da parte das LTE que dividem a porta. AAU Massive MIMO: NB-IoT não entra.
 - PA separado por banda: só desconta o NB-IoT da mesma banda. NB-IoT sem RS atual: não desconta e avisa.
 - A linha do NB-IoT continua "não mexe" (o script não altera o NB-IoT), mostrando quanto ele reserva. Desligue a opção para a conta antiga.
+- **Doc L+M (v8.20)** — "NB-IoT Typical Power Configurations (RRU) (V100R016C10_07)", aba *L+M Configuration Combination*
+  (`PW_HW.LM`/`nbMax`): pela largura da LTE (5/10/15/20 MHz) e pela potência por canal da RRU (total L+M, linha de maior valor ≤
+  potência da RRU) sai o **máximo da âncora NB-IoT**. NB-IoT acima dele = aviso "baixe o RS do NB-IoT"; NB-IoT sem RS lido = reserva
+  o máximo da doc. Ex.: LTE 20 MHz com 40 W/canal → NB-IoT até 1,6 W; LTE 10 MHz com 38,4 W → até 3 W.
+- Ainda não entra: os módulos em que a doc diz que a sobra do NB-IoT **não** pode ir para a LTE (tabela de cada RRU) — nesses a
+  LTE fica no valor fixo da tabela.
 
 ## Potência (aba 7) — células marcadas (v8.11)
 
