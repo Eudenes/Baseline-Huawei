@@ -574,6 +574,7 @@ licença → Mauricio Parussini · log → Marco Fiorani · CDD + BULKLOAD → V
   dos próximos e-mails dessa regional. Saudação, pessoas marcadas, prints e comentário do alarme continuam entrando
   sozinhos (no modelo ficam como `[[saudacao]]`, `[[@lic]]`, `[[print:lic]]`, `[[comentario]]`…).
   **Voltar ao texto original** apaga o modelo salvo.
+- Prints no e-mail saem com uma **borda fina cinza** (1 px, v8.15), para ficar claro que é imagem colada.
 - Tudo fica na planilha do histórico (aba `mail_regionais`) e vale para **todos** os computadores; cópia no navegador
   (`docMail.regs.v1`) se a planilha estiver fora. As regionais do código (`REGIONAIS` em `js/doc_mail.js`) são só o
   ponto de partida.
@@ -867,6 +868,9 @@ O núcleo (`SRANCONV` em `js/sran_conv.js`) não usa DOM e roda também no node:
   Escolher outro comando na árvore só navegando reaproveita a linha; depois de mexer nos campos (ou Enter no comando) o próximo vai
   numa linha nova (**+ Nova linha** também).
 - Depois do **▶ Executar** o cursor volta para o campo do comando (pronto para o próximo).
+- Parâmetro com variantes (ex.: `SN` do `RST BRD`, uma faixa para cada SRN): aparece **um campo só** — o da condição que vale no
+  momento (v8.15); o valor digitado passa junto quando a variante troca. Digitar num campo que abre outros (CN, SRN…) não tira
+  mais o cursor do campo.
 - No campo do comando: **Enter** abre o comando e leva o foco ao **▶ Executar** (o 2º Enter executa); **Ctrl+Enter** põe o
   comando numa linha nova do script. As sugestões mostram todos os comandos que casam (sem limite).
 - Barra entre os campos e o script: arraste para mudar a altura do script (duplo clique volta ao padrão).

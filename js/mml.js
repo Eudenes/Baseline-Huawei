@@ -677,6 +677,27 @@
     (S.cmd.m || []).forEach(function (i) {
       if (vis[i]) req[i] = 1;
     });
+    // mesmo parâmetro em mais de uma variante (ex.: SN do RST BRD: um "solto" e um por faixa de SRN): fica só uma na tela —
+    // a aberta pela condição (a solta some quando ela aparece). O valor é o mesmo para todas (espelhado em onField).
+    var byName = {};
+    S.cmd.p.forEach(function (p) {
+      if (vis[p.i]) (byName[p.n.toUpperCase()] = byName[p.n.toUpperCase()] || []).push(p);
+    });
+    Object.keys(byName).forEach(function (n) {
+      var g = byName[n];
+      if (g.length < 2) return;
+      var keep =
+        g.filter(function (p) {
+          return ctl[p.i];
+        })[0] || g[0];
+      g.forEach(function (p) {
+        if (p === keep) return;
+        if (req[p.i]) req[keep.i] = 1;
+        delete vis[p.i];
+        delete req[p.i];
+        if ((S.V[keep.i] == null || S.V[keep.i] === "") && S.V[p.i] != null && S.V[p.i] !== "") S.V[keep.i] = S.V[p.i];
+      });
+    });
     return { vis: vis, req: req };
   }
   // valor do parâmetro no formato MML (vazio = não entra na linha)
@@ -1035,13 +1056,33 @@
           return "";
         }));
       a[+t.getAttribute("data-c")] = t.value.trim();
-    } else S.V[i] = t.value;
+    } else {
+      S.V[i] = t.value;
+      // variantes do mesmo parâmetro (mesmo nome) guardam o mesmo valor: trocar a condição não perde o que foi digitado
+      S.cmd.p.forEach(function (q) {
+        if (q !== p && q.n.toUpperCase() === p.n.toUpperCase() && !q.mv && !q.c && q.t !== "fieldarray") S.V[q.i] = t.value;
+      });
+    }
     S.touched = true;
     if (p.cs) {
       var wasOpen = !!t.closest("details");
+      // a grade é redesenhada (abre/fecha campos): o cursor volta para o mesmo campo, na mesma posição
+      var sel = null;
+      try {
+        sel = [t.selectionStart, t.selectionEnd];
+      } catch (x) {}
+      var key = '[data-i="' + i + '"]' + (t.hasAttribute("data-c") ? '[data-c="' + t.getAttribute("data-c") + '"]' : "");
+      var hadFocus = document.activeElement === t;
       drawForm();
       var dd = $("mmlForm").querySelector('[data-dd="' + i + '"]');
       if (wasOpen && dd) dd.open = true;
+      var nt = $("mmlForm").querySelector("input" + key + ",select" + key);
+      if (hadFocus && nt && !t.hasAttribute("data-m")) {
+        nt.focus();
+        try {
+          if (sel && sel[0] != null) nt.setSelectionRange(sel[0], sel[1]);
+        } catch (x) {}
+      }
       return;
     }
     var box = t.closest(".mm-f");

@@ -125,7 +125,7 @@
     "#docMail .dm-shot{border:1px solid var(--c-border);border-radius:8px;padding:8px;min-width:0}" +
     "#docMail .dm-shot h4{margin:0 0 6px;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:6px}" +
     "#docMail .dm-shot .im{overflow:auto;max-height:220px;background:var(--c-alt);border:1px dashed var(--c-border);border-radius:6px;min-height:44px}" +
-    "#docMail .dm-shot .im img{display:block;max-width:none}#docMail .dm-shot .im .e{padding:12px;font-size:12px;color:var(--c-muted)}" +
+    "#docMail .dm-shot .im img{display:block;max-width:none;border:1px solid #BFBFBF}#docMail .dm-shot .im .e{padding:12px;font-size:12px;color:var(--c-muted)}" +
     "#docMail .dm-shot details{margin-top:6px;font-size:12px}#docMail .dm-shot textarea{width:100%;min-height:90px;font-family:var(--mono,Consolas,monospace);font-size:11px}" +
     "#docMail .dm-att{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}#docMail .dm-att span{font-size:12px;border:1px solid var(--c-border);border-radius:14px;padding:3px 10px}" +
     "#docMail .dm-att span.ok{border-color:var(--c-ok,#1a7f37);color:var(--c-ok,#1a7f37)}#docMail .dm-att span.no{color:var(--c-muted)}" +
@@ -1237,7 +1237,7 @@
   function imgTag(k) {
     var s = S.shots[k];
     return s
-      ? '<img data-shot="' + k + '" src="' + s.url + '" width="' + s.w + '" height="' + s.h + '" style="border:0">'
+      ? '<img data-shot="' + k + '" src="' + s.url + '" width="' + s.w + '" height="' + s.h + '" style="border:1px solid #BFBFBF">' // borda fina: no e-mail fica claro que é um print colado
       : '<span data-shot="' + k + '" style="color:#c00">[print ' + k + " pendente]</span>";
   }
   function img(k) {
@@ -1344,6 +1344,7 @@
     d.querySelectorAll("img[data-shot]").forEach(function (im) {
       var s = S.shots[im.getAttribute("data-shot")];
       if (s) im.src = s.url;
+      im.style.border = "1px solid #BFBFBF"; // vale também para prévias salvas antes da v8.15
     });
     d.querySelectorAll("[data-t]").forEach(function (el) {
       el.removeAttribute("data-t");
