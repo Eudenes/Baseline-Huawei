@@ -895,7 +895,7 @@
           var bd = getOrCreate(p.cab, p.srn, p.slot);
           if (
             !bd.basebandList.some(function (x) {
-              return x.id === p.id;
+              return x.id === p.id && x.type === p.type; // mesmo ID em UL e DL (3G) = duas entradas (antes o DL sumia)
             })
           )
             bd.basebandList.push({ id: p.id, type: p.type });
