@@ -39,6 +39,7 @@ Versões antigas ficam em `antigos/` (não usadas, não editar).
 | `js/irat.js` | 2,6k | Aba 4 · blocos 5, 6, 8 e 9: 4G→5G, 4G→3G, RNC 3G↔3G/3G→4G, 5G→4G. `window.IRAT_TOOL` |
 | `js/placas.js` | 6,3k | Abas 5 e 6 · Placas & Células, Rodada 2, tabelas `.grid-host` (XT), Dimensionamento BBP, Conexão física (diagrama). `window.PL_TOOL` |
 | `js/ret_ald.js` | 2,1k | Aba 6 · caixa RET/AISG. `window.RETALD` |
+| `js/almport.js` | 500 | Aba 6 · caixa Alarmes externos (LST ALMPORT → tabela editável → SET ALMPORT). `window.ALMPORT` |
 | `js/potencia.js` | 1,9k | Aba 7 · Potência LTE RS/PA/PB (`window.PW_TOOL`) e a abertura da aba 11 (`window.RS_TAB`) |
 | `js/pw_umts.js` | 360 | Aba 7 › card 4 · potência 3G (MAXPWR). `window.PW_UMTS` |
 | `js/pw_hw.js` | 650 | Limites de potência da doc Huawei (79 modelos). `window.PW_HW` |
@@ -90,7 +91,7 @@ números antigos e não batem com a tela** — vale o `<span class="tn">` do bot
 | 3 | `sw` | BKP, CFGFILE e SW | `js/sw_cfgfile.js` (monta o painel vazio) |
 | 4 | `ca` | Inter-Freq & CA · blocos 1–4 CA, 5 NRNFREQ 4G→5G, 6 UTRANNFREQ 4G→3G, 7 Clonar, 8 RNC, 9 5G→4G (NRNFREQ: DLARFCN sempre 634080) | `js/ca.js` (`CA_TOOL`: 1–4 e 7) + `js/irat.js` (`IRAT_TOOL`: 5, 6, 8 e 9; edições em `localStorage` `TB_IRAT_ED_<site>`) |
 | 5 | `pl` | Placas & Células + Dimensionamento BBP | `js/placas.js` (`PL_TOOL`) |
-| 6 | `ph` | Conexão física (+ caixa RET) | `js/placas.js` (parte "CONEXÃO FÍSICA") + `js/ret_ald.js` |
+| 6 | `ph` | Conexão física (+ caixa RET + Alarmes externos) | `js/placas.js` (parte "CONEXÃO FÍSICA") + `js/ret_ald.js` + `js/almport.js` |
 | 7 | `pw` | Potência (RS/PA/PB, 3G MAXPWR, ⟳ Reler potência) | `js/potencia.js` (`PW_TOOL`) + `js/pw_umts.js` + `js/pw_hw.js` (botão Reler em `js/entrada.js`) |
 | 8 | `bl` | Baseline (templates) | templates no `index.html` (`#templates`) + `js/baseline.js` |
 | 9 | `doc` | Documentação lógica (BULKLOAD + CDD + e-mail) | `js/documentacao.js` + `js/modelo_bulkload.js` + `js/doc_mail.js` |

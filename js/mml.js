@@ -139,7 +139,18 @@
     "#pane-mml .mm-meta b{color:var(--c-text)}#pane-mml .mm-meta[hidden]{display:none}",
     "#pane-mml .mm-edh{display:flex;align-items:center;gap:12px;flex-wrap:nowrap;margin-bottom:10px}#pane-mml .mm-edh h2{white-space:nowrap;margin:0}",
     "#pane-mml .mm-edh .mm-bar{flex:1;min-width:0;flex-wrap:nowrap}#pane-mml .mm-edh .mm-sw{margin-left:4px;white-space:nowrap}",
-    "#pane-mml #mmlSt{margin-left:auto;text-align:right}",
+    "#pane-mml #mmlSt{margin-left:auto;align-self:center;text-align:right;padding-right:4px}",
+    // trilhos de ícones à direita da resposta e do script (v8.13): mais área útil; o nome aparece ao passar o mouse
+    "#pane-mml .mm-tw{flex:1;display:flex;gap:8px;min-height:0}#pane-mml .mm-tws{flex:0 0 auto;margin-top:4px}",
+    "#pane-mml .mm-twa{flex:1;position:relative;display:flex;min-width:0;min-height:0}#pane-mml .mm-tws .mm-swrap{flex:1;margin-top:0;min-width:0}",
+    "#pane-mml .mm-rail{display:flex;flex-direction:column;gap:6px;flex:0 0 34px}#pane-mml .mm-rail-sp{flex:1;min-height:4px}",
+    "#pane-mml .mm-ib{position:relative;width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;color:var(--c-text2,#3d4656)}",
+    "#pane-mml .mm-ib:hover:not(:disabled){color:var(--c-accent)}#pane-mml .mm-ib:disabled{opacity:.4;cursor:default}",
+    "#pane-mml .mm-ib.on{color:var(--c-accent);box-shadow:inset 0 0 0 1.5px var(--c-accent)}#pane-mml .mm-ib.done{color:var(--c-ok)}",
+    "#pane-mml .mm-ib::after{content:attr(data-tip);position:absolute;right:calc(100% + 8px);top:50%;transform:translate(4px,-50%);background:var(--c-text);color:#fff;font:600 12px/1 var(--font);letter-spacing:0;text-transform:none;padding:7px 10px;border-radius:6px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s ease .3s,transform .12s ease .3s;z-index:30;box-shadow:0 4px 14px rgba(0,0,0,.18)}",
+    "#pane-mml .mm-ib:hover::after,#pane-mml .mm-ib:focus-visible::after{opacity:1;transform:translate(0,-50%)}",
+    "#pane-mml .mm-findpop{position:absolute;top:8px;right:22px;display:flex;gap:6px;align-items:center;background:var(--c-surface);border:1px solid var(--c-border);border-radius:8px;padding:6px 8px;box-shadow:0 6px 20px rgba(0,0,0,.14);z-index:5}",
+    "#pane-mml .mm-findpop[hidden]{display:none}#pane-mml .mm-findpop input{width:230px;padding:5px 8px}",
     "#pane-mml .mm-risk{font-size:11px;font-weight:700;border-radius:10px;padding:1px 8px;background:var(--c-warnbg);color:var(--c-warn)}#pane-mml .mm-risk.r3{background:var(--c-danger);color:#fff}",
     "#pane-mml .mm-sw{margin-left:auto;display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:600;color:var(--c-text);cursor:pointer}",
     // grade de parâmetros (rótulo à direita, controle ao lado — como no MAE)
@@ -171,6 +182,33 @@
   ].join("\n");
   document.head.appendChild(st);
 
+  // ícones (traço 1,8 px, 18 px — mesmo desenho dos ícones de interface padrão) dos trilhos laterais da resposta e do script
+  var IC = {
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    download: '<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/>',
+    eraser: '<path d="M4 20h16"/><path d="M14 4l6 6-9 9H7l-3-3z"/><path d="m10 8 6 6"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+    trash: '<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>',
+    close: '<path d="M6 6l12 12M18 6 6 18"/>'
+  };
+  // botão-ícone do trilho: o nome da função aparece ao passar o mouse (data-tip) e vai para leitores de tela (aria-label)
+  function ib(id, ic, tip, extra) {
+    return (
+      '<button class="ghost sm mm-ib" type="button" id="' +
+      id +
+      '" data-tip="' +
+      tip +
+      '" aria-label="' +
+      tip +
+      '"' +
+      (extra || "") +
+      '><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      IC[ic] +
+      "</svg></button>"
+    );
+  }
   pane.innerHTML =
     '<div class="mm-app" id="mmlApp">' +
     // ----- esquerda: site e árvore de comandos
@@ -191,13 +229,23 @@
     '<span role="tab" tabindex="0" data-t="resp" aria-selected="true">Resposta</span>' +
     '<span role="tab" tabindex="0" data-t="hist" aria-selected="false">Histórico</span>' +
     '<span role="tab" tabindex="0" data-t="help" aria-selected="false">Ajuda MML</span>' +
+    '<span class="muted u-fs-12" id="mmlSt"></span>' + // status da execução, à direita das sub-abas
     "</nav>" +
     '<div class="mm-pan" id="mmlPan">' +
-    '<div data-p="resp"><textarea id="mmlResp" readonly spellcheck="false" placeholder="As respostas aparecem aqui (a mais nova embaixo)."></textarea>' +
-    '<div class="mm-row"><button class="ghost sm" type="button" id="mmlRespCopy">Copiar resposta</button><button class="ghost sm" type="button" id="mmlRespClr">Limpar</button>' +
-    '<span class="mm-find"><input id="mmlRespQ" type="search" placeholder="Pesquisar na resposta" autocomplete="off" spellcheck="false"><button class="ghost sm" type="button" id="mmlRespPrev" title="Anterior (Shift+Enter)">▲</button><button class="ghost sm" type="button" id="mmlRespNext" title="Próxima (Enter / F3)">▼</button><span class="muted u-fs-12" id="mmlRespN"></span></span>' +
-    '<button class="ghost sm" type="button" id="mmlRespTxt" title="Baixa toda a resposta num arquivo .txt">Exportar TXT</button>' +
-    '<span class="muted u-fs-12" id="mmlSt"></span></div></div>' +
+    '<div data-p="resp"><div class="mm-tw">' +
+    '<div class="mm-twa"><textarea id="mmlResp" readonly spellcheck="false" placeholder="As respostas aparecem aqui (a mais nova embaixo)."></textarea>' +
+    // busca flutuante no canto da resposta (abre pela lupa ou Ctrl+F)
+    '<div class="mm-findpop" id="mmlRespFindBox" hidden><input id="mmlRespQ" type="search" placeholder="Pesquisar na resposta" autocomplete="off" spellcheck="false">' +
+    '<span class="muted u-fs-12" id="mmlRespN"></span>' +
+    '<button class="ghost sm" type="button" id="mmlRespPrev" title="Anterior (Shift+Enter)">▲</button><button class="ghost sm" type="button" id="mmlRespNext" title="Próxima (Enter / F3)">▼</button>' +
+    '<button class="ghost sm" type="button" id="mmlFindX" title="Fechar (Esc)">✕</button></div></div>' +
+    '<div class="mm-rail">' +
+    ib("mmlRespCopy", "copy", "Copiar resposta") +
+    ib("mmlRespFind", "search", "Pesquisar na resposta (Ctrl+F)") +
+    ib("mmlRespTxt", "download", "Exportar resposta (.txt)") +
+    '<span class="mm-rail-sp"></span>' +
+    ib("mmlRespClr", "eraser", "Limpar resposta") +
+    "</div></div></div>" +
     '<div data-p="hist" hidden><div class="mm-scroll" id="mmlHist"></div></div>' +
     '<div data-p="help" hidden><div class="mm-scroll mm-help" id="mmlHelp"><div class="empty-note">Escolha um comando.</div></div></div>' +
     "</div>" +
@@ -218,11 +266,15 @@
     '<div class="mm-grid" id="mmlForm"><div class="empty-note mm-empty">Escolha um comando na árvore ou digite acima.</div></div>' +
     '<div class="mm-split" id="mmlHSplit" title="Arraste para aumentar ou diminuir o script (duplo clique volta ao padrão)"></div>' +
     '<div class="mm-sh"><b>Script</b><span>um comando por linha · pode colar uma lista · a linha do comando aberto acompanha os campos · clique numa linha para editá-la nos campos · <b class="u-fs-12">Alt + arrastar</b> seleciona em coluna · linhas // são ignoradas</span></div>' +
-    '<div class="mm-swrap"><textarea id="mmlScript" class="mm-script" wrap="off" spellcheck="false" placeholder="LST CELL:;"></textarea><div class="mm-blk" id="mmlBlk"></div></div>' +
+    '<div class="mm-tw mm-tws"><div class="mm-swrap"><textarea id="mmlScript" class="mm-script" wrap="off" spellcheck="false" placeholder="LST CELL:;"></textarea><div class="mm-blk" id="mmlBlk"></div></div>' +
+    '<div class="mm-rail">' +
+    ib("mmlNew", "plus", "Nova linha no script") +
+    ib("mmlBack", "undo", "Voltar o último script executado", " disabled") +
+    ib("mmlCopy", "copy", "Copiar script") +
+    '<span class="mm-rail-sp"></span>' +
+    ib("mmlClr", "trash", "Limpar script") +
+    "</div></div>" +
     '<div id="mmlWarn" hidden></div>' +
-    '<div class="mm-row"><button class="ghost sm" type="button" id="mmlNew" title="Começa uma linha nova no script para o próximo comando">+ Nova linha</button>' +
-    '<button class="ghost sm" type="button" id="mmlBack" title="Volta para o script o último bloco executado" disabled>↶ Voltar script</button><button class="ghost sm" type="button" id="mmlCopy">Copiar script</button><button class="ghost sm" type="button" id="mmlClr">Limpar script</button>' +
-    "</div>" +
     "</section>" +
     "</div></div>";
   $("mmlAll").checked = S.all;
@@ -1259,6 +1311,17 @@
         ta.remove();
       })
       .then(function () {
+        if (btn.classList.contains("mm-ib")) {
+          // botão-ícone: o aviso sai na própria dica e o ícone fica verde por um instante
+          var tp = btn.getAttribute("data-tip");
+          btn.setAttribute("data-tip", "Copiado!");
+          btn.classList.add("done");
+          setTimeout(function () {
+            btn.setAttribute("data-tip", tp);
+            btn.classList.remove("done");
+          }, 1300);
+          return;
+        }
         btn.textContent = "Copiado!";
         setTimeout(function () {
           btn.textContent = o;
@@ -1466,6 +1529,30 @@
     if ((e.key === "Enter" || e.key === "F3") && $("mmlRespQ").value) {
       e.preventDefault();
       respFind(e.shiftKey ? -1 : 1);
+    }
+  });
+  // abre/fecha a busca flutuante da resposta (lupa, Ctrl+F na resposta, Esc fecha)
+  function findOpen(v) {
+    $("mmlRespFindBox").hidden = !v;
+    $("mmlRespFind").classList.toggle("on", v);
+    if (v) {
+      $("mmlRespQ").focus();
+      $("mmlRespQ").select();
+    } else $("mmlResp").focus();
+  }
+  $("mmlRespFind").addEventListener("click", function () {
+    findOpen($("mmlRespFindBox").hidden);
+  });
+  $("mmlFindX").addEventListener("click", function () {
+    findOpen(false);
+  });
+  $("mmlRespFindBox").addEventListener("keydown", function (e) {
+    if (e.key === "Escape") findOpen(false);
+  });
+  $("mmlResp").addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && (e.key === "f" || e.key === "F")) {
+      e.preventDefault();
+      findOpen(true);
     }
   });
   $("mmlRespNext").addEventListener("click", function () {

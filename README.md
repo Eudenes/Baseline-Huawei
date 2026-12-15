@@ -275,6 +275,18 @@ desfaz; entra no histórico como `__rmv`). Script, depois das outras edições d
 
 Cada aba lembra onde estava rolada: ao voltar para ela a página abre no mesmo ponto (a aba 11 · Relatórios continua abrindo no topo).
 
+## Alarmes externos (aba Conexão física, v8.13)
+
+Caixa **Alarmes externos** logo abaixo da caixa RET (`js/almport.js`). Lê o `LST ALMPORT:CT=ALL;` (já vem na Rodada 1 da Entrada;
+**↻ Ler alarmes agora** lê de novo só ele) e mostra todas as portas de alarme (UPEU/UEIU slots 18 e 19, RRUs) numa tabela no padrão
+das tabelas do site: placa, CN/SRN/SN, porta, **Switch**, **Alarm ID** (com a lista de IDs da operação e o nome padrão ao lado),
+**Port Type**, **Alarm Voltage** e User Label. Campo alterado fica amarelo (passe o mouse para ver o valor lido); edições ficam
+salvas por site. "Só as ligadas (ON)" filtra.
+- Script: um `SET ALMPORT:CN=,SRN=,SN=,PN=,SW=ON[,AID=…],PT=BOOL,AVOL=HIGH|LOW;` por porta alterada (`SW=OFF` para desligar;
+  AID só quando muda). Porta analógica (`PT=VALUE`) e Alarm ID fora de 65033~65233 saem comentados com o motivo.
+- Aviso quando o mesmo Alarm ID fica em mais de uma porta ligada.
+- **▶ Executar no site** (pode mudar a ordem depois de falha); terminou sem erro → relê as portas sozinho.
+
 ## Janela "Executar no site": mudar a ordem depois de uma falha (v8.10)
 
 Em todos os scripts **menos o Baseline** (que continua com a 2ª tentativa no fim e a análise de ordem): quando a execução termina
@@ -835,6 +847,9 @@ O núcleo (`SRANCONV` em `js/sran_conv.js`) não usa DOM e roda também no node:
   (duplo clique volta ao padrão). O menu de abas da esquerda também alarga/estreita arrastando a borda dele (vale para o site todo).
 - **Bloco 1 (esquerda)**: **Site (NE)** onde executar (lista do MAE, inclusive RNC, + histórico; vazio = site da Entrada),
   busca, ★ favoritos, recentes e a árvore (BBU / eNodeB / NodeB → grupos do MAE, com setas, linhas-guia e contagem).
+- **Trilhos de ícones (v8.13)**: as ações da resposta (copiar, pesquisar — abre uma busca flutuante, também com **Ctrl+F**, Esc fecha —,
+  exportar .txt e limpar) e do script (nova linha, voltar script, copiar e limpar) viraram ícones numa coluna à direita de cada caixa;
+  o nome aparece ao passar o mouse. O status da execução fica à direita das sub-abas.
 - **Em cima**: RESPOSTA, HISTÓRICO e AJUDA MML. **Arraste a barra** entre a resposta e o editor para aumentar/diminuir
   (duplo clique volta ao padrão; a altura fica guardada).
 - **Bloco 2 (editor)**: v8.12 — título, campo do comando, **▶ Executar** e "Mostrar opcionais" numa linha só (mais espaço para a grade);

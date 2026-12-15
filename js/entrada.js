@@ -919,6 +919,12 @@
       } catch (e) {
         console.warn("[RET]", e);
       }
+    if (window.ALMPORT)
+      try {
+        window.ALMPORT.setText(t, cur.ne); // aba 6 · alarmes externos (LST ALMPORT da Rodada 1)
+      } catch (e) {
+        console.warn("[ALMPORT]", e);
+      }
     if (fromId) cur.id = fromId;
     else {
       var same = hLoad().filter(function (e) {
