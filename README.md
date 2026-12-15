@@ -106,7 +106,9 @@ Painel ao vivo do site: placas, rádios, células no ar e alarmes ativos. Precis
     License Item, Allocated × MO Amount em vermelho, MO Information). Com pendência, entra na linha do topo como atenção.
   - **⚡ Ativar emergência** roda `SET LICENSECTRL:FUNCTIONTYPE=eNodeB;` e **Desativar** roda `SET LICENSECTRL:SWITCH=OFF,FUNCTIONTYPE=eNodeB;`,
   (**Desativar emergência**), os dois com confirmação (a de ativar lembra quantas ativações restam, pois são limitadas). Ativar fica travado com o
-  switch já ON ou sem ativações restantes. Depois do SET a aba relê o status sozinha.
+  switch já ON ou sem ativações restantes. Depois do SET a aba relê o status sozinha. Desativar só libera com o switch ON. Os dois ficam travados
+  enquanto uma leitura roda e na "foto" da coleta (sem leitura ao vivo). v8.16: antes ficavam sempre cinza — o card era desenhado durante
+  a leitura e não era redesenhado no fim.
 - **Topo:** nome do site, selo *Site OK* / *Atenção* / *Falha* e uma linha com o que está errado
   (ex.: "3 rádio(s) fora · 9 célula(s) 4G fora · 2 placa(s) com alarme").
 - **Hardware (DSP BRD):** Cab / Sub / Slot, Config Type, Availability Status e Alarm Status, separado em placas da

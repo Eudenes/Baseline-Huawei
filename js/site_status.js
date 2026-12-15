@@ -876,6 +876,8 @@
     } finally {
       S.running = false;
       if (!S.model) renderAll();
+      // o card da licença foi desenhado durante a leitura (botões travados): redesenha já liberado (v8.16 — antes ficava sempre cinza)
+      else renderLic(S.model);
       schedule(EVERY, "wait");
     }
   }
@@ -1562,6 +1564,7 @@
     } finally {
       S.vswrJob = null;
       renderVswr(S.model);
+      renderLic(S.model);
       schedule(BUSY_RETRY, "wait");
     }
   }
