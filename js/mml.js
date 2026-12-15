@@ -268,7 +268,6 @@
     '<div class="mm-sh"><b>Script</b><span>um comando por linha · pode colar uma lista · a linha do comando aberto acompanha os campos · clique numa linha para editá-la nos campos · <b class="u-fs-12">Alt + arrastar</b> seleciona em coluna · linhas // são ignoradas</span></div>' +
     '<div class="mm-tw mm-tws"><div class="mm-swrap"><textarea id="mmlScript" class="mm-script" wrap="off" spellcheck="false" placeholder="LST CELL:;"></textarea><div class="mm-blk" id="mmlBlk"></div></div>' +
     '<div class="mm-rail">' +
-    ib("mmlNew", "plus", "Nova linha no script") +
     ib("mmlBack", "undo", "Voltar o último script executado", " disabled") +
     ib("mmlCopy", "copy", "Copiar script") +
     '<span class="mm-rail-sp"></span>' +
@@ -1091,7 +1090,7 @@
     clearEditor();
     $("mmlQ").focus();
   }
-  $("mmlNew").addEventListener("click", newLine);
+  // (v8.14: o botão "+ Nova linha" saiu do trilho do script; a linha nova continua com Ctrl+Enter no campo do comando)
   // editor vazio (sem comando aberto)
   function clearEditor() {
     S.cmd = null;

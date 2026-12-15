@@ -1588,6 +1588,7 @@
     chainOps = [];
     antOps = [];
     rmvSet = {};
+    rstSet = {};
     secDet = {};
     bbEqs = [];
     bbNew = [];
@@ -2402,6 +2403,8 @@
     antWire = null;
   // rmvSet = objetos marcados na lixeira (remoção): "brd:CN_SRN_SN" · "chain:RCN" · "rru:CN_SRN_SN" · "sec:ID" · "eq:ID" → 1
   var rmvSet = {};
+  // rstSet = placas/RRUs marcadas para reset: "CN_SRN_SN" → { how: "BRD" (RST BRD) | "BRDPWROFF" (desliga a alimentação), force: FOCRST=YES }
+  var rstSet = {};
   var view = { s: 1, x: 0, y: 0 };
   var NR_BAND_FREQ = {
     "1": "2100",
@@ -4116,21 +4119,158 @@
   function renderRmvOps() {
     var box = $("rmvOpsBox");
     if (!box) return;
-    var ks = Object.keys(rmvSet);
-    box.innerHTML = ks.length
-      ? '<div class="cho-h">Remoções (lixeira)</div>' +
-        ks
-          .map(function (k) {
-            return (
-              '<div class="cho-r"><span class="cho-k ant del">remover</span> ' +
-              escapeHtml(rmvTxt(k)) +
-              ' <button class="ghost sm" type="button" data-rmvundo="' +
-              escapeHtml(k) +
-              '">desfazer</button></div>'
-            );
-          })
-          .join("")
-      : "";
+    var ks = Object.keys(rmvSet),
+      rs = Object.keys(rstSet);
+    box.innerHTML =
+      (rs.length
+        ? '<div class="cho-h">Resets</div>' +
+          rs
+            .map(function (k) {
+              return (
+                '<div class="cho-r"><span class="cho-k ant rst">reset</span> ' +
+                escapeHtml(rstTxt(k)) +
+                ' <button class="ghost sm" type="button" data-rstundo="' +
+                escapeHtml(k) +
+                '">desfazer</button></div>'
+              );
+            })
+            .join("")
+        : "") +
+      (ks.length
+        ? '<div class="cho-h">Remoções (lixeira)</div>' +
+          ks
+            .map(function (k) {
+              return (
+                '<div class="cho-r"><span class="cho-k ant del">remover</span> ' +
+                escapeHtml(rmvTxt(k)) +
+                ' <button class="ghost sm" type="button" data-rmvundo="' +
+                escapeHtml(k) +
+                '">desfazer</button></div>'
+              );
+            })
+            .join("")
+        : "");
+  }
+  // ================= RESET (RST BRD / RST BRDPWROFF) das placas BBP e das RRUs =================
+  // nome legível do item com reset marcado ("RRU 0/81/0 (L18_2) · RST BRDPWROFF forçado")
+  function rstTxt(k) {
+    var o = rstSet[k] || {},
+      u = phys && phys.rrus[k],
+      b = boards[k];
+    return (
+      (u ? (u.isRhub ? "RHUB " : "RRU ") : "Placa " + ((b && (b.mfrType || b.configType)) || "") + " ") +
+      k.split("_").join("/") +
+      (u && u.name ? " (" + u.name + ")" : "") +
+      " · RST " +
+      (o.how || "BRD") +
+      (o.force ? " forçado" : "")
+    );
+  }
+  // script dos resets (vai no fim, depois das edições e remoções). Reset derruba as células da placa/RRU até ela voltar.
+  function rstCmds() {
+    var out = { cmds: [], warn: [] },
+      ks = Object.keys(rstSet);
+    if (!ks.length) return out;
+    out.cmds.push("// Reset: " + ks.map(rstTxt).join(" · "));
+    ks.forEach(function (k) {
+      var o = rstSet[k],
+        p = k.split("_");
+      if (rmvSet["brd:" + k] || rmvSet["rru:" + k]) {
+        out.warn.push(rstTxt(k) + ": está na lixeira também — o reset saiu do script.");
+        return;
+      }
+      out.cmds.push(
+        "RST " +
+          (o.how === "BRDPWROFF" ? "BRDPWROFF" : "BRD") +
+          ":CN=" +
+          p[0] +
+          ",SRN=" +
+          p[1] +
+          ",SN=" +
+          p[2] +
+          (o.force ? ",FOCRST=YES" : "") +
+          ";"
+      );
+    });
+    out.warn.push("Reset derruba as células servidas pela placa/RRU até ela voltar (alguns minutos).");
+    return out;
+  }
+  var POWER_SVG =
+    '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg>';
+  // botão de reset no card (abre o menu: RST BRD ou RST BRDPWROFF e se é forçado)
+  function rstBtn(k, what) {
+    var on = rstSet[k];
+    return (
+      '<span class="prst' +
+      (on ? " on" : "") +
+      '" data-rst="' +
+      escapeHtml(k) +
+      '" data-what="' +
+      escapeHtml(what) +
+      '" title="' +
+      escapeHtml(on ? "Reset marcado: " + rstTxt(k) + " (clique para mudar ou tirar)" : "Reset " + what + " (RST BRD / RST BRDPWROFF)") +
+      '">' +
+      POWER_SVG +
+      "</span>"
+    );
+  }
+  // menu flutuante do reset, ao lado do botão: tipo de reset + forçado → põe/tira do script
+  function rstMenu(btn) {
+    var k = btn.getAttribute("data-rst"),
+      what = btn.getAttribute("data-what"),
+      cur = rstSet[k] || { how: "BRD", force: false },
+      pop = $("rstPop");
+    if (!pop) {
+      pop = document.createElement("div");
+      pop.id = "rstPop";
+      pop.setAttribute("role", "dialog");
+      document.body.appendChild(pop);
+      document.addEventListener("mousedown", function (e) {
+        if (!pop.hidden && !pop.contains(e.target) && !e.target.closest(".prst")) pop.hidden = true;
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") pop.hidden = true;
+      });
+    }
+    pop.innerHTML =
+      '<div class="rp-h">Reset · ' +
+      escapeHtml(what) +
+      '</div><label class="rp-o"><input type="radio" name="rpHow" value="BRD"' +
+      (cur.how !== "BRDPWROFF" ? " checked" : "") +
+      "><span><b>RST BRD</b><br><small>reinicia a placa</small></span></label>" +
+      '<label class="rp-o"><input type="radio" name="rpHow" value="BRDPWROFF"' +
+      (cur.how === "BRDPWROFF" ? " checked" : "") +
+      "><span><b>RST BRDPWROFF</b><br><small>desliga e liga a alimentação</small></span></label>" +
+      '<label class="rp-f"><input type="checkbox" id="rpForce"' +
+      (cur.force ? " checked" : "") +
+      '> Forçado <span class="muted">(FOCRST=YES)</span></label>' +
+      '<div class="rp-b"><button class="primary sm" type="button" id="rpOk">' +
+      (rstSet[k] ? "Atualizar" : "Pôr no script") +
+      "</button>" +
+      (rstSet[k] ? '<button class="danger sm" type="button" id="rpDel">Tirar do script</button>' : "") +
+      '<button class="ghost sm" type="button" id="rpNo">Cancelar</button></div>';
+    pop.hidden = false;
+    var r = btn.getBoundingClientRect(),
+      w = pop.offsetWidth,
+      h = pop.offsetHeight;
+    pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left - 10)) + "px";
+    pop.style.top = (r.bottom + h + 8 > window.innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6) + "px";
+    $("rpOk").onclick = function () {
+      var how = pop.querySelector("input[name=rpHow]:checked");
+      rstSet[k] = { how: how ? how.value : "BRD", force: $("rpForce").checked };
+      pop.hidden = true;
+      renderPhys(true);
+    };
+    if ($("rpDel"))
+      $("rpDel").onclick = function () {
+        delete rstSet[k];
+        pop.hidden = true;
+        renderPhys(true);
+      };
+    $("rpNo").onclick = function () {
+      pop.hidden = true;
+    };
+    $("rpOk").focus();
   }
   // todos os comandos de edição da Conexão física (chains, nomes de RRU, antenas)
   function modCmds() {
@@ -4151,6 +4291,11 @@
       if (out.length) out.push("");
       out = out.concat(rc);
     }
+    var tc = rstCmds().cmds;
+    if (tc.length) {
+      if (out.length) out.push("");
+      out = out.concat(tc);
+    }
     return out;
   }
   // atualiza a caixa de comandos da Conexão física e os avisos
@@ -4159,7 +4304,8 @@
       bad = Object.keys(rruEdits).filter(function (k) {
         return phys && phys.rrus[k] && !validName(rruEdits[k]);
       });
-    $("modBox").style.display = c.length || chainOps.length || antOps.length || Object.keys(rmvSet).length ? "" : "none";
+    $("modBox").style.display =
+      c.length || chainOps.length || antOps.length || Object.keys(rmvSet).length || Object.keys(rstSet).length ? "" : "none";
     $("modCmds").textContent = c.join("\n");
     var warn = [];
     if (bad.length)
@@ -4178,7 +4324,7 @@
     antOps.forEach(function (o) {
       if (o.bad) warn.push("Troca de porta ignorada (" + antOpTxt(o) + "): " + o.bad + ".");
     });
-    warn = warn.concat(antCmds().warn, rmvCmds().warn);
+    warn = warn.concat(antCmds().warn, rmvCmds().warn, rstCmds().warn);
     if (chainCmdsOrdered().cyc)
       warn.push(
         "Troca circular de portas entre RRU Chains: os comandos não conseguem liberar a porta antes de ocupar. Passe uma das chains por uma porta livre."
@@ -4237,6 +4383,7 @@
           physColorForBoardKey(b.k) +
           '"><div class="pc-t">' +
           (bbpRm ? rmvBtn("brd:" + b.k, "a placa " + (bd.mfrType || bd.configType || "BBP") + " (RMV BRD)") : "") +
+          (bbpRm ? rstBtn(b.k, "placa " + (bd.mfrType || bd.configType || "BBP") + " " + b.k.split("_").join("/")) : "") +
           E(bd.mfrType || bd.configType || "Placa") +
           '</div><div class="pc-s">CN' +
           E(b.cab) +
@@ -4332,6 +4479,7 @@
             inTxt +
             "</div>" +
             '<div class="pc-t">' +
+            rstBtn(u.k, "RHUB " + u.cab + "/" + u.srn + "/" + u.slot) +
             E(mdl || "RHUB") +
             ' <span class="pt">RHUB · LampSite</span></div>' +
             '<div class="pc-s">CN' +
@@ -4391,6 +4539,7 @@
           "</div>" +
           '<div class="pc-t">' +
           rmvBtn("rru:" + u.k, "a RRU " + u.cab + "/" + u.srn + "/" + u.slot + " (RMV RRU)") +
+          rstBtn(u.k, "RRU " + u.cab + "/" + u.srn + "/" + u.slot + (u.name ? " (" + u.name + ")" : "")) +
           E(mdl || u.type || "RRU") +
           ' <span class="pt">' +
           E(u.type || "") +
@@ -5136,7 +5285,7 @@
     var w = $("physWrap"),
       drag = null;
     w.addEventListener("mousedown", function (e) {
-      if (e.button !== 0 || e.target.closest("input,button,textarea,select,.pbtn,.aundo,.pdel")) return;
+      if (e.button !== 0 || e.target.closest("input,button,textarea,select,.pbtn,.aundo,.pdel,.prst")) return;
       drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false };
       w.classList.add("grabbing");
       e.preventDefault();
@@ -5226,7 +5375,7 @@
         stx.textContent = "Nenhum site carregado: leia o site na aba Entrada primeiro.";
         return;
       }
-      var pend = Object.keys(rruEdits).length + chainOps.length + antOps.length + Object.keys(rmvSet).length;
+      var pend = Object.keys(rruEdits).length + chainOps.length + antOps.length + Object.keys(rmvSet).length + Object.keys(rstSet).length;
       if (
         pend &&
         !confirm(
@@ -5248,6 +5397,7 @@
         chainOps = [];
         antOps = [];
         rmvSet = {};
+        rstSet = {};
         applyAntOps();
         physDirty = false;
         renderPhys(true);
@@ -5295,6 +5445,12 @@
       }
     });
     $("physStage").addEventListener("click", function (e) {
+      var tb = e.target.closest(".prst");
+      if (tb && phys && !rewire && !antWire) {
+        e.stopPropagation();
+        rstMenu(tb);
+        return;
+      }
       var rb = e.target.closest(".pdel");
       if (rb && phys && !rewire && !antWire) {
         e.stopPropagation();
@@ -5368,6 +5524,12 @@
     });
     $("antRemove").addEventListener("click", removeAntWire);
     $("rmvOpsBox").addEventListener("click", function (e) {
+      var ru = e.target.closest("[data-rstundo]");
+      if (ru) {
+        delete rstSet[ru.getAttribute("data-rstundo")];
+        renderPhys(true);
+        return;
+      }
       var u = e.target.closest("[data-rmvundo]");
       if (!u) return;
       delete rmvSet[u.getAttribute("data-rmvundo")];
@@ -5392,6 +5554,7 @@
       chainOps = [];
       antOps = [];
       rmvSet = {};
+      rstSet = {};
       applyAntOps();
       renderPhys(true);
       renderConsolidated();
@@ -5625,6 +5788,7 @@
     var o = JSON.parse(JSON.stringify(rruEdits));
     if (chainOps.length) o.__chains = JSON.parse(JSON.stringify(chainOps));
     if (Object.keys(rmvSet).length) o.__rmv = Object.keys(rmvSet);
+    if (Object.keys(rstSet).length) o.__rst = JSON.parse(JSON.stringify(rstSet));
     if (antOps.length)
       o.__ants = antOps.map(function (x) {
         return { id: x.id, kind: x.kind, sec: x.sec, eq: x.eq, from: x.from, to: x.to };
@@ -5642,6 +5806,8 @@
       rmvSet[k] = 1;
     });
     delete o.__rmv;
+    rstSet = o.__rst && typeof o.__rst === "object" ? o.__rst : {};
+    delete o.__rst;
     antOpSeq = antOps.reduce(function (m, x) {
       return Math.max(m, +x.id || 0);
     }, 0);

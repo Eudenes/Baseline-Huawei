@@ -408,7 +408,20 @@ table.hist{border-collapse:collapse;width:100%;font-size:12.5px}
 .scB .pport.bpt.rmvch{ background: var(--c-danger-bg); color: var(--c-danger); text-decoration: line-through; }
 .scB .pcard.rmv{ border: 1px dashed var(--c-danger); background: var(--c-danger-bg2); }
 .scB .pcard.rmv > .pc-t{ color: var(--c-danger); text-decoration: line-through; }
-.scB #physStage.rewiring .pdel, .scB #physStage.antwiring .pdel{ display: none !important; }
+.scB #physStage.rewiring .pdel, .scB #physStage.antwiring .pdel, .scB #physStage.rewiring .prst, .scB #physStage.antwiring .prst{ display: none !important; }
+/* Reset da placa/RRU (RST BRD / RST BRDPWROFF) — botão no título do card e menu flutuante */
+.scB .prst{ float: right; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 18px; margin-left: 4px; border-radius: 4px; cursor: pointer; color: var(--c-muted); }
+.scB .prst:hover{ color: #fff; background: var(--c-orange); }
+.scB .prst.on{ color: #fff; background: var(--c-orange2); }
+.scB .cho-k.ant.rst{ background: var(--c-orange2); }
+#rstPop{ position: fixed; z-index: 9990; width: 270px; background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.2); padding: 12px; display: flex; flex-direction: column; gap: 8px; font: 13px var(--font); color: var(--c-text); }
+#rstPop[hidden]{ display: none; }
+#rstPop .rp-h{ font-weight: 700; font-size: 13.5px; }
+#rstPop .rp-o{ display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--c-border); border-radius: 8px; padding: 7px 9px; cursor: pointer; }
+#rstPop .rp-o:has(input:checked){ border-color: var(--c-accent); background: var(--c-danger-bg2); }
+#rstPop .rp-o small{ color: var(--c-muted); }
+#rstPop .rp-f{ display: flex; gap: 6px; align-items: center; cursor: pointer; }
+#rstPop .rp-b{ display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
 .scB #physStage.antwiring .pport.sadd:not(.adrop){ opacity: .3; }
 .scB path.lk.loose{ stroke-dasharray: none; }
 .scB path.lk.loose.new{ stroke: var(--c-ok2); }

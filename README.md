@@ -258,6 +258,13 @@ Botão vermelho no começo da barra do diagrama: roda a **Rodada 1 + Rodada 2** 
 todas as abas, sem sair da Conexão física. As edições pendentes da aba (portas, chains, nomes, lixeira) são descartadas — pede
 confirmação se houver alguma. Use depois de executar um script para ver o site como ficou.
 
+### Reset de placa BBP e RRU (v8.14)
+
+Ícone ⏻ no título do card da **BBP**, da **RRU** e da **RHUB** (ao lado da lixeira). O clique abre um menu: **RST BRD** (reinicia a placa)
+ou **RST BRDPWROFF** (desliga e liga a alimentação) e **Forçado** (`FOCRST=YES`). "Pôr no script" acrescenta no fim do script da aba
+(depois das edições e da lixeira): `RST BRD:CN=,SRN=,SN=[,FOCRST=YES];` / `RST BRDPWROFF:CN=,SRN=,SN=[,FOCRST=YES];`. Ícone laranja =
+reset marcado (clique de novo para mudar ou tirar); a lista "Resets" embaixo também desfaz. Item na lixeira não leva reset.
+
 ### Lixeira (v8.9)
 
 🗑 no card da **BBP**, da **RRU**, do **SECTOR** e do **SECTOREQM**, e na porta da placa que tem **RRU Chain** (aparece ao passar o mouse,
@@ -848,7 +855,7 @@ O núcleo (`SRANCONV` em `js/sran_conv.js`) não usa DOM e roda também no node:
 - **Bloco 1 (esquerda)**: **Site (NE)** onde executar (lista do MAE, inclusive RNC, + histórico; vazio = site da Entrada),
   busca, ★ favoritos, recentes e a árvore (BBU / eNodeB / NodeB → grupos do MAE, com setas, linhas-guia e contagem).
 - **Trilhos de ícones (v8.13)**: as ações da resposta (copiar, pesquisar — abre uma busca flutuante, também com **Ctrl+F**, Esc fecha —,
-  exportar .txt e limpar) e do script (nova linha, voltar script, copiar e limpar) viraram ícones numa coluna à direita de cada caixa;
+  exportar .txt e limpar) e do script (voltar script, copiar e limpar; v8.14: o "+ nova linha" saiu — use Ctrl+Enter no campo do comando) viraram ícones numa coluna à direita de cada caixa;
   o nome aparece ao passar o mouse. O status da execução fica à direita das sub-abas.
 - **Em cima**: RESPOSTA, HISTÓRICO e AJUDA MML. **Arraste a barra** entre a resposta e o editor para aumentar/diminuir
   (duplo clique volta ao padrão; a altura fica guardada).
