@@ -26,7 +26,7 @@ MAE_LIST = os.environ.get("MAE_LIST", "10.220.30.9:31114,10.220.50.9:31114")
 EOL = b"\r\n"
 LOCAL_PORT = 8765
 END = "---    END"
-VERSION = "3.7"
+VERSION = "3.8"
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOG_FILE = os.path.join(HERE, "helper.log")
 PM_ROOT = "/opt/oss/server/var/fileint/pmneexport"
@@ -241,7 +241,23 @@ class MultiMML:
     def primary(self):
         return self.servers[0]
 
-    def login(self, user, pwd):
+    def login(self, user, pwd, only=None):
+        """only=nome: entra so nessa gerencia (usuario/senha proprios), sem mexer nas outras (v3.8: senha e perfil podem
+        ser diferentes em cada MAE)."""
+        if only:
+            m = next((x for x in self.servers if x.name == only), None)
+            if not m: raise RuntimeError("gerencia desconhecida: " + str(only))
+            try:
+                with m.lock: m.login(user, pwd)
+                self.status[m.name] = {"ok": True, "error": "", "addr": "%s:%d" % (m.ip, m.port)}
+            except Exception as e:
+                m.user = m.pwd = None
+                self.status[m.name] = {"ok": False, "error": mask(str(e))[:200], "addr": "%s:%d" % (m.ip, m.port)}
+                raise RuntimeError("%s: %s" % (m.name, mask(str(e))[:200]))
+            if not self.user: self.user, self.pwd = user, pwd
+            self.ne_cache = []                   # a lista de NEs muda: recarrega na proxima consulta
+            logf("login %s so em %s: ok" % (user, m.name))
+            return
         errs, ok = [], 0
         self.status = {}
         for m in self.servers:
@@ -302,9 +318,9 @@ class MultiMML:
         return m or lg[0]
 
     def session_for(self, ne, user, pwd):
-        """Sessao MML nova (dedicada, para tarefas longas) na gerencia do NE."""
+        """Sessao MML nova (dedicada, para tarefas longas) na gerencia do NE, com o usuario/senha DESSA gerencia."""
         b = self.server_for(ne)
-        m2 = MML(b.ip, b.port, b.name); m2.login(user, pwd)
+        m2 = MML(b.ip, b.port, b.name); m2.login(b.user or user, b.pwd or pwd)
         return m2
 
     def run(self, ne, cmds, stop_on_error=False):
@@ -315,7 +331,7 @@ class MultiMML:
         return m.run(ne, cmds, stop_on_error)
 
     def view(self):
-        return [{"name": m.name, "addr": "%s:%d" % (m.ip, m.port), "logged": bool(m.user),
+        return [{"name": m.name, "addr": "%s:%d" % (m.ip, m.port), "logged": bool(m.user), "user": m.user or "",
                  "error": (self.status.get(m.name) or {}).get("error", ""),
                  "ne": sum(1 for n in self.ne_cache if n.get("mae") == m.name)} for m in self.servers]
 
@@ -1507,7 +1523,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._hdr(200, "text/csv; charset=utf-8")
                 return self.wfile.write(csv.encode("utf-8"))
             if self.path.startswith("/login"):
-                with mml.lock: mml.login(body["user"], body["pwd"])
+                with mml.lock: mml.login(body["user"], body["pwd"], body.get("only"))
                 return self._json({"ok": True, "user": mml.user, "maes": mml.view()})
             if self.path.startswith("/sftp/login"):
                 user, pwd = body.get("user"), body.get("pwd")

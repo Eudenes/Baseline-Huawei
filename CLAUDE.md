@@ -61,7 +61,7 @@ Versões antigas ficam em `antigos/` (não usadas, não editar).
 | `data/mml/<pasta>/` | enodeb, nodeb, comm (~4 MB + 38 MB) | Base de comandos RAN20 extraída do software da BTS: `index.json` (comandos/parâmetros) + `help/<id>.json` (ajuda). Gerada por `tools/mml_extract.py <arquivo.csp>[,<outro.csp>] <pasta>` — **não editar à mão** (COMM = `comm.csp,comm2.csp`) |
 | `worker/index.js` + `wrangler.jsonc` + `.assetsignore` | 450 | **Login próprio no Cloudflare**: Worker na frente dos arquivos (`run_worker_first`), sessão 24 h; admins fixos no segredo `USERS`, demais usuários no KV `AUTH` (tela `/admin`), `/senha`, `/login?gerar`, `/login?diag`, `/logout`, `/whoami`. Sem login nada é servido |
 | `js/mobile.js` | 140 | CSS para telas ≤ 820 px (todas as abas) |
-| `tools/mml_helper_v2.py` | 1,4k | Helper local Python (HTTP 127.0.0.1:8765 → MAE TCP 31114). `VERSION = "3.7"` |
+| `tools/mml_helper_v2.py` | 1,4k | Helper local Python (HTTP 127.0.0.1:8765 → MAE TCP 31114). `VERSION = "3.8"` |
 | `tools/instalador_modelo.txt` + `gerar_instalador.py` | — | Geram `tools/Instalar_Helper_MML.bat` (**não edite o .bat à mão**) |
 | `google-apps-script/*.gs` | — | Apps Script da planilha (histórico, ENG-SI, filtros de alarmes, regionais). Mudou? O usuário publica **nova versão** da implantação (mesmo /exec) |
 | `antigos/` | — | Versões antigas (`index_old.html`, `TELEBIT_RAN_Ferramenta_Huawei_v6_2.html`). Não usadas |
@@ -137,7 +137,8 @@ Página (GitHub Pages) --HTTP--> helper 127.0.0.1:8765 --TCP 31114--> MAE 10.220
 - **Duas gerências (helper 3.7)**: `MAE_LIST` / `--mae IP:PORTA,IP:PORTA` (padrão `10.220.30.9:31114,10.220.50.9:31114`).
   `MultiMML` entra em todas com o mesmo usuário (basta uma aceitar), junta o `LST NE` (campo `mae` em cada NE) e manda `/run`
   e os jobs para a gerência onde o NE está — a página não muda nada para rodar comando. A 1ª é a principal (SFTP/PM/KPIs).
-  `/status` e `/login` devolvem `maes: [{name, addr, logged, error, ne}]`. Servidores de arquivo/FTP dos sites da gerência nova
+  `/status` e `/login` devolvem `maes: [{name, addr, logged, user, error, ne}]`. `/login` com `only: "<nome>"` (3.8) entra só
+  naquela gerência com usuário/senha próprios (linha "Outra gerência" do painel); jobs usam o login da gerência do NE. Servidores de arquivo/FTP dos sites da gerência nova
   (aba 3) ainda são os da 30.9 — confirmar os IPs antes de usar BKP/DLD nos sites novos.
 - `window.MAE.api(path, body)` chama o helper; `MAE.state()`, `MAE.loadSite(ne)`, `MAE.setBusy()`, `MAE.log()`.
 - Rotas principais: `/login`, `/ne`, `/run` (lote de comandos), `/job/start|status|stop|list|file`

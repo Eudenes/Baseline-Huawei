@@ -13,7 +13,7 @@
     neTypes: /BTS3900|BTS5900|DBS|NODEB|GNODEB/i,
     poll: 10000,
     minVersion: 2.1, // helper mais antigo = lento (espera 1,5 s por comando)
-    latest: 3.7, // versão do helper publicada em tools/ (suba junto com VERSION do mml_helper_v2.py)
+    latest: 3.8, // versão do helper publicada em tools/ (suba junto com VERSION do mml_helper_v2.py)
     installer: "tools/Instalar_Helper_MML.bat"
   };
   var WRITE_RE = /^\s*(ADD|MOD|RMV|SET|ACT|DLD|RST|BLK|UBL|STR|STP)\s/i;
@@ -77,6 +77,14 @@
     '<input class="u-w-170" type="password" id="maePwd" placeholder="Senha" autocomplete="current-password">' +
     '<button class="primary" type="button" id="maeLogin">Conectar</button>' +
     '<button class="ghost" type="button" id="maeLogout">Sair</button>' +
+    "</div>" +
+    // outra gerência com usuário/senha próprios (helper 3.8): aparece depois do login quando há 2+ gerências
+    '<div class="row" id="maeOtherRow" hidden>' +
+    '<span class="u-fs-12 muted">Outra gerência (senha/perfil diferente):</span>' +
+    '<select id="maeOtherSel"></select>' +
+    '<input class="u-w-150" type="text" id="maeOtherUser" placeholder="Usuário" autocomplete="off">' +
+    '<input class="u-w-170" type="password" id="maeOtherPwd" placeholder="Senha" autocomplete="new-password">' +
+    '<button class="ghost" type="button" id="maeOtherGo">Entrar nesta</button>' +
     "</div>" +
     '<div class="row">' +
     '<input type="text" id="maeSite" list="maeNeList" placeholder="Buscar site (ex.: SR-TJMO01)" autocomplete="off" spellcheck="false" disabled>' +
@@ -222,6 +230,26 @@
       $(i).disabled = !online || !logged || busy;
     });
     $("maeAllTypes").disabled = busy;
+    // linha "Outra gerência": só com 2+ gerências e depois do login; já vem na 1ª que falhou
+    var multi = online && logged && maes.length > 1 && helperVersion >= 3.8;
+    $("maeOtherRow").hidden = !multi;
+    if (multi) {
+      var sel = $("maeOtherSel"),
+        cur = sel.value,
+        opts = maes
+          .map(function (m) {
+            return '<option value="' + esc(m.name) + '">' + esc(m.name + (m.logged ? " ✓ " + (m.user || "") : " ✖")) + "</option>";
+          })
+          .join("");
+      if (sel.innerHTML !== opts) {
+        sel.innerHTML = opts;
+        var bad = maes.filter(function (m) {
+          return !m.logged;
+        })[0];
+        sel.value = cur && !bad ? cur : bad ? bad.name : maes[maes.length - 1].name;
+      }
+      $("maeOtherGo").disabled = busy;
+    }
     $("maeStop").disabled = !busy;
     lockButtons();
   }
@@ -642,6 +670,43 @@
         busy = false;
         refresh();
       });
+  });
+  // entra só na gerência escolhida com usuário/senha próprios (as outras continuam conectadas)
+  $("maeOtherGo").addEventListener("click", function () {
+    var name = $("maeOtherSel").value,
+      u = $("maeOtherUser").value.trim() || $("maeUser").value.trim(),
+      pw = $("maeOtherPwd").value;
+    if (!name || !u || !pw) return alert("Informe usuário e senha desta gerência.");
+    busy = true;
+    busyWho = "o login na " + name;
+    refresh();
+    log("Conectando em " + name + " como " + u + "…", "in");
+    api("/login", { user: u, pwd: pw, only: name })
+      .then(function (r) {
+        if (Array.isArray(r.maes)) maes = r.maes;
+        log(name + ": login OK.", "ok");
+        busy = false;
+        return loadNe(true);
+      })
+      .catch(function (e) {
+        log(e.message, "er");
+        api("/").then(
+          function (s) {
+            if (Array.isArray(s.maes)) maes = s.maes;
+            refresh();
+          },
+          function () {}
+        );
+      })
+      .then(function () {
+        $("maeOtherPwd").value = "";
+        busy = false;
+        busyWho = "";
+        refresh();
+      });
+  });
+  $("maeOtherPwd").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") $("maeOtherGo").click();
   });
   $("maePwd").addEventListener("keydown", function (e) {
     if (e.key === "Enter") $("maeLogin").click();

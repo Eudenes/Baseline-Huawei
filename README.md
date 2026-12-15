@@ -303,6 +303,9 @@ Os sites novos estão na gerência **MAE 10.220.50.9** (web `https://10.220.50.9
   "MAE 50.9: login falhou — …"). Basta uma aceitar.
 - **Lista de NEs** junta as duas; cada site mostra de qual gerência é. Linha de status: "MAE 30.9 ✓ (n) · MAE 50.9 ✓ (n)".
 - **Comandos** (Rodada 1/2, ▶ Executar no site, abas 2/3/16, BKP/SW) vão sozinhos para a gerência do site — nada muda na tela.
+- **Senha ou perfil diferente em cada gerência (helper 3.8)**: depois do Conectar aparece a linha **"Outra gerência"** — escolha a
+  gerência (✖ = não entrou), digite o usuário/senha dela e **Entrar nesta**. As outras continuam conectadas; cada comando usa o
+  login da gerência do site (perfil com menos permissão = o MAE recusa só o comando sem permissão). Senha só na memória do helper.
 - Precisa **atualizar o helper** (aviso "⬇ Atualizar helper" na aba 1). Outra porta/IP: `--mae 10.220.30.9:31114,10.220.50.9:PORTA`.
 - Ainda na gerência antiga: SFTP/KPIs (aba 11) e os IPs de FTP/servidor de arquivos da aba 3 (DLD/ULD/BKP) — para sites da 50.9
   confirme os IPs do servidor de arquivos dela antes de usar.
