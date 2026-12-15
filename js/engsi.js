@@ -398,8 +398,12 @@
         why = j && j.error && j.error.errors && j.error.errors[0] ? j.error.errors[0].reason : "";
       if (r.status === 404)
         return new Error("pasta/arquivo não encontrado — a pasta ENG_SI está compartilhada como “Qualquer pessoa com o link”?");
-      if (r.status === 403 && /referer|referrer/i.test(msg + why))
-        return new Error("a chave da API não aceita este site — em Restrições de aplicativo use https://eudenes.github.io/*");
+      if (r.status === 403 && /referer|referrer|blocked|denied/i.test(msg + why))
+        return new Error(
+          "a chave da API não aceita este endereço — no Google Cloud (Credenciais › chave › Referenciadores HTTP) acrescente " +
+            location.origin +
+            "/*"
+        );
       if (r.status === 403 && /not been used|disabled|accessNotConfigured/i.test(msg + why))
         return new Error("a Google Drive API não está ativada no projeto da chave");
       if (r.status === 400 && /key/i.test(msg)) return new Error("chave da API inválida");
@@ -409,7 +413,8 @@
   // GET no Google Drive com novas tentativas
   function gdFetch(url) {
     return retry(function () {
-      return fetch(url, { cache: "no-store" }).then(function (r) {
+      // referrerPolicy "origin": o site no Cloudflare usa Referrer-Policy same-origin, que tirava o Referer e a chave (restrita por site) negava
+      return fetch(url, { cache: "no-store", referrerPolicy: "origin" }).then(function (r) {
         if (!r.ok)
           return gdErr(r).then(function (e) {
             throw e;
@@ -935,11 +940,7 @@
       '<button class="ghost sm" type="button" id="engCfgBtn">⚙ Pasta e chave</button></div>' +
       (S.cfgOpen || (!S.outdated && S.loaded && (!folderId(S.cfg.folder) || !S.cfg.key)) ? cfgForm() : "") +
       (S.busy
-        ? '<div class="muted u-fs-12_5">' +
-          esc(S.prog) +
-          '</div><div class="eng-prog"><i style="width:' +
-          (S.pct || 0) +
-          '%"></i></div>'
+        ? '<div class="muted u-fs-12_5">' + esc(S.prog) + '</div><div class="eng-prog"><i style="width:' + (S.pct || 0) + '%"></i></div>'
         : "") +
       (S.msg ? '<div class="eng-msg ' + S.msgT + '">' + esc(S.msg) + "</div>" : "") +
       '<div class="eng-kpis">' +
@@ -1144,8 +1145,7 @@
           })
           .join("") +
         "</ul>";
-    if (r.fix && r.fix.length)
-      h += '<div class="muted u-fs-12">IP sem pontos corrigido: ' + esc(r.fix.join(" · ")) + "</div>";
+    if (r.fix && r.fix.length) h += '<div class="muted u-fs-12">IP sem pontos corrigido: ' + esc(r.fix.join(" · ")) + "</div>";
     if (r.others) {
       var k = fixKey(r),
         outros = S.db.rows.filter(function (x) {
@@ -1436,9 +1436,7 @@
           })
           .join("") +
         "</div>";
-    else
-      h +=
-        '<div class="muted u-m-4-0-6">Não há rótulo de texto em cima nem à esquerda desta célula: dá para usar só neste site.</div>';
+    else h += '<div class="muted u-m-4-0-6">Não há rótulo de texto em cima nem à esquerda desta célula: dá para usar só neste site.</div>';
     S.vw.opts = opts;
     S.vw.val = val;
     S.vw.ref = ref;

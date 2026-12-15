@@ -582,7 +582,9 @@ Baseline (aba 15) ──API do Google Drive + chave──► lista/baixa só o q
    bloqueia esse acesso para scripts).
 2. **Chave da API** (console.cloud.google.com, conta eng.eudenes@gmail.com): projeto novo → ativar
    **Google Drive API** → Credenciais › Criar credenciais › **Chave de API** → restrições: Sites
-   `https://eudenes.github.io/*` e API **Google Drive API**.
+   `https://eudenes.github.io/*` **e** `https://baseline-huawei.eng-eudenes.workers.dev/*` (Cloudflare) e API **Google Drive API**.
+   As chamadas ao Drive mandam a origem do site como Referer (`referrerPolicy: "origin"`), porque o Worker usa
+   `Referrer-Policy: same-origin`; erro 403 de site mostra o endereço que falta na chave.
 3. **Google Drive**: pasta `ENG_SI` compartilhada como **Qualquer pessoa com o link · Leitor**; carga inicial
    arrastando os .xlsx do OneDrive. Na aba 15, **⚙ Pasta e chave**: colar o link da pasta e a chave
    (ficam na aba `engsi_config` da planilha, valem para todos os computadores).
