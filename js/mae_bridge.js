@@ -13,7 +13,7 @@
     neTypes: /BTS3900|BTS5900|DBS|NODEB|GNODEB/i,
     poll: 10000,
     minVersion: 2.1, // helper mais antigo = lento (espera 1,5 s por comando)
-    latest: 3.6, // versão do helper publicada em tools/ (suba junto com VERSION do mml_helper_v2.py)
+    latest: 3.7, // versão do helper publicada em tools/ (suba junto com VERSION do mml_helper_v2.py)
     installer: "tools/Instalar_Helper_MML.bat"
   };
   var WRITE_RE = /^\s*(ADD|MOD|RMV|SET|ACT|DLD|RST|BLK|UBL|STR|STP)\s/i;
@@ -30,6 +30,7 @@
     abort = false,
     busy = false,
     busyWho = "",
+    maes = [], // gerências MAE do helper 3.7+ [{name, addr, logged, error, ne}] (sites novos estão no MAE 50.9)
     busySince = 0, // quando o painel ficou ocupado (para mostrar há quanto tempo e achar trava)
     inflight = 0, // chamadas ao helper em andamento
     lastApi = 0, // fim da última chamada ao helper
@@ -192,6 +193,15 @@
         : "helper OK · não conectado";
     if (online && helperVersion !== null)
       $("maeSt").textContent += " · helper v" + helperVersion + (helperVersion < CFG.latest ? " (nova: v" + CFG.latest + ")" : "");
+    // gerências (helper 3.7+): em qual o login entrou e quantos sites cada uma tem
+    if (online && maes.length > 1)
+      $("maeSt").textContent +=
+        " · " +
+        maes
+          .map(function (m) {
+            return m.name + (m.logged ? " ✓" + (m.ne ? " (" + m.ne + ")" : "") : logged ? " ✖" : "");
+          })
+          .join(" · ");
     // quem está usando o painel (v8.18): sem isso o "ocupado" não dizia quem — e um ocupado preso sem chamada ao helper há
     // mais de 2 min é trava (a tarefa terminou sem liberar): o Parar libera
     if (busy) {
@@ -303,7 +313,13 @@
     });
     $("maeNeList").innerHTML = l
       .map(function (n) {
-        return '<option value="' + esc(n.name) + '">' + esc(n.type + " · " + n.ip) + "</option>";
+        return (
+          '<option value="' +
+          esc(n.name) +
+          '">' +
+          esc(n.type + " · " + n.ip + (n.mae && maes.length > 1 ? " · " + n.mae : "")) +
+          "</option>"
+        );
       })
       .join("");
     $("maeInfo").textContent = "";
@@ -315,7 +331,7 @@
     var n = neList.filter(function (x) {
       return x.name.toUpperCase() === v;
     })[0];
-    if (n) $("maeInfo").textContent = n.name + " · " + n.type + " · " + n.ip;
+    if (n) $("maeInfo").textContent = n.name + " · " + n.type + " · " + n.ip + (n.mae && maes.length > 1 ? " · " + n.mae : "");
     else if (neList.length) fillInfoCount();
   }
   // mostra quantos sites há na lista do MAE
@@ -604,7 +620,16 @@
         logged = true;
         autoNe = true;
         busy = false;
+        if (Array.isArray(r.maes)) maes = r.maes;
         refresh(r.user || u);
+        // várias gerências: diz em quais o login entrou (uma recusada não impede as outras)
+        if (maes.length > 1)
+          maes.forEach(function (m) {
+            log(
+              m.name + " (" + m.addr + "): " + (m.logged ? "login OK" : "login falhou — " + (m.error || "sem resposta")),
+              m.logged ? "ok" : "er"
+            );
+          });
         log("Login OK.", "ok");
         return loadNe(false);
       })
@@ -707,6 +732,7 @@
           online = true;
           logged = !!s.logged;
           helperVersion = parseFloat(s.version || "2.0") || 2.0;
+          maes = Array.isArray(s.maes) ? s.maes : [];
           refresh(s.user);
           if (!was && !first) log("Helper conectado (MAE " + s.mae + ").", "ok");
           if (first) log("Helper OK (MAE " + s.mae + ").", "ok");

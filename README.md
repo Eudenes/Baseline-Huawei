@@ -296,6 +296,17 @@ salvas por site. "Só as ligadas (ON)" filtra.
 - Aviso quando o mesmo Alarm ID fica em mais de uma porta ligada.
 - **▶ Executar no site** (pode mudar a ordem depois de falha); terminou sem erro → relê as portas sozinho.
 
+## Duas gerências MAE (v8.21 · helper 3.7)
+
+Os sites novos estão na gerência **MAE 10.220.50.9** (web `https://10.220.50.9:31943`). O helper 3.7 trabalha com as duas:
+- **Login** no painel Executar no MAE entra nas duas com o mesmo usuário; o registro mostra em quais entrou ("MAE 30.9: login OK",
+  "MAE 50.9: login falhou — …"). Basta uma aceitar.
+- **Lista de NEs** junta as duas; cada site mostra de qual gerência é. Linha de status: "MAE 30.9 ✓ (n) · MAE 50.9 ✓ (n)".
+- **Comandos** (Rodada 1/2, ▶ Executar no site, abas 2/3/16, BKP/SW) vão sozinhos para a gerência do site — nada muda na tela.
+- Precisa **atualizar o helper** (aviso "⬇ Atualizar helper" na aba 1). Outra porta/IP: `--mae 10.220.30.9:31114,10.220.50.9:PORTA`.
+- Ainda na gerência antiga: SFTP/KPIs (aba 11) e os IPs de FTP/servidor de arquivos da aba 3 (DLD/ULD/BKP) — para sites da 50.9
+  confirme os IPs do servidor de arquivos dela antes de usar.
+
 ## Painel do MAE ocupado: quem está usando e como liberar (v8.18)
 
 Quando uma aba usa o MAE, o painel **Executar no MAE** (aba 1) mostra na linha de status **"⏳ ocupado: <quem> (há N s)"** e as

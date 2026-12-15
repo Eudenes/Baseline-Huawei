@@ -20,10 +20,13 @@ import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MAE_IP, MAE_PORT = os.environ.get("MAE_IP", "10.220.30.9"), int(os.environ.get("MAE_PORT", "31114"))
+# Gerencias MAE (v3.7): o helper entra em todas com o mesmo usuario, junta as listas de NE e manda cada comando para a
+# gerencia onde o site esta. A 1a e a principal (SFTP/PM). Trocar: --mae IP:PORTA[,IP:PORTA] ou variavel MAE_LIST.
+MAE_LIST = os.environ.get("MAE_LIST", "10.220.30.9:31114,10.220.50.9:31114")
 EOL = b"\r\n"
 LOCAL_PORT = 8765
 END = "---    END"
-VERSION = "3.6"
+VERSION = "3.7"
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOG_FILE = os.path.join(HERE, "helper.log")
 PM_ROOT = "/opt/oss/server/var/fileint/pmneexport"
@@ -59,7 +62,9 @@ def origin_ok(origin):
 
 
 class MML:
-    def __init__(self):
+    def __init__(self, ip=None, port=None, name=None):
+        self.ip, self.port = ip or MAE_IP, int(port or MAE_PORT)
+        self.name = name or self.ip
         self.sock = None; self.user = None; self.pwd = None
         self.lock = threading.Lock(); self.ne_cache = []
         self.cur_ne = None          # NE registrado no momento (REG NE fica ativo entre os blocos)
@@ -123,7 +128,7 @@ class MML:
 
     def login(self, user, pwd):
         self.close()
-        self.sock = socket.create_connection((MAE_IP, MAE_PORT), 15)
+        self.sock = socket.create_connection((self.ip, self.port), 15)
         self.sock.settimeout(0.05)     # leitura rapida: a resposta termina no "---    END"
         self.cur_ne = None
         r = self._send(f'LGI:OP="{user}",PWD="{pwd}";', 30)
@@ -173,7 +178,7 @@ class MML:
         ne = []
         for ln in r.splitlines():
             m = re.match(r"^\s*(\S+NE)\s+(\S+)\s+(\d+\.\d+\.\d+\.\d+)\s*$", ln)
-            if m: ne.append({"type": m.group(1), "name": m.group(2), "ip": m.group(3)})
+            if m: ne.append({"type": m.group(1), "name": m.group(2), "ip": m.group(3), "mae": self.name})
         self.ne_cache = ne
         return ne
 
@@ -208,7 +213,114 @@ class MML:
         return out
 
 
-mml = MML()
+def parse_maes(txt):
+    """'IP:PORTA,IP:PORTA' -> lista de (ip, porta, nome). Nome = 'MAE <2 ultimos octetos>' (ex.: MAE 30.9)."""
+    out = []
+    for it in str(txt or "").split(","):
+        it = it.strip()
+        if not it: continue
+        h, _, p = it.partition(":")
+        out.append((h.strip(), int(p or 31114), "MAE " + ".".join(h.strip().split(".")[-2:])))
+    return out
+
+
+class MultiMML:
+    """Varias gerencias MAE com a mesma interface do MML (o resto do helper nao precisa saber quantas sao).
+    login: entra em todas (basta uma aceitar) · list_ne: junta as listas (campo "mae") · run/reg: vai para a gerencia do NE."""
+    def __init__(self, servers):
+        self.set_servers(servers)
+        self.lock = threading.Lock()
+        self.user = self.pwd = None
+        self.ne_cache = []
+        self.status = {}          # nome -> {"ok": bool, "error": str}
+
+    def set_servers(self, servers):
+        self.servers = [MML(ip, port, name) for ip, port, name in servers] or [MML()]
+
+    @property
+    def primary(self):
+        return self.servers[0]
+
+    def login(self, user, pwd):
+        errs, ok = [], 0
+        self.status = {}
+        for m in self.servers:
+            try:
+                with m.lock: m.login(user, pwd)
+                self.status[m.name] = {"ok": True, "error": "", "addr": "%s:%d" % (m.ip, m.port)}
+                ok += 1
+            except Exception as e:
+                m.user = m.pwd = None
+                self.status[m.name] = {"ok": False, "error": mask(str(e))[:200], "addr": "%s:%d" % (m.ip, m.port)}
+                errs.append("%s: %s" % (m.name, mask(str(e))[:160]))
+        if not ok: raise RuntimeError("Login falhou em todas as gerencias - " + " | ".join(errs))
+        self.user, self.pwd = user, pwd
+        logf("login %s: %s" % (user, ", ".join("%s=%s" % (k, "ok" if v["ok"] else "falhou") for k, v in self.status.items())))
+
+    def logged(self):
+        return [m for m in self.servers if m.user]
+
+    def close(self):
+        for m in self.servers:
+            with m.lock: m.close()
+
+    def unreg(self):
+        for m in self.servers:
+            if m.cur_ne:
+                with m.lock: m.unreg()
+
+    def list_ne(self):
+        out, seen = [], {}
+        for m in self.logged():
+            try:
+                for n in m.list_ne():
+                    k = n["name"].upper()
+                    if k in seen: n["dup"] = seen[k]    # mesmo nome nas duas gerencias: vale a primeira
+                    else: seen[k] = m.name
+                    out.append(n)
+            except Exception as e:
+                self.status.setdefault(m.name, {})["error"] = "LST NE: " + mask(str(e))[:160]
+        self.ne_cache = out
+        return out
+
+    def server_for(self, ne):
+        """Gerencia onde o NE esta (pela lista de NEs; recarrega uma vez se nao achar). Sem lista: a principal logada."""
+        lg = self.logged()
+        if len(lg) <= 1: return lg[0] if lg else self.primary
+        k = str(ne or "").strip().upper()
+        if not k: return lg[0]
+        def find():
+            for n in self.ne_cache:
+                if n["name"].upper() == k and not n.get("dup"):
+                    return next((m for m in lg if m.name == n.get("mae")), None)
+            return None
+        m = find()
+        if m is None:
+            try: self.list_ne()
+            except Exception: pass
+            m = find()
+        return m or lg[0]
+
+    def session_for(self, ne, user, pwd):
+        """Sessao MML nova (dedicada, para tarefas longas) na gerencia do NE."""
+        b = self.server_for(ne)
+        m2 = MML(b.ip, b.port, b.name); m2.login(user, pwd)
+        return m2
+
+    def run(self, ne, cmds, stop_on_error=False):
+        m = self.server_for(ne)
+        for o in self.logged():                   # REG NE fica ativo so na gerencia que vai rodar
+            if o is not m and o.cur_ne:
+                with o.lock: o.unreg()
+        return m.run(ne, cmds, stop_on_error)
+
+    def view(self):
+        return [{"name": m.name, "addr": "%s:%d" % (m.ip, m.port), "logged": bool(m.user),
+                 "error": (self.status.get(m.name) or {}).get("error", ""),
+                 "ne": sum(1 for n in self.ne_cache if n.get("mae") == m.name)} for m in self.servers]
+
+
+mml = MultiMML(parse_maes(MAE_LIST))
 
 
 # ======================= SFTP (somente leitura) =======================
@@ -907,10 +1019,10 @@ class Job:
             if z: self.ctx["cfgSize"] = int(z.group(1))
 
     def run(self):
-        m, own = mml, False
+        m, own = mml.server_for(self.ne), False
         try:
-            try:                                   # sessao MML propria: o painel da aba Entrada continua livre
-                m2 = MML(); m2.login(self.user, self.pwd); m, own = m2, True
+            try:                                   # sessao MML propria (na gerencia do NE): o painel da aba Entrada continua livre
+                m2 = mml.session_for(self.ne, self.user, self.pwd); m, own = m2, True
             except Exception as e:
                 self.note = "Sem sessao MML dedicada (%s): usando a sessao principal; outros comandos esperam esta tarefa terminar." % str(e)[:120]
             with m.lock:
@@ -1337,7 +1449,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json([j.view() for j in sorted(JOBS.values(), key=lambda j: j.created)])
             if u.path == "/pm/progress":
                 return self._json(PROG)
-            self._json({"status": "ok", "version": VERSION, "logged": bool(mml.user), "user": mml.user, "mae": f"{MAE_IP}:{MAE_PORT}",
+            self._json({"status": "ok", "version": VERSION, "logged": bool(mml.user), "user": mml.user, "mae": ", ".join("%s:%d" % (m.ip, m.port) for m in mml.servers), "maes": mml.view(),
                         "sftp": {"logged": bool(sftp.sftp), "user": sftp.user}, "pmRoot": PM_ROOT,
                         "jobs": sum(1 for j in JOBS.values() if j.state in ("queued", "running")),
                         "savedPwd": bool(SAVED["pwd"]), "savedPwdWarn": SAVED["warn"],
@@ -1396,7 +1508,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.wfile.write(csv.encode("utf-8"))
             if self.path.startswith("/login"):
                 with mml.lock: mml.login(body["user"], body["pwd"])
-                return self._json({"ok": True, "user": mml.user})
+                return self._json({"ok": True, "user": mml.user, "maes": mml.view()})
             if self.path.startswith("/sftp/login"):
                 user, pwd = body.get("user"), body.get("pwd")
                 if body.get("useMml"):
@@ -1412,7 +1524,9 @@ class Handler(BaseHTTPRequestHandler):
                 with mml.lock: mml.unreg()
                 return self._json({"ok": True})
             if self.path.startswith("/logout"):
-                with mml.lock: mml.unreg(); mml.close(); mml.user = mml.pwd = None; mml.ne_cache = []
+                with mml.lock:
+                    mml.unreg(); mml.close(); mml.user = mml.pwd = None; mml.ne_cache = []
+                    for m in mml.servers: m.user = m.pwd = None
                 return self._json({"ok": True})
             if self.path.startswith("/ne"):
                 return self._json(mml.list_ne())
@@ -1432,21 +1546,24 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Helper MML v2 (Baseline <-> MAE)")
-    ap.add_argument("--mae", help="IP:PORTA do MAE (padrao %s:%d)" % (MAE_IP, MAE_PORT))
+    ap.add_argument("--mae", help="IP:PORTA das gerencias MAE, separadas por virgula (padrao %s)" % MAE_LIST)
     ap.add_argument("--port", type=int, default=LOCAL_PORT, help="porta local (padrao %d)" % LOCAL_PORT)
     ap.add_argument("--sftp-port", type=int, default=SFTP_PORT, help="porta SFTP do MAE (padrao 22)")
     ap.add_argument("url", nargs="?", help=argparse.SUPPRESS)   # "mmlhelper://start" quando aberto pela pagina
     a = ap.parse_args()
     SFTP_PORT = a.sftp_port
     if a.mae:
-        h, _, p = a.mae.partition(":"); MAE_IP = h; MAE_PORT = int(p or MAE_PORT)
+        MAE_LIST = a.mae
+        mml.set_servers(parse_maes(MAE_LIST))
+    MAE_IP, MAE_PORT = mml.primary.ip, mml.primary.port      # principal: SFTP/PM
     try:
         srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
     except OSError:
         # ja existe um helper rodando nesta porta (ex.: aberto pela inicializacao do Windows)
         print(f"Helper ja esta rodando em http://127.0.0.1:{a.port}")
         sys.exit(0)
-    logf(f"inicio v{VERSION} porta {a.port} -> MAE {MAE_IP}:{MAE_PORT}")
-    print(f"Helper MML v{VERSION} em http://127.0.0.1:{a.port}  ->  MAE {MAE_IP}:{MAE_PORT}")
+    alvo = ", ".join("%s %s:%d" % (m.name, m.ip, m.port) for m in mml.servers)
+    logf(f"inicio v{VERSION} porta {a.port} -> {alvo}")
+    print(f"Helper MML v{VERSION} em http://127.0.0.1:{a.port}  ->  {alvo}")
     print("Faca o login pela pagina do Baseline. Ctrl+C para sair.")
     srv.serve_forever()
