@@ -8,19 +8,19 @@
 (function () {
   try {
     var cb = navigator.clipboard;
-    if (!cb || typeof cb.writeText !== 'function' || cb.__semComentarios) return;
+    if (!cb || typeof cb.writeText !== "function" || cb.__semComentarios) return;
     var orig = cb.writeText.bind(cb);
     cb.writeText = function (t) {
       try {
-        if (typeof t === 'string' && /(^|\n)[ \t]*\/\//.test(t)) {
+        if (typeof t === "string" && /(^|\n)[ \t]*\/\//.test(t)) {
           t = t
-            .split('\n')
+            .split("\n")
             .filter(function (l) {
               return !/^[ \t]*\/\//.test(l);
             })
-            .join('\n')
-            .replace(/\n{3,}/g, '\n\n')
-            .replace(/^\n+|\n+$/g, '');
+            .join("\n")
+            .replace(/\n{3,}/g, "\n\n")
+            .replace(/^\n+|\n+$/g, "");
         }
       } catch (e) {}
       return orig(t);
@@ -29,46 +29,46 @@
   } catch (e) {}
 })();
 
-document.getElementById('ano').textContent = new Date().getFullYear();
+document.getElementById("ano").textContent = new Date().getFullYear();
 
-const input4G = document.getElementById('input4G');
-const input5G = document.getElementById('input5G');
-const templatesEl = document.getElementById('templates');
-const outputEl = document.getElementById('output');
-const count4G = document.getElementById('count4G');
-const count5G = document.getElementById('count5G');
-const outCountEl = document.getElementById('outCount');
-const lastOpEl = document.getElementById('lastOp');
+const input4G = document.getElementById("input4G");
+const input5G = document.getElementById("input5G");
+const templatesEl = document.getElementById("templates");
+const outputEl = document.getElementById("output");
+const count4G = document.getElementById("count4G");
+const count5G = document.getElementById("count5G");
+const outCountEl = document.getElementById("outCount");
+const lastOpEl = document.getElementById("lastOp");
 
 // linhas não vazias de uma caixa de texto
 function parseLines(textarea) {
   return textarea.value
-    .replace(/\r/g, '')
-    .split('\n')
+    .replace(/\r/g, "")
+    .split("\n")
     .map(l => l.trim())
-    .filter(l => l !== '');
+    .filter(l => l !== "");
 }
 
 function replace4G(template, id) {
-  return template.replace(/LOCALCELLID=[^,;]+/gi, 'LOCALCELLID=' + id);
+  return template.replace(/LOCALCELLID=[^,;]+/gi, "LOCALCELLID=" + id);
 }
 
 function replace5G(template, id) {
-  return template.replace(/NRCELLID=[^,;]+/gi, 'NRCELLID=' + id).replace(/NRDUCELLID=[^,;]+/gi, 'NRDUCELLID=' + id);
+  return template.replace(/NRCELLID=[^,;]+/gi, "NRCELLID=" + id).replace(/NRDUCELLID=[^,;]+/gi, "NRDUCELLID=" + id);
 }
 
 // gera os comandos: cada template com LocalCellId/NrDuCellId trocado por cada célula informada
 function generate() {
   const templates = templatesEl.value
-    .split('\n')
+    .split("\n")
     .map(t => t.trim())
-    .filter(t => t !== '');
+    .filter(t => t !== "");
   const lines4G = parseLines(input4G);
   const lines5G = parseLines(input5G);
 
   count4G.textContent = lines4G.length;
   count5G.textContent = lines5G.length;
-  lastOpEl.textContent = '';
+  lastOpEl.textContent = "";
 
   if (templates.length === 0) {
     lastOpEl.innerHTML = '<span class="error">Nenhum template definido.</span>';
@@ -87,48 +87,48 @@ function generate() {
     }
   }
 
-  outputEl.value = results.join('\n');
+  outputEl.value = results.join("\n");
   outCountEl.textContent = results.length;
-  lastOpEl.textContent = 'Geração concluída — veja a saída.';
+  lastOpEl.textContent = "Geração concluída — veja a saída.";
 }
 
-document.getElementById('generate').addEventListener('click', generate);
+document.getElementById("generate").addEventListener("click", generate);
 
-document.getElementById('copy').addEventListener('click', () => {
+document.getElementById("copy").addEventListener("click", () => {
   if (!outputEl.value) return;
   outputEl.select();
-  document.execCommand('copy');
-  lastOpEl.textContent = 'Conteúdo copiado para a área de transferência.';
+  document.execCommand("copy");
+  lastOpEl.textContent = "Conteúdo copiado para a área de transferência.";
   window.getSelection().removeAllRanges();
 });
 
-document.getElementById('download').addEventListener('click', () => {
+document.getElementById("download").addEventListener("click", () => {
   if (!outputEl.value) return;
-  const blob = new Blob([outputEl.value], { type: 'text/plain;charset=utf-8' });
+  const blob = new Blob([outputEl.value], { type: "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
+  const a = document.createElement("a");
   a.href = url;
-  a.download = 'resultado_baseline.txt';
+  a.download = "resultado_baseline.txt";
   document.body.appendChild(a);
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
-  lastOpEl.textContent = 'Arquivo gerado para download.';
+  lastOpEl.textContent = "Arquivo gerado para download.";
 });
 
-document.getElementById('clearInput').addEventListener('click', () => {
-  input4G.value = '';
-  input5G.value = '';
-  count4G.textContent = '0';
-  count5G.textContent = '0';
-  lastOpEl.textContent = 'Entradas limpas.';
+document.getElementById("clearInput").addEventListener("click", () => {
+  input4G.value = "";
+  input5G.value = "";
+  count4G.textContent = "0";
+  count5G.textContent = "0";
+  lastOpEl.textContent = "Entradas limpas.";
 });
 
-document.getElementById('clearOutput').addEventListener('click', () => {
-  outputEl.value = '';
-  outCountEl.textContent = '0';
-  lastOpEl.textContent = 'Saída limpa.';
+document.getElementById("clearOutput").addEventListener("click", () => {
+  outputEl.value = "";
+  outCountEl.textContent = "0";
+  lastOpEl.textContent = "Saída limpa.";
 });
 
-input4G.addEventListener('input', () => (count4G.textContent = parseLines(input4G).length));
-input5G.addEventListener('input', () => (count5G.textContent = parseLines(input5G).length));
+input4G.addEventListener("input", () => (count4G.textContent = parseLines(input4G).length));
+input5G.addEventListener("input", () => (count5G.textContent = parseLines(input5G).length));

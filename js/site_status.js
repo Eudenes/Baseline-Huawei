@@ -306,7 +306,9 @@
     P + ".ring.run svg{animation:ssSpin .9s linear infinite}" + P + ".ring.pause .fg{stroke:var(--na)}",
     "@keyframes ssSpin{to{transform:rotate(270deg)}}",
     P + ".ss-ctx b{display:block;font-size:13px}" + P + ".ss-ctx span{font-size:12px;color:var(--c-muted)}",
-    P + ".ss-act{display:flex;gap:8px}",
+    P + ".ss-act{display:flex;gap:8px;flex-wrap:wrap;align-items:center}",
+    P +
+      ".ss-act .ss-paste{margin-left:auto;width:150px;max-width:40vw;font-size:12px;padding:4px 8px;border:1px solid var(--c-border);border-radius:6px;background:var(--c-surface);color:var(--c-text)}",
     P + ".ss-msg{margin:-4px 0 14px;padding:9px 14px;border-radius:10px;font-size:13px}",
     P +
       ".ss-msg.warn{background:var(--wrbg);color:var(--wrfg)}" +
@@ -563,15 +565,9 @@
     '<div class="ss-clock"><div class="ring" id="ssRing"><svg viewBox="0 0 48 48"><circle class="bg" cx="24" cy="24" r="20"/>' +
     '<circle class="fg" id="ssArc" cx="24" cy="24" r="20" stroke-dasharray="125.66" stroke-dashoffset="125.66"/></svg><b id="ssSec">–</b></div>' +
     '<div class="ss-ctx"><b id="ssPhase">Aguardando</b><span id="ssLast">Nenhuma leitura ainda</span></div></div>' +
-    '<div class="ss-act"><button class="ghost" type="button" id="ssCopyAll" title="Copia o status inteiro como texto alinhado, pronto para colar no WhatsApp">📋 Copiar tudo</button><button class="ghost" type="button" id="ssImgAll" title="Copia o status inteiro como uma imagem com a logo da Telebit">🖼 Copiar como imagem</button><button class="ghost" type="button" id="ssCopyCmds" title="Copia a lista de comandos (LST/DSP) para rodar no WinFiol/MAE na mão, sem o helper">📋 Copiar comandos</button><button class="ghost" type="button" id="ssPasteBtn" title="Cole aqui a resposta do MAE e monte o status sem o helper">📥 Colar resposta</button><button class="primary" type="button" id="ssNow">⟳ Atualizar agora</button><button class="ghost" type="button" id="ssPause">Pausar</button></div>' +
+    '<div class="ss-act"><button class="ghost" type="button" id="ssCopyAll" title="Copia o status inteiro como texto alinhado, pronto para colar no WhatsApp">📋 Copiar tudo</button><button class="ghost" type="button" id="ssImgAll" title="Copia o status inteiro como uma imagem com a logo da Telebit">🖼 Copiar como imagem</button><button class="ghost" type="button" id="ssCopyCmds" title="Copia a lista de comandos (LST/DSP) para rodar no WinFiol/MAE na mão, sem o helper">📋 Copiar comandos</button><button class="primary" type="button" id="ssNow">⟳ Atualizar agora</button><button class="ghost" type="button" id="ssPause">Pausar</button><input type="text" id="ssPasteIn" class="ss-paste" spellcheck="false" placeholder="colar resposta ⌃V" title="Clique aqui e cole (Ctrl+V) a saída do MAE para montar o status — modo manual, sem helper"></div>' +
     "</div>" +
     '<div id="ssMsg"></div>' +
-    '<div id="ssPastePanel" hidden style="margin:8px 0;padding:10px;border:1px solid var(--bd,#ccc);border-radius:8px">' +
-    '<div style="font-weight:600;margin-bottom:6px">Modo manual (sem helper)</div>' +
-    '<p class="muted" style="margin:.2em 0 .5em">1) <b>Copiar comandos</b> → cole no WinFiol/MAE e rode. 2) Cole abaixo a resposta do MAE (pode ser só a parte que você rodou) e clique <b>Aplicar</b>.</p>' +
-    '<textarea id="ssPasteTa" rows="8" style="width:100%;box-sizing:border-box;font:12px monospace" placeholder="Cole aqui a saída do MAE (+++ … --- END, com o eco do comando)…" spellcheck="false"></textarea>' +
-    '<div style="margin-top:6px"><button class="primary" type="button" id="ssPasteApply">Aplicar</button> <button class="ghost" type="button" id="ssPasteClose">Fechar</button></div>' +
-    "</div>" +
     '<section class="ss-card" id="ssAlmSec"></section>' +
     '<div class="ss-grid"><section class="ss-card" id="ssHwSec"></section><section class="ss-card" id="ssCellSec"></section></div>' +
     '<div class="ss-grid"><section class="ss-card" id="ssVswrSec"></section><div><section class="ss-card" id="ssSyncSec"></section><section class="ss-card" id="ssRetSec"></section><section class="ss-card" id="ssLicSec"></section></div></div>' +
@@ -778,7 +774,8 @@
     }
     var stt = M.state();
     if (!stt.online) {
-      msg(snapNote() + "Helper offline. Ligue o helper" + LINK, S.snap ? "info" : "warn");
+      // sem helper, a aba 2 trabalha no copia-e-cola: não mostra aviso de helper (fica só na aba 1)
+      if (!S.snap) msg("");
       return schedule(EVERY, "blocked");
     }
     if (!stt.logged) {
@@ -2001,70 +1998,47 @@
   $("ssNow").addEventListener("click", function () {
     refresh(true);
   });
-  // ---- modo manual (sem helper): copiar os comandos e colar a resposta do MAE ----
+  // ---- modo manual (sem helper): copiar os comandos (LST/DSP) e colar a resposta do MAE ----
+  // monta o status a partir de um texto colado do MAE (mesmo parser da atualização automática)
+  function applyPasted(txt) {
+    if (!txt || !txt.trim()) return;
+    var resp = C.respFromText(txt);
+    if (!resp || !Object.keys(resp).length) {
+      msg("Não reconheci resposta MML no texto colado (esperado +++ … --- END com o eco do comando).", "err");
+      return;
+    }
+    S.paused = true;
+    try {
+      localStorage.setItem(LS_P, "1");
+    } catch (ex) {}
+    S.resp = resp;
+    S.lastAt = Date.now();
+    S.snap = true;
+    S.regd = false;
+    S.nextAt = 0;
+    var vrows = C.parseVswrTest(txt);
+    if (vrows && vrows.length) S.vswrTest = { site: S.site || "", at: Date.now(), rows: vrows };
+    rebuild(true);
+    if ($("ssPause")) $("ssPause").textContent = "▶ Retomar";
+    msg("Status montado de " + Object.keys(resp).length + " resposta(s) coladas (modo manual). “▶ Retomar” volta ao helper.", "info");
+  }
   pane.addEventListener("click", function (e) {
-    var id = e.target && e.target.id;
-    if (id === "ssCopyCmds") {
+    if (e.target && e.target.id === "ssCopyCmds")
       copyTxt(
         C.CMDS.map(function (c) {
           return c.cmd;
         }).join("\n"),
         e.target
       );
-      return;
-    }
-    if (id === "ssPasteBtn") {
-      var pp = $("ssPastePanel");
-      if (pp) {
-        pp.hidden = !pp.hidden;
-        if (!pp.hidden) {
-          var ta = $("ssPasteTa");
-          if (ta) ta.focus();
-        }
-      }
-      return;
-    }
-    if (id === "ssPasteClose") {
-      var p2 = $("ssPastePanel");
-      if (p2) p2.hidden = true;
-      return;
-    }
-    if (id === "ssPasteApply") {
-      var ta2 = $("ssPasteTa"),
-        txt = ta2 ? ta2.value : "";
-      if (!txt.trim()) {
-        msg("Cole a resposta do MAE primeiro.", "err");
-        return;
-      }
-      var resp = C.respFromText(txt);
-      if (!resp || !Object.keys(resp).length) {
-        msg(
-          "Não reconheci nenhuma resposta MML no texto colado (esperado o formato +++ … --- END com o eco do comando).",
-          "err"
-        );
-        return;
-      }
-      S.paused = true;
-      try {
-        localStorage.setItem(LS_P, "1");
-      } catch (ex) {}
-      S.resp = resp;
-      S.lastAt = Date.now();
-      S.snap = true;
-      S.regd = false;
-      S.nextAt = 0;
-      var vrows = C.parseVswrTest(txt);
-      if (vrows && vrows.length) S.vswrTest = { site: S.site || "", at: Date.now(), rows: vrows };
-      rebuild(true);
-      if ($("ssPause")) $("ssPause").textContent = "▶ Retomar";
-      msg(
-        "Status montado de " +
-          Object.keys(resp).length +
-          " resposta(s) coladas (modo manual). Atualização automática pausada — “▶ Retomar” volta ao helper.",
-        "info"
-      );
-      return;
-    }
+  });
+  // Ctrl+V no campinho discreto da barra: pega o texto todo, monta o status e limpa o campo
+  pane.addEventListener("paste", function (e) {
+    if (!e.target || e.target.id !== "ssPasteIn") return;
+    var cd = e.clipboardData || window.clipboardData;
+    var txt = cd ? cd.getData("text") : "";
+    e.preventDefault();
+    e.target.value = "";
+    applyPasted(txt);
   });
   pane.addEventListener("click", function (e) {
     if (e.target.id === "ssVswrRun") return runVswr();
