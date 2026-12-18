@@ -1406,7 +1406,8 @@
       (job ? " disabled" : "") +
       ' title="Roda ' +
       VSWR_CMD +
-      ' no site (pede confirmação)">▶ Testar VSWR</button></div>';
+      ' no site (pede confirmação)">▶ Testar VSWR</button>' +
+      '<button class="ghost sm" type="button" id="ssVswrCopy" title="Copia o comando do teste de VSWR para rodar no MAE na mão (modo sem helper)">📋</button></div>';
     var st = S.vswrMsg ? '<div class="vmsg ' + (S.vswrMsg.c || "") + '">' + S.vswrMsg.t + "</div>" : "";
     if (job) st = '<div class="vbar"><i style="width:' + (S.vswrPct || 2) + '%"></i></div>' + st;
     if (!m) {
@@ -2052,6 +2053,8 @@
       S.snap = true;
       S.regd = false;
       S.nextAt = 0;
+      var vrows = C.parseVswrTest(txt);
+      if (vrows && vrows.length) S.vswrTest = { site: S.site || "", at: Date.now(), rows: vrows };
       rebuild(true);
       if ($("ssPause")) $("ssPause").textContent = "▶ Retomar";
       msg(
@@ -2065,6 +2068,7 @@
   });
   pane.addEventListener("click", function (e) {
     if (e.target.id === "ssVswrRun") return runVswr();
+    if (e.target.id === "ssVswrCopy") return copyTxt(VSWR_CMD, e.target);
     if (e.target.id === "ssLicOn") return licSwitch(true);
     if (e.target.id === "ssLicOff") return licSwitch(false);
     var b = e.target.closest && e.target.closest("button[data-clr]");
