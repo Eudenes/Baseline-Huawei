@@ -1244,6 +1244,199 @@
   });
   window.TB_PW_REREAD = { swap: swapReports, key: cmdKey };
 
+  // ---------- modo manual (sem helper): copiar os comandos de uma aba e colar a resposta do MAE ----------
+  // Abas 6 (Conexão física), 6 › RET e 7 (Potência): "📋 Copiar comandos" leva a lista LST/DSP para o cliente MML;
+  // a saída colada no campinho troca na coleta (Rodada 1 / Rodada 2) só as respostas desses comandos e atualiza as abas.
+  // comandos da Rodada 2 que estão na tela agora
+  function r2Lines() {
+    return ($("cmdsRound2").textContent || "")
+      .split("\n")
+      .map(function (l) {
+        return l.trim();
+      })
+      .filter(function (l) {
+        return /^[A-Z]{2,4} [A-Z0-9]+:.*;$/i.test(l);
+      });
+  }
+  // separa um texto do MAE em relatórios por comando (cada +++ … ou, sem cabeçalho, cada %%CMD%%)
+  function splitReports(text) {
+    var lines = String(text || "")
+        .replace(/\r/g, "")
+        .split("\n"),
+      out = [],
+      chunk = [];
+    var hasHdr = lines.some(function (l) {
+      return /^\s*\+\+\+/.test(l);
+    });
+    function flush() {
+      var m = null;
+      for (var i = 0; i < chunk.length && !m; i++) m = chunk[i].match(/%%(?:\/\*\d+\*\/)?([^%\r\n]+)%%/);
+      if (m) out.push({ key: cmdKey(m[1]), txt: chunk.join("\n") });
+      chunk = [];
+    }
+    lines.forEach(function (l) {
+      if (hasHdr ? /^\s*\+\+\+/.test(l) : /^\s*%%[^%]+%%/.test(l)) flush();
+      chunk.push(l);
+    });
+    flush();
+    return out;
+  }
+  // junta o texto colado na coleta: comando da Rodada 2 → in2, o resto → Rodada 1 (ok = filtro opcional de comandos aceitos)
+  function mergePasted(text, ok) {
+    var k2 = r2Lines().map(cmdKey),
+      a1 = [],
+      a2 = [],
+      t1 = [],
+      t2 = [];
+    splitReports(text).forEach(function (r) {
+      if (ok && !ok(r.key)) return;
+      var is2 = k2.indexOf(r.key) !== -1,
+        ks = is2 ? a2 : a1;
+      if (ks.indexOf(r.key) === -1) ks.push(r.key);
+      (is2 ? t2 : t1).push(r.txt);
+    });
+    var r2 = $("in2").value || cur.r2 || "";
+    return {
+      n1: a1.length,
+      n2: a2.length,
+      r1: a1.length ? swapReports(cur.r1, a1, t1.join("\n")) : cur.r1,
+      r2: a2.length ? swapReports(r2, a2, t2.join("\n")) : r2
+    };
+  }
+  // copia para a área de transferência e mostra "Copiado!" no botão
+  function manCopy(txt, btn) {
+    var done = function (ok) {
+      if (!btn) return;
+      var o = btn.textContent;
+      btn.textContent = ok ? "Copiado!" : "Não copiou — selecione na mão";
+      setTimeout(function () {
+        btn.textContent = o;
+      }, 1500);
+    };
+    var fb = function () {
+      var ta = document.createElement("textarea");
+      ta.value = txt;
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch (e) {}
+      ta.remove();
+      done(ok);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText)
+      navigator.clipboard.writeText(txt).then(function () {
+        done(true);
+      }, fb);
+    else fb();
+  }
+  // grava a coleta atualizada no histórico
+  function manSave() {
+    saveNow();
+    if (cur.id && ghOn()) ghQueue(cur.id, 0);
+    setTimeout(badges, 0);
+  }
+  var hora = function () {
+    return new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  };
+  var PW_KEYS = PW_R1.map(cmdKey);
+  window.TB_MANUAL = {
+    copy: manCopy,
+    // Potência: LST PDSCHCFG + LST CELLDLPCPDSCHPA e os LST ULOCELL:MODE=LOCALCELL (3G) da Rodada 2
+    pwCmds: function () {
+      return PW_R1.concat(
+        r2Lines().filter(function (l) {
+          return /^LST ULOCELL:MODE=LOCALCELL/i.test(l);
+        })
+      );
+    },
+    // Potência colada: troca só esses comandos e reprocessa Potência LTE/3G (como o ⟳ Reler potência)
+    pwApply: function (text) {
+      if (!cur.r1) return { ok: false, txt: "Carregue o site na aba Entrada primeiro (Rodada 1)." };
+      var m = mergePasted(text, function (k) {
+        return PW_KEYS.indexOf(k) !== -1 || /^LSTULOCELL:MODE=LOCALCELL/.test(k);
+      });
+      if (!m.n1 && !m.n2) return { ok: false, txt: "Não achei LST PDSCHCFG / CELLDLPCPDSCHPA / ULOCELL no texto colado." };
+      if (m.n1) {
+        cur.r1 = m.r1;
+        $("uniIn").value = m.r1;
+        $("in1").value = m.r1;
+        if (window.PW_TOOL) window.PW_TOOL.setText(m.r1);
+      }
+      if (m.n2) {
+        $("in2").value = m.r2;
+        $("btn2").click(); // reprocessa a Rodada 2 (3G) e salva
+      }
+      manSave();
+      return { ok: true, txt: "✔ potência atualizada às " + hora() + " (" + (m.n1 + m.n2) + " resposta(s) colada(s))" };
+    },
+    // Conexão física: Rodada 1 inteira de placas/RRU/setores + Rodada 2 (BRDMFRINFO, SECTOR:SECTORID…)
+    physCmds: function () {
+      return (window.PL_TOOL.cmds || []).concat(r2Lines());
+    },
+    // texto colado com qualquer comando da coleta: troca as respostas e reprocessa todas as abas (Rodada 1 + 2)
+    fullApply: function (text) {
+      if (!cur.r1) return { ok: false, txt: "Carregue o site na aba Entrada primeiro (Rodada 1)." };
+      var m = mergePasted(text);
+      if (!m.n1 && !m.n2) return { ok: false, txt: "Não reconheci resposta MML no texto colado (esperado +++ … %%COMANDO%% … --- END)." };
+      var id = cur.id,
+        created = cur.created,
+        r2 = m.r2;
+      $("uniIn").value = m.r1;
+      $("in1").value = m.r1;
+      process(m.r1, id || null);
+      if (id) cur.created = created;
+      if (r2.trim()) {
+        $("in2").value = r2;
+        $("btn2").click();
+      }
+      manSave();
+      return { ok: true, txt: "✔ atualizado às " + hora() + " (" + (m.n1 + m.n2) + " resposta(s) colada(s))" };
+    },
+    // só guarda na coleta (histórico) as respostas coladas, sem reprocessar (a aba já leu sozinha — ex.: RET)
+    keep: function (text) {
+      if (!cur.r1) return;
+      var m = mergePasted(text);
+      if (!m.n1) return;
+      cur.r1 = m.r1;
+      $("uniIn").value = m.r1;
+      $("in1").value = m.r1;
+      manSave();
+    }
+  };
+  // liga um botão "Copiar comandos" e um campinho "colar resposta" (Ctrl+V) a uma aba
+  function manBind(btnId, inId, stId, cmds, apply) {
+    var b = $(btnId),
+      inp = $(inId);
+    if (b)
+      b.addEventListener("click", function () {
+        var c = cmds();
+        if (!c.length) {
+          $(stId).textContent = "Carregue o site na aba Entrada primeiro.";
+          return;
+        }
+        manCopy(c.join("\n"), b);
+      });
+    if (inp)
+      inp.addEventListener("paste", function (e) {
+        var cd = e.clipboardData || window.clipboardData,
+          txt = cd ? cd.getData("text") : "";
+        e.preventDefault();
+        inp.value = "";
+        if (!txt.trim()) return;
+        var r = apply(txt);
+        $(stId).textContent = r.ok ? r.txt : "✖ " + r.txt;
+      });
+  }
+  manBind("pwCopyCmds", "pwPasteIn", "pwRereadSt", window.TB_MANUAL.pwCmds, window.TB_MANUAL.pwApply);
+  // Conexão física: depois de colar, as edições pendentes da aba saem (o site já está com elas, como no ⟳ Atualizar do MAE)
+  manBind("physCopyCmds", "physPasteIn", "physRefreshSt", window.TB_MANUAL.physCmds, function (t) {
+    var r = window.TB_MANUAL.fullApply(t);
+    if (r.ok && $("resetEdits")) $("resetEdits").click();
+    return r;
+  });
+
   renderHist();
   ghPull();
   badges();

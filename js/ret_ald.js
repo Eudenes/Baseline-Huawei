@@ -1032,7 +1032,9 @@
     '<div class="ret-step" id="retStep1"><h3><span class="n">1</span>Situação atual <span id="retTs" class="muted u-fw-400 u-fs-12_5"></span><span class="sp"></span>' +
     '<button class="ghost" type="button" id="retRead" title="' +
     esc(READ.join(" ")) +
-    '">↻ Ler RET e portas agora</button></h3>' +
+    '">↻ Ler RET e portas agora</button>' +
+    '<button class="ghost" type="button" id="retCopyCmds" title="Copia os LST/DSP de RET e portas para rodar no cliente MML na mão, sem o helper">📋 Copiar comandos</button>' +
+    '<input type="text" id="retPasteIn" class="paste-in" spellcheck="false" placeholder="colar resposta ⌃V" title="Clique aqui e cole (Ctrl+V) a saída do MAE: atualiza a situação dos RET e das portas"></h3>' +
     '<div id="retReadMsg"></div>' +
     '<h4>Portas RET</h4><div id="retPortView"></div>' +
     '<h4>RET cadastrados</h4><div id="retDevView"></div>' +
@@ -1885,6 +1887,27 @@
   $("retRead").onclick = function () {
     readNow(this);
   };
+  // modo manual (sem helper): copiar os LST/DSP de RET e colar a saída do MAE no campinho (Ctrl+V)
+  $("retCopyCmds").onclick = function () {
+    copyText(READ.join("\n"), this);
+  };
+  $("retPasteIn").addEventListener("paste", function (e) {
+    var cd = e.clipboardData || window.clipboardData,
+      txt = cd ? cd.getData("text") : "";
+    e.preventDefault();
+    this.value = "";
+    if (!txt.trim()) return;
+    var before = JSON.stringify(S.cur);
+    apply(txt, "colado");
+    if (JSON.stringify(S.cur) === before) {
+      msg("retReadMsg", "er", "✖ Não achei resposta de LST/DSP RET ou RETPORT no texto colado.");
+      return;
+    }
+    save();
+    render();
+    msg("retReadMsg", "ok", "✔ RET atualizado com a resposta colada");
+    if (window.TB_MANUAL) window.TB_MANUAL.keep(txt); // guarda na coleta (histórico)
+  });
 
   // ---------------------------------------------------------------- varredura pelo helper (tarefa)
   var scanJob = null;

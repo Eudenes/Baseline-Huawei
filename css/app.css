@@ -790,3 +790,5 @@ button.sm{ padding:3px 9px; font-size:12px }
 #bbeqSec tr.bbeq-new td{background:var(--c-okbg)}
 #bbeqSec .bbeq-id{width:64px}
 #bbeqSec .toolbar label{display:flex;gap:6px;align-items:center;font-size:13px}
+/* campinho discreto "colar resposta ⌃V" do modo manual (sem helper) — abas 6, RET e 7 */
+.paste-in{font-family:inherit;width:150px;max-width:40vw;font-size:12px;padding:4px 8px;border:1px solid var(--c-border);border-radius:6px;background:var(--c-surface);color:var(--c-text);font-weight:400}

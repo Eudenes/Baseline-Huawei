@@ -260,6 +260,10 @@ Botão vermelho no começo da barra do diagrama: roda a **Rodada 1 + Rodada 2** 
 todas as abas, sem sair da Conexão física. As edições pendentes da aba (portas, chains, nomes, lixeira) são descartadas — pede
 confirmação se houver alguma. Use depois de executar um script para ver o site como ficou.
 
+**Sem helper (v8.25):** **📋 Copiar comandos** copia a lista (Rodada 1 de placas/RRU/setores + Rodada 2 da tela) para rodar no
+cliente MML; cole a saída (Ctrl+V) no campinho **colar resposta ⌃V** ao lado. As respostas desses comandos são trocadas na coleta,
+as abas são reprocessadas, o diagrama é redesenhado e as edições pendentes da aba saem. O texto de instrução grande acima do diagrama saiu.
+
 ### Reset de placa BBP e RRU (v8.14)
 
 Ícone ⏻ no título do card da **BBP**, da **RRU** e da **RHUB** (ao lado da lixeira). O clique abre um menu: **RST BRD** (reinicia a placa)
@@ -407,6 +411,10 @@ Botão no topo da aba 7: roda no site **só** os comandos de potência e atualiz
 - 3G: os `LST ULOCELL:MODE=LOCALCELL,ULOCELLID=…;` da Rodada 2 (Max Output Power / MAXPWR) — só se a Rodada 2 já foi feita.
 
 As respostas antigas desses comandos são trocadas pelas novas na coleta (o resto fica igual), a Rodada 2 é reprocessada e a coleta é salva no histórico. Assim a Potência LTE e 3G, o RanSharing (MAXTXPOWER da RNC) e as demais abas que leem esses comandos ficam com os valores novos. Precisa do helper e do login no MAE (aba 1).
+
+**Sem helper (v8.25):** **📋 Copiar comandos** copia esses mesmos LST (LTE + os `LST ULOCELL:MODE=LOCALCELL` da Rodada 2); cole a
+saída do MAE (Ctrl+V) no campinho **colar resposta ⌃V** — a troca na coleta e o reprocessamento são os mesmos do ⟳ Reler.
+O mesmo par existe na caixa **RET** (aba 6): copia `LST/DSP RET`, `RETSUBUNIT`, `RETDEVICEDATA` e `RETPORT` e lê a resposta colada.
 
 ## Potência — card 4 · 3G (UMTS)
 
