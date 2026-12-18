@@ -1,5 +1,34 @@
 /* Aba 8 · Baseline (templates): aplica os modelos MOD … às células 4G/5G informadas.
    (saiu do index.html na v7.45 — mesmo código, mesma ordem de carga) */
+
+/* Ao COPIAR qualquer comando, remove as linhas de comentário (começadas por //).
+   Ponto único: intercepta navigator.clipboard.writeText, usado por todos os botões
+   "Copiar" em https. Só tira linhas iniciadas por // (nos scripts MML, // é sempre
+   comentário); CSV, e-mail e tabelas de status não têm linhas // e passam intactos. */
+(function () {
+  try {
+    var cb = navigator.clipboard;
+    if (!cb || typeof cb.writeText !== 'function' || cb.__semComentarios) return;
+    var orig = cb.writeText.bind(cb);
+    cb.writeText = function (t) {
+      try {
+        if (typeof t === 'string' && /(^|\n)[ \t]*\/\//.test(t)) {
+          t = t
+            .split('\n')
+            .filter(function (l) {
+              return !/^[ \t]*\/\//.test(l);
+            })
+            .join('\n')
+            .replace(/\n{3,}/g, '\n\n')
+            .replace(/^\n+|\n+$/g, '');
+        }
+      } catch (e) {}
+      return orig(t);
+    };
+    cb.__semComentarios = true;
+  } catch (e) {}
+})();
+
 document.getElementById('ano').textContent = new Date().getFullYear();
 
 const input4G = document.getElementById('input4G');
