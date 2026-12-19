@@ -231,8 +231,12 @@ var SRAN3G = (function () {
     s.order.forEach(function (cls) {
       var ms = s.by[cls];
       if (!ms || !ms.length) return;
+      var live = ms.filter(function (m) {
+        return !m.__del;
+      });
+      if (!live.length) return;
       L.push("  <class>");
-      ms.forEach(function (m) {
+      live.forEach(function (m) {
         L.push("   <" + cls + ">", "    <attributes>");
         m.a.forEach(function (p) {
           if (typeof p[1] === "string") {
@@ -1454,7 +1458,7 @@ var SRAN3G = (function () {
     });
 
     // ---- trocas do card 4 nos MOs de operadora/TA/S1/X2/SCTP/rotas (por último: a lista do card mostra o estado final)
-    applyMo(Nout, Eout, ex.mo || {}, rep);
+    applyMo(Nout, Eout, ex.mo || {}, rep, ex.moDel || {});
 
     // ---- escreve
     var L = [];
@@ -1517,7 +1521,9 @@ var SRAN3G = (function () {
     ["NODE", "USERPLANEPEER", ["UPPEERID"]],
     // DEVIP: IPs do 3G (Iub/OMCH) e do LTE novo (S1/X2, serviço, OMCH) — a chave usa o IP lido, porque o MAE repete PN (loopback 1 de 2 IPs)
     ["NODE", "DEVIP", ["SN", "PT", "PN", "IP"]],
-    ["NODE", "IPRT", ["RTIDX"]]
+    ["NODE", "IPRT", ["RTIDX"]],
+    // NTPCP: perfil de sincronismo NTP — editável e removível linha a linha (ex.: tirar um IP de NTP indevido)
+    ["NODE", "NTPCP", ["IP", "CMEMODE", "IPV6"]]
   ];
   // colunas do DEVIP como no LST DEVIP do MAE (ordem e nome); as outras classes mostram o nome do atributo
   var MO_COLS = {
@@ -1574,15 +1580,25 @@ var SRAN3G = (function () {
   }
   // aplica as trocas do card 4 ("classe|chave|atributo" → valor) nos MOs da saída; vazio tira o atributo.
   // Lista volta ao formato de elementos usando os nomes de campo do valor original.
-  function applyMo(N, E, ed, rep) {
+  function applyMo(N, E, ed, rep, del) {
     var n = 0,
+      nd = 0,
       todo = [];
     MO_LIST.forEach(function (x) {
       list(x[0] === "LTE" ? E : N, x[1]).forEach(function (m, i) {
         todo.push([moRowKey(x, m, i), m]);
       });
     });
+    // linhas marcadas para apagar no card 4: não vão para o FullScript (o writeSec pula quem tem __del)
+    if (del)
+      todo.forEach(function (t) {
+        if (del[t[0]]) {
+          t[1].__del = true;
+          nd++;
+        }
+      });
     todo.forEach(function (t) {
+      if (t[1].__del) return;
       Object.keys(ed).forEach(function (k) {
         if (k.indexOf(t[0] + "|") !== 0) return;
         var at = k.slice(t[0].length + 1),
@@ -1617,6 +1633,7 @@ var SRAN3G = (function () {
       });
     });
     if (n) rep.added.push(n + " valor(es) trocado(s) nos MOs do card 4 (operadora, TA, S1/X2, SCTP, DEVIP, rotas).");
+    if (nd) rep.added.push(nd + " linha(s) removida(s) nos MOs do card 4 (não vão para o FullScript).");
   }
   // classe com cara de hardware (tem SRN/CN ou é SECTOR/BASEBANDEQM/RRUCHAIN…)
   function hwLike(cls) {
@@ -1861,7 +1878,8 @@ var SRAN3G = (function () {
     "#s4Mode3g .rv input.chg{border-color:var(--c-warn);background:#fff8eb}#s4Mode3g .rv input:disabled{background:#f6f7f9;color:var(--c-faint)}",
     "#s4Mode3g .rv tr.add td{background:#f4fbf6}#s4Mode3g .rv .bar{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}",
     "#s4Mode3g .rv details{margin:4px 0}#s4Mode3g .rv summary{cursor:pointer;padding:3px 0}#s4Mode3g .rv summary .mo{font-family:var(--mono);font-size:12.5px}",
-    "#s4Mode3g .rv details td{padding:2px 4px}#s4Mode3g .rv details input[type=text]{width:auto;min-width:0}"
+    "#s4Mode3g .rv details td{padding:2px 4px}#s4Mode3g .rv details input[type=text]{width:auto;min-width:0}",
+    "#s4Mode3g .rv tr.mo-del td input{text-decoration:line-through;opacity:.45}#s4Mode3g .rv tr.mo-del td{opacity:.75}#s4Mode3g .rv td.mo-act{padding:2px 4px;white-space:nowrap}#s4Mode3g .rv td.mo-act button{min-width:0;padding:2px 7px;line-height:1}"
   ].join("\n");
   document.head.appendChild(css);
 
@@ -2889,7 +2907,8 @@ var SRAN3G = (function () {
             desc: (r.desc || "").trim()
           };
         }),
-        mo: (ED && ED.mo) || {}
+        mo: (ED && ED.mo) || {},
+        moDel: (ED && ED.moDel) || {}
       },
       opts: {
         params3g: $("s3gP3g").checked ? "model" : "site",
@@ -2938,7 +2957,7 @@ var SRAN3G = (function () {
     }
     moBase = {};
     var h =
-      '<h3>Operadora, TA, S1/X2, SCTP, DEVIP e rotas <span class="muted u-fs-12">· como vão no FullScript (modelo + backup) — troque o que for da regional (MNC, TAC, IPs de peer, IPs do DEVIP 3G e LTE…); amarelo = trocado aqui</span></h3>';
+      '<h3>Operadora, TA, S1/X2, SCTP, DEVIP, rotas e NTPCP (sincronismo) <span class="muted u-fs-12">· como vão no FullScript (modelo + backup) — troque o que for da regional (MNC, TAC, IPs de peer, IPs do DEVIP 3G e LTE…); amarelo = trocado aqui; ✕ remove a linha</span></h3>';
     h += L.map(function (c) {
       var keys = [],
         nEd = 0,
@@ -2954,14 +2973,24 @@ var SRAN3G = (function () {
           if (keys.indexOf(p[0]) < 0) keys.push(p[0]);
         });
       });
+      var edD = (ED && ED.moDel) || {};
       var body = c.rows
         .map(function (r) {
           var o = {};
           r.a.forEach(function (p) {
             o[p[0]] = p[1];
           });
+          var dead = !!edD[r.key];
           return (
-            "<tr>" +
+            "<tr" +
+            (dead ? ' class="mo-del"' : "") +
+            '><td class="mo-act"><button type="button" class="ghost sm" data-del="' +
+            esc(r.key) +
+            '" title="' +
+            (dead ? "Restaurar esta linha" : "Remover esta linha do FullScript") +
+            '">' +
+            (dead ? "↶" : "✕") +
+            "</button></td>" +
             keys
               .map(function (k) {
                 var id = r.key + "|" + k,
@@ -2998,7 +3027,7 @@ var SRAN3G = (function () {
         (nEd ? " · " + nEd + " trocado(s)" : "") +
         "</span></summary>" +
         (c.rows.length
-          ? '<div class="tw"><table><thead><tr>' +
+          ? '<div class="tw"><table><thead><tr><th></th>' +
             keys
               .map(function (k) {
                 return lbl[k] ? '<th title="' + esc(k) + '">' + esc(lbl[k]) + "</th>" : "<th>" + esc(k) + "</th>";
@@ -3030,9 +3059,23 @@ var SRAN3G = (function () {
     edSave();
   });
   $("s3gMo").addEventListener("click", function (e) {
-    if (!e.target.closest("#s3gMoReset") || !ED) return;
-    if (!confirm("Apagar as trocas feitas nos MOs de operadora/TA/S1/X2/SCTP/rotas de " + edSite + "?")) return;
+    if (!ED) return;
+    // ✕ / ↶ numa linha: marca ou desmarca para apagar (não vai ao FullScript); guarda em ED.moDel
+    var db = e.target.closest("[data-del]");
+    if (db) {
+      var k = db.getAttribute("data-del");
+      ED.moDel = ED.moDel || {};
+      if (ED.moDel[k]) delete ED.moDel[k];
+      else ED.moDel[k] = true;
+      edSave();
+      moSig = "";
+      drawMo();
+      return;
+    }
+    if (!e.target.closest("#s3gMoReset")) return;
+    if (!confirm("Apagar as trocas e as linhas removidas nos MOs de operadora/TA/S1/X2/SCTP/rotas/NTPCP de " + edSite + "?")) return;
     ED.mo = {};
+    ED.moDel = {};
     edSave();
     moSig = "";
     drawMo();
