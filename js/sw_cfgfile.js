@@ -437,11 +437,22 @@
     fld("Rótulo do backup BL (opcional)", "bkBl", 'type="text" class="mono" placeholder="vazio = não envia"') +
     "</div>" +
     '<p class="sw-note">Automático: Product Type com <b>WCDMA</b> → lista WCDMA; com <b>LTE</b> → lista LTE; nos outros casos (ex.: BTS3900) → lista <b>SRAN</b>.</p>' +
-    "<details><summary>Ver as listas de comandos</summary>" +
+    '<div class="row u-mt-6"><button class="ghost" type="button" id="bkCopyCmds" title="Copia a lista de comandos de log para colar no WinFiol/MAE na mão e salvar a resposta como backup (sem o helper)">📋 Copiar comandos (lista escolhida)</button></div>' +
+    "<details open><summary>Ver / copiar as listas de comandos</summary>" +
     '<div class="ls-grid">' +
     ["SRAN", "LTE", "WCDMA"]
       .map(function (k) {
-        return "<div><h4>" + k + " · " + LISTS[k].length + ' comandos</h4><pre class="bk-l">' + esc(LISTS[k].join("\n")) + "</pre></div>";
+        return (
+          "<div><h4>" +
+          k +
+          " · " +
+          LISTS[k].length +
+          ' comandos <button class="ghost sm" type="button" id="bkCopy-' +
+          k +
+          '">📋 Copiar</button></h4><pre class="bk-l">' +
+          esc(LISTS[k].join("\n")) +
+          "</pre></div>"
+        );
       })
       .join("") +
     "</div>" +
@@ -1566,6 +1577,24 @@
   );
   $("swCopy").addEventListener("click", function () {
     copy($("swPrev").textContent.replace(/^\/\/.*\n/m, ""), this);
+  });
+
+  // ---------- BKP: copiar a lista de comandos de log para rodar no site na mão (sem helper) ----------
+  // AUTO depende do LST NODE (só com helper); sem ele, usa a lista SRAN (fallback do aviso acima)
+  function bkListKind() {
+    var v = $("bkKind") ? $("bkKind").value : "SRAN";
+    return v === "AUTO" ? "SRAN" : v;
+  }
+  if ($("bkCopyCmds"))
+    $("bkCopyCmds").addEventListener("click", function () {
+      copy(LISTS[bkListKind()].join("\n"), this);
+    });
+  ["SRAN", "LTE", "WCDMA"].forEach(function (k) {
+    var b = $("bkCopy-" + k);
+    if (b)
+      b.addEventListener("click", function () {
+        copy(LISTS[k].join("\n"), this);
+      });
   });
 
   // ---------- software ativo (LST SOFTWARE) ----------
