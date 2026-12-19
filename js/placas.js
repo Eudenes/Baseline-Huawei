@@ -4290,11 +4290,12 @@
   // RS e RT da RRU: listas da base de comandos da aba 16 (data/mml/comm › ADD RRU com RT=MRRU, RAN20)
   // prettier-ignore
   var NEW_RS = ["GO","UO","LO","TDL","MO","RO","GU","GL","GT","GM","UL","UT","UM","LFTD","LM","TL","CU","CL","CM","UR","LR","TR","TM","RM","WL","GUL","GUT","GUM","GLFTD","GLM","ULFTD","ULM","CLM","ULR","UTR","UTM","URM","LRM","TRM","LFTDR"];
-  var NEW_RS_TXT = { GO: "só GSM", UO: "só UMTS", LO: "só LTE FDD", TDL: "só LTE TDD", MO: "só NR", UL: "UMTS + LTE", GL: "GSM + LTE" };
-  NEW_RS_TXT.LM = "LTE + NR";
+  var NEW_RS_TXT = { GO: "só GSM", UO: "só UMTS", LO: "só LTE FDD", TDL: "só LTE TDD", MO: "só NB-IoT", UL: "UMTS + LTE", GL: "GSM + LTE" };
+  NEW_RS_TXT.LM = "LTE + NB-IoT";
   NEW_RS_TXT.GU = "GSM + UMTS";
   NEW_RS_TXT.GUL = "GSM + UMTS + LTE";
-  NEW_RS_TXT.ULM = "UMTS + LTE + NR";
+  NEW_RS_TXT.ULM = "UMTS + LTE + NB-IoT";
+  NEW_RS_TXT.GLM = "GSM + LTE + NB-IoT"; // no RS da Huawei, M = NB-IoT (LM = LTE + NB-IoT)
   var NEW_RT = ["MRRU", "LRRU", "MRXU", "PRRU", "GRRU", "ORRU", "AIRU", "MRIU", "MPMU"];
   var NEW_TR = ["2T2R", "4T4R", "8T8R"];
   var NEW_BT = ["UBBP", "LBBP", "WBBP", "UBBP-W"];
