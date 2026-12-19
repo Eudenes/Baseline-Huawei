@@ -160,9 +160,10 @@ Página (GitHub Pages) --HTTP--> helper 127.0.0.1:8765 --TCP 31114--> MAE 10.220
 - **Senhas**: nunca no código, repo, `localStorage`, log, TXT ou tela. Sempre exibir
   `PWD="********"`. Senha padrão fica só no helper (`senha_padrao.dat`, DPAPI); a página manda o
   marcador `__SENHA_SALVA__`. Login do MAE: senha só na memória do helper.
-  **Exceção (v8.27): o botão "Copiar comando" leva a senha real digitada no campo** (SW e DLD CFGFILE,
-  via `copyWithPwd`), para colar e rodar no site sem redigitar. Só a cópia; tela, logs e exportação
-  continuam mascarados. Sem senha digitada, não copia (avisa "Digite a senha"); nunca copia o marcador.
+  **Exceção (v8.27): os botões de copiar comando levam a senha real digitada no campo** (SW, DLD CFGFILE
+  e backup XML BKP/ULD CFGFILE, via `copyWithPwd`), para colar e rodar no site sem redigitar. Só a cópia;
+  tela, logs e exportação continuam mascarados. Sem senha digitada, não copia (avisa "Digite a senha");
+  nunca copia o marcador.
 - Comandos de alteração (`ADD/MOD/RMV/SET/ACT/DLD/RST/BLK/UBL/STR/STP`) pedem confirmação antes de rodar.
 - `ACT SOFTWARE` / `ACT CFGFILE` reiniciam o site: exigem digitar `ATIVAR <NE>`.
 - `DLD/SPL/ULD` (site usa FTP/SFTP) vêm precedidos de `SET FTPSCLT:ENCRYMODE=Plaintext;`.

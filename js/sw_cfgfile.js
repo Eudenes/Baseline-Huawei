@@ -485,7 +485,7 @@
     "</section>" +
     '<section class="step u-gcol-all"><div class="step-head"><span class="step-num">4</span><h2>Executar o backup</h2></div>' +
     '<div class="sw-cmd" id="bkPrev"></div>' +
-    '<div class="row"><button class="primary" type="button" id="bkRun">▶ Fazer backup</button></div>' +
+    '<div class="row"><button class="primary" type="button" id="bkRun">▶ Fazer backup</button><button class="ghost" type="button" id="bkCopyXml" title="Copia os comandos do backup XML (BKP/LST/SET/ULD CFGFILE) com a senha, para colar e rodar no site na mão">📋 Copiar comandos (com senha)</button></div>' +
     '<div class="sw-res">' +
     '<span>Execução</span><div id="bkSt"><span class="sw-chip c-no">não iniciado</span></div>' +
     '<span>Arquivos</span><div id="bkFiles">—</div>' +
@@ -1591,7 +1591,7 @@
     try {
       txt = build();
     } catch (e) {
-      flashBtn(btn, "Digite a senha");
+      flashBtn(btn, /senha/i.test((e && e.message) || "") ? "Digite a senha" : "Faltam campos");
       return;
     }
     if (!txt || /__SENHA_SALVA__/.test(txt)) {
@@ -1624,6 +1624,22 @@
         copy(LISTS[k].join("\n"), this);
       });
   });
+  // copia os comandos MML do backup XML (BKP/LST/SET/ULD CFGFILE) com a senha, para rodar no site na mão
+  if ($("bkCopyXml"))
+    $("bkCopyXml").addEventListener("click", function () {
+      var btn = this;
+      if (!$("bkXml").checked) return flashBtn(btn, "Marque Backup XML");
+      copyWithPwd(function () {
+        return bkSteps(bkVals(true), ne() || "<SITE>")
+          .filter(function (s) {
+            return s.cmd && s.cmd.charAt(0) !== "#";
+          })
+          .map(function (s) {
+            return s.cmd;
+          })
+          .join("\n");
+      }, btn);
+    });
 
   // ---------- software ativo (LST SOFTWARE) ----------
   var ls = { ne: "", rows: null, busy: false, want: "" };
