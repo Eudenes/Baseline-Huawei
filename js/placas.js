@@ -1147,7 +1147,7 @@
     if (!pModel || !pModel.nodes["C:" + c.k]) return [];
     var b = reach("C:" + c.k, pModel.bwd, true);
     return pModel.order.R.filter(function (id) {
-      return b[id];
+      return b[id] && !pModel.nodes[id].isNew;
     }).map(function (id) {
       return pModel.nodes[id].u;
     });
@@ -1585,6 +1585,7 @@
     phys = null;
     nrCells = {};
     rruEdits = {};
+    newObjs = [];
     chainOps = [];
     antOps = [];
     rmvSet = {};
@@ -3728,6 +3729,7 @@
     physCells().forEach(function (c) {
       node("C:" + c.k, { t: "C", c: c });
     });
+    newIntoModel(M, node, edge); // objetos novos (+ no pé das colunas)
     // RRU chain: só a RRU de menor RRU Position liga na porta da placa; as demais (cascata) ligam na RRU anterior da mesma cadeia
     var chainNos = {};
     Object.keys(phys.rrus).forEach(function (k) {
@@ -3906,7 +3908,7 @@
     if (!pModel || !pModel.nodes["R:" + k]) return [];
     var f = reach("R:" + k, pModel.fwd, true);
     return pModel.order.C.filter(function (id) {
-      return f[id];
+      return f[id] && !pModel.nodes[id].isNew;
     }).map(function (id) {
       return pModel.nodes[id].c;
     });
@@ -3916,6 +3918,7 @@
     if (!pModel) return [];
     var out = [];
     pModel.order.R.forEach(function (rid) {
+      if (pModel.nodes[rid].isNew) return;
       var ch = chainOf(pModel.nodes[rid].u.chain);
       var k = ch ? rkey(ch.cab, ch.srn, ch.slot) : "";
       if (out.indexOf(k) < 0) out.push(k);
@@ -4272,6 +4275,1629 @@
     };
     $("rpOk").focus();
   }
+  // ================= CRIAR OBJETOS NOVOS (+ no pé das colunas: BBP, RRU, SECTOR, SECTOREQM, Célula) =================
+  // Cada "+" abre uma janelinha com os campos obrigatórios (os mesmos dos scripts de ampliação validados em campo) já sugeridos
+  // pelos dados do site; o objeto entra tracejado no diagrama, ligado aos vizinhos, e o script sai na ordem de dependência:
+  // ADD BRD → BASEBANDEQM → ADD RRUCHAIN → ADD RRU → ADD SECTOR → ADD SECTOREQM → ADD CELL → EUCELLSECTOREQM → CELLOP → UBL → ACT.
+  // newObjs = objetos a criar (id interno = newSeq). Campos por tipo:
+  //   brd  { slot, bt, bbws:{GSM,UMTS,LTE_FDD,LTE_TDD,NBIOT,NR → 0|1}, bbMode:"none"|"add"|"new", bbId, bbTp }
+  //   rru  { port:"CN_SRN_SLOT_PORTA" (porta da BBP), rcn, srn, rt, rs, rn, tr:"4T4R" }
+  //   sec  { sid, name, rru (chave da RRU), ants:[{k,ch}] }
+  //   eq   { eid, sec, ants:[{k,ch}] }
+  //   cell { lcid, cellId, name, band, dl, bw, pci, rsi, txrx, eq, bb, tas:"0,2", erpd }
+  var newObjs = [],
+    newSeq = 0;
+  // RS e RT da RRU: listas da base de comandos da aba 16 (data/mml/comm › ADD RRU com RT=MRRU, RAN20)
+  // prettier-ignore
+  var NEW_RS = ["GO","UO","LO","TDL","MO","RO","GU","GL","GT","GM","UL","UT","UM","LFTD","LM","TL","CU","CL","CM","UR","LR","TR","TM","RM","WL","GUL","GUT","GUM","GLFTD","GLM","ULFTD","ULM","CLM","ULR","UTR","UTM","URM","LRM","TRM","LFTDR"];
+  var NEW_RS_TXT = { GO: "só GSM", UO: "só UMTS", LO: "só LTE FDD", TDL: "só LTE TDD", MO: "só NR", UL: "UMTS + LTE", GL: "GSM + LTE" };
+  NEW_RS_TXT.LM = "LTE + NR";
+  NEW_RS_TXT.GU = "GSM + UMTS";
+  NEW_RS_TXT.GUL = "GSM + UMTS + LTE";
+  NEW_RS_TXT.ULM = "UMTS + LTE + NR";
+  var NEW_RT = ["MRRU", "LRRU", "MRXU", "PRRU", "GRRU", "ORRU", "AIRU", "MRIU", "MPMU"];
+  var NEW_TR = ["2T2R", "4T4R", "8T8R"];
+  var NEW_BT = ["UBBP", "LBBP", "WBBP", "UBBP-W"];
+  var NEW_BBWS = [
+    ["GSM", "GSM"],
+    ["UMTS", "UMTS"],
+    ["LTE_FDD", "LTE FDD"],
+    ["LTE_TDD", "LTE TDD"],
+    ["NBIOT", "NB-IoT"],
+    ["NR", "NR"]
+  ];
+  var NEW_BANDS = [
+    ["1", "B1 · 2100"],
+    ["3", "B3 · 1800"],
+    ["5", "B5 · 850"],
+    ["7", "B7 · 2600"],
+    ["8", "B8 · 900"],
+    ["28", "B28 · 700"]
+  ];
+  // largura de banda LTE (MHz) → valor do ADD CELL
+  var NEW_BW = { "5": "CELL_BW_N25", "10": "CELL_BW_N50", "15": "CELL_BW_N75", "20": "CELL_BW_N100" };
+  var NEW_NAME = { brd: "BBP", rru: "RRU", sec: "SECTOR", eq: "SECTOREQM", cell: "célula" };
+  function newOf(t) {
+    return newObjs.filter(function (o) {
+      return o.t === t;
+    });
+  }
+  function newById(id) {
+    return (
+      newObjs.filter(function (o) {
+        return o.id === id;
+      })[0] || null
+    );
+  }
+  function kParts(k) {
+    var p = String(k).split("_");
+    return { cn: p[0], srn: p[1], sn: p[2] };
+  }
+  function isNum(v) {
+    return /^\d+$/.test(String(v === undefined || v === null ? "" : v).trim());
+  }
+  // porta da BBP da RRU nova ("0_0_1_2") → { cab, srn, slot, port }
+  function newHead(o) {
+    var p = String(o.port || "").split("_");
+    return { cab: p[0] || "0", srn: p[1] || "0", slot: p[2] || "", port: p[3] || "" };
+  }
+  function newRruKey(o) {
+    return rkey("0", o.srn, "0");
+  }
+  // portas de antena da RRU nova pelo TX/RX escolhido (4T4R → R0A…R0D)
+  function newRruPorts(o) {
+    var m = /(\d+)T(\d+)R/.exec(o.tr || ""),
+      n = m ? Math.min(8, Math.max(+m[1], +m[2])) : 0,
+      out = [];
+    for (var i = 0; i < n; i++) out.push("R0" + "ABCDEFGH".charAt(i));
+    return out;
+  }
+  // IDs já usados no site (lidos + novos), sem contar o objeto em edição — para sugerir e validar
+  function usedIds(t, except) {
+    var u = {};
+    function add(v) {
+      if (v !== undefined && v !== null && String(v).trim() !== "") u[String(v).trim()] = 1;
+    }
+    Object.keys(boards).forEach(function (bk) {
+      var p = bk.split("_");
+      if (t === "slot" && p[0] === "0" && p[1] === "0") add(p[2]);
+      if (t === "srn" && p[1] !== "0") add(p[1]);
+    });
+    if (phys) {
+      if (t === "srn")
+        Object.keys(phys.rrus).forEach(function (k) {
+          add(phys.rrus[k].srn);
+        });
+      if (t === "sec") Object.keys(phys.sectors).forEach(add);
+      if (t === "eq") Object.keys(phys.secEqs).forEach(add);
+    }
+    if (t === "rcn") Object.keys(usedChainNos()).forEach(add);
+    if (t === "lcid")
+      sortedCells().forEach(function (c) {
+        if (c.tech !== "NR" && c.tech !== "UMTS") add(c.localCellId); // LTE e NB-IoT dividem o Local Cell ID
+      });
+    newObjs.forEach(function (o) {
+      if (o === except) return;
+      if (t === "slot" && o.t === "brd") add(o.slot);
+      if (t === "srn" && o.t === "rru") add(o.srn);
+      if (t === "rcn" && o.t === "rru") add(o.rcn);
+      if (t === "sec" && o.t === "sec") add(o.sid);
+      if (t === "eq" && o.t === "eq") add(o.eid);
+      if (t === "lcid" && o.t === "cell") add(o.lcid);
+    });
+    return u;
+  }
+  function nextFree(used, from, to) {
+    for (var i = from; i <= to; i++) if (!used[String(i)]) return String(i);
+    return "";
+  }
+  // SRN/RCN sugerido para a RRU nova: o mesmo número livre nos dois (padrão dos scripts: RCN=90, SRN=90)
+  function nextRruNo(except) {
+    var a = usedIds("rcn", except),
+      b = usedIds("srn", except),
+      ns = Object.keys(a)
+        .concat(Object.keys(b))
+        .map(Number)
+        .filter(function (n) {
+          return n >= 60 && n <= 250;
+        });
+    var lo = ns.length ? Math.min.apply(null, ns) : 60;
+    for (var i = lo; i <= 250; i++) if (!a[i] && !b[i]) return String(i);
+    for (i = 60; i < lo; i++) if (!a[i] && !b[i]) return String(i);
+    return "";
+  }
+  // BBPs do site (lidas, sem as marcadas na lixeira, + novas)
+  function allBbps() {
+    var out = [];
+    sortedBoards()
+      .filter(isBbpBoard)
+      .forEach(function (b) {
+        if (rmvSet["brd:" + rkey(b.cab, b.srn, b.slot)]) return;
+        out.push({
+          cab: String(b.cab),
+          srn: String(b.srn),
+          slot: String(b.slot),
+          txt: (b.mfrType || b.configType || "BBP") + " · slot " + b.slot
+        });
+      });
+    newOf("brd").forEach(function (o) {
+      out.push({ cab: "0", srn: "0", slot: String(o.slot), txt: o.bt + " · slot " + o.slot + " (nova)", isNew: true });
+    });
+    return out;
+  }
+  // portas livres das BBPs: sem RRU Chain lida/editada e sem RRU nova (a RRU em edição continua vendo a dela)
+  function freeBbpPorts(except) {
+    var out = [];
+    allBbps().forEach(function (b) {
+      for (var p = 0; p < 6; p++) {
+        if (portOwner(b.cab, b.srn, b.slot, String(p)) !== null) continue;
+        var v = [b.cab, b.srn, b.slot, p].join("_");
+        if (
+          newOf("rru").some(function (o) {
+            return o !== except && o.port === v;
+          })
+        )
+          continue;
+        out.push([v, b.txt + " · porta " + p]);
+      }
+    });
+    return out;
+  }
+  // RRUs (lidas + novas) com as portas de antena R0A…: [{ k, name, ports, isNew }]
+  function allRruList() {
+    var out = [];
+    if (phys)
+      Object.keys(phys.rrus).forEach(function (k) {
+        var u = phys.rrus[k];
+        if (u.isRhub || rmvSet["rru:" + k]) return;
+        var ps = rruAllPorts(u).filter(function (p) {
+          return /^R\d[A-H]$/.test(p);
+        });
+        if (ps.length) out.push({ k: k, name: (rruEdits[k] || u.name || u.type || "RRU") + " · SRN " + u.srn, ports: ps, isNew: false });
+      });
+    newOf("rru").forEach(function (o) {
+      out.push({ k: newRruKey(o), name: (o.rn || "RRU") + " · SRN " + o.srn + " (nova)", ports: newRruPorts(o), isNew: true });
+    });
+    return out;
+  }
+  // SECTORs (lidos + novos): [{ id, name, ants, isNew }]
+  function allSecList() {
+    var out = [];
+    if (phys)
+      Object.keys(phys.sectors).forEach(function (id) {
+        if (rmvSet["sec:" + id]) return;
+        var s = phys.sectors[id];
+        out.push({ id: String(id), name: s.name || "", ants: s.ants, isNew: false });
+      });
+    newOf("sec").forEach(function (o) {
+      out.push({ id: String(o.sid), name: o.name, ants: o.ants, isNew: true });
+    });
+    return out;
+  }
+  function secById(id) {
+    return (
+      allSecList().filter(function (s) {
+        return s.id === String(id);
+      })[0] || null
+    );
+  }
+  // SECTOREQMs (lidos + novos): [{ id, sector, ants, isNew }]
+  function allEqList() {
+    var out = [];
+    if (phys)
+      Object.keys(phys.secEqs).forEach(function (id) {
+        if (rmvSet["eq:" + id]) return;
+        var e = phys.secEqs[id];
+        out.push({ id: String(id), sector: String(e.sector), ants: e.ants, isNew: false });
+      });
+    newOf("eq").forEach(function (o) {
+      out.push({ id: String(o.eid), sector: String(o.sec), ants: o.ants, isNew: true });
+    });
+    return out;
+  }
+  // BASEBANDEQMs que a célula pode usar: os da aba 5 (lidos + novos de lá) + os novos criados junto com a BBP aqui
+  function bbChoices() {
+    var seen = {},
+      out = [];
+    bbList().forEach(function (e) {
+      if (e.del || seen[e.id]) return;
+      seen[e.id] = 1;
+      out.push([e.id, "BASEBANDEQM " + e.id + " · " + e.tp + (e.isNew ? " (novo na aba 5)" : "")]);
+    });
+    newOf("brd").forEach(function (o) {
+      if (o.bbMode !== "new" || seen[o.bbId]) return;
+      seen[o.bbId] = 1;
+      out.push([String(o.bbId), "BASEBANDEQM " + o.bbId + " · " + o.bbTp + " (novo, BBP slot " + o.slot + ")"]);
+    });
+    return out;
+  }
+  // mesma lista, com texto curto (cabe na grade de 3 colunas da célula)
+  function bbChoicesShort() {
+    return bbChoices().map(function (x) {
+      return [x[0], x[1].replace(/^BASEBANDEQM /, "").replace(/ \(.*\)$/, "")];
+    });
+  }
+  function bbwsTxt(w) {
+    return NEW_BBWS.map(function (x) {
+      return x[0] + "-" + (w && w[x[0]] ? 1 : 0);
+    })
+      .filter(function (s) {
+        return s !== "NR-0"; // NR só entra quando marcado (igual aos scripts de campo)
+      })
+      .join("&");
+  }
+  function antTxt(list) {
+    return list
+      .map(function (a) {
+        return a.ch;
+      })
+      .join("/");
+  }
+  // campos com erro do objeto (ou dos valores da janelinha): { campo: "motivo" }
+  function newValidate(t, v, except) {
+    var er = {};
+    function req(f, txt) {
+      if (v[f] === undefined || v[f] === null || String(v[f]).trim() === "") er[f] = txt || "obrigatório";
+    }
+    function num(f, lo, hi, set, what) {
+      if (er[f]) return;
+      if (!isNum(v[f])) return (er[f] = "número de " + lo + " a " + hi);
+      var n = +v[f];
+      if (n < lo || n > hi) return (er[f] = "de " + lo + " a " + hi);
+      if (set && set[String(n)]) er[f] = (what || "ID") + " " + n + " já existe no site";
+    }
+    if (t === "brd") {
+      req("slot");
+      num("slot", 0, 5, usedIds("slot", except), "slot");
+      req("bt");
+      if (
+        !NEW_BBWS.some(function (x) {
+          return v.bbws && v.bbws[x[0]];
+        })
+      )
+        er.bbws = "marque ao menos um modo";
+      if (
+        v.bbMode === "add" &&
+        !bbList().some(function (e) {
+          return !e.del && e.id === String(v.bbId);
+        })
+      )
+        er.bbId = "escolha um BASEBANDEQM existente";
+      if (v.bbMode === "new") {
+        var taken = {};
+        bbList().forEach(function (e) {
+          taken[e.id] = 1;
+        });
+        newOf("brd").forEach(function (o) {
+          if (o !== except && o.bbMode === "new") taken[String(o.bbId)] = 1;
+        });
+        req("bbId");
+        num("bbId", 0, 23, taken, "BASEBANDEQM");
+      }
+    }
+    if (t === "rru") {
+      req("port", "escolha a porta da BBP");
+      if (
+        !er.port &&
+        !freeBbpPorts(except).some(function (x) {
+          return x[0] === v.port;
+        })
+      )
+        er.port = "porta ocupada ou BBP inexistente";
+      req("rcn");
+      num("rcn", 0, 250, usedIds("rcn", except), "RCN");
+      req("srn");
+      num("srn", 60, 254, usedIds("srn", except), "SRN");
+      req("rt");
+      req("rs", "escolha o RS (modo de trabalho)");
+      req("tr", "escolha 2T2R, 4T4R ou 8T8R");
+      if (!validName(String(v.rn || "").trim())) er.rn = "nome vazio, com aspas/; ou > 64";
+    }
+    if (t === "sec") {
+      req("sid");
+      num("sid", 0, 65535, usedIds("sec", except), "SECTOR");
+      if (!validName(String(v.name || "").trim())) er.name = "nome vazio, com aspas/; ou > 64";
+      if (!v.ants || !v.ants.length) er.ants = "marque ao menos uma porta";
+      else {
+        var rr = allRruList();
+        if (
+          v.ants.some(function (a) {
+            return !rr.some(function (r) {
+              return r.k === a.k && r.ports.indexOf(a.ch) >= 0;
+            });
+          })
+        )
+          er.ants = "porta de RRU que não existe mais";
+      }
+    }
+    if (t === "eq") {
+      req("eid");
+      num("eid", 0, 65535, usedIds("eq", except), "SECTOREQM");
+      var s = secById(v.sec);
+      if (!s) er.sec = "escolha o SECTOR";
+      if (!v.ants || !v.ants.length) er.ants = "marque ao menos uma porta";
+      else if (
+        s &&
+        v.ants.some(function (a) {
+          return !antHas(s.ants, a);
+        })
+      )
+        er.ants = "o SECTOREQM só usa portas do seu SECTOR";
+    }
+    if (t === "cell") {
+      req("lcid");
+      num("lcid", 0, 255, usedIds("lcid", except), "Local Cell ID");
+      req("cellId");
+      num("cellId", 0, 255);
+      if (!validName(String(v.name || "").trim())) er.name = "nome vazio, com aspas/; ou > 64";
+      req("band");
+      req("dl");
+      num("dl", 0, 262143);
+      req("bw");
+      req("pci", "do eRPD");
+      num("pci", 0, 503);
+      req("rsi", "do eRPD");
+      num("rsi", 0, 837);
+      req("txrx");
+      if (
+        !allEqList().some(function (e) {
+          return e.id === String(v.eq);
+        })
+      )
+        er.eq = "escolha o SECTOREQM";
+      req("bb", "escolha o BASEBANDEQM");
+      if (!/^\d+(\s*,\s*\d+)*$/.test(String(v.tas || "").trim())) er.tas = "IDs separados por vírgula (ex.: 0 ou 0,2)";
+    }
+    return er;
+  }
+  // comandos da criação, na ordem de dependência; objeto com erro sai comentado e com aviso
+  function newCmds() {
+    var out = [],
+      warn = [];
+    if (!newObjs.length) return { cmds: out, warn: warn };
+    function ok(o) {
+      var er = newValidate(o.t, o, o),
+        ks = Object.keys(er);
+      if (!ks.length) return true;
+      warn.push(
+        "Nova " +
+          NEW_NAME[o.t] +
+          " " +
+          newLabel(o) +
+          ": " +
+          ks
+            .map(function (k) {
+              return k + " " + er[k];
+            })
+            .join(", ") +
+          " — corrija no ✎ do cartão."
+      );
+      out.push("// " + NEW_NAME[o.t] + " " + newLabel(o) + " bloqueada: corrija no ✎ do cartão tracejado");
+      return false;
+    }
+    function ants(list, withType) {
+      return list
+        .map(function (a, i) {
+          var q = kParts(a.k),
+            n = i + 1;
+          return (
+            ",ANT" +
+            n +
+            "CN=" +
+            q.cn +
+            ",ANT" +
+            n +
+            "SRN=" +
+            q.srn +
+            ",ANT" +
+            n +
+            "SN=" +
+            q.sn +
+            ",ANT" +
+            n +
+            "N=" +
+            a.ch +
+            (withType ? ",ANTTYPE" + n + "=RXTX_MODE" : "")
+          );
+        })
+        .join("");
+    }
+    out.push("// ===== Criação de objetos (Conexão física) =====");
+    var brds = newOf("brd").filter(ok);
+    brds.forEach(function (o) {
+      out.push("ADD BRD:SN=" + o.slot + ",BT=" + o.bt + ",BBWS=" + bbwsTxt(o.bbws) + ";");
+    });
+    brds.forEach(function (o) {
+      if (o.bbMode === "add")
+        out.push("MOD BASEBANDEQM:BASEBANDEQMID=" + o.bbId + ",BASEBANDEQMTYPE=" + bbTypeOf(o.bbId) + ",OPMODE=ADD,SN=" + o.slot + ";");
+      if (o.bbMode === "new")
+        out.push(
+          "ADD BASEBANDEQM:BASEBANDEQMID=" +
+            o.bbId +
+            ",BASEBANDEQMTYPE=" +
+            o.bbTp +
+            (o.bbTp === "DL" ? "" : ",UMTSDEMMODE=NULL") +
+            ",CN1=0,SRN1=0,SN1=" +
+            o.slot +
+            ";"
+        );
+    });
+    var rrus = newOf("rru").filter(ok);
+    rrus.forEach(function (o) {
+      var h = newHead(o);
+      out = out.concat(chainCmdFor({ type: "add", no: o.rcn, cab: h.cab, srn: h.srn, slot: h.slot, port: h.port }));
+    });
+    rrus.forEach(function (o) {
+      var m = /(\d+)T(\d+)R/.exec(o.tr);
+      out.push(
+        "ADD RRU:CN=0,SRN=" +
+          o.srn +
+          ",SN=0,TP=TRUNK,RCN=" +
+          o.rcn +
+          ",PS=0,RT=" +
+          o.rt +
+          ",RS=" +
+          o.rs +
+          ',RN="' +
+          String(o.rn).trim() +
+          '",RXNUM=' +
+          m[2] +
+          ",TXNUM=" +
+          m[1] +
+          ",ALMPROCSW=ON,ALMPROCTHRHLD=20,ALMTHRHLD=15,MNTMODE=NORMAL,RFDCPWROFFALMDETECTSW=OFF,RFTXSIGNDETECTSW=OFF,DORMANCYSW=OFF,TEMPERATUREALMDETENHSW=OFF,DCUVADSW=OFF;"
+      );
+    });
+    newOf("sec")
+      .filter(ok)
+      .forEach(function (o) {
+        out.push(
+          "ADD SECTOR:SECTORID=" +
+            o.sid +
+            ',SECNAME="' +
+            String(o.name).trim() +
+            '",ANTNUM=' +
+            o.ants.length +
+            ants(o.ants) +
+            ",CREATESECTOREQM=FALSE;"
+        );
+      });
+    newOf("eq")
+      .filter(ok)
+      .forEach(function (o) {
+        out.push(
+          "ADD SECTOREQM:SECTOREQMID=" +
+            o.eid +
+            ",SECTORID=" +
+            o.sec +
+            ",ANTCFGMODE=ANTENNAPORT,ANTNUM=" +
+            o.ants.length +
+            ants(o.ants, true) +
+            ";"
+        );
+      });
+    var cs = newOf("cell").filter(ok);
+    cs.forEach(function (o) {
+      out.push(
+        "ADD CELL:LOCALCELLID=" +
+          o.lcid +
+          ',CELLNAME="' +
+          String(o.name).trim() +
+          '",NBCELLFLAG=FALSE,FREQBAND=' +
+          o.band +
+          ",ULEARFCNCFGIND=NOT_CFG,DLEARFCN=" +
+          o.dl +
+          ",ULBANDWIDTH=" +
+          NEW_BW[o.bw] +
+          ",DLBANDWIDTH=" +
+          NEW_BW[o.bw] +
+          ",CELLID=" +
+          o.cellId +
+          ",PHYCELLID=" +
+          o.pci +
+          ",FDDTDDIND=CELL_FDD,EUCELLSTANDBYMODE=ACTIVE,ROOTSEQUENCEIDX=" +
+          o.rsi +
+          ",HIGHSPEEDFLAG=LOW_SPEED,CUSTOMIZEDBANDWIDTHCFGIND=NOT_CFG,UEPOWERMAXCFGIND=CFG,UEPOWERMAX=23,MULTIRRUCELLFLAG=BOOLEAN_FALSE,TXRXMODE=" +
+          o.txrx +
+          ";"
+      );
+    });
+    cs.forEach(function (o) {
+      out.push("ADD EUCELLSECTOREQM:LOCALCELLID=" + o.lcid + ",SECTOREQMID=" + o.eq + ",BASEBANDEQMID=" + o.bb + ";");
+    });
+    if (cs.length) out.push("// espera 20 s antes da lista de CELLOP (evita System Busy)", "#WAIT 20");
+    cs.forEach(function (o) {
+      String(o.tas)
+        .split(",")
+        .forEach(function (ta) {
+          out.push("ADD CELLOP:LOCALCELLID=" + o.lcid + ",TRACKINGAREAID=" + ta.trim() + ",MMECFGNUM=CELL_MME_CFG_NUM_0;");
+        });
+    });
+    cs.forEach(function (o) {
+      out.push("UBL CELL:LOCALCELLID=" + o.lcid + ";");
+    });
+    cs.forEach(function (o) {
+      out.push("ACT CELL:LOCALCELLID=" + o.lcid + ";");
+    });
+    if (cs.length) warn.push("Células novas: depois de ativar, aplique o Baseline (aba 8) e as vizinhanças/CA (aba 4).");
+    return { cmds: out, warn: warn };
+  }
+  // tipo (ULDL/UL/DL) de um BASEBANDEQM existente — para o MOD BASEBANDEQM da BBP nova
+  function bbTypeOf(id) {
+    var e = bbList().filter(function (x) {
+      return !x.del && x.id === String(id);
+    })[0];
+    return e ? e.tp : "ULDL";
+  }
+  function newLabel(o) {
+    if (o.t === "brd") return "slot " + o.slot;
+    if (o.t === "rru") return "SRN " + o.srn;
+    if (o.t === "sec") return o.sid;
+    if (o.t === "eq") return o.eid;
+    return o.lcid + (o.name ? " (" + o.name + ")" : "");
+  }
+  // SECTORs novos que usam a porta de uma RRU (para o cartão da RRU lida mostrar "→ S90 (novo)")
+  function newSecsOnPort(k, ch) {
+    return newOf("sec")
+      .filter(function (o) {
+        return antHas(o.ants, { k: k, ch: ch });
+      })
+      .map(function (o) {
+        return o.sid;
+      });
+  }
+  // põe os objetos novos no modelo do diagrama (nós tracejados + ligações com o que já existe)
+  function newIntoModel(M, node, edge) {
+    newOf("brd").forEach(function (o) {
+      var k = rkey("0", "0", o.slot);
+      var b = M.nodes["B:" + k] || node("B:" + k, { t: "B", k: k, cab: "0", srn: "0", slot: String(o.slot), ports: {} });
+      b.isNew = true;
+      b.nobj = o;
+    });
+    newOf("rru").forEach(function (o) {
+      var h = newHead(o),
+        bk = rkey(h.cab, h.srn, h.slot),
+        k = newRruKey(o);
+      var b = M.nodes["B:" + bk] || node("B:" + bk, { t: "B", k: bk, cab: h.cab, srn: h.srn, slot: h.slot, ports: {} });
+      b.ports[h.port] = { no: String(o.rcn), isNew: true, ownNew: true };
+      node("R:" + k, {
+        t: "R",
+        isNew: true,
+        nobj: o,
+        u: {
+          k: k,
+          cab: "0",
+          srn: String(o.srn),
+          slot: "0",
+          chain: String(o.rcn),
+          pos: "0",
+          type: o.rt,
+          mode: o.rs,
+          name: o.rn,
+          ports: [],
+          isNew: true
+        }
+      });
+      edge("B:" + bk, "R:" + k, "bp:" + bk + "_" + h.port, "ri:" + k, "fo");
+    });
+    newOf("sec").forEach(function (o) {
+      node("S:" + o.sid, { t: "S", isNew: true, nobj: o, s: { id: String(o.sid), name: o.name, modes: [], ants: o.ants } });
+      o.ants.forEach(function (a) {
+        edge("R:" + a.k, "S:" + o.sid, "ra:" + a.k + "|" + a.ch, "sa:" + o.sid + "|" + a.k + "|" + a.ch, "rf");
+      });
+    });
+    newOf("eq").forEach(function (o) {
+      node("E:" + o.eid, {
+        t: "E",
+        isNew: true,
+        nobj: o,
+        e: { id: String(o.eid), sector: String(o.sec), ants: o.ants, cfg: "ANTENNAPORT" }
+      });
+      o.ants.forEach(function (a) {
+        var pk = a.k + "|" + a.ch;
+        edge("S:" + o.sec, "E:" + o.eid, "so:" + o.sec + "|" + pk, "ei:" + o.eid + "|" + pk, "se");
+      });
+    });
+    newOf("cell").forEach(function (o) {
+      var k = "N" + o.lcid;
+      node("C:" + k, {
+        t: "C",
+        isNew: true,
+        nobj: o,
+        c: { k: k, cellName: o.name, localCellId: String(o.lcid), tech: "LTE", sectorEqms: [String(o.eq)] }
+      });
+      edge("E:" + o.eq, "C:" + k, "eo:" + o.eq, "ci:" + k, "ce");
+    });
+  }
+  // ícones do cartão novo: ✎ editar e ✕ desfazer
+  function newIcons(o) {
+    return (
+      '<span class="nico nundo" data-nundo="' +
+      o.id +
+      '" title="Desfazer: tira esta ' +
+      NEW_NAME[o.t] +
+      ' nova (e o que depende dela)">✕</span><span class="nico nedit" data-nedit="' +
+      o.id +
+      '" title="Editar">✎</span>'
+    );
+  }
+  // cartão tracejado de um objeto novo (RRU, SECTOR, SECTOREQM ou célula), com as mesmas portas-âncora do diagrama
+  function newCardHtml(id) {
+    var n = pModel.nodes[id],
+      o = n.nobj,
+      E = escapeHtml,
+      h = [],
+      bad = Object.keys(newValidate(o.t, o, o)).length;
+    h.push('<div class="pcard pnew' + (bad ? " pnbad" : "") + '" data-node="' + E(id) + '">');
+    if (o.t === "rru") {
+      var hd = newHead(o);
+      h.push('<div class="pport l" data-n="ri:' + E(n.u.k) + '">in · CPRI · chain ' + E(o.rcn) + " (nova)</div>");
+      h.push(
+        '<div class="pc-t">' +
+          newIcons(o) +
+          E(o.rt) +
+          ' <span class="pt">nova · ' +
+          E(o.rs || "RS?") +
+          " · " +
+          E(o.tr || "?") +
+          "</span></div>"
+      );
+      h.push(
+        '<div class="pc-s">CN0/SRN' +
+          E(o.srn) +
+          "/SLOT0 · Chain " +
+          E(o.rcn) +
+          "<br>BBP slot " +
+          E(hd.slot) +
+          " porta " +
+          E(hd.port) +
+          "</div>"
+      );
+      h.push('<div class="pc-s pn-name">' + E(o.rn) + "</div>");
+      newRruPorts(o).forEach(function (p) {
+        var ss = newSecsOnPort(n.u.k, p);
+        h.push(
+          '<div class="pport r ant' +
+            (ss.length ? "" : " free") +
+            '" data-n="ra:' +
+            E(n.u.k + "|" + p) +
+            '">' +
+            E(p) +
+            ' <span class="pt">' +
+            (ss.length ? "→ S" + E(ss.join(",")) : "livre") +
+            "</span></div>"
+        );
+      });
+    } else if (o.t === "sec") {
+      h.push('<div class="pc-t">' + newIcons(o) + "SECTOR " + E(o.sid) + ' <span class="pt">novo · ' + E(o.name) + "</span></div>");
+      o.ants.forEach(function (a) {
+        var pk = a.k + "|" + a.ch,
+          eqs = newOf("eq")
+            .filter(function (q) {
+              return String(q.sec) === String(o.sid) && antHas(q.ants, a);
+            })
+            .map(function (q) {
+              return q.eid;
+            });
+        h.push(
+          '<div class="prow"><div class="pport l ant" data-n="sa:' +
+            E(o.sid + "|" + pk) +
+            '">' +
+            E(a.ch) +
+            ' <span class="pt">' +
+            E(rruNameOf(a.k)) +
+            '</span></div><div class="pport r ' +
+            (eqs.length ? "out" : "free") +
+            '" data-n="so:' +
+            E(o.sid + "|" + pk) +
+            '">' +
+            (eqs.length ? "→ " + E(eqs.join(", ")) : "—") +
+            "</div></div>"
+        );
+      });
+    } else if (o.t === "eq") {
+      h.push(
+        '<div class="pc-t">' +
+          newIcons(o) +
+          "SECTOREQM " +
+          E(o.eid) +
+          ' <span class="pt">novo · Sector ' +
+          E(o.sec) +
+          " · ANTENNAPORT</span></div>"
+      );
+      o.ants.forEach(function (a) {
+        h.push(
+          '<div class="pport l ant" data-n="ei:' +
+            E(o.eid + "|" + a.k + "|" + a.ch) +
+            '">' +
+            E(a.ch) +
+            ' <span class="pt">' +
+            E(rruNameOf(a.k)) +
+            " · RX/TX</span></div>"
+        );
+      });
+      h.push('<div class="pport r" data-n="eo:' + E(o.eid) + '">células</div>');
+    } else if (o.t === "cell") {
+      h.push('<div class="pport l" data-n="ci:' + E(n.c.k) + '">SECTOREQM ' + E(o.eq) + "</div>");
+      h.push('<div class="pc-t">' + newIcons(o) + E(o.name || "Célula " + o.lcid) + ' <span class="tag">LTE · nova</span></div>');
+      h.push(
+        '<div class="pc-s">LCID ' +
+          E(o.lcid) +
+          " · B" +
+          E(o.band) +
+          " · EARFCN " +
+          E(o.dl) +
+          " · " +
+          E(o.bw) +
+          " MHz<br>PCI " +
+          E(o.pci) +
+          " · RSI " +
+          E(o.rsi) +
+          " · " +
+          E(o.txrx) +
+          " · BB " +
+          E(o.bb) +
+          " · TA " +
+          E(o.tas) +
+          "</div>"
+      );
+    }
+    if (bad) h.push('<div class="tag-warn pc-s">⚠ com erro: clique no ✎</div>');
+    h.push("</div>");
+    return h.join("");
+  }
+  function rruNameOf(k) {
+    var u = phys && phys.rrus[k];
+    if (u) return rruEdits[k] || u.name || k;
+    var o = newOf("rru").filter(function (x) {
+      return newRruKey(x) === k;
+    })[0];
+    return o ? o.rn : k;
+  }
+  // botão "+" no pé da coluna
+  function newAddBtn(t, txt, tip) {
+    return (
+      '<button class="ghost sm padd" type="button" data-newadd="' +
+      t +
+      '" title="' +
+      escapeHtml(tip) +
+      '">+ ' +
+      escapeHtml(txt) +
+      "</button>"
+    );
+  }
+  // tira um objeto novo e, em cascata, o que dependia dele (RRU → portas dos SECTORs novos → SECTOREQM → célula)
+  function newRemove(id) {
+    var o = newById(id);
+    if (!o) return;
+    var gone = [o],
+      changed = true;
+    while (changed) {
+      changed = false;
+      newObjs.forEach(function (x) {
+        if (gone.indexOf(x) >= 0) return;
+        var dead = false,
+          rk = gone
+            .filter(function (g) {
+              return g.t === "rru";
+            })
+            .map(newRruKey);
+        if (x.t === "rru")
+          dead = gone.some(function (g) {
+            return g.t === "brd" && x.port.indexOf("0_0_" + g.slot + "_") === 0;
+          });
+        if ((x.t === "sec" || x.t === "eq") && rk.length) {
+          var keep = x.ants.filter(function (a) {
+            return rk.indexOf(a.k) < 0;
+          });
+          if (!keep.length) dead = true;
+        }
+        if (x.t === "eq")
+          dead =
+            dead ||
+            gone.some(function (g) {
+              return g.t === "sec" && String(g.sid) === String(x.sec);
+            });
+        if (x.t === "cell")
+          dead = gone.some(function (g) {
+            return g.t === "eq" && String(g.eid) === String(x.eq);
+          });
+        if (dead) {
+          gone.push(x);
+          changed = true;
+        }
+      });
+    }
+    var rk2 = gone
+      .filter(function (g) {
+        return g.t === "rru";
+      })
+      .map(newRruKey);
+    newObjs = newObjs.filter(function (x) {
+      return gone.indexOf(x) < 0;
+    });
+    newObjs.forEach(function (x) {
+      if ((x.t === "sec" || x.t === "eq") && rk2.length)
+        x.ants = x.ants.filter(function (a) {
+          return rk2.indexOf(a.k) < 0;
+        });
+    });
+    renderPhys(true);
+    var msg =
+      "Desfeito: " +
+      NEW_NAME[o.t] +
+      " " +
+      newLabel(o) +
+      (gone.length > 1 ? " e mais " + (gone.length - 1) + " objeto(s) novo(s) que dependiam dele." : ".");
+    setTimeout(function () {
+      $("physSelInfo").textContent = msg; // depois do redesenho (que repõe o texto padrão)
+    }, 60);
+  }
+  // ---------- janelinha de criação/edição ----------
+  // np = janelinha aberta: { t (tipo), edit (objeto novo em edição ou null), v (valores dos campos), next (abrir o próximo passo) }
+  var np = null;
+  var NP_TITLE = {
+    brd: "Nova placa BBP",
+    rru: "Nova RRU",
+    sec: "Novo SECTOR",
+    eq: "Novo SECTOREQM",
+    cell: "Nova célula LTE"
+  };
+  var NP_SUB = {
+    brd: "ADD BRD + BASEBANDEQM",
+    rru: "ADD RRUCHAIN + ADD RRU",
+    sec: "ADD SECTOR (+ SECTOREQM)",
+    eq: "ADD SECTOREQM",
+    cell: "ADD CELL + EUCELLSECTOREQM + CELLOP + UBL + ACT"
+  };
+  var NP_NEXT = { brd: "rru", rru: "sec", sec: "cell", eq: "cell" };
+  // valores sugeridos ao abrir (from = objeto do passo anterior, para já vir ligado nele)
+  function npDefaults(t, from) {
+    var v = {};
+    if (t === "brd") {
+      v.slot = nextFree(usedIds("slot"), 0, 5);
+      v.bt = "UBBP";
+      v.bbws = { LTE_FDD: 1 };
+      var bl = bbChoices();
+      v.bbMode = bl.length ? "add" : "new";
+      v.bbId = bl.length ? bl[0][0] : bbNextId();
+      v.bbTp = "ULDL";
+    } else if (t === "rru") {
+      var fp = freeBbpPorts();
+      if (from && from.t === "brd")
+        fp = fp.filter(function (x) {
+          return x[0].indexOf("0_0_" + from.slot + "_") === 0;
+        });
+      v.port = fp.length ? fp[0][0] : "";
+      v.rcn = v.srn = nextRruNo();
+      v.rt = "MRRU";
+      v.rs = "";
+      v.tr = "";
+      v.rn = "RRU_";
+    } else if (t === "sec") {
+      var rr = allRruList(),
+        r0 = from && from.t === "rru" ? newRruKey(from) : rr.length ? rr[0].k : "";
+      v.rru = r0;
+      var rinfo = rr.filter(function (r) {
+        return r.k === r0;
+      })[0];
+      var used = usedIds("sec"),
+        pref = from && from.t === "rru" ? String(from.srn) : "";
+      v.sid = pref && !used[pref] ? pref : nextFree(used, 80, 65535);
+      v.name = from && from.t === "rru" ? String(from.rn || "").replace(/^RRU_/i, "") : "";
+      v.ants = rinfo
+        ? rinfo.ports.map(function (p) {
+            return { k: r0, ch: p };
+          })
+        : [];
+      v.mkEq = true;
+    } else if (t === "eq") {
+      var sl = allSecList(),
+        s0 = from && from.t === "sec" ? String(from.sid) : sl.length ? sl[0].id : "";
+      v.sec = s0;
+      var ue = usedIds("eq");
+      v.eid = s0 && !ue[s0] ? s0 : nextFree(ue, 80, 65535);
+      var so = secById(s0);
+      v.ants = so ? so.ants.slice() : [];
+    } else if (t === "cell") {
+      var el = allEqList(),
+        e0 =
+          from && (from.t === "eq" || from.t === "sec")
+            ? String(from.t === "eq" ? from.eid : from.sid)
+            : el.length
+              ? el[el.length - 1].id
+              : "";
+      if (
+        from &&
+        from.t === "sec" &&
+        !el.some(function (e) {
+          return e.id === e0;
+        })
+      )
+        e0 = el.length ? el[el.length - 1].id : "";
+      v.eq = e0;
+      v.lcid = nextFree(usedIds("lcid"), 0, 255);
+      v.cellId = v.lcid;
+      v.name = "";
+      v.band = "";
+      v.dl = "";
+      v.bw = "20";
+      v.pci = "";
+      v.rsi = "";
+      v.txrx = txrxOfEq(e0);
+      var bc = bbChoices();
+      v.bb = bc.length ? bc[0][0] : "";
+      v.tas = "0";
+      v.erpd = "";
+    }
+    return v;
+  }
+  // TXRXMODE sugerido pelo nº de portas do SECTOREQM (2 → 2T2R, 4 → 4T4R…)
+  function txrxOfEq(id) {
+    var e = allEqList().filter(function (x) {
+      return x.id === String(id);
+    })[0];
+    var n = e ? e.ants.length : 0;
+    return n >= 8 ? "8T8R" : n >= 4 ? "4T4R" : n === 1 ? "1T1R" : "2T2R";
+  }
+  // ---------- eRPD (PCI, Root Sequence, EARFCN… da célula) ----------
+  // usa o eRPD já carregado nas abas 12/14 (window.TB_ERPD) ou o carregado aqui; casa o site pelo nome sem o prefixo (SR-, 4G-…)
+  function erpdCells() {
+    var E2 = window.TB_ERPD,
+      ne = (($("neLbl") && $("neLbl").textContent) || "").split("·")[0].trim().toUpperCase(),
+      core = ne.replace(/^[A-Z0-9]{2}-/, "");
+    if (!E2 || !E2.sites || !ne) return null;
+    var out = [];
+    E2.sites.forEach(function (s, nm) {
+      var c2 = String(nm)
+        .toUpperCase()
+        .replace(/^[A-Z0-9]{2}-/, "");
+      if (String(nm).toUpperCase() !== ne && c2 !== core) return;
+      s.cells.forEach(function (c) {
+        if (!c.iot) out.push(c);
+      });
+    });
+    return out.sort(function (a, b) {
+      return a.cellId - b.cellId;
+    });
+  }
+  // aplica uma linha do eRPD nos campos da célula
+  function npFromErpd(cid) {
+    var c = (erpdCells() || []).filter(function (x) {
+      return String(x.cellId) === String(cid);
+    })[0];
+    if (!c) return;
+    var v = np.v,
+      bw = String(c.bw || "").replace(/[^\d.]/g, "");
+    v.erpd = String(cid);
+    v.name = c.name || v.name;
+    v.cellId = String(c.cellId);
+    if (!usedIds("lcid", np.edit)[String(c.cellId)]) v.lcid = String(c.cellId);
+    if (c.pci != null) v.pci = String(c.pci);
+    if (c.rsi != null) v.rsi = String(c.rsi);
+    if (c.dl != null) v.dl = String(c.dl);
+    if (c.band != null) v.band = String(c.band);
+    if (NEW_BW[bw]) v.bw = bw;
+  }
+  async function npLoadErpd(file) {
+    var st = $("npErpdSt");
+    try {
+      if (!window.XLSX || !window.SRAN20Core) throw new Error("leitor de planilha não carregou");
+      var wb = window.XLSX.read(await file.arrayBuffer(), { type: "array" });
+      window.TB_ERPD = window.SRAN20Core.parseERPD(window.XLSX, wb);
+      npRender();
+    } catch (err) {
+      if (st) st.textContent = "✖ " + err.message;
+    }
+  }
+  // ---------- campos da janelinha ----------
+  function npField(f, label, ctl, req, hint) {
+    return (
+      '<label class="np-f"><span class="np-l">' +
+      label +
+      (req ? ' <b class="np-req">*</b>' : "") +
+      "</span>" +
+      ctl +
+      '<small class="np-e" data-e="' +
+      f +
+      '"></small>' +
+      (hint ? '<small class="np-h">' + hint + "</small>" : "") +
+      "</label>"
+    );
+  }
+  function npSel(f, opts, blank, rr) {
+    var cur = String(np.v[f] === undefined ? "" : np.v[f]);
+    return (
+      '<select data-f="' +
+      f +
+      '"' +
+      (rr ? " data-rr" : "") +
+      ">" +
+      (blank ? '<option value="">' + escapeHtml(blank) + "</option>" : "") +
+      opts
+        .map(function (o) {
+          var val = Array.isArray(o) ? o[0] : o,
+            tx = Array.isArray(o) ? o[1] : o;
+          return '<option value="' + escapeHtml(val) + '"' + (String(val) === cur ? " selected" : "") + ">" + escapeHtml(tx) + "</option>";
+        })
+        .join("") +
+      "</select>"
+    );
+  }
+  function npTxt(f, ph, mono, rr) {
+    return (
+      '<input type="text" data-f="' +
+      f +
+      '"' +
+      (rr ? " data-rr" : "") +
+      ' class="' +
+      (mono ? "np-mono" : "") +
+      '" value="' +
+      escapeHtml(np.v[f] === undefined ? "" : np.v[f]) +
+      '" placeholder="' +
+      escapeHtml(ph || "") +
+      '" spellcheck="false" autocomplete="off">'
+    );
+  }
+  // caixinhas das portas de antena (de uma RRU ou de um SECTOR)
+  function npPorts(list, k) {
+    if (!list.length) return '<div class="muted u-fs-12">sem portas</div>';
+    return (
+      '<div class="np-chk">' +
+      list
+        .map(function (a) {
+          var on = antHas(np.v.ants || [], a),
+            others = allSecList()
+              .filter(function (s) {
+                return (!np.edit || s.id !== String(np.edit.sid)) && antHas(s.ants, a);
+              })
+              .map(function (s) {
+                return "S" + s.id;
+              });
+          return (
+            '<label class="np-c' +
+            (on ? " on" : "") +
+            '"><input type="checkbox" data-fp="' +
+            escapeHtml(a.k + "|" + a.ch) +
+            '"' +
+            (on ? " checked" : "") +
+            ">" +
+            escapeHtml(a.ch) +
+            (k === "sec" && others.length ? ' <small class="muted">' + escapeHtml(others.join(",")) + "</small>" : "") +
+            "</label>"
+          );
+        })
+        .join("") +
+      "</div>"
+    );
+  }
+  // monta o conteúdo da janelinha conforme o tipo (sem perder o que já foi digitado)
+  function npRender() {
+    var pop = $("newPop"),
+      v = np.v,
+      t = np.t,
+      E = escapeHtml,
+      h = [];
+    h.push(
+      '<div class="np-hd"><div><div class="np-t">' +
+        (np.edit ? "Editar " + NEW_NAME[t] + " nova" : NP_TITLE[t]) +
+        '</div><div class="np-s">' +
+        NP_SUB[t] +
+        "</div></div>"
+    );
+    h.push('<button class="ghost sm" type="button" data-npx title="Fechar (Esc)">✕</button></div><div class="np-bd">');
+    if (t === "brd") {
+      h.push(
+        '<div class="np-g2">' +
+          npField("slot", "Slot (SN)", npTxt("slot", "0–5", true), true) +
+          npField("bt", "Tipo (BT)", npSel("bt", NEW_BT), true) +
+          "</div>"
+      );
+      h.push(
+        npField(
+          "bbws",
+          "Modos da placa (BBWS)",
+          '<div class="np-chk">' +
+            NEW_BBWS.map(function (x) {
+              var on = v.bbws && v.bbws[x[0]];
+              return (
+                '<label class="np-c' +
+                (on ? " on" : "") +
+                '"><input type="checkbox" data-fc="' +
+                x[0] +
+                '"' +
+                (on ? " checked" : "") +
+                ">" +
+                E(x[1]) +
+                "</label>"
+              );
+            }).join("") +
+            "</div>",
+          true
+        )
+      );
+      h.push(
+        npField(
+          "bbMode",
+          "BASEBANDEQM",
+          npSel(
+            "bbMode",
+            [
+              ["add", "Entrar num BASEBANDEQM existente (MOD … OPMODE=ADD)"],
+              ["new", "Criar BASEBANDEQM novo (ADD BASEBANDEQM)"],
+              ["none", "Não mexer agora"]
+            ],
+            "",
+            true
+          ),
+          false,
+          "Os BASEBANDEQM lidos ficam no card da aba 5."
+        )
+      );
+      if (v.bbMode === "add")
+        h.push(
+          npField(
+            "bbId",
+            "BASEBANDEQM existente",
+            npSel(
+              "bbId",
+              bbChoices().filter(function (x) {
+                return !/\(novo, BBP/.test(x[1]);
+              }),
+              "— escolha —"
+            ),
+            true
+          )
+        );
+      if (v.bbMode === "new")
+        h.push(
+          '<div class="np-g2">' +
+            npField("bbId", "BASEBANDEQMID", npTxt("bbId", "0–23", true), true) +
+            npField(
+              "bbTp",
+              "Tipo",
+              npSel("bbTp", [
+                ["ULDL", "ULDL (UL e DL)"],
+                ["UL", "UL"],
+                ["DL", "DL"]
+              ]),
+              true
+            ) +
+            "</div>"
+        );
+    } else if (t === "rru") {
+      var fp = freeBbpPorts(np.edit);
+      h.push(npField("port", "Porta da BBP (RRU Chain)", npSel("port", fp, fp.length ? "" : "nenhuma porta livre — crie uma BBP"), true));
+      h.push(
+        '<div class="np-g2">' +
+          npField("rcn", "RRU Chain (RCN)", npTxt("rcn", "", true), true) +
+          npField("srn", "SRN da RRU", npTxt("srn", "60–254", true), true) +
+          "</div>"
+      );
+      h.push(
+        '<div class="np-g2">' +
+          npField("rt", "Tipo (RT)", npSel("rt", NEW_RT), true) +
+          npField(
+            "rs",
+            "Modo (RS)",
+            npSel(
+              "rs",
+              NEW_RS.map(function (x) {
+                return [x, x + (NEW_RS_TXT[x] ? " · " + NEW_RS_TXT[x] : "")];
+              }),
+              "— escolha —"
+            ),
+            true
+          ) +
+          "</div>"
+      );
+      h.push(
+        npField(
+          "tr",
+          "Portas (TX/RX)",
+          npSel("tr", NEW_TR, "— escolha —", true),
+          true,
+          "O modelo só aparece depois do ADD (rodada 2); informe pelo hardware instalado."
+        )
+      );
+      h.push(npField("rn", "Nome (RN)", npTxt("rn", "RRU_L1800_SEC01", true), true));
+    } else if (t === "sec") {
+      var rr = allRruList();
+      h.push(
+        '<div class="np-g2">' +
+          npField("sid", "SECTORID", npTxt("sid", "", true), true) +
+          npField("name", "Nome (SECNAME)", npTxt("name", "L1800_SEC01", true), true) +
+          "</div>"
+      );
+      h.push(
+        npField(
+          "rru",
+          "RRU",
+          npSel(
+            "rru",
+            rr.map(function (r) {
+              return [r.k, r.name];
+            }),
+            rr.length ? "" : "nenhuma RRU",
+            true
+          ),
+          true
+        )
+      );
+      var ri = rr.filter(function (r) {
+        return r.k === v.rru;
+      })[0];
+      h.push(
+        npField(
+          "ants",
+          "Portas de antena",
+          npPorts(
+            ri
+              ? ri.ports.map(function (p) {
+                  return { k: ri.k, ch: p };
+                })
+              : [],
+            "sec"
+          ),
+          true,
+          "Ex.: RRU 4T4R para 2 setores = R0A/R0C num e R0B/R0D no outro."
+        )
+      );
+      if (!np.edit)
+        h.push(
+          '<label class="np-cb"><input type="checkbox" data-fb="mkEq"' +
+            (v.mkEq ? " checked" : "") +
+            "> Criar o SECTOREQM junto (mesmo ID, mesmas portas, RXTX_MODE)</label>"
+        );
+    } else if (t === "eq") {
+      var sl = allSecList();
+      h.push(
+        '<div class="np-g2">' +
+          npField("eid", "SECTOREQMID", npTxt("eid", "", true), true) +
+          npField(
+            "sec",
+            "SECTOR",
+            npSel(
+              "sec",
+              sl.map(function (s) {
+                return [s.id, "SECTOR " + s.id + (s.name ? " · " + s.name : "") + (s.isNew ? " (novo)" : "")];
+              }),
+              "— escolha —",
+              true
+            ),
+            true
+          ) +
+          "</div>"
+      );
+      var so = secById(v.sec);
+      h.push(
+        npField(
+          "ants",
+          "Portas do SECTOR",
+          npPorts(so ? so.ants : [], "eq"),
+          true,
+          "O SECTOREQM só usa portas do seu SECTOR (ANTENNAPORT, RXTX_MODE)."
+        )
+      );
+    } else if (t === "cell") {
+      var ec = erpdCells();
+      h.push(
+        '<div class="np-erpd">' +
+          (ec && ec.length
+            ? npField(
+                "erpd",
+                "Puxar do eRPD",
+                npSel(
+                  "erpd",
+                  ec.map(function (c) {
+                    return [String(c.cellId), c.cellId + " · " + c.name + " · PCI " + c.pci + " · EARFCN " + c.dl];
+                  }),
+                  "— escolha a célula do eRPD —",
+                  true
+                )
+              )
+            : '<div class="np-l">eRPD</div><div class="muted u-fs-12">' +
+              (window.TB_ERPD ? "O eRPD carregado não tem este site." : "Nenhum eRPD carregado (abas 12/14).") +
+              '</div><div><button class="ghost sm" type="button" data-nperpd>Carregar eRPD…</button><input type="file" id="npErpdFile" accept=".xlsx,.xlsm,.xls" hidden> <small class="np-e" id="npErpdSt"></small></div>') +
+          "</div>"
+      );
+      var el = allEqList();
+      h.push(
+        npField(
+          "eq",
+          "SECTOREQM",
+          npSel(
+            "eq",
+            el.map(function (e) {
+              return [e.id, "SECTOREQM " + e.id + " · Sector " + e.sector + " · " + antTxt(e.ants) + (e.isNew ? " (novo)" : "")];
+            }),
+            "— escolha —",
+            true
+          ),
+          true
+        )
+      );
+      h.push(
+        '<div class="np-g3">' +
+          npField("lcid", "Local Cell ID", npTxt("lcid", "", true), true) +
+          npField("cellId", "CELLID", npTxt("cellId", "", true), true) +
+          npField("pci", "PCI", npTxt("pci", "0–503", true), true) +
+          "</div>"
+      );
+      h.push(npField("name", "Nome (CELLNAME)", npTxt("name", "4G-XXXX01-18-A", true), true));
+      h.push(
+        '<div class="np-g3">' +
+          npField("band", "Banda", npSel("band", NEW_BANDS, "—"), true) +
+          npField("dl", "DL EARFCN", npTxt("dl", "", true), true) +
+          npField(
+            "bw",
+            "Largura (MHz)",
+            npSel("bw", [
+              ["5", "5"],
+              ["10", "10"],
+              ["15", "15"],
+              ["20", "20"]
+            ]),
+            true
+          ) +
+          "</div>"
+      );
+      h.push(
+        '<div class="np-g3">' +
+          npField("rsi", "Root Sequence", npTxt("rsi", "0–837", true), true) +
+          npField("txrx", "TXRXMODE", npSel("txrx", ["1T1R", "2T2R", "4T4R", "8T8R"]), true) +
+          npField("bb", "BASEBANDEQM", npSel("bb", bbChoicesShort(), "—"), true) +
+          "</div>"
+      );
+      h.push(npField("tas", "Tracking Area (CELLOP)", npTxt("tas", "0", true), true, "0 = TIM; RAN Sharing: 0,2 (separe por vírgula)."));
+    }
+    h.push('</div><div class="np-ft">');
+    var nx = !np.edit && NP_NEXT[t];
+    h.push('<button class="primary sm" type="button" data-npok>' + (np.edit ? "Salvar" : "Criar") + "</button>");
+    if (nx) h.push('<button class="ghost sm" type="button" data-npok="next">Criar e seguir → ' + NEW_NAME[nx] + "</button>");
+    h.push('<button class="ghost sm" type="button" data-npx>Cancelar</button><span class="np-cnt muted"></span></div>');
+    pop.innerHTML = h.join("");
+    npCheck();
+    var fl = $("npErpdFile");
+    if (fl)
+      fl.addEventListener("change", function () {
+        if (fl.files[0]) npLoadErpd(fl.files[0]);
+      });
+  }
+  // valida e mostra o erro de cada campo; "Criar" só libera sem erro
+  function npCheck() {
+    var pop = $("newPop"),
+      er = newValidate(np.t, np.v, np.edit);
+    pop.querySelectorAll("[data-e]").forEach(function (el) {
+      var f = el.getAttribute("data-e");
+      el.textContent = er[f] || "";
+      var ctl = el.parentNode.querySelector("[data-f]");
+      if (ctl) ctl.classList.toggle("np-bad", !!er[f] && String(np.v[f] === undefined ? "" : np.v[f]) !== "");
+    });
+    var n = Object.keys(er).length;
+    pop.querySelectorAll("[data-npok]").forEach(function (b) {
+      b.disabled = n > 0;
+    });
+    var c = pop.querySelector(".np-cnt");
+    if (c) c.textContent = n ? n + " campo(s) a preencher" : "";
+  }
+  // abre a janelinha perto do botão clicado
+  function newPop(t, edit, anchor, from) {
+    var pop = $("newPop");
+    if (!pop) {
+      pop = document.createElement("div");
+      pop.id = "newPop";
+      pop.setAttribute("role", "dialog");
+      pop.setAttribute("aria-modal", "false");
+      document.body.appendChild(pop);
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && !pop.hidden) pop.hidden = true;
+      });
+      pop.addEventListener("input", npInput);
+      pop.addEventListener("change", npInput);
+      pop.addEventListener("click", function (e) {
+        if (e.target.closest("[data-nperpd]")) {
+          $("npErpdFile").click();
+          return;
+        }
+        if (e.target.closest("[data-npx]")) {
+          pop.hidden = true;
+          return;
+        }
+        var ok = e.target.closest("[data-npok]");
+        if (ok && !ok.disabled) npSave(ok.getAttribute("data-npok") === "next");
+      });
+    }
+    np = { t: t, edit: edit || null, v: edit ? JSON.parse(JSON.stringify(edit)) : npDefaults(t, from) };
+    if (np.v.ants) np.v.ants = np.v.ants.slice();
+    npRender();
+    pop.hidden = false;
+    var w = pop.offsetWidth,
+      hh = pop.offsetHeight,
+      r =
+        anchor && anchor.getBoundingClientRect
+          ? anchor.getBoundingClientRect()
+          : { left: (window.innerWidth - w) / 2, top: 80, bottom: 80, right: 0 };
+    pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + "px";
+    pop.style.top = Math.max(8, Math.min(window.innerHeight - hh - 8, r.bottom + 6)) + "px";
+    var f1 = pop.querySelector(".np-bd select, .np-bd input");
+    if (f1) f1.focus();
+  }
+  // campo alterado: guarda o valor; os que mudam a tela (RRU, SECTOR, eRPD, modo do BASEBANDEQM…) redesenham a janelinha
+  function npInput(e) {
+    var el = e.target,
+      v = np && np.v;
+    if (!v) return;
+    if (el.hasAttribute("data-f")) {
+      var f = el.getAttribute("data-f");
+      v[f] = el.value;
+      if (e.type === "change" && el.hasAttribute("data-rr")) {
+        if (np.t === "sec" && f === "rru") {
+          var ri = allRruList().filter(function (r) {
+            return r.k === v.rru;
+          })[0];
+          v.ants = ri
+            ? ri.ports.map(function (p) {
+                return { k: ri.k, ch: p };
+              })
+            : [];
+        }
+        if (np.t === "eq" && f === "sec") {
+          var so = secById(v.sec);
+          v.ants = so ? so.ants.slice() : [];
+          if (!np.edit && !usedIds("eq")[v.sec]) v.eid = v.sec;
+        }
+        if (np.t === "cell" && f === "eq") v.txrx = txrxOfEq(v.eq);
+        if (np.t === "cell" && f === "erpd") npFromErpd(v.erpd);
+        if (np.t === "brd" && f === "bbMode") {
+          var bl = bbChoices().filter(function (x) {
+            return !/\(novo, BBP/.test(x[1]);
+          });
+          v.bbId = v.bbMode === "add" ? (bl.length ? bl[0][0] : "") : bbNextIdNew(np.edit);
+        }
+        if (np.t === "rru" && f === "tr" && !np.edit) {
+          // nada a mudar além do texto; mantém o foco
+        }
+        npRender();
+        return;
+      }
+      if (np.t === "rru" && f === "srn" && e.type === "input" && np.v._rcnTied !== false && !np.edit) v.rcn = v.srn; // RCN acompanha o SRN (padrão 90/90)
+      if (np.t === "rru" && f === "rcn") v._rcnTied = false;
+      if (np.t === "cell" && f === "lcid" && e.type === "input" && String(v.cellId) === String(np._lastL || v.cellId)) {
+        v.cellId = v.lcid;
+        var cf = $("newPop").querySelector('[data-f="cellId"]');
+        if (cf) cf.value = v.cellId;
+      }
+      if (np.t === "rru" && f === "srn") {
+        var rf = $("newPop").querySelector('[data-f="rcn"]');
+        if (rf) rf.value = v.rcn;
+      }
+      np._lastL = v.lcid;
+    } else if (el.hasAttribute("data-fc")) {
+      v.bbws = v.bbws || {};
+      v.bbws[el.getAttribute("data-fc")] = el.checked ? 1 : 0;
+      el.parentNode.classList.toggle("on", el.checked);
+    } else if (el.hasAttribute("data-fp")) {
+      var p = el.getAttribute("data-fp").split("|"),
+        a = { k: p[0], ch: p[1] };
+      v.ants = (v.ants || []).filter(function (x) {
+        return !(x.k === a.k && x.ch === a.ch);
+      });
+      if (el.checked) v.ants.push(a);
+      v.ants.sort(function (x, y) {
+        return x.ch < y.ch ? -1 : x.ch > y.ch ? 1 : 0;
+      });
+      el.parentNode.classList.toggle("on", el.checked);
+    } else if (el.hasAttribute("data-fb")) v[el.getAttribute("data-fb")] = el.checked;
+    npCheck();
+  }
+  // BASEBANDEQMID livre contando também os novos desta aba
+  function bbNextIdNew(except) {
+    var used = {};
+    bbList().forEach(function (e) {
+      used[e.id] = 1;
+    });
+    newOf("brd").forEach(function (o) {
+      if (o !== except && o.bbMode === "new") used[String(o.bbId)] = 1;
+    });
+    return nextFree(used, 0, 23);
+  }
+  // grava o objeto (novo ou editado), corrige as referências se um ID mudou e, se pedido, abre o próximo passo
+  function npSave(goNext) {
+    var t = np.t,
+      v = np.v,
+      o = np.edit;
+    if (Object.keys(newValidate(t, v, o)).length) return;
+    var keep = [
+      "slot",
+      "bt",
+      "bbws",
+      "bbMode",
+      "bbId",
+      "bbTp",
+      "port",
+      "rcn",
+      "srn",
+      "rt",
+      "rs",
+      "rn",
+      "tr",
+      "sid",
+      "name",
+      "rru",
+      "ants",
+      "eid",
+      "sec"
+    ];
+    keep = keep.concat(["lcid", "cellId", "band", "dl", "bw", "pci", "rsi", "txrx", "eq", "bb", "tas", "erpd"]);
+    var old = o ? JSON.parse(JSON.stringify(o)) : null;
+    if (!o) {
+      o = { id: ++newSeq, t: t };
+      newObjs.push(o);
+    }
+    keep.forEach(function (f) {
+      if (v[f] !== undefined) o[f] = typeof v[f] === "string" ? v[f].trim() : JSON.parse(JSON.stringify(v[f]));
+    });
+    if (old) {
+      // ID mudou na edição: leva junto quem apontava para o ID antigo
+      if (t === "rru" && old.srn !== o.srn) {
+        var ok2 = rkey("0", old.srn, "0"),
+          nk = newRruKey(o);
+        newObjs.forEach(function (x) {
+          (x.ants || []).forEach(function (a) {
+            if (a.k === ok2) a.k = nk;
+          });
+          if (x.rru === ok2) x.rru = nk;
+        });
+      }
+      if (t === "rru") {
+        var ps = newRruPorts(o),
+          kk = newRruKey(o);
+        newObjs.forEach(function (x) {
+          if (x.ants)
+            x.ants = x.ants.filter(function (a) {
+              return a.k !== kk || ps.indexOf(a.ch) >= 0;
+            });
+        });
+      }
+      if (t === "sec") {
+        newOf("eq").forEach(function (q) {
+          if (String(q.sec) !== String(old.sid)) return;
+          q.sec = o.sid;
+          q.ants = q.ants.filter(function (a) {
+            return antHas(o.ants, a);
+          });
+          if (!q.ants.length) q.ants = o.ants.slice();
+        });
+      }
+      if (t === "eq" && old.eid !== o.eid)
+        newOf("cell").forEach(function (c) {
+          if (String(c.eq) === String(old.eid)) c.eq = o.eid;
+        });
+    }
+    var made = o;
+    if (t === "sec" && !old && v.mkEq) {
+      var ue = usedIds("eq"),
+        eid = !ue[o.sid] ? o.sid : nextFree(ue, 80, 65535);
+      made = { id: ++newSeq, t: "eq", eid: eid, sec: o.sid, ants: o.ants.slice() };
+      newObjs.push(made);
+    }
+    $("newPop").hidden = true;
+    renderPhys(true);
+    if (goNext && NP_NEXT[t]) {
+      var btn = $("physStage").querySelector('[data-newadd="' + NP_NEXT[t] + '"]');
+      newPop(NP_NEXT[t], null, btn, made);
+    }
+  }
+  // modos da BBP nova em texto curto ("LTE FDD+NB-IoT")
+  function bwsShort(w) {
+    return NEW_BBWS.filter(function (x) {
+      return w && w[x[0]];
+    })
+      .map(function (x) {
+        return x[1];
+      })
+      .join("+");
+  }
   // todos os comandos de edição da Conexão física (chains, nomes de RRU, antenas)
   function modCmds() {
     var out = chainCmdsOrdered().cmds.slice();
@@ -4291,6 +5917,12 @@
       if (out.length) out.push("");
       out = out.concat(rc);
     }
+    // criação (objetos novos): depois da lixeira, para poder reaproveitar ID/porta liberados
+    var nc = newCmds().cmds;
+    if (nc.length) {
+      if (out.length) out.push("");
+      out = out.concat(nc);
+    }
     var tc = rstCmds().cmds;
     if (tc.length) {
       if (out.length) out.push("");
@@ -4305,7 +5937,9 @@
         return phys && phys.rrus[k] && !validName(rruEdits[k]);
       });
     $("modBox").style.display =
-      c.length || chainOps.length || antOps.length || Object.keys(rmvSet).length || Object.keys(rstSet).length ? "" : "none";
+      c.length || chainOps.length || antOps.length || newObjs.length || Object.keys(rmvSet).length || Object.keys(rstSet).length
+        ? ""
+        : "none";
     $("modCmds").textContent = c.join("\n");
     var warn = [];
     if (bad.length)
@@ -4324,7 +5958,7 @@
     antOps.forEach(function (o) {
       if (o.bad) warn.push("Troca de porta ignorada (" + antOpTxt(o) + "): " + o.bad + ".");
     });
-    warn = warn.concat(antCmds().warn, rmvCmds().warn, rstCmds().warn);
+    warn = warn.concat(antCmds().warn, rmvCmds().warn, rstCmds().warn, newCmds().warn);
     if (chainCmdsOrdered().cyc)
       warn.push(
         "Troca circular de portas entre RRU Chains: os comandos não conseguem liberar a porta antes de ocupar. Passe uma das chains por uma porta livre."
@@ -4377,6 +6011,7 @@
       h.push(
         '<div class="pcard' +
           (rmvSet["brd:" + b.k] ? " rmv" : "") +
+          (b.isNew ? " pnew" : "") +
           '" data-node="' +
           E(id) +
           '" style="border-left:5px solid ' +
@@ -4384,7 +6019,9 @@
           '"><div class="pc-t">' +
           (bbpRm ? rmvBtn("brd:" + b.k, "a placa " + (bd.mfrType || bd.configType || "BBP") + " (RMV BRD)") : "") +
           (bbpRm ? rstBtn(b.k, "placa " + (bd.mfrType || bd.configType || "BBP") + " " + b.k.split("_").join("/")) : "") +
-          E(bd.mfrType || bd.configType || "Placa") +
+          (b.isNew
+            ? newIcons(b.nobj) + E(b.nobj.bt) + ' <span class="pt">nova · ' + E(bwsShort(b.nobj.bbws)) + "</span>"
+            : E(bd.mfrType || bd.configType || "Placa")) +
           '</div><div class="pc-s">CN' +
           E(b.cab) +
           "/SRN" +
@@ -4402,6 +6039,18 @@
         return +x - +y;
       }).forEach(function (p) {
         var c = b.ports[p];
+        if (c && c.ownNew) {
+          h.push(
+            '<div class="pport r bpt newch" data-n="bp:' +
+              E(b.k + "_" + p) +
+              '">Porta ' +
+              E(p) +
+              ' <span class="pt">nova · ch ' +
+              E(c.no) +
+              " (RRU nova)</span></div>"
+          );
+          return;
+        }
         if (!c) {
           h.push(
             '<div class="pport r free bpt" data-n="bp:' +
@@ -4409,7 +6058,8 @@
               '">Porta ' +
               E(p) +
               ' <span class="pt">livre</span>' +
-              '<span class="pbtn add" data-act="add" title="Criar RRU Chain nesta porta (ADD RRUCHAIN)">+</span></div>'
+              (b.isNew ? "" : '<span class="pbtn add" data-act="add" title="Criar RRU Chain nesta porta (ADD RRUCHAIN)">+</span>') +
+              "</div>"
           );
           return;
         }
@@ -4439,9 +6089,11 @@
       });
       h.push("</div>");
     });
+    h.push(newAddBtn("brd", "BBP", "Criar placa BBP (ADD BRD) e ligar num BASEBANDEQM"));
     h.push("</div>");
     col0("RRU / AAU", M.order.R.length);
     M.order.R.forEach(function (id) {
+      if (M.nodes[id].isNew) return void h.push(newCardHtml(id));
       var rn = M.nodes[id],
         u = rn.u,
         cur = rruEdits[u.k] !== undefined ? rruEdits[u.k] : u.name,
@@ -4580,18 +6232,25 @@
         );
       else h.push('<div class="pport l free" data-n="ro:' + E(u.k) + '">out · cascata <span class="pt">livre</span></div>');
       rruAllPorts(u).forEach(function (p) {
-        var used = u.ports.indexOf(p) >= 0;
+        var used = u.ports.indexOf(p) >= 0,
+          nsP = used ? [] : newSecsOnPort(u.k, p);
         var canR = /^R\d[A-H]$/.test(p),
           secsP = used ? sectorsWith({ k: u.k, ch: p }) : [];
         h.push(
           '<div class="pport r ant' +
-            (used ? "" : " free") +
+            (used || nsP.length ? "" : " free") +
             (canR ? " apt" + (used && secsP.length ? " apt2" : "") : "") +
             '" data-n="ra:' +
             E(u.k + "|" + p) +
             '">' +
             E(p) +
-            (used ? (secsP.length ? ' <span class="pt">→ S' + E(secsP.join(",")) + "</span>" : "") : ' <span class="pt">livre</span>') +
+            (used
+              ? secsP.length
+                ? ' <span class="pt">→ S' + E(secsP.join(",")) + "</span>"
+                : ""
+              : nsP.length
+                ? ' <span class="pt">→ S' + E(nsP.join(",")) + " (novo)</span>"
+                : ' <span class="pt">livre</span>') +
             (canR
               ? used && secsP.length
                 ? antBtn(
@@ -4606,9 +6265,11 @@
       });
       h.push("</div>");
     });
+    h.push(newAddBtn("rru", "RRU", "Criar RRU numa porta livre da BBP (ADD RRUCHAIN + ADD RRU)"));
     h.push("</div>");
     col0("Sector", M.order.S.length);
     M.order.S.forEach(function (id) {
+      if (M.nodes[id].isNew) return void h.push(newCardHtml(id));
       var s = M.nodes[id].s,
         bf = bandFromSector(s);
       h.push(
@@ -4713,9 +6374,11 @@
         );
       h.push("</div>");
     });
+    h.push(newAddBtn("sec", "SECTOR", "Criar SECTOR com portas de uma RRU (ADD SECTOR; o SECTOREQM pode vir junto)"));
     h.push("</div>");
     col0("SECTOREQM", M.order.E.length);
     M.order.E.forEach(function (id) {
+      if (M.nodes[id].isNew) return void h.push(newCardHtml(id));
       var e = M.nodes[id].e;
       h.push(
         '<div class="pcard' +
@@ -4806,9 +6469,11 @@
       if (e.fromSector) h.push('<div class="pc-s muted">(portas do SECTOR)</div>');
       h.push('<div class="pport r" data-n="eo:' + E(e.id) + '">células</div></div>');
     });
+    h.push(newAddBtn("eq", "SECTOREQM", "Criar SECTOREQM com portas de um SECTOR (ADD SECTOREQM)"));
     h.push("</div>");
     col0("Células", M.order.C.length);
     M.order.C.forEach(function (id) {
+      if (M.nodes[id].isNew) return void h.push(newCardHtml(id));
       var c = M.nodes[id].c,
         t = cellTech(c);
       h.push(
@@ -4835,6 +6500,7 @@
           "</div></div>"
       );
     });
+    h.push(newAddBtn("cell", "Célula LTE", "Criar célula LTE num SECTOREQM (ADD CELL + EUCELLSECTOREQM + CELLOP + UBL + ACT)"));
     h.push('</div></div><svg class="psvg"></svg>');
     stage.innerHTML = h.join("");
     stage.querySelectorAll("input.rn").forEach(function (inp) {
@@ -5375,7 +7041,13 @@
         stx.textContent = "Nenhum site carregado: leia o site na aba Entrada primeiro.";
         return;
       }
-      var pend = Object.keys(rruEdits).length + chainOps.length + antOps.length + Object.keys(rmvSet).length + Object.keys(rstSet).length;
+      var pend =
+        Object.keys(rruEdits).length +
+        chainOps.length +
+        antOps.length +
+        newObjs.length +
+        Object.keys(rmvSet).length +
+        Object.keys(rstSet).length;
       if (
         pend &&
         !confirm(
@@ -5394,6 +7066,7 @@
         var r = await M.loadSite(ne, true);
         if (!r || !r.ok) throw new Error((r && r.error) || "falha na leitura");
         rruEdits = {};
+        newObjs = [];
         chainOps = [];
         antOps = [];
         rmvSet = {};
@@ -5445,6 +7118,17 @@
       }
     });
     $("physStage").addEventListener("click", function (e) {
+      // + no pé da coluna, ✎ e ✕ dos cartões novos
+      var nb = e.target.closest("[data-newadd],[data-nedit],[data-nundo]");
+      if (nb && phys && !rewire && !antWire) {
+        e.stopPropagation();
+        if (nb.hasAttribute("data-newadd")) newPop(nb.getAttribute("data-newadd"), null, nb);
+        else if (nb.hasAttribute("data-nedit")) {
+          var no = newById(+nb.getAttribute("data-nedit"));
+          if (no) newPop(no.t, no, nb);
+        } else newRemove(+nb.getAttribute("data-nundo"));
+        return;
+      }
       var tb = e.target.closest(".prst");
       if (tb && phys && !rewire && !antWire) {
         e.stopPropagation();
@@ -5551,6 +7235,7 @@
     });
     $("resetEdits").addEventListener("click", function () {
       rruEdits = {};
+      newObjs = [];
       chainOps = [];
       antOps = [];
       rmvSet = {};
@@ -5598,6 +7283,7 @@
     var M = pModel,
       out = [];
     M.order.R.forEach(function (rid) {
+      if (M.nodes[rid].isNew) return; // a tabela mostra o site como está; os objetos novos só no diagrama
       var u = M.nodes[rid].u,
         ch = chainOf(u.chain),
         bd = ch ? boards[key(ch.cab, ch.srn, ch.slot)] || {} : {};
@@ -5618,7 +7304,7 @@
         "RX/TX": u.rx + "/" + u.tx
       };
       var down = M.fwd[rid].filter(function (x) {
-        return M.nodes[x].t === "S" || M.nodes[x].t === "E";
+        return (M.nodes[x].t === "S" || M.nodes[x].t === "E") && !M.nodes[x].isNew;
       });
       if (!down.length) {
         out.push(base);
@@ -5640,7 +7326,9 @@
             })
             .join(", ");
           r1["TX (MHz)"] = freqTxt(sn.s.tx);
-          eList = M.fwd[sid];
+          eList = M.fwd[sid].filter(function (x) {
+            return !M.nodes[x].isNew;
+          });
         } else eList = [sid];
         if (!eList.length) {
           out.push(r1);
@@ -5658,7 +7346,9 @@
               return a.ch;
             })
             .join(", ");
-          var cl = M.fwd[eid];
+          var cl = M.fwd[eid].filter(function (x) {
+            return !M.nodes[x].isNew;
+          });
           if (!cl.length) {
             out.push(r2);
             return;
@@ -5789,6 +7479,7 @@
     if (chainOps.length) o.__chains = JSON.parse(JSON.stringify(chainOps));
     if (Object.keys(rmvSet).length) o.__rmv = Object.keys(rmvSet);
     if (Object.keys(rstSet).length) o.__rst = JSON.parse(JSON.stringify(rstSet));
+    if (newObjs.length) o.__new = JSON.parse(JSON.stringify(newObjs));
     if (antOps.length)
       o.__ants = antOps.map(function (x) {
         return { id: x.id, kind: x.kind, sec: x.sec, eq: x.eq, from: x.from, to: x.to };
@@ -5808,6 +7499,11 @@
     delete o.__rmv;
     rstSet = o.__rst && typeof o.__rst === "object" ? o.__rst : {};
     delete o.__rst;
+    newObjs = Array.isArray(o.__new) ? o.__new : [];
+    delete o.__new;
+    newSeq = newObjs.reduce(function (m, x) {
+      return Math.max(m, +x.id || 0);
+    }, 0);
     antOpSeq = antOps.reduce(function (m, x) {
       return Math.max(m, +x.id || 0);
     }, 0);

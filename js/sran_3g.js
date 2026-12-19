@@ -2244,6 +2244,7 @@ var SRAN3G = (function () {
           })
         ) {
           st.erpd = SRAN20Core.parseERPD(XLSX, wb);
+          window.TB_ERPD = st.erpd; // a aba 6 (Conexão física › Nova célula) puxa PCI/RSI/EARFCN daqui
           st.erpdName = f.name;
           did = true;
           notes.push(

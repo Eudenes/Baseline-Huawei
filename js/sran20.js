@@ -2162,6 +2162,7 @@
         if (f.data.earfcnFromSheet || !tab) tab = f.data.earfcn;
       });
       state.erpd = { sites: sites, earfcn: tab };
+      window.TB_ERPD = state.erpd; // a aba 6 (Conexão física › Nova célula) puxa PCI/RSI/EARFCN daqui
     }
     // IPs do banco da aba ENG-SI (base); arquivos soltos aqui, se houver, valem por cima
     function bankSites() {

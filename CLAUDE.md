@@ -37,7 +37,7 @@ Versões antigas ficam em `antigos/` (não usadas, não editar).
 | `js/sw_cfgfile.js` | 3,3k | Aba 3 · BKP, CFGFILE e SW (jobs no helper). `window.SW_TAB` |
 | `js/ca.js` | 1,9k | Aba 4 · blocos 1–4 e 7: matriz Célula × DL EARFCN, CA (PCC/SCC), Clonar. `window.CA_TOOL` |
 | `js/irat.js` | 2,6k | Aba 4 · blocos 5, 6, 8 e 9: 4G→5G, 4G→3G, RNC 3G↔3G/3G→4G, 5G→4G. `window.IRAT_TOOL` |
-| `js/placas.js` | 6,3k | Abas 5 e 6 · Placas & Células, Rodada 2, tabelas `.grid-host` (XT), Dimensionamento BBP, Conexão física (diagrama). `window.PL_TOOL` |
+| `js/placas.js` | 7,3k | Abas 5 e 6 · Placas & Células, Rodada 2, tabelas `.grid-host` (XT), Dimensionamento BBP, Conexão física (diagrama; seção "CRIAR OBJETOS NOVOS": `newObjs`, janelinha `#newPop`, `newCmds()`). `window.PL_TOOL` |
 | `js/ret_ald.js` | 2,1k | Aba 6 · caixa RET/AISG. `window.RETALD` |
 | `js/almport.js` | 500 | Aba 6 · caixa Alarmes externos (LST ALMPORT → tabela editável → SET ALMPORT). `window.ALMPORT` |
 | `js/potencia.js` | 1,9k | Aba 7 · Potência LTE RS/PA/PB (`window.PW_TOOL`) e a abertura da aba 11 (`window.RS_TAB`) |
@@ -52,7 +52,7 @@ Versões antigas ficam em `antigos/` (não usadas, não editar).
 | `js/umts_new.js` | 220 | Núcleo sem DOM: criar célula 3G (site e RNC). `UMTS_NEW` |
 | `js/kpi_mae.js` | 510 | Painel KPIs MAE (SFTP) na aba 11 |
 | `js/relatorios_fonte.js` | 120 KB | Aba 11 · ferramenta de Relatórios original em base64 (`TB_RS_SRC`), aberta num iframe |
-| `js/sran20.js` | 2,9k · 1,6 MB | Aba 12 · New Site (SRAN20). Núcleo `SRAN20Core` |
+| `js/sran20.js` | 2,9k · 1,6 MB | Aba 12 · New Site (SRAN20). Núcleo `SRAN20Core`. eRPD carregado fica em `window.TB_ERPD` (também pela aba 14 › 3G) para a aba 6 |
 | `js/sran_conv.js` | 1,9k | Aba 14 › 4G puro → SRAN. `SRANCONV` |
 | `js/sran_3g.js` | 2,5k | Aba 14 › 3G puro + LTE → SRAN. `SRAN3G` (+ `js/sran_3g_model.js`, 1,5 MB) |
 | `js/cfg_inspect.js` | 720 | Aba 14 · leitura/diagnóstico do backup (5900, 5G, LampSite) |

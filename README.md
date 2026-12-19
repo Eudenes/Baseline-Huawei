@@ -288,6 +288,32 @@ desfaz; entra no histórico como `__rmv`). Script, depois das outras edições d
 
 Cada aba lembra onde estava rolada: ao voltar para ela a página abre no mesmo ponto (a aba 11 · Relatórios continua abrindo no topo).
 
+## Criar objetos novos (aba Conexão física, v8.32)
+
+No pé de cada coluna do diagrama há um **+**: **+ BBP**, **+ RRU**, **+ SECTOR**, **+ SECTOREQM** e **+ Célula LTE**. O clique abre
+uma janelinha ao lado com os campos obrigatórios (os mesmos dos scripts de ampliação usados em campo), já sugeridos pelos dados do site
+(próximo slot/SRN/RCN/ID livre, porta livre da BBP, portas da RRU). Campo obrigatório tem `*`; o **Criar** só libera sem erro
+(ID repetido, porta ocupada, PCI fora de 0–503…). **Criar e seguir →** já abre o passo seguinte ligado ao que acabou de criar
+(BBP → RRU → SECTOR → célula). O objeto novo entra **tracejado em verde** no diagrama, com as ligações; **✎** edita (se o ID mudar,
+quem apontava para ele vai junto) e **✕** desfaz (em cascata: tirar a RRU tira as portas dela dos SECTORs novos, o SECTOREQM e a célula).
+
+- **BBP**: slot, BT (UBBP…), modos BBWS (LTE FDD, NB-IoT, NR…) e o BASEBANDEQM: entrar num existente
+  (`MOD BASEBANDEQM … OPMODE=ADD,SN=`), criar um novo (`ADD BASEBANDEQM … CN1/SRN1/SN1`) ou não mexer.
+- **RRU**: porta da BBP (vira `ADD RRUCHAIN`), RCN e SRN (o RCN acompanha o SRN, padrão 90/90), RT, **RS** (lista da base da aba 16)
+  e **2T2R/4T4R/8T8R** — obrigatórios, porque o modelo só aparece depois do ADD (rodada 2).
+- **SECTOR**: ID, SECNAME e as portas de uma RRU (`CREATESECTOREQM=FALSE`); por padrão cria o **SECTOREQM junto** (mesmo ID,
+  mesmas portas, `RXTX_MODE`).
+- **SECTOREQM**: ID, SECTOR (lido ou novo) e portas desse SECTOR.
+- **Célula LTE**: SECTOREQM, Local Cell ID, CELLID, nome, banda, DL EARFCN, largura, **PCI e Root Sequence do eRPD**, TXRXMODE (pelo
+  nº de portas do SECTOREQM), BASEBANDEQM e Tracking Areas do CELLOP (`0` = TIM; RAN Sharing `0,2`). **Puxar do eRPD** usa o eRPD já
+  carregado nas abas 12/14 ou o botão **Carregar eRPD…** da própria janelinha (casa o site pelo nome sem o prefixo SR-/4G-).
+
+Script (fica no fim da caixa de comandos, depois da lixeira, para reaproveitar ID/porta liberados):
+`ADD BRD` → `BASEBANDEQM` → `ADD RRUCHAIN` → `ADD RRU` → `ADD SECTOR` → `ADD SECTOREQM` → `ADD CELL` → `ADD EUCELLSECTOREQM` →
+`#WAIT 20` → `ADD CELLOP` → `UBL CELL` → `ACT CELL`. Objeto com erro sai comentado e com aviso. Os novos entram no histórico (`__new`).
+A tabela da Conexão física continua mostrando o site como está (os novos só no diagrama). Depois de ativar: Baseline (aba 8) e
+vizinhanças/CA (aba 4). Ainda não cria NB-IoT, LampSite (RHUB/pRRU) nem 5G por aqui.
+
 ## Alarmes externos (aba Conexão física, v8.13)
 
 Caixa **Alarmes externos** logo abaixo da caixa RET (`js/almport.js`). Lê o `LST ALMPORT:CT=ALL;` (já vem na Rodada 1 da Entrada;

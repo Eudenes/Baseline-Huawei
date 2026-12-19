@@ -422,6 +422,42 @@ table.hist{border-collapse:collapse;width:100%;font-size:12.5px}
 #rstPop .rp-o small{ color: var(--c-muted); }
 #rstPop .rp-f{ display: flex; gap: 6px; align-items: center; cursor: pointer; }
 #rstPop .rp-b{ display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+/* Conexão física · criar objetos novos (+ no pé das colunas, cartões tracejados e janelinha #newPop) */
+.scB .padd{ width: 100%; justify-content: center; border: 1px dashed var(--c-faint); background: transparent; color: var(--c-link); font-weight: 600; }
+.scB .padd:hover{ border-color: var(--c-ok2); color: var(--c-ok2); background: var(--c-okbg); }
+.scB #physStage.rewiring .padd, .scB #physStage.antwiring .padd{ visibility: hidden; }
+.scB .pcard.pnew{ border: 1.5px dashed var(--c-ok2); background: color-mix(in srgb, var(--c-okbg) 55%, var(--c-surface)); }
+.scB .pcard.pnew.pnbad{ border-color: var(--c-warn); background: var(--c-warnbg); }
+.scB .pcard.pnew .pn-name{ color: var(--c-text); font-weight: 600; }
+.scB .nico{ float: right; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 18px; margin-left: 4px; border-radius: 4px; cursor: pointer; font-size: 12px; color: var(--c-muted); }
+.scB .nico.nedit:hover{ color: #fff; background: var(--c-link); }
+.scB .nico.nundo:hover{ color: #fff; background: var(--c-danger); }
+#newPop{ position: fixed; z-index: 9990; width: 430px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); display: flex; flex-direction: column; background: var(--c-surface); border: 1px solid var(--c-border); border-top: 3px solid var(--c-accent); border-radius: 10px; box-shadow: 0 12px 34px rgba(0,0,0,.22); }
+#newPop[hidden]{ display: none; }
+#newPop .np-hd{ display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 12px 14px 8px; border-bottom: 1px solid var(--c-line2); }
+#newPop .np-t{ font-weight: 700; font-size: 14.5px; }
+#newPop .np-s{ font-family: var(--mono); font-size: 11.5px; color: var(--c-muted); margin-top: 2px; }
+#newPop .np-bd{ padding: 10px 14px; overflow: auto; display: flex; flex-direction: column; gap: 9px; }
+#newPop .np-ft{ display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 10px 14px 12px; border-top: 1px solid var(--c-line2); }
+#newPop .np-cnt{ font-size: 12px; margin-left: auto; }
+#newPop .np-f{ display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+#newPop .np-l{ font-size: 12.5px; font-weight: 600; color: var(--c-muted); }
+#newPop .np-req{ color: var(--c-danger); }
+#newPop .np-e{ color: var(--c-danger); font-size: 11.5px; min-height: 0; }
+#newPop .np-e:empty{ display: none; }
+#newPop .np-h{ color: var(--c-faint); font-size: 11.5px; }
+#newPop .np-g2{ display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#newPop .np-g3{ display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+#newPop input[type=text], #newPop select{ width: 100%; padding: 7px 9px; border: 1px solid var(--c-border); border-radius: 6px; font: 13px var(--font); background: var(--c-surface); color: var(--c-text); }
+#newPop input.np-mono{ font-family: var(--mono); }
+#newPop input:focus, #newPop select:focus{ outline: none; border-color: var(--c-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-accent) 15%, transparent); }
+#newPop .np-bad{ border-color: var(--c-danger) !important; }
+#newPop .np-chk{ display: flex; flex-wrap: wrap; gap: 6px; }
+#newPop .np-c{ display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--c-border); border-radius: 6px; padding: 4px 9px; font: 600 12.5px var(--mono); cursor: pointer; }
+#newPop .np-c.on{ border-color: var(--c-ok2); background: var(--c-okbg); color: var(--c-ok); }
+#newPop .np-c input{ margin: 0; }
+#newPop .np-cb{ display: flex; gap: 7px; align-items: center; font-size: 12.5px; cursor: pointer; }
+#newPop .np-erpd{ border: 1px dashed var(--c-border); border-radius: 8px; padding: 8px 10px; background: var(--c-alt); display: flex; flex-direction: column; gap: 4px; }
 .scB #physStage.antwiring .pport.sadd:not(.adrop){ opacity: .3; }
 .scB path.lk.loose{ stroke-dasharray: none; }
 .scB path.lk.loose.new{ stroke: var(--c-ok2); }
