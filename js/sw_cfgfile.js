@@ -1575,8 +1575,36 @@
       );
     })
   );
+  // pisca um texto curto no botão (ex.: "Digite a senha") e volta ao normal
+  function flashBtn(btn, t) {
+    var o = btn.textContent;
+    btn.textContent = t;
+    setTimeout(function () {
+      btn.textContent = o;
+    }, 1600);
+  }
+  // copia um comando COM a senha real digitada no campo (para colar e rodar no site).
+  // A tela, os logs e a exportação continuam mascarados (PWD="********"); só a cópia leva a senha.
+  // Sem senha digitada no campo, não copia e avisa.
+  function copyWithPwd(build, btn) {
+    var txt;
+    try {
+      txt = build();
+    } catch (e) {
+      flashBtn(btn, "Digite a senha");
+      return;
+    }
+    if (!txt || /__SENHA_SALVA__/.test(txt)) {
+      flashBtn(btn, "Digite a senha");
+      return;
+    }
+    copy(txt, btn);
+  }
   $("swCopy").addEventListener("click", function () {
-    copy($("swPrev").textContent.replace(/^\/\/.*\n/m, ""), this);
+    copyWithPwd(function () {
+      var c = swCmds(swVals(true));
+      return FTPS + "\n" + c.main + (c.act ? "\n" + c.act : "");
+    }, this);
   });
 
   // ---------- BKP: copiar a lista de comandos de log para rodar no site na mão (sem helper) ----------
@@ -2301,7 +2329,9 @@
     if (cfgCmd) $("rsCmd").textContent = FTPS + "\n" + mask(cfgCmd) + (this.checked ? "\n" + ACT_CFG : "");
   });
   $("ccCopy").addEventListener("click", function () {
-    copy($("rsCmd").textContent, this);
+    copyWithPwd(function () {
+      return FTPS + "\n" + cfgCmd + ($("ccAct").checked ? "\n" + ACT_CFG : "");
+    }, this);
   });
   // resumo para a janela de ativação do CFGFILE
   function cfgWarn(neName, extra) {
