@@ -2280,6 +2280,7 @@
         );
         return;
       }
+      if (o.names.length > 1) add("// cobre " + o.names.join(", "));
       add(
         "ADD IPRT:RTIDX=" +
           o.idx +
@@ -2293,8 +2294,7 @@
           V.gw +
           '",MTUSWITCH=OFF,DESCRI="' +
           o.desc +
-          '",FORCEEXECUTE=YES;' +
-          (o.names.length > 1 ? "   // cobre " + o.names.join(", ") : "")
+          '",FORCEEXECUTE=YES;'
       );
     });
     add("", "// 6) Testes de PING a partir do S1/X2 VIVO — um por vez (o próximo só sai quando o anterior termina)");
@@ -3338,12 +3338,7 @@
         var dl = a.newDl || a.c.dl,
           bw = bwc(a.newBw || bwMhz(a.c.dlbw));
         add(
-          "MOD CELL:LOCALCELLID=" +
-            a.c.id +
-            ",DLEARFCN=" +
-            dl +
-            (bw ? ",ULBANDWIDTH=" + bw + ",DLBANDWIDTH=" + bw : "") +
-            ";   // " +
+          "// " +
             a.c.name +
             ": " +
             (a.c.dl || "?") +
@@ -3353,7 +3348,8 @@
             dl +
             "/" +
             (a.newBw || bwMhz(a.c.dlbw)) +
-            "M"
+            "M",
+          "MOD CELL:LOCALCELLID=" + a.c.id + ",DLEARFCN=" + dl + (bw ? ",ULBANDWIDTH=" + bw + ",DLBANDWIDTH=" + bw : "") + ";"
         );
       });
     }
@@ -3365,7 +3361,7 @@
     if (nm.length) {
       add("", "// As células mudam de nome, conforme documentação");
       nm.forEach(function (a) {
-        add("MOD CELL:LOCALCELLID=" + a.c.id + ',CELLNAME="' + a.newName + '";   // era ' + a.c.name);
+        add("// era " + a.c.name, "MOD CELL:LOCALCELLID=" + a.c.id + ',CELLNAME="' + a.newName + '";');
       });
     }
     if (news.length) {
