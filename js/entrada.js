@@ -50,6 +50,17 @@
     "LST CNOPERATORTA:;",
     "LST GNBTRACKINGAREA:;"
   ];
+  // usado pela aba 4 (Inter-Freq & CA): copiar os comandos de leitura e colar a resposta ali mesmo
+  window.RODADA1 = {
+    cmds: CA_CMDS.slice(),
+    // cola o texto na entrada e preenche as tabelas da aba 4 (matriz CA + vizinhanças IRAT); não mexe nas outras abas
+    fill: function (t) {
+      $("uniIn").value = t;
+      var r = window.CA_TOOL ? window.CA_TOOL.run(t) : false;
+      if (window.IRAT_TOOL) window.IRAT_TOOL.refresh();
+      return r;
+    }
+  };
   var ALL_CMDS = (window.PL_TOOL.cmds || []).slice();
   CA_CMDS.concat([
     "LST ALMAF:;",
