@@ -125,7 +125,7 @@
     "#docMail .dm-shot{border:1px solid var(--c-border);border-radius:8px;padding:8px;min-width:0}" +
     "#docMail .dm-shot h4{margin:0 0 6px;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:6px}" +
     "#docMail .dm-shot .im{overflow:auto;max-height:220px;background:var(--c-alt);border:1px dashed var(--c-border);border-radius:6px;min-height:44px}" +
-    "#docMail .dm-shot .im img{display:block;max-width:none;border:1px solid #BFBFBF}#docMail .dm-shot .im .e{padding:12px;font-size:12px;color:var(--c-muted)}" +
+    "#docMail .dm-shot .im img{display:block;max-width:none}#docMail .dm-shot .im .e{padding:12px;font-size:12px;color:var(--c-muted)}" +
     "#docMail .dm-shot details{margin-top:6px;font-size:12px}#docMail .dm-shot textarea{width:100%;min-height:90px;font-family:var(--mono,Consolas,monospace);font-size:11px}" +
     "#docMail .dm-att{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}#docMail .dm-att span{font-size:12px;border:1px solid var(--c-border);border-radius:14px;padding:3px 10px}" +
     "#docMail .dm-att span.ok{border-color:var(--c-ok,#1a7f37);color:var(--c-ok,#1a7f37)}#docMail .dm-att span.no{color:var(--c-muted)}" +
@@ -965,7 +965,36 @@
     if (D) return { s: "Licença OK", l: "ok" };
     return null;
   }
+  // moldura do print, gravada no próprio PNG (o Outlook não desenha sombra de CSS): borda de 2¼ pt (3 px a 96 dpi)
+  // e sombra externa leve com deslocamento inferior direito, como o estilo básico de imagem do Outlook
+  var FRAME = { bw: 3, color: "#BFBFBF", dx: 3, dy: 3, blur: 5, shadow: "rgba(0,0,0,0.28)", pad: 9 };
+  function framePrint(t) {
+    var sc = t.c.width / t.w || 1,
+      F = FRAME,
+      w = t.w + 2 * F.bw,
+      h = t.h + 2 * F.bw,
+      W = w + F.pad,
+      H = h + F.pad,
+      c = document.createElement("canvas");
+    c.width = Math.round(W * sc);
+    c.height = Math.round(H * sc);
+    var g = c.getContext("2d");
+    g.scale(sc, sc);
+    g.fillStyle = "#fff"; // fundo branco (o e-mail é branco; evita sombra preta em visualizador sem transparência)
+    g.fillRect(0, 0, W, H);
+    g.save();
+    g.shadowColor = F.shadow;
+    g.shadowBlur = F.blur * sc;
+    g.shadowOffsetX = F.dx * sc;
+    g.shadowOffsetY = F.dy * sc;
+    g.fillStyle = F.color;
+    g.fillRect(0, 0, w, h);
+    g.restore();
+    g.drawImage(t.c, F.bw, F.bw, t.w, t.h);
+    return { c: c, w: W, h: H };
+  }
   function setShot(k, t, raw) {
+    t = framePrint(t);
     S.shots[k] = { url: t.c.toDataURL("image/png"), w: t.w, h: t.h, canvas: t.c, raw: raw || "" };
     $("dmIm-" + k).innerHTML = '<img alt="" src="' + S.shots[k].url + '" width="' + t.w + '" height="' + t.h + '">';
   }
@@ -1237,7 +1266,7 @@
   function imgTag(k) {
     var s = S.shots[k];
     return s
-      ? '<img data-shot="' + k + '" src="' + s.url + '" width="' + s.w + '" height="' + s.h + '" style="border:1px solid #BFBFBF">' // borda fina: no e-mail fica claro que é um print colado
+      ? '<img data-shot="' + k + '" src="' + s.url + '" width="' + s.w + '" height="' + s.h + '">' // borda e sombra já vêm no PNG (framePrint)
       : '<span data-shot="' + k + '" style="color:#c00">[print ' + k + " pendente]</span>";
   }
   function img(k) {
@@ -1344,7 +1373,7 @@
     d.querySelectorAll("img[data-shot]").forEach(function (im) {
       var s = S.shots[im.getAttribute("data-shot")];
       if (s) im.src = s.url;
-      im.style.border = "1px solid #BFBFBF"; // vale também para prévias salvas antes da v8.15
+      im.style.border = ""; // a moldura agora vem no PNG (framePrint); tira a borda CSS de prévias antigas
     });
     d.querySelectorAll("[data-t]").forEach(function (el) {
       el.removeAttribute("data-t");
@@ -1881,6 +1910,7 @@
     _t: {
       S: S,
       consoleShot: consoleShot,
+      framePrint: framePrint,
       cellsShot: cellsShot,
       alarmShot: alarmShot,
       logBlock: logBlock,
