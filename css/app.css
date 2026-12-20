@@ -434,6 +434,13 @@ table.hist{border-collapse:collapse;width:100%;font-size:12.5px}
 .scB .nico.nundo:hover{ color: #fff; background: var(--c-danger); }
 #newPop{ position: fixed; z-index: 9990; width: 430px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); display: flex; flex-direction: column; background: var(--c-surface); border: 1px solid var(--c-border); border-top: 3px solid var(--c-accent); border-radius: 10px; box-shadow: 0 12px 34px rgba(0,0,0,.22); }
 #newPop[hidden]{ display: none; }
+/* janelinha redimensionável pelo canto ↘ (lado e para baixo); o miolo rola */
+#newPop{ resize: both; overflow: hidden; min-width: 340px; min-height: 220px; }
+#newPop .np-bd{ flex: 1 1 auto; min-height: 0; }
+#newPop .np-prev{ font-size: 12px; }
+#newPop .np-prev:empty{ display: none; }
+#newPop .np-prev ol{ margin: 2px 0 0; padding-left: 18px; font-family: var(--mono); font-size: 11.5px; line-height: 1.5; }
+#newPop .np-prev li.bad{ color: var(--c-danger); }
 #newPop .np-hd{ display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 12px 14px 8px; border-bottom: 1px solid var(--c-line2); }
 #newPop .np-t{ font-weight: 700; font-size: 14.5px; }
 #newPop .np-s{ font-family: var(--mono); font-size: 11.5px; color: var(--c-muted); margin-top: 2px; }
@@ -466,7 +473,7 @@ table.hist{border-collapse:collapse;width:100%;font-size:12.5px}
 #newPop .np-m{ display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
 #newPop .np-m span{ color: var(--c-muted); white-space: nowrap; }
 #newPop .np-m select{ width: auto; min-width: 120px; max-width: 230px; padding: 4px 6px; }
-#newPop .np-tw{ overflow: auto; border: 1px solid var(--c-border); border-radius: 8px; max-height: 46vh; }
+#newPop .np-tw{ overflow: auto; border: 1px solid var(--c-border); border-radius: 8px; }
 #newPop .np-tab{ border-collapse: collapse; width: 100%; font-size: 12.5px; }
 #newPop .np-tab th{ position: sticky; top: 0; background: var(--c-alt); text-align: left; font-weight: 600; color: var(--c-muted); padding: 6px 5px; border-bottom: 1px solid var(--c-border); white-space: nowrap; z-index: 1; }
 #newPop .np-tab td{ padding: 3px 4px; border-bottom: 1px solid var(--c-line2); white-space: nowrap; vertical-align: middle; }

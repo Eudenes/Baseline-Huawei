@@ -304,6 +304,13 @@ quem apontava para ele vai junto) e **✕** desfaz (em cascata: tirar a RRU tira
 - **SECTOR**: ID, SECNAME e as portas de uma RRU (`CREATESECTOREQM=FALSE`); por padrão cria o **SECTOREQM junto** (mesmo ID,
   mesmas portas, `RXTX_MODE`).
 - **SECTOREQM**: ID, SECTOR (lido ou novo) e portas desse SECTOR.
+- **Várias de uma vez em RRU, SECTOR e SECTOREQM** (v8.37): campo **Quantas criar** (1 a 6) com a lista **Vai criar** logo abaixo.
+  RRU: próximas portas livres da BBP, SRN/RCN seguintes livres e o número do fim do nome +1 (SEC01 → SEC02 → SEC03). SECTOR: um por RRU
+  da lista a partir da escolhida, com as mesmas portas (R0A/R0B…), ID e nome +1 (e o SECTOREQM junto, se marcado). SECTOREQM: um por
+  SECTOR da lista a partir do escolhido, com as portas dele (ID = o do SECTOR quando livre). **Criar e seguir →** já abre o passo
+  seguinte com a mesma quantidade. Item que não dá (faltou porta/RRU/SECTOR) fica vermelho na lista e o Criar não libera.
+- **Janelinha redimensionável**: puxe o canto ↘ para alargar para o lado e para baixo; o tamanho fica guardado para o mesmo tipo
+  enquanto a página estiver aberta, e a janelinha sobe sozinha para o botão Criar não sair da tela.
 - **+ Células (LTE / NB-IoT)** (v8.36): várias de uma vez, numa tabela (uma linha por célula). Com o eRPD, a tabela já vem com as
   células do site que ainda não existem (LTE primeiro, depois NB-IoT); **Puxar as que faltam** junta de novo. Acima da tabela, duas
   ligações valem para todas as linhas: **Setor → SECTOREQM** (setor pela letra do nome: A/E/I/M = 1, B/F/J/N = 2…; NB-IoT "IA" = setor

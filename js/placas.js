@@ -5282,6 +5282,7 @@
       v.rs = "";
       v.tr = "";
       v.rn = "RRU_";
+      v.qty = "1";
     } else if (t === "sec") {
       var rr = allRruList(),
         r0 = from && from.t === "rru" ? newRruKey(from) : rr.length ? rr[0].k : "";
@@ -5299,6 +5300,7 @@
           })
         : [];
       v.mkEq = true;
+      v.qty = from && from._qty ? String(from._qty) : "1"; // veio de "3 RRUs e seguir": já propõe 3 SECTORs
     } else if (t === "eq") {
       var sl = allSecList(),
         s0 = from && from.t === "sec" ? String(from.sid) : sl.length ? sl[0].id : "";
@@ -5307,6 +5309,7 @@
       v.eid = s0 && !ue[s0] ? s0 : nextFree(ue, 80, 65535);
       var so = secById(s0);
       v.ants = so ? so.ants.slice() : [];
+      v.qty = from && from._qty ? String(from._qty) : "1";
     } else if (t === "cell") {
       var el = allEqList(),
         e0 =
@@ -5839,6 +5842,7 @@
   }
   // valida a tabela, marca os erros e libera o "Criar N células"
   function cellsCheck() {
+    setTimeout(npFit, 0);
     var pop = $("newPop"),
       v = np.v,
       ers = rowsErrors(v),
@@ -5873,7 +5877,7 @@
       o.id = ++newSeq;
       newObjs.push(o);
     });
-    $("newPop").hidden = true;
+    npHide();
     renderPhys(true);
   }
   // ---------- campos da janelinha ----------
@@ -6279,6 +6283,30 @@
           "</div>"
       );
     }
+    if (!np.edit && NP_MULTI[t])
+      h.push(
+        '<div class="np-g2">' +
+          npField(
+            "qty",
+            "Quantas criar",
+            npSel(
+              "qty",
+              ["1", "2", "3", "4", "5", "6"].map(function (x) {
+                return [x, x === "1" ? "1 (só esta)" : x + " em sequência"];
+              }),
+              "",
+              true
+            ),
+            false,
+            t === "rru"
+              ? "Próximas portas livres, SRN/RCN +1 e o número do nome +1."
+              : t === "sec"
+                ? "Uma por RRU da lista (a partir desta), mesmas portas, ID e nome +1."
+                : "Um por SECTOR da lista (a partir deste), com as portas dele."
+          ) +
+          "</div>" +
+          '<div class="np-prev" id="npPrev"></div>'
+      );
     h.push('</div><div class="np-ft">');
     var nx = !np.edit && NP_NEXT[t];
     h.push('<button class="primary sm" type="button" data-npok>' + (np.edit ? "Salvar" : "Criar") + "</button>");
@@ -6292,6 +6320,136 @@
         if (fl.files[0]) npLoadErpd(fl.files[0]);
       });
   }
+  // ---------- várias RRU / SECTOR / SECTOREQM de uma vez ("Quantas criar") ----------
+  // a 1ª é a da tela; as seguintes andam juntas: próxima porta livre da BBP, SRN/RCN/ID livres seguintes, próxima RRU
+  // (SECTOR) ou próximo SECTOR (SECTOREQM) da lista e o número do fim do nome +1 (SEC01 → SEC02)
+  var NP_MULTI = { rru: 1, sec: 1, eq: 1 };
+  function incName(nm, k) {
+    return String(nm || "").replace(/(\d+)(?!.*\d)/, function (m) {
+      var x = String(+m + k);
+      while (x.length < m.length) x = "0" + x;
+      return x;
+    });
+  }
+  function npSeries(t, v) {
+    var n = np && !np.edit && NP_MULTI[t] ? Math.max(1, Math.min(8, +v.qty || 1)) : 1,
+      out = [{ v: v, er: newValidate(t, v, np ? np.edit : null) }];
+    if (n === 1) return out;
+    function next(used, from) {
+      var x = +from;
+      do x++;
+      while (used[String(x)] && x < 65535);
+      used[String(x)] = 1;
+      return String(x);
+    }
+    var i, w;
+    if (t === "rru") {
+      var fp = freeBbpPorts().map(function (x) {
+          return x[0];
+        }),
+        i0 = fp.indexOf(v.port),
+        uS = usedIds("srn"),
+        uR = usedIds("rcn"),
+        both = {},
+        tied = String(v.rcn) === String(v.srn),
+        ps = v.srn,
+        pr = v.rcn;
+      Object.keys(uS).forEach(function (k) {
+        both[k] = 1;
+      });
+      Object.keys(uR).forEach(function (k) {
+        both[k] = 1;
+      });
+      [uS, uR, both].forEach(function (u) {
+        u[String(v.srn)] = 1;
+        u[String(v.rcn)] = 1;
+      });
+      for (i = 1; i < n; i++) {
+        w = JSON.parse(JSON.stringify(v));
+        w.port = i0 >= 0 && fp[i0 + i] ? fp[i0 + i] : "";
+        if (isNum(ps) && isNum(pr)) {
+          ps = next(tied ? both : uS, ps);
+          pr = tied ? ps : next(uR, pr);
+          uS[ps] = uR[pr] = both[ps] = both[pr] = 1;
+        }
+        w.srn = ps;
+        w.rcn = pr;
+        w.rn = incName(v.rn, i);
+        var er = newValidate("rru", w, null);
+        if (!w.port) er.port = "faltam portas livres na BBP";
+        out.push({ v: w, er: er });
+      }
+    }
+    if (t === "sec") {
+      var rr = allRruList(),
+        r0 = rr
+          .map(function (r) {
+            return r.k;
+          })
+          .indexOf(v.rru),
+        us = usedIds("sec"),
+        chs = (v.ants || []).map(function (a) {
+          return a.ch;
+        }),
+        sid = v.sid;
+      us[String(v.sid)] = 1;
+      for (i = 1; i < n; i++) {
+        w = JSON.parse(JSON.stringify(v));
+        var r = r0 >= 0 ? rr[r0 + i] : null;
+        if (isNum(sid)) sid = next(us, sid);
+        w.sid = sid;
+        w.name = incName(v.name, i);
+        w.rru = r ? r.k : "";
+        var pp = r
+          ? r.ports.filter(function (p) {
+              return chs.indexOf(p) >= 0;
+            })
+          : [];
+        if (r && !pp.length) pp = r.ports;
+        w.ants = pp.map(function (p) {
+          return { k: r.k, ch: p };
+        });
+        var e2 = newValidate("sec", w, null);
+        if (!r) e2.rru = "faltam RRUs na lista (crie mais RRUs antes)";
+        out.push({ v: w, er: e2 });
+      }
+    }
+    if (t === "eq") {
+      var sl = allSecList(),
+        s0 = sl
+          .map(function (x) {
+            return x.id;
+          })
+          .indexOf(String(v.sec)),
+        ue = usedIds("eq"),
+        eid = v.eid;
+      ue[String(v.eid)] = 1;
+      for (i = 1; i < n; i++) {
+        w = JSON.parse(JSON.stringify(v));
+        var sx = s0 >= 0 ? sl[s0 + i] : null;
+        if (sx && !ue[sx.id]) {
+          eid = sx.id; // mesmo ID do SECTOR quando está livre (padrão dos sites)
+          ue[eid] = 1;
+        } else if (isNum(eid)) eid = next(ue, eid);
+        w.eid = eid;
+        w.sec = sx ? sx.id : "";
+        w.ants = sx ? sx.ants.slice() : [];
+        var e3 = newValidate("eq", w, null);
+        if (!sx) e3.sec = "faltam SECTORs na lista (crie mais SECTORs antes)";
+        out.push({ v: w, er: e3 });
+      }
+    }
+    return out;
+  }
+  // texto curto de cada item da série (prévia "Vai criar")
+  function npSerTxt(t, w) {
+    if (t === "rru") {
+      var h = newHead(w);
+      return "SRN " + w.srn + " · RCN " + w.rcn + " · BBP slot " + h.slot + " porta " + h.port + " · " + (w.rn || "");
+    }
+    if (t === "sec") return "SECTOR " + w.sid + " · " + (w.name || "") + " · " + rruNameOf(w.rru) + " " + antTxt(w.ants || []);
+    return "SECTOREQM " + w.eid + " · Sector " + w.sec + " · " + antTxt(w.ants || []);
+  }
   // valida e mostra o erro de cada campo; "Criar" só libera sem erro
   function npCheck() {
     if (np.t === "cells") return cellsCheck();
@@ -6303,12 +6461,65 @@
       var ctl = el.parentNode.querySelector("[data-f]");
       if (ctl) ctl.classList.toggle("np-bad", !!er[f] && String(np.v[f] === undefined ? "" : np.v[f]) !== "");
     });
-    var n = Object.keys(er).length;
+    var n = Object.keys(er).length,
+      ser = npSeries(np.t, np.v),
+      bad = ser.filter(function (x, i) {
+        return i > 0 && Object.keys(x.er).length;
+      }).length;
     pop.querySelectorAll("[data-npok]").forEach(function (b) {
-      b.disabled = n > 0;
+      b.disabled = n > 0 || bad > 0;
     });
+    var ok = pop.querySelector("[data-npok]:not([data-npok=next])");
+    if (ok && !np.edit) ok.textContent = ser.length > 1 ? "Criar " + ser.length : "Criar";
+    var pv = $("npPrev");
+    if (pv)
+      pv.innerHTML =
+        ser.length > 1
+          ? '<div class="np-l">Vai criar</div><ol>' +
+            ser
+              .map(function (x) {
+                var ks = Object.keys(x.er);
+                return (
+                  "<li" +
+                  (ks.length ? ' class="bad"' : "") +
+                  ">" +
+                  escapeHtml(npSerTxt(np.t, x.v)) +
+                  (ks.length
+                    ? ' <small class="np-e">' +
+                      escapeHtml(
+                        ks
+                          .map(function (k) {
+                            return x.er[k];
+                          })
+                          .join("; ")
+                      ) +
+                      "</small>"
+                    : "") +
+                  "</li>"
+                );
+              })
+              .join("") +
+            "</ol>"
+          : "";
     var c = pop.querySelector(".np-cnt");
-    if (c) c.textContent = n ? n + " campo(s) a preencher" : "";
+    if (c) c.textContent = n ? n + " campo(s) a preencher" : bad ? bad + " item(ns) da série com erro" : "";
+    npFit();
+  }
+  // a janelinha cresceu (prévia, NB-IoT…): sobe o que for preciso para o rodapé (Criar) continuar na tela
+  function npFit() {
+    var pop = $("newPop");
+    if (!pop || pop.hidden) return;
+    var r = pop.getBoundingClientRect();
+    if (r.bottom > window.innerHeight - 8) pop.style.top = Math.max(8, window.innerHeight - r.height - 8) + "px";
+    if (r.right > window.innerWidth - 8) pop.style.left = Math.max(8, window.innerWidth - r.width - 8) + "px";
+  }
+  // fecha a janelinha lembrando o tamanho que a pessoa deixou (canto ↘) para o mesmo tipo
+  var npSize = {};
+  function npHide() {
+    var pop = $("newPop");
+    if (!pop) return;
+    if (np && (pop.style.width || pop.style.height)) npSize[np.t] = { w: pop.style.width, h: pop.style.height };
+    pop.hidden = true;
   }
   // abre a janelinha perto do botão clicado
   function newPop(t, edit, anchor, from) {
@@ -6320,8 +6531,9 @@
       pop.setAttribute("aria-modal", "false");
       document.body.appendChild(pop);
       document.addEventListener("keydown", function (e) {
-        if (e.key === "Escape" && !pop.hidden) pop.hidden = true;
+        if (e.key === "Escape" && !pop.hidden) npHide();
       });
+      if (window.ResizeObserver) new ResizeObserver(npFit).observe(pop); // puxou o canto ↘ além da tela: sobe a janelinha
       pop.addEventListener("input", npInput);
       pop.addEventListener("change", npInput);
       // eRPD arrastado para a janelinha (caixa do eRPD ou qualquer ponto dela)
@@ -6375,7 +6587,7 @@
           return;
         }
         if (e.target.closest("[data-npx]")) {
-          pop.hidden = true;
+          npHide();
           return;
         }
         var ok = e.target.closest("[data-npok]");
@@ -6386,6 +6598,8 @@
     if (np.v.ants) np.v.ants = np.v.ants.slice();
     if (t === "cell" && !np.v.kind) np.v.kind = "lte";
     pop.classList.toggle("np-wide", t === "cells");
+    pop.style.width = npSize[t] ? npSize[t].w : "";
+    pop.style.height = npSize[t] ? npSize[t].h : "";
     npRender();
     pop.hidden = false;
     var w = pop.offsetWidth,
@@ -6396,6 +6610,7 @@
           : { left: (window.innerWidth - w) / 2, top: 80, bottom: 80, right: 0 };
     pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + "px";
     pop.style.top = Math.max(8, Math.min(window.innerHeight - hh - 8, r.bottom + 6)) + "px";
+    npFit();
     var f1 = pop.querySelector(".np-bd select, .np-bd input");
     if (f1) f1.focus();
   }
@@ -6553,8 +6768,39 @@
     ]);
     var old = o ? JSON.parse(JSON.stringify(o)) : null;
     if (!o) {
-      o = { id: ++newSeq, t: t };
-      newObjs.push(o);
+      // novo: grava a série inteira (1 ou mais) e, no "seguir", o próximo passo já vem com a mesma quantidade
+      var ser = npSeries(t, v);
+      if (
+        ser.some(function (x) {
+          return Object.keys(x.er).length;
+        })
+      )
+        return;
+      var first = null,
+        firstEq = null;
+      ser.forEach(function (x) {
+        var no = { id: ++newSeq, t: t };
+        keep.forEach(function (f) {
+          if (x.v[f] !== undefined) no[f] = typeof x.v[f] === "string" ? x.v[f].trim() : JSON.parse(JSON.stringify(x.v[f]));
+        });
+        newObjs.push(no);
+        if (!first) first = no;
+        if (t === "sec" && v.mkEq) {
+          var ue0 = usedIds("eq"),
+            eid0 = !ue0[no.sid] ? no.sid : nextFree(ue0, 80, 65535),
+            q = { id: ++newSeq, t: "eq", eid: eid0, sec: no.sid, ants: no.ants.slice() };
+          newObjs.push(q);
+          if (!firstEq) firstEq = q;
+        }
+      });
+      npHide();
+      renderPhys(true);
+      if (goNext && NP_NEXT[t]) {
+        var nxt = JSON.parse(JSON.stringify(firstEq || first));
+        nxt._qty = ser.length;
+        newPop(NP_NEXT[t], null, $("physStage").querySelector('[data-newadd="' + NP_NEXT[t] + '"]'), nxt);
+      }
+      return;
     }
     keep.forEach(function (f) {
       if (v[f] !== undefined) o[f] = typeof v[f] === "string" ? v[f].trim() : JSON.parse(JSON.stringify(v[f]));
@@ -6603,7 +6849,7 @@
       made = { id: ++newSeq, t: "eq", eid: eid, sec: o.sid, ants: o.ants.slice() };
       newObjs.push(made);
     }
-    $("newPop").hidden = true;
+    npHide();
     renderPhys(true);
     if (goNext && NP_NEXT[t]) {
       var btn = $("physStage").querySelector('[data-newadd="' + NP_NEXT[t] + '"]');
