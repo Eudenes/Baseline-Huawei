@@ -4317,7 +4317,7 @@
   ];
   // largura de banda LTE (MHz) → valor do ADD CELL
   var NEW_BW = { "5": "CELL_BW_N25", "10": "CELL_BW_N50", "15": "CELL_BW_N75", "20": "CELL_BW_N100" };
-  var NEW_NAME = { brd: "BBP", rru: "RRU", sec: "SECTOR", eq: "SECTOREQM", cell: "célula" };
+  var NEW_NAME = { brd: "BBP", rru: "RRU", sec: "SECTOR", eq: "SECTOREQM", cell: "célula", cells: "células" };
   function newOf(t) {
     return newObjs.filter(function (o) {
       return o.t === t;
@@ -4632,13 +4632,24 @@
       num("cellId", 0, 255);
       if (!validName(String(v.name || "").trim())) er.name = "nome vazio, com aspas/; ou > 64";
       req("band");
-      req("dl");
-      num("dl", 0, 262143);
-      req("bw");
+      if (v.kind === "nb") {
+        // NB-IoT em guard band: PRB DL/UL e a portadora LTE âncora (EARFCN + largura)
+        req("nbDl");
+        num("nbDl", 0, 262143);
+        req("nbUl");
+        num("nbUl", 0, 262143);
+        req("lteDl", "EARFCN da LTE âncora");
+        num("lteDl", 0, 262143);
+        if (!NEW_BW[v.lteBw]) er.lteBw = "largura da LTE âncora";
+      } else {
+        req("dl");
+        num("dl", 0, 262143);
+        req("bw");
+        req("rsi", "do eRPD");
+        num("rsi", 0, 837);
+      }
       req("pci", "do eRPD");
       num("pci", 0, 503);
-      req("rsi", "do eRPD");
-      num("rsi", 0, 837);
       req("txrx");
       if (
         !allEqList().some(function (e) {
@@ -4776,7 +4787,13 @@
             ";"
         );
       });
-    var cs = newOf("cell").filter(ok);
+    var allCs = newOf("cell").filter(ok),
+      cs = allCs.filter(function (o) {
+        return o.kind !== "nb";
+      }),
+      nbs = allCs.filter(function (o) {
+        return o.kind === "nb";
+      });
     cs.forEach(function (o) {
       out.push(
         "ADD CELL:LOCALCELLID=" +
@@ -4819,7 +4836,64 @@
     cs.forEach(function (o) {
       out.push("ACT CELL:LOCALCELLID=" + o.lcid + ";");
     });
-    if (cs.length) warn.push("Células novas: depois de ativar, aplique o Baseline (aba 8) e as vizinhanças/CA (aba 4).");
+    // NB-IoT (scripts de campo): ADD CELL NBCELLFLAG=TRUE → CELLOP → PRB guard band → EUPRBSECTOREQM → UBL → ACT
+    if (nbs.length) out.push("// ----- NB-IoT -----");
+    nbs.forEach(function (o) {
+      out.push(
+        "ADD CELL:LOCALCELLID=" +
+          o.lcid +
+          ',CELLNAME="' +
+          String(o.name).trim() +
+          '",NBCELLFLAG=TRUE,COVERAGELEVELTYPE=COVERAGE_LEVEL_0-1&COVERAGE_LEVEL_1-1&COVERAGE_LEVEL_2-1,CELLID=' +
+          o.cellId +
+          ",PHYCELLID=" +
+          o.pci +
+          ",FDDTDDIND=CELL_FDD,EUCELLSTANDBYMODE=ACTIVE,HIGHSPEEDFLAG=LOW_SPEED,CUSTOMIZEDBANDWIDTHCFGIND=NOT_CFG,UEPOWERMAXCFGIND=NOT_CFG,MULTIRRUCELLFLAG=BOOLEAN_FALSE,TXRXMODE=" +
+          o.txrx +
+          ";"
+      );
+    });
+    if (nbs.length) out.push("// espera 20 s antes da lista de CELLOP (evita System Busy)", "#WAIT 20");
+    nbs.forEach(function (o) {
+      String(o.tas)
+        .split(",")
+        .forEach(function (ta) {
+          out.push("ADD CELLOP:LOCALCELLID=" + o.lcid + ",TRACKINGAREAID=" + ta.trim() + ",MMECFGNUM=CELL_MME_CFG_NUM_0;");
+        });
+    });
+    nbs.forEach(function (o) {
+      out.push(
+        "ADD PRB:LOCALCELLID=" +
+          o.lcid +
+          ",PRBID=" +
+          o.lcid +
+          ",DEPLOYMODE=GUARD_BAND,WORKMODE=UL_DL,ANCHORCARRIERFLAG=TRUE,FREQBAND=" +
+          o.band +
+          ",ULEARFCNCFGIND=CFG,LTEULRBINDEX=255,ULEARFCN=" +
+          o.nbUl +
+          ",ULFREQOFFSET=POS_0,LTEDLRBINDEX=255,DLEARFCN=" +
+          o.nbDl +
+          ",DLFREQOFFSET=NEG_2,NRCELLGBCFGIND=NOT_CFG,LTEBANDWIDTH=LTE_SYSTEM_BW_" +
+          o.lteBw +
+          "M,LTEDLEARFCN=" +
+          o.lteDl +
+          ";"
+      );
+    });
+    nbs.forEach(function (o) {
+      out.push("ADD EUPRBSECTOREQM:LOCALCELLID=" + o.lcid + ",PRBID=" + o.lcid + ",SECTOREQMID=" + o.eq + ",BASEBANDEQMID=" + o.bb + ";");
+    });
+    nbs.forEach(function (o) {
+      out.push("UBL CELL:LOCALCELLID=" + o.lcid + ";");
+    });
+    nbs.forEach(function (o) {
+      out.push("ACT CELL:LOCALCELLID=" + o.lcid + ";");
+    });
+    if (nbs.length)
+      warn.push(
+        "NB-IoT: o Tracking Area do CELLOP (ex.: 40) tem de existir no site (CNOPERATORTA do IoT com MMECAPINFO); o script não cria."
+      );
+    if (allCs.length) warn.push("Células novas: depois de ativar, aplique o Baseline (aba 8) e as vizinhanças/CA (aba 4).");
     return { cmds: out, warn: warn };
   }
   // tipo (ULDL/UL/DL) de um BASEBANDEQM existente — para o MOD BASEBANDEQM da BBP nova
@@ -5019,28 +5093,60 @@
       h.push('<div class="pport r" data-n="eo:' + E(o.eid) + '">células</div>');
     } else if (o.t === "cell") {
       h.push('<div class="pport l" data-n="ci:' + E(n.c.k) + '">SECTOREQM ' + E(o.eq) + "</div>");
-      h.push('<div class="pc-t">' + newIcons(o) + E(o.name || "Célula " + o.lcid) + ' <span class="tag">LTE · nova</span></div>');
       h.push(
-        '<div class="pc-s">LCID ' +
-          E(o.lcid) +
-          " · B" +
-          E(o.band) +
-          " · EARFCN " +
-          E(o.dl) +
-          " · " +
-          E(o.bw) +
-          " MHz<br>PCI " +
-          E(o.pci) +
-          " · RSI " +
-          E(o.rsi) +
-          " · " +
-          E(o.txrx) +
-          " · BB " +
-          E(o.bb) +
-          " · TA " +
-          E(o.tas) +
-          "</div>"
+        '<div class="pc-t">' +
+          newIcons(o) +
+          E(o.name || "Célula " + o.lcid) +
+          ' <span class="tag">' +
+          (o.kind === "nb" ? "NB-IoT" : "LTE") +
+          " · nova</span></div>"
       );
+      if (o.kind === "nb")
+        h.push(
+          '<div class="pc-s">LCID ' +
+            E(o.lcid) +
+            " · B" +
+            E(o.band) +
+            " · PRB DL " +
+            E(o.nbDl) +
+            " / UL " +
+            E(o.nbUl) +
+            "<br>âncora LTE " +
+            E(o.lteDl) +
+            " · " +
+            E(o.lteBw) +
+            " MHz · PCI " +
+            E(o.pci) +
+            " · " +
+            E(o.txrx) +
+            " · BB " +
+            E(o.bb) +
+            " · TA " +
+            E(o.tas) +
+            "</div>"
+        );
+      else
+        h.push(
+          '<div class="pc-s">LCID ' +
+            E(o.lcid) +
+            " · B" +
+            E(o.band) +
+            " · EARFCN " +
+            E(o.dl) +
+            " · " +
+            E(o.bw) +
+            " MHz<br>PCI " +
+            E(o.pci) +
+            " · RSI " +
+            E(o.rsi) +
+            " · " +
+            E(o.txrx) +
+            " · BB " +
+            E(o.bb) +
+            " · TA " +
+            E(o.tas) +
+            "</div>"
+        );
     }
     if (bad) h.push('<div class="tag-warn pc-s">⚠ com erro: clique no ✎</div>');
     h.push("</div>");
@@ -5141,16 +5247,18 @@
     rru: "Nova RRU",
     sec: "Novo SECTOR",
     eq: "Novo SECTOREQM",
-    cell: "Nova célula LTE"
+    cell: "Nova célula",
+    cells: "Novas células (LTE e NB-IoT)"
   };
   var NP_SUB = {
     brd: "ADD BRD + BASEBANDEQM",
     rru: "ADD RRUCHAIN + ADD RRU",
     sec: "ADD SECTOR (+ SECTOREQM)",
     eq: "ADD SECTOREQM",
-    cell: "ADD CELL + EUCELLSECTOREQM + CELLOP + UBL + ACT"
+    cell: "ADD CELL + EUCELLSECTOREQM (ou PRB) + CELLOP + UBL + ACT",
+    cells: "uma linha por célula · ADD CELL + EUCELLSECTOREQM / PRB + CELLOP + UBL + ACT"
   };
-  var NP_NEXT = { brd: "rru", rru: "sec", sec: "cell", eq: "cell" };
+  var NP_NEXT = { brd: "rru", rru: "sec", sec: "cells", eq: "cells" };
   // valores sugeridos ao abrir (from = objeto do passo anterior, para já vir ligado nele)
   function npDefaults(t, from) {
     var v = {};
@@ -5229,6 +5337,21 @@
       v.bb = bc.length ? bc[0][0] : "";
       v.tas = "0";
       v.erpd = "";
+      v.kind = "lte";
+    } else if (t === "cells") {
+      // tabela: as células do eRPD que faltam no site; sem eRPD, uma linha LTE em branco
+      v.rows = rowsFromErpd() || [];
+      if (!v.rows.length) v.rows = [blankRow([], "lte")];
+      syncMaps(v);
+      // veio do SECTOR/SECTOREQM recém-criado: o setor 1 já aponta para ele
+      var fe = from && (from.t === "eq" ? from.eid : from.t === "sec" ? from.sid : null);
+      if (
+        fe != null &&
+        allEqList().some(function (e) {
+          return e.id === String(fe);
+        })
+      )
+        v.secEq["1"] = String(fe);
     }
     return v;
   }
@@ -5242,7 +5365,7 @@
   }
   // ---------- eRPD (PCI, Root Sequence, EARFCN… da célula) ----------
   // usa o eRPD já carregado nas abas 12/14 (window.TB_ERPD) ou o carregado aqui; casa o site pelo nome sem o prefixo (SR-, 4G-…)
-  function erpdCells() {
+  function erpdCells(withIot) {
     var E2 = window.TB_ERPD,
       ne = (($("neLbl") && $("neLbl").textContent) || "").split("·")[0].trim().toUpperCase(),
       core = ne.replace(/^[A-Z0-9]{2}-/, "");
@@ -5254,7 +5377,7 @@
         .replace(/^[A-Z0-9]{2}-/, "");
       if (String(nm).toUpperCase() !== ne && c2 !== core) return;
       s.cells.forEach(function (c) {
-        if (!c.iot) out.push(c);
+        if (withIot || !c.iot) out.push(c);
       });
     });
     return out.sort(function (a, b) {
@@ -5270,6 +5393,15 @@
     var v = np.v,
       bw = String(c.bw || "").replace(/[^\d.]/g, "");
     v.erpd = String(cid);
+    if (c.iot) {
+      var r = rowFromErpd(c, erpdCells(true));
+      ["kind", "name", "cellId", "pci", "tas", "band", "nbDl", "nbUl", "lteDl", "lteBw"].forEach(function (k) {
+        v[k] = r[k];
+      });
+      if (!usedIds("lcid", np.edit)[String(c.cellId)]) v.lcid = String(c.cellId);
+      return;
+    }
+    v.kind = "lte";
     v.name = c.name || v.name;
     v.cellId = String(c.cellId);
     if (!usedIds("lcid", np.edit)[String(c.cellId)]) v.lcid = String(c.cellId);
@@ -5285,10 +5417,464 @@
       if (!window.XLSX || !window.SRAN20Core) throw new Error("leitor de planilha não carregou");
       var wb = window.XLSX.read(await file.arrayBuffer(), { type: "array" });
       window.TB_ERPD = window.SRAN20Core.parseERPD(window.XLSX, wb);
+      if (np && np.t === "cells") {
+        var named = np.v.rows.some(function (r) {
+          return String(r.name || "").trim();
+        });
+        var fr = !named && rowsFromErpd();
+        if (fr && fr.length) {
+          np.v.rows = fr;
+          syncMaps(np.v);
+        }
+      }
       npRender();
     } catch (err) {
       if (st) st.textContent = "✖ " + err.message;
     }
+  }
+  // ---------- várias células de uma vez (+ Células): uma linha por célula, LTE e NB-IoT ----------
+  // np.v (t = "cells") = { rows:[linha], secEq:{setor → SECTOREQM}, bbBy:{DL EARFCN (ou "NB") → BASEBANDEQM} }
+  // linha = { on, kind:"lte"|"nb", lcid, cellId, name, sec (1–4), band, dl, bw, pci, rsi, txrx ("" = pelo SECTOREQM), tas,
+  //           nbDl, nbUl, lteDl, lteBw } — SECTOREQM e BASEBANDEQM vêm das ligações acima da tabela (setor e portadora)
+  var ROW_F = ["kind", "lcid", "cellId", "name", "band", "dl", "bw", "pci", "rsi", "txrx", "tas", "nbDl", "nbUl", "lteDl", "lteBw"];
+  // setor pela letra do fim do nome (A/E/I/M = 1, B/F/J/N = 2…; NB-IoT "IA" = setor da A)
+  function secIdx(name, sector) {
+    var s = String(
+      sector ||
+        String(name || "")
+          .split("-")
+          .pop() ||
+        ""
+    ).toUpperCase();
+    if (s.length === 2 && s.charAt(0) === "I") s = s.charAt(1);
+    var i = "ABCDEFGHIJKLMNOP".indexOf(s.charAt(0));
+    return String(i < 0 ? 1 : (i % 4) + 1);
+  }
+  // PRB do NB-IoT (guard band) pela portadora LTE âncora do mesmo setor e pela tabela EARFCN do eRPD (ou a padrão da aba 12)
+  function nbPrb(c, cells) {
+    var want = String(c.sector || "").replace(/^I/, ""),
+      an = null,
+      sec = null;
+    cells.forEach(function (x) {
+      if (x.iot) return;
+      if (x.sector === want) {
+        if (!sec) sec = x;
+        if (c.band != null && x.band === c.band && !an) an = x;
+      }
+    });
+    an =
+      an ||
+      sec ||
+      cells.filter(function (x) {
+        return !x.iot;
+      })[0] ||
+      null;
+    var bw = an ? String(an.bw || "").replace(/[^\d.]/g, "") : "",
+      C = window.SRAN20Core,
+      tb = (window.TB_ERPD && window.TB_ERPD.earfcn) || (C && C.earfcnMap ? C.earfcnMap(C.DEFAULT_EARFCN) : null),
+      t = an && tb && tb.get ? tb.get(an.dl + "_" + +bw) : null;
+    return {
+      band: String((t && t.band) || (an && an.band) || c.band || ""),
+      nbDl: String(t ? t.dl : c.dl != null ? c.dl : ""),
+      nbUl: String(t ? t.ul : c.ulIot != null ? c.ulIot : ""),
+      lteDl: an && an.dl != null ? String(an.dl) : "",
+      lteBw: NEW_BW[bw] ? bw : ""
+    };
+  }
+  // linha da tabela a partir de uma célula do eRPD
+  function rowFromErpd(c, cells) {
+    var r = { on: true, kind: c.iot ? "nb" : "lte", lcid: String(c.cellId), cellId: String(c.cellId), name: c.name || "", txrx: "" };
+    r.sec = secIdx(c.name, c.sector);
+    r.pci = c.pci != null ? String(c.pci) : "";
+    if (c.iot) {
+      var p = nbPrb(c, cells);
+      Object.keys(p).forEach(function (k) {
+        r[k] = p[k];
+      });
+      r.tas = "40";
+    } else {
+      var bw = String(c.bw || "").replace(/[^\d.]/g, "");
+      r.band = c.band != null ? String(c.band) : "";
+      r.dl = c.dl != null ? String(c.dl) : "";
+      r.bw = NEW_BW[bw] ? bw : "20";
+      r.rsi = c.rsi != null ? String(c.rsi) : "";
+      r.tas = "0";
+    }
+    return r;
+  }
+  // células do eRPD deste site que ainda não existem (nem no site nem nas novas)
+  function rowsFromErpd() {
+    var cells = erpdCells(true);
+    if (!cells || !cells.length) return null;
+    var used = usedIds("lcid");
+    return cells
+      .filter(function (c) {
+        return !used[String(c.cellId)];
+      })
+      .map(function (c) {
+        return rowFromErpd(c, cells);
+      })
+      .sort(function (a, b) {
+        return (a.kind === "nb") - (b.kind === "nb") || +a.lcid - +b.lcid; // LTE primeiro, depois NB-IoT
+      });
+  }
+  // linha nova: copia a anterior com LCID/CELLID/PCI +1, próximo setor e a letra do nome +1
+  function blankRow(rows, kind) {
+    var prev = rows
+      .filter(function (r) {
+        return r.kind === kind;
+      })
+      .slice(-1)[0];
+    var used = usedIds("lcid");
+    rows.forEach(function (r) {
+      used[String(r.lcid)] = 1;
+    });
+    if (prev) {
+      var r = JSON.parse(JSON.stringify(prev)),
+        n = isNum(prev.lcid) ? +prev.lcid + 1 : 0;
+      while (used[String(n)] && n < 255) n++;
+      r.lcid = String(n);
+      r.cellId = isNum(prev.cellId) ? String(+prev.cellId + (n - +prev.lcid)) : r.lcid;
+      if (isNum(prev.pci)) r.pci = String((+prev.pci + 1) % 504);
+      r.sec = String((+prev.sec % 3) + 1);
+      r.name = String(prev.name || "").replace(/([A-Z])$/, function (m) {
+        return String.fromCharCode(m.charCodeAt(0) + 1);
+      });
+      r.on = true;
+      return r;
+    }
+    var l = nextFree(used, kind === "nb" ? 39 : 0, 255);
+    return kind === "nb"
+      ? {
+          on: true,
+          kind: "nb",
+          lcid: l,
+          cellId: l,
+          name: "",
+          sec: "1",
+          pci: "",
+          txrx: "",
+          tas: "40",
+          band: "3",
+          nbDl: "",
+          nbUl: "",
+          lteDl: "",
+          lteBw: "15"
+        }
+      : { on: true, kind: "lte", lcid: l, cellId: l, name: "", sec: "1", band: "", dl: "", bw: "20", pci: "", rsi: "", txrx: "", tas: "0" };
+  }
+  // ligações padrão: setor n → n-ésimo SECTOREQM (os novos primeiro); 1ª portadora → 1º BASEBANDEQM, 2ª → 2º…; NB-IoT → o último
+  function syncMaps(v) {
+    v.secEq = v.secEq || {};
+    v.bbBy = v.bbBy || {};
+    var eqs = allEqList(),
+      nw = eqs.filter(function (e) {
+        return e.isNew;
+      }),
+      L = (nw.length ? nw : eqs).slice().sort(function (a, b) {
+        return +a.id - +b.id;
+      }),
+      bl = bbChoices();
+    var on = v.rows.filter(function (r) {
+      return r.on;
+    });
+    on.forEach(function (r) {
+      if (v.secEq[r.sec] === undefined) v.secEq[r.sec] = L[+r.sec - 1] ? L[+r.sec - 1].id : L.length ? L[L.length - 1].id : "";
+    });
+    carrierKeys(v).forEach(function (k, i) {
+      if (v.bbBy[k] === undefined) v.bbBy[k] = bl.length ? (k === "NB" ? bl[bl.length - 1][0] : bl[Math.min(i, bl.length - 1)][0]) : "";
+    });
+  }
+  // portadoras das linhas marcadas (DL EARFCN das LTE, em ordem) + "NB" se houver NB-IoT
+  function carrierKeys(v) {
+    var ks = [],
+      nb = false;
+    v.rows.forEach(function (r) {
+      if (!r.on) return;
+      if (r.kind === "nb") nb = true;
+      else if (String(r.dl).trim() !== "" && ks.indexOf(String(r.dl).trim()) < 0) ks.push(String(r.dl).trim());
+    });
+    ks.sort(function (a, b) {
+      return +a - +b;
+    });
+    if (nb) ks.push("NB");
+    return ks;
+  }
+  // célula (objeto novo) de uma linha, com SECTOREQM/BASEBANDEQM das ligações
+  function rowObj(v, r) {
+    var o = { t: "cell" };
+    ROW_F.forEach(function (f) {
+      if (r[f] !== undefined) o[f] = String(r[f]).trim();
+    });
+    o.eq = v.secEq[r.sec] || "";
+    o.bb = v.bbBy[r.kind === "nb" ? "NB" : String(r.dl).trim()] || "";
+    if (!o.txrx) o.txrx = txrxOfEq(o.eq);
+    return o;
+  }
+  // erros por linha (campo → motivo), contando LCID repetido entre as linhas
+  function rowsErrors(v) {
+    var cnt = {},
+      out = [];
+    v.rows.forEach(function (r) {
+      if (r.on) cnt[String(r.lcid).trim()] = (cnt[String(r.lcid).trim()] || 0) + 1;
+    });
+    v.rows.forEach(function (r) {
+      if (!r.on) return out.push({});
+      var er = newValidate("cell", rowObj(v, r), null);
+      if (cnt[String(r.lcid).trim()] > 1) er.lcid = "LCID repetido na tabela";
+      out.push(er);
+    });
+    return out;
+  }
+  // caixa do eRPD (arrastar o arquivo ou Carregar…), usada na célula sozinha e na tabela
+  function erpdBox(inner) {
+    return (
+      '<div class="np-erpd" data-drop="erpd">' +
+      inner +
+      '<div class="np-dropl"><button class="ghost sm" type="button" data-nperpd>Carregar eRPD…</button><span class="muted u-fs-12">ou arraste o arquivo aqui</span>' +
+      '<input type="file" id="npErpdFile" accept=".xlsx,.xlsm,.xls" hidden> <small class="np-e" id="npErpdSt"></small></div></div>'
+    );
+  }
+  // tabela de várias células
+  function cellsHtml() {
+    var v = np.v,
+      E = escapeHtml,
+      h = [],
+      ec = erpdCells(true),
+      ers = rowsErrors(v);
+    var site = (($("neLbl") && $("neLbl").textContent) || "").split("·")[0].trim();
+    h.push(
+      erpdBox(
+        '<div class="np-l">eRPD</div><div class="muted u-fs-12">' +
+          (ec && ec.length
+            ? ec.length +
+              " célula(s) de " +
+              E(site) +
+              " no eRPD. " +
+              '<button class="ghost sm" type="button" data-fillerpd>Puxar as que faltam no site</button>'
+            : window.TB_ERPD
+              ? "O eRPD carregado não tem " + E(site || "este site") + "."
+              : "Nenhum eRPD carregado (abas 12/14).") +
+          "</div>"
+      )
+    );
+    var secs = [];
+    v.rows.forEach(function (r) {
+      if (r.on && secs.indexOf(r.sec) < 0) secs.push(r.sec);
+    });
+    secs.sort();
+    var eqOpts = allEqList().map(function (e) {
+        return [e.id, e.id + " · S" + e.sector + " · " + antTxt(e.ants) + (e.isNew ? " (novo)" : "")];
+      }),
+      bbOpts = bbChoicesShort();
+    function sel(attr, key, opts, cur) {
+      return (
+        "<select " +
+        attr +
+        '="' +
+        E(key) +
+        '"' +
+        (cur ? "" : ' class="np-bad"') +
+        '><option value="">—</option>' +
+        opts
+          .map(function (o) {
+            return '<option value="' + E(o[0]) + '"' + (String(o[0]) === String(cur) ? " selected" : "") + ">" + E(o[1]) + "</option>";
+          })
+          .join("") +
+        "</select>"
+      );
+    }
+    h.push('<div class="np-maps"><div><div class="np-l">Setor → SECTOREQM <b class="np-req">*</b></div><div class="np-mg">');
+    secs.forEach(function (s) {
+      h.push('<label class="np-m"><span>Setor ' + E(s) + "</span>" + sel("data-se", s, eqOpts, v.secEq[s]) + "</label>");
+    });
+    h.push('</div></div><div><div class="np-l">Portadora → BASEBANDEQM <b class="np-req">*</b></div><div class="np-mg">');
+    carrierKeys(v).forEach(function (k) {
+      h.push(
+        '<label class="np-m"><span>' +
+          (k === "NB" ? "NB-IoT" : "EARFCN " + E(k)) +
+          "</span>" +
+          sel("data-bb", k, bbOpts, v.bbBy[k]) +
+          "</label>"
+      );
+    });
+    h.push("</div></div></div>");
+    function inp(i, f, w, ph) {
+      var r = v.rows[i],
+        bad = ers[i] && ers[i][f];
+      return (
+        '<input type="text" data-r="' +
+        i +
+        '" data-c="' +
+        f +
+        '" class="np-mono np-w' +
+        w +
+        (bad ? " np-bad" : "") +
+        '" value="' +
+        E(r[f] === undefined ? "" : r[f]) +
+        '" placeholder="' +
+        E(ph || "") +
+        '"' +
+        (bad ? ' title="' + E(bad) + '"' : "") +
+        ' spellcheck="false" autocomplete="off">'
+      );
+    }
+    function rsel(i, f, opts, rr) {
+      var r = v.rows[i],
+        bad = ers[i] && ers[i][f];
+      return (
+        '<select data-r="' +
+        i +
+        '" data-c="' +
+        f +
+        '"' +
+        (rr ? " data-rr" : "") +
+        (bad ? ' class="np-bad" title="' + E(bad) + '"' : "") +
+        ">" +
+        opts
+          .map(function (o) {
+            return '<option value="' + E(o[0]) + '"' + (String(o[0]) === String(r[f]) ? " selected" : "") + ">" + E(o[1]) + "</option>";
+          })
+          .join("") +
+        "</select>"
+      );
+    }
+    var bwO = [
+        ["5", "5"],
+        ["10", "10"],
+        ["15", "15"],
+        ["20", "20"]
+      ],
+      bandO = NEW_BANDS.map(function (b) {
+        return [b[0], "B" + b[0]];
+      });
+    h.push(
+      '<div class="np-tw"><table class="np-tab" data-tbx="off"><thead><tr><th></th><th>Tipo</th><th>LCID</th><th>CELLID</th><th>Nome (CELLNAME)</th><th>Setor</th><th>Banda</th><th>DL EARFCN</th><th>MHz</th><th>PCI</th><th>RSI</th><th>TXRX</th><th>TA</th><th>NB-IoT: UL · âncora LTE</th><th></th></tr></thead><tbody>'
+    );
+    v.rows.forEach(function (r, i) {
+      var er = ers[i] || {},
+        nb = r.kind === "nb",
+        o = rowObj(v, r),
+        ek = Object.keys(er);
+      h.push('<tr class="' + (r.on ? "" : "off") + (nb ? " nb" : "") + '">');
+      h.push('<td><input type="checkbox" data-r="' + i + '" data-c="on"' + (r.on ? " checked" : "") + "></td>");
+      h.push(
+        "<td>" +
+          rsel(
+            i,
+            "kind",
+            [
+              ["lte", "LTE"],
+              ["nb", "NB-IoT"]
+            ],
+            true
+          ) +
+          "</td>"
+      );
+      h.push("<td>" + inp(i, "lcid", 1) + "</td><td>" + inp(i, "cellId", 1) + "</td><td>" + inp(i, "name", 3, "4G-XXXX01-18-A") + "</td>");
+      h.push(
+        "<td>" +
+          rsel(
+            i,
+            "sec",
+            [
+              ["1", "1"],
+              ["2", "2"],
+              ["3", "3"],
+              ["4", "4"]
+            ],
+            true
+          ) +
+          "</td>"
+      );
+      h.push("<td>" + rsel(i, "band", [["", "—"]].concat(bandO)) + "</td>");
+      h.push("<td>" + (nb ? inp(i, "nbDl", 2, "PRB DL") : inp(i, "dl", 2)) + "</td>");
+      h.push("<td>" + (nb ? '<span class="muted">0,2</span>' : rsel(i, "bw", bwO)) + "</td>");
+      h.push("<td>" + inp(i, "pci", 1) + "</td><td>" + (nb ? '<span class="muted">—</span>' : inp(i, "rsi", 1)) + "</td>");
+      h.push(
+        "<td>" +
+          rsel(
+            i,
+            "txrx",
+            [["", "auto " + o.txrx]].concat(
+              ["1T1R", "2T2R", "4T4R", "8T8R"].map(function (x) {
+                return [x, x];
+              })
+            )
+          ) +
+          "</td>"
+      );
+      h.push("<td>" + inp(i, "tas", 1) + "</td>");
+      h.push(
+        "<td>" +
+          (nb
+            ? inp(i, "nbUl", 2, "PRB UL") + " " + inp(i, "lteDl", 2, "LTE DL") + " " + rsel(i, "lteBw", [["", "—"]].concat(bwO))
+            : '<span class="muted">—</span>') +
+          "</td>"
+      );
+      h.push(
+        '<td class="np-rx">' +
+          (r.on && ek.length
+            ? '<span class="tag-warn" title="' +
+              E(
+                ek
+                  .map(function (k) {
+                    return k + ": " + er[k];
+                  })
+                  .join("\n")
+              ) +
+              '">⚠</span>'
+            : "") +
+          '<span class="nico nundo" data-delrow="' +
+          i +
+          '" title="Tirar esta linha">✕</span></td></tr>'
+      );
+    });
+    h.push("</tbody></table></div>");
+    h.push(
+      '<div class="np-dropl"><button class="ghost sm" type="button" data-addrow="lte">+ Linha LTE</button><button class="ghost sm" type="button" data-addrow="nb">+ Linha NB-IoT</button>' +
+        '<span class="muted u-fs-12">A linha nova copia a anterior (LCID, PCI +1, próximo setor). NB-IoT: TA padrão 40 e PRB em guard band da portadora âncora.</span></div>'
+    );
+    return h.join("");
+  }
+  // valida a tabela, marca os erros e libera o "Criar N células"
+  function cellsCheck() {
+    var pop = $("newPop"),
+      v = np.v,
+      ers = rowsErrors(v),
+      on = 0,
+      bad = 0;
+    v.rows.forEach(function (r, i) {
+      if (!r.on) return;
+      on++;
+      if (Object.keys(ers[i]).length) bad++;
+    });
+    var b = pop.querySelector("[data-npok]");
+    if (b) {
+      b.disabled = !on || bad > 0;
+      b.textContent = "Criar " + on + " célula(s)";
+    }
+    var c = pop.querySelector(".np-cnt");
+    if (c) c.textContent = bad ? bad + " linha(s) com erro (passe o mouse no ⚠)" : on ? "" : "marque ao menos uma linha";
+  }
+  // grava as linhas marcadas como células novas
+  function cellsSave() {
+    var v = np.v,
+      ers = rowsErrors(v);
+    if (
+      v.rows.some(function (r, i) {
+        return r.on && Object.keys(ers[i]).length;
+      })
+    )
+      return;
+    v.rows.forEach(function (r) {
+      if (!r.on) return;
+      var o = rowObj(v, r);
+      o.id = ++newSeq;
+      newObjs.push(o);
+    });
+    $("newPop").hidden = true;
+    renderPhys(true);
   }
   // ---------- campos da janelinha ----------
   function npField(f, label, ctl, req, hint) {
@@ -5579,43 +6165,62 @@
           "O SECTOREQM só usa portas do seu SECTOR (ANTENNAPORT, RXTX_MODE)."
         )
       );
+    } else if (t === "cells") {
+      h.push(cellsHtml());
     } else if (t === "cell") {
-      var ec = erpdCells();
+      var ec = erpdCells(true);
       h.push(
-        '<div class="np-erpd">' +
-          (ec && ec.length
+        erpdBox(
+          ec && ec.length
             ? npField(
                 "erpd",
                 "Puxar do eRPD",
                 npSel(
                   "erpd",
                   ec.map(function (c) {
-                    return [String(c.cellId), c.cellId + " · " + c.name + " · PCI " + c.pci + " · EARFCN " + c.dl];
+                    return [String(c.cellId), c.cellId + " · " + c.name + " · PCI " + c.pci + (c.iot ? " · NB-IoT" : " · EARFCN " + c.dl)];
                   }),
                   "— escolha a célula do eRPD —",
                   true
                 )
               )
             : '<div class="np-l">eRPD</div><div class="muted u-fs-12">' +
-              (window.TB_ERPD ? "O eRPD carregado não tem este site." : "Nenhum eRPD carregado (abas 12/14).") +
-              '</div><div><button class="ghost sm" type="button" data-nperpd>Carregar eRPD…</button><input type="file" id="npErpdFile" accept=".xlsx,.xlsm,.xls" hidden> <small class="np-e" id="npErpdSt"></small></div>') +
-          "</div>"
-      );
-      var el = allEqList();
-      h.push(
-        npField(
-          "eq",
-          "SECTOREQM",
-          npSel(
-            "eq",
-            el.map(function (e) {
-              return [e.id, "SECTOREQM " + e.id + " · Sector " + e.sector + " · " + antTxt(e.ants) + (e.isNew ? " (novo)" : "")];
-            }),
-            "— escolha —",
-            true
-          ),
-          true
+                (window.TB_ERPD ? "O eRPD carregado não tem este site." : "Nenhum eRPD carregado (abas 12/14).") +
+                "</div>"
         )
+      );
+      var el = allEqList(),
+        nb = v.kind === "nb";
+      h.push(
+        '<div class="np-g2">' +
+          npField(
+            "kind",
+            "Tipo",
+            npSel(
+              "kind",
+              [
+                ["lte", "LTE"],
+                ["nb", "NB-IoT (guard band)"]
+              ],
+              "",
+              true
+            ),
+            true
+          ) +
+          npField(
+            "eq",
+            "SECTOREQM",
+            npSel(
+              "eq",
+              el.map(function (e) {
+                return [e.id, e.id + " · Sector " + e.sector + " · " + antTxt(e.ants) + (e.isNew ? " (novo)" : "")];
+              }),
+              "— escolha —",
+              true
+            ),
+            true
+          ) +
+          "</div>"
       );
       h.push(
         '<div class="np-g3">' +
@@ -5624,32 +6229,55 @@
           npField("pci", "PCI", npTxt("pci", "0–503", true), true) +
           "</div>"
       );
-      h.push(npField("name", "Nome (CELLNAME)", npTxt("name", "4G-XXXX01-18-A", true), true));
+      h.push(npField("name", "Nome (CELLNAME)", npTxt("name", nb ? "4G-XXXX01-18-IA" : "4G-XXXX01-18-A", true), true));
+      var bwO = [
+        ["5", "5"],
+        ["10", "10"],
+        ["15", "15"],
+        ["20", "20"]
+      ];
+      if (nb) {
+        h.push(
+          '<div class="np-g3">' +
+            npField("band", "Banda", npSel("band", NEW_BANDS, "—"), true) +
+            npField("nbDl", "PRB DL EARFCN", npTxt("nbDl", "", true), true) +
+            npField("nbUl", "PRB UL EARFCN", npTxt("nbUl", "", true), true) +
+            "</div>"
+        );
+        h.push(
+          '<div class="np-g3">' +
+            npField("lteDl", "Âncora EARFCN", npTxt("lteDl", "", true), true) +
+            npField("lteBw", "Âncora MHz", npSel("lteBw", bwO, "—"), true) +
+            npField("txrx", "TXRXMODE", npSel("txrx", ["1T1R", "2T2R", "4T4R", "8T8R"]), true) +
+            "</div>"
+        );
+      } else {
+        h.push(
+          '<div class="np-g3">' +
+            npField("band", "Banda", npSel("band", NEW_BANDS, "—"), true) +
+            npField("dl", "DL EARFCN", npTxt("dl", "", true), true) +
+            npField("bw", "Largura (MHz)", npSel("bw", bwO), true) +
+            "</div>"
+        );
+        h.push(
+          '<div class="np-g3">' +
+            npField("rsi", "Root Sequence", npTxt("rsi", "0–837", true), true) +
+            npField("txrx", "TXRXMODE", npSel("txrx", ["1T1R", "2T2R", "4T4R", "8T8R"]), true) +
+            "<span></span></div>"
+        );
+      }
       h.push(
-        '<div class="np-g3">' +
-          npField("band", "Banda", npSel("band", NEW_BANDS, "—"), true) +
-          npField("dl", "DL EARFCN", npTxt("dl", "", true), true) +
+        '<div class="np-g2">' +
+          npField("bb", "BASEBANDEQM", npSel("bb", bbChoicesShort(), "—"), true) +
           npField(
-            "bw",
-            "Largura (MHz)",
-            npSel("bw", [
-              ["5", "5"],
-              ["10", "10"],
-              ["15", "15"],
-              ["20", "20"]
-            ]),
-            true
+            "tas",
+            "Tracking Area (CELLOP)",
+            npTxt("tas", nb ? "40" : "0", true),
+            true,
+            nb ? "NB-IoT: normalmente 40." : "0 = TIM; RAN Sharing: 0,2."
           ) +
           "</div>"
       );
-      h.push(
-        '<div class="np-g3">' +
-          npField("rsi", "Root Sequence", npTxt("rsi", "0–837", true), true) +
-          npField("txrx", "TXRXMODE", npSel("txrx", ["1T1R", "2T2R", "4T4R", "8T8R"]), true) +
-          npField("bb", "BASEBANDEQM", npSel("bb", bbChoicesShort(), "—"), true) +
-          "</div>"
-      );
-      h.push(npField("tas", "Tracking Area (CELLOP)", npTxt("tas", "0", true), true, "0 = TIM; RAN Sharing: 0,2 (separe por vírgula)."));
     }
     h.push('</div><div class="np-ft">');
     var nx = !np.edit && NP_NEXT[t];
@@ -5666,6 +6294,7 @@
   }
   // valida e mostra o erro de cada campo; "Criar" só libera sem erro
   function npCheck() {
+    if (np.t === "cells") return cellsCheck();
     var pop = $("newPop"),
       er = newValidate(np.t, np.v, np.edit);
     pop.querySelectorAll("[data-e]").forEach(function (el) {
@@ -5695,7 +6324,52 @@
       });
       pop.addEventListener("input", npInput);
       pop.addEventListener("change", npInput);
+      // eRPD arrastado para a janelinha (caixa do eRPD ou qualquer ponto dela)
+      pop.addEventListener("dragover", function (e) {
+        if (!e.dataTransfer || [].indexOf.call(e.dataTransfer.types || [], "Files") < 0) return;
+        e.preventDefault();
+        var z = pop.querySelector("[data-drop]");
+        if (z) z.classList.add("drag");
+      });
+      pop.addEventListener("dragleave", function (e) {
+        var z = pop.querySelector("[data-drop]");
+        if (z && !pop.contains(e.relatedTarget)) z.classList.remove("drag");
+      });
+      pop.addEventListener("drop", function (e) {
+        var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!f) return;
+        e.preventDefault();
+        if (!/\.xls[xmb]?$/i.test(f.name)) {
+          var st = $("npErpdSt");
+          if (st) st.textContent = "✖ arraste a planilha do eRPD (.xlsx)";
+          return;
+        }
+        npLoadErpd(f);
+      });
       pop.addEventListener("click", function (e) {
+        var bt = e.target.closest("[data-addrow],[data-delrow],[data-fillerpd]");
+        if (bt && np && np.t === "cells") {
+          var V = np.v;
+          if (bt.hasAttribute("data-addrow")) V.rows.push(blankRow(V.rows, bt.getAttribute("data-addrow")));
+          else if (bt.hasAttribute("data-delrow")) V.rows.splice(+bt.getAttribute("data-delrow"), 1);
+          else {
+            // junta as células do eRPD que faltam (sem repetir LCID já na tabela)
+            var have = {};
+            V.rows.forEach(function (r) {
+              have[String(r.lcid)] = 1;
+            });
+            (rowsFromErpd() || []).forEach(function (r) {
+              if (!have[r.lcid]) V.rows.push(r);
+            });
+            V.rows = V.rows.filter(function (r) {
+              return String(r.name || "").trim() || r.pci;
+            });
+            if (!V.rows.length) V.rows.push(blankRow([], "lte"));
+          }
+          syncMaps(V);
+          npRender();
+          return;
+        }
         if (e.target.closest("[data-nperpd]")) {
           $("npErpdFile").click();
           return;
@@ -5710,6 +6384,8 @@
     }
     np = { t: t, edit: edit || null, v: edit ? JSON.parse(JSON.stringify(edit)) : npDefaults(t, from) };
     if (np.v.ants) np.v.ants = np.v.ants.slice();
+    if (t === "cell" && !np.v.kind) np.v.kind = "lte";
+    pop.classList.toggle("np-wide", t === "cells");
     npRender();
     pop.hidden = false;
     var w = pop.offsetWidth,
@@ -5728,6 +6404,31 @@
     var el = e.target,
       v = np && np.v;
     if (!v) return;
+    if (np.t === "cells" && (el.hasAttribute("data-r") || el.hasAttribute("data-se") || el.hasAttribute("data-bb"))) {
+      if (el.hasAttribute("data-se")) v.secEq[el.getAttribute("data-se")] = el.value;
+      else if (el.hasAttribute("data-bb")) v.bbBy[el.getAttribute("data-bb")] = el.value;
+      else {
+        var r = v.rows[+el.getAttribute("data-r")],
+          c = el.getAttribute("data-c"),
+          old = r[c];
+        r[c] = c === "on" ? el.checked : el.value;
+        if (c === "lcid" && String(r.cellId) === String(old)) r.cellId = r.lcid; // CELLID acompanha o LCID
+        if (c === "kind") {
+          var nr = blankRow([], r.kind);
+          ["band", "dl", "bw", "rsi", "nbDl", "nbUl", "lteDl", "lteBw", "tas"].forEach(function (k) {
+            r[k] = nr[k];
+          });
+        }
+      }
+      // mudou o que define ligações/colunas: redesenha; texto digitado: só revalida (mantém o foco)
+      if (e.type === "change" && (el.tagName === "SELECT" || el.type === "checkbox" || el.getAttribute("data-c") === "dl")) {
+        syncMaps(v);
+        var sx = $("newPop").querySelector(".np-bd").scrollTop;
+        npRender();
+        $("newPop").querySelector(".np-bd").scrollTop = sx;
+      } else cellsCheck();
+      return;
+    }
     if (el.hasAttribute("data-f")) {
       var f = el.getAttribute("data-f");
       v[f] = el.value;
@@ -5749,6 +6450,7 @@
         }
         if (np.t === "cell" && f === "eq") v.txrx = txrxOfEq(v.eq);
         if (np.t === "cell" && f === "erpd") npFromErpd(v.erpd);
+        if (np.t === "cell" && f === "kind" && !v.erpd) v.tas = v.kind === "nb" ? "40" : "0";
         if (np.t === "brd" && f === "bbMode") {
           var bl = bbChoices().filter(function (x) {
             return !/\(novo, BBP/.test(x[1]);
@@ -5804,6 +6506,7 @@
   }
   // grava o objeto (novo ou editado), corrige as referências se um ID mudou e, se pedido, abre o próximo passo
   function npSave(goNext) {
+    if (np.t === "cells") return cellsSave();
     var t = np.t,
       v = np.v,
       o = np.edit;
@@ -5829,7 +6532,25 @@
       "eid",
       "sec"
     ];
-    keep = keep.concat(["lcid", "cellId", "band", "dl", "bw", "pci", "rsi", "txrx", "eq", "bb", "tas", "erpd"]);
+    keep = keep.concat([
+      "lcid",
+      "cellId",
+      "band",
+      "dl",
+      "bw",
+      "pci",
+      "rsi",
+      "txrx",
+      "eq",
+      "bb",
+      "tas",
+      "erpd",
+      "kind",
+      "nbDl",
+      "nbUl",
+      "lteDl",
+      "lteBw"
+    ]);
     var old = o ? JSON.parse(JSON.stringify(o)) : null;
     if (!o) {
       o = { id: ++newSeq, t: t };
@@ -6501,7 +7222,7 @@
           "</div></div>"
       );
     });
-    h.push(newAddBtn("cell", "Célula LTE", "Criar célula LTE num SECTOREQM (ADD CELL + EUCELLSECTOREQM + CELLOP + UBL + ACT)"));
+    h.push(newAddBtn("cells", "Células (LTE / NB-IoT)", "Criar várias células de uma vez, do eRPD ou linha a linha (LTE e NB-IoT)"));
     h.push('</div></div><svg class="psvg"></svg>');
     stage.innerHTML = h.join("");
     stage.querySelectorAll("input.rn").forEach(function (inp) {

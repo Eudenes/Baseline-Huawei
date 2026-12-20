@@ -304,7 +304,18 @@ quem apontava para ele vai junto) e **✕** desfaz (em cascata: tirar a RRU tira
 - **SECTOR**: ID, SECNAME e as portas de uma RRU (`CREATESECTOREQM=FALSE`); por padrão cria o **SECTOREQM junto** (mesmo ID,
   mesmas portas, `RXTX_MODE`).
 - **SECTOREQM**: ID, SECTOR (lido ou novo) e portas desse SECTOR.
-- **Célula LTE**: SECTOREQM, Local Cell ID, CELLID, nome, banda, DL EARFCN, largura, **PCI e Root Sequence do eRPD**, TXRXMODE (pelo
+- **+ Células (LTE / NB-IoT)** (v8.36): várias de uma vez, numa tabela (uma linha por célula). Com o eRPD, a tabela já vem com as
+  células do site que ainda não existem (LTE primeiro, depois NB-IoT); **Puxar as que faltam** junta de novo. Acima da tabela, duas
+  ligações valem para todas as linhas: **Setor → SECTOREQM** (setor pela letra do nome: A/E/I/M = 1, B/F/J/N = 2…; NB-IoT "IA" = setor
+  da A; os SECTOREQM novos vêm primeiro) e **Portadora → BASEBANDEQM** (1ª EARFCN → 1º BASEBANDEQM, 2ª → 2º…, NB-IoT → o último).
+  **+ Linha LTE / + Linha NB-IoT** copia a anterior com LCID/PCI +1 e o próximo setor. Linha com erro mostra ⚠ (passe o mouse);
+  **Criar N células** só libera sem erro. TXRX "auto" = pelo nº de portas do SECTOREQM.
+- **NB-IoT (guard band)**: `ADD CELL … NBCELLFLAG=TRUE,COVERAGELEVELTYPE=…` → `CELLOP` (TA 40) → `ADD PRB … GUARD_BAND, ULEARFCN/DLEARFCN,
+  DLFREQOFFSET=NEG_2, LTEBANDWIDTH/LTEDLEARFCN da LTE âncora` → `ADD EUPRBSECTOREQM` → `UBL` → `ACT` (sem EUCELLSECTOREQM). PRB DL/UL
+  pela tabela EARFCN do eRPD (portadora LTE âncora do mesmo setor + largura; sem a aba, a tabela padrão da aba 12). O TA 40 precisa
+  existir no site (CNOPERATORTA do IoT com MMECAPINFO) — o script não cria.
+- **eRPD por arrastar**: solte a planilha em cima da caixa do eRPD (ou em qualquer ponto da janelinha).
+- **Célula LTE** (✎ de uma célula nova; também tem o tipo NB-IoT): SECTOREQM, Local Cell ID, CELLID, nome, banda, DL EARFCN, largura, **PCI e Root Sequence do eRPD**, TXRXMODE (pelo
   nº de portas do SECTOREQM), BASEBANDEQM e Tracking Areas do CELLOP (`0` = TIM; RAN Sharing `0,2`). **Puxar do eRPD** usa o eRPD já
   carregado nas abas 12/14 ou o botão **Carregar eRPD…** da própria janelinha (casa o site pelo nome sem o prefixo SR-/4G-).
 

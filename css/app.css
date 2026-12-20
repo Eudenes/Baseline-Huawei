@@ -458,6 +458,26 @@ table.hist{border-collapse:collapse;width:100%;font-size:12.5px}
 #newPop .np-c input{ margin: 0; }
 #newPop .np-cb{ display: flex; gap: 7px; align-items: center; font-size: 12.5px; cursor: pointer; }
 #newPop .np-erpd{ border: 1px dashed var(--c-border); border-radius: 8px; padding: 8px 10px; background: var(--c-alt); display: flex; flex-direction: column; gap: 4px; }
+#newPop .np-erpd.drag{ border-color: var(--c-ok2); background: var(--c-okbg); box-shadow: inset 0 0 0 2px var(--c-ok2); }
+#newPop .np-dropl{ display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#newPop.np-wide{ width: 1180px; }
+#newPop .np-maps{ display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#newPop .np-mg{ display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 4px; }
+#newPop .np-m{ display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+#newPop .np-m span{ color: var(--c-muted); white-space: nowrap; }
+#newPop .np-m select{ width: auto; min-width: 120px; max-width: 230px; padding: 4px 6px; }
+#newPop .np-tw{ overflow: auto; border: 1px solid var(--c-border); border-radius: 8px; max-height: 46vh; }
+#newPop .np-tab{ border-collapse: collapse; width: 100%; font-size: 12.5px; }
+#newPop .np-tab th{ position: sticky; top: 0; background: var(--c-alt); text-align: left; font-weight: 600; color: var(--c-muted); padding: 6px 5px; border-bottom: 1px solid var(--c-border); white-space: nowrap; z-index: 1; }
+#newPop .np-tab td{ padding: 3px 4px; border-bottom: 1px solid var(--c-line2); white-space: nowrap; vertical-align: middle; }
+#newPop .np-tab tr.off td{ opacity: .45; }
+#newPop .np-tab tr.nb td:nth-child(2) select{ color: var(--c-info); font-weight: 600; }
+#newPop .np-tab input[type=text], #newPop .np-tab select{ width: auto; padding: 4px 6px; font-size: 12.5px; }
+#newPop .np-tab input[type=text].np-w1{ width: 52px; }
+#newPop .np-tab input[type=text].np-w2{ width: 64px; }
+#newPop .np-tab input[type=text].np-w3{ width: 170px; }
+#newPop .np-tab .np-rx{ text-align: right; }
+#newPop .np-tab .np-rx .nico{ float: none; }
 .scB #physStage.antwiring .pport.sadd:not(.adrop){ opacity: .3; }
 .scB path.lk.loose{ stroke-dasharray: none; }
 .scB path.lk.loose.new{ stroke: var(--c-ok2); }
@@ -828,3 +848,5 @@ button.sm{ padding:3px 9px; font-size:12px }
 #bbeqSec .toolbar label{display:flex;gap:6px;align-items:center;font-size:13px}
 /* campinho discreto "colar resposta ⌃V" do modo manual (sem helper) — abas 6, RET e 7 */
 .paste-in{font-family:inherit;width:150px;max-width:40vw;font-size:12px;padding:4px 8px;border:1px solid var(--c-border);border-radius:6px;background:var(--c-surface);color:var(--c-text);font-weight:400}
+#newPop .nico{ display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 18px; margin-left: 4px; border-radius: 4px; cursor: pointer; font-size: 12px; color: var(--c-muted); }
+#newPop .nico.nundo:hover{ color: #fff; background: var(--c-danger); }
