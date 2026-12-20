@@ -1904,6 +1904,7 @@
       return REGS;
     },
     blocksShot: blocksShot,
+    framePrint: framePrint, // borda 2¼ pt + sombra leve: a aba 2 usa no "Copiar imagem"
     logoReady: function () {
       return LOGO_OK;
     },

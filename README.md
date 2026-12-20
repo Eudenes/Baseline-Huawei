@@ -652,7 +652,8 @@ licença → Mauricio Parussini · log → Marco Fiorani · CDD + BULKLOAD → V
   **Voltar ao texto original** apaga o modelo salvo.
 - Prints no e-mail saem com **borda cinza de 2¼ pt** (3 px) e **sombra externa leve, deslocada para baixo e à direita** (v8.34),
   no estilo básico de imagem do Outlook. A moldura é gravada no próprio PNG (o Outlook não desenha sombra de CSS), então vale
-  na prévia, no Copiar para o Outlook e no print copiado sozinho.
+  na prévia, no Copiar para o Outlook e no print copiado sozinho. O **Copiar imagem** da aba 2 · Status do site sai com a mesma
+  moldura (v8.35).
 - Tudo fica na planilha do histórico (aba `mail_regionais`) e vale para **todos** os computadores; cópia no navegador
   (`docMail.regs.v1`) se a planilha estiver fora. As regionais do código (`REGIONAIS` em `js/doc_mail.js`) são só o
   ponto de partida.

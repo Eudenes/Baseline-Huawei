@@ -2673,6 +2673,7 @@
     };
     var blob = D.logoReady().then(function () {
       var t = D.blocksShot(title, S.site || "—", blocks.length ? blocks : [{ t: "text", s: "Sem dados." }], badge);
+      if (D.framePrint) t = D.framePrint(t); // mesma moldura dos prints do e-mail (borda 2¼ pt + sombra leve)
       return new Promise(function (r) {
         t.c.toBlob(r, "image/png");
       });
