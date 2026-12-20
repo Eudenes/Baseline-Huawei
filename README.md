@@ -309,6 +309,14 @@ quem apontava para ele vai junto) e **✕** desfaz (em cascata: tirar a RRU tira
   da lista a partir da escolhida, com as mesmas portas (R0A/R0B…), ID e nome +1 (e o SECTOREQM junto, se marcado). SECTOREQM: um por
   SECTOR da lista a partir do escolhido, com as portas dele (ID = o do SECTOR quando livre). **Criar e seguir →** já abre o passo
   seguinte com a mesma quantidade. Item que não dá (faltou porta/RRU/SECTOR) fica vermelho na lista e o Criar não libera.
+- **Série editável** (v8.39): na lista **Vai criar**, as linhas 2 em diante vêm preenchidas e aceitam edição (RRU: porta, SRN, RCN,
+  TX/RX, nome; SECTOR: ID, nome, RRU e portas; SECTOREQM: ID, SECTOR e portas). O que foi editado vale só naquela linha (↺ volta ao
+  automático) e as linhas seguintes recalculam a partir dela. Ex.: RRU 4T4R com 2 setores — escolha a mesma RRU na linha 2 do SECTOR e
+  ela já pega as portas que sobraram (R0A/R0C → R0B/R0D); a linha 3 segue para a próxima RRU.
+- **← Voltar** (v8.39): no "Criar e seguir", o título mostra a trilha (RRU ✓ › SECTOR ✓ › células) e o botão **← Voltar: <passo>** desfaz
+  o que foi criado no passo anterior e reabre o formulário dele como estava, para corrigir e criar de novo.
+- **Ctrl+Z / Ctrl+Y** (v8.39): com a aba 6 na tela e fora de campos de texto, desfaz/refaz as edições da aba (objetos novos, troca de
+  portas, chains, nomes de RRU, lixeira e reset), até 80 passos. Dentro de um campo, vale o desfazer normal do navegador.
 - **Janelinha móvel e redimensionável** (v8.38): arraste pela barra do título para tirá-la da frente do diagrama; puxe o canto ↘ para
   alargar para o lado e para baixo. Posição e tamanho ficam guardados para o mesmo tipo
   enquanto a página estiver aberta, e a janelinha sobe sozinha para o botão Criar não sair da tela.
