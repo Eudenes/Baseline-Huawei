@@ -309,7 +309,8 @@ quem apontava para ele vai junto) e **✕** desfaz (em cascata: tirar a RRU tira
   da lista a partir da escolhida, com as mesmas portas (R0A/R0B…), ID e nome +1 (e o SECTOREQM junto, se marcado). SECTOREQM: um por
   SECTOR da lista a partir do escolhido, com as portas dele (ID = o do SECTOR quando livre). **Criar e seguir →** já abre o passo
   seguinte com a mesma quantidade. Item que não dá (faltou porta/RRU/SECTOR) fica vermelho na lista e o Criar não libera.
-- **Janelinha redimensionável**: puxe o canto ↘ para alargar para o lado e para baixo; o tamanho fica guardado para o mesmo tipo
+- **Janelinha móvel e redimensionável** (v8.38): arraste pela barra do título para tirá-la da frente do diagrama; puxe o canto ↘ para
+  alargar para o lado e para baixo. Posição e tamanho ficam guardados para o mesmo tipo
   enquanto a página estiver aberta, e a janelinha sobe sozinha para o botão Criar não sair da tela.
 - **+ Células (LTE / NB-IoT)** (v8.36): várias de uma vez, numa tabela (uma linha por célula). Com o eRPD, a tabela já vem com as
   células do site que ainda não existem (LTE primeiro, depois NB-IoT); **Puxar as que faltam** junta de novo. Acima da tabela, duas

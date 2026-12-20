@@ -6514,7 +6514,8 @@
     if (r.right > window.innerWidth - 8) pop.style.left = Math.max(8, window.innerWidth - r.width - 8) + "px";
   }
   // fecha a janelinha lembrando o tamanho que a pessoa deixou (canto ↘) para o mesmo tipo
-  var npSize = {};
+  var npSize = {},
+    npPos = {}; // tamanho (canto ↘) e posição (arrastada pelo título) por tipo de janelinha
   function npHide() {
     var pop = $("newPop");
     if (!pop) return;
@@ -6532,6 +6533,28 @@
       document.body.appendChild(pop);
       document.addEventListener("keydown", function (e) {
         if (e.key === "Escape" && !pop.hidden) npHide();
+      });
+      // arrastar pela barra do título para tirar a janelinha da frente do diagrama (a posição fica guardada para o mesmo tipo)
+      pop.addEventListener("pointerdown", function (e) {
+        var hd = e.target.closest(".np-hd");
+        if (!hd || e.target.closest("button,select,input") || e.button !== 0) return;
+        var r0 = pop.getBoundingClientRect(),
+          dx = e.clientX - r0.left,
+          dy = e.clientY - r0.top;
+        e.preventDefault();
+        pop.classList.add("np-drag");
+        function mv(ev) {
+          pop.style.left = Math.max(0, Math.min(window.innerWidth - 60, ev.clientX - dx)) + "px";
+          pop.style.top = Math.max(0, Math.min(window.innerHeight - 40, ev.clientY - dy)) + "px";
+        }
+        function up() {
+          pop.classList.remove("np-drag");
+          document.removeEventListener("pointermove", mv);
+          document.removeEventListener("pointerup", up);
+          if (np) npPos[np.t] = { l: pop.style.left, t: pop.style.top };
+        }
+        document.addEventListener("pointermove", mv);
+        document.addEventListener("pointerup", up);
       });
       if (window.ResizeObserver) new ResizeObserver(npFit).observe(pop); // puxou o canto ↘ além da tela: sobe a janelinha
       pop.addEventListener("input", npInput);
@@ -6610,6 +6633,10 @@
           : { left: (window.innerWidth - w) / 2, top: 80, bottom: 80, right: 0 };
     pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + "px";
     pop.style.top = Math.max(8, Math.min(window.innerHeight - hh - 8, r.bottom + 6)) + "px";
+    if (npPos[t]) {
+      pop.style.left = npPos[t].l;
+      pop.style.top = npPos[t].t;
+    }
     npFit();
     var f1 = pop.querySelector(".np-bd select, .np-bd input");
     if (f1) f1.focus();
