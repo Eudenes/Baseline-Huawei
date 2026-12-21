@@ -288,6 +288,14 @@ desfaz; entra no histórico como `__rmv`). Script, depois das outras edições d
 
 Cada aba lembra onde estava rolada: ao voltar para ela a página abre no mesmo ponto (a aba 11 · Relatórios continua abrindo no topo).
 
+## Copiar comandos e colar resposta na aba 5 · Placas & Células (v8.40)
+
+Abaixo dos contadores da aba 5: **📋 Copiar comandos** copia toda a leitura que a aba usa (Rodada 1 de placas, BASEBANDEQM, BBP, células
+LTE/NB-IoT/UMTS/NR, RRU, setores, RHUB + a Rodada 2 do site: BRDMFRINFO, BASEBANDEQM por ID, ULOCELL…), para rodar no cliente MML na mão.
+Cole a saída do MAE (Ctrl+V) no campinho **colar resposta ⌃V**: as respostas trocam na coleta e **todas as abas** que usam esses
+comandos são reprocessadas (Placas & Células, Conexão física, Potência, Inter-Freq & CA, Status…), como no ⟳ Atualizar do MAE.
+Pode colar só parte (ex.: só o LST RRU): o resto da coleta fica como estava.
+
 ## Criar objetos novos (aba Conexão física, v8.32)
 
 No pé de cada coluna do diagrama há um **+**: **+ BBP**, **+ RRU**, **+ SECTOR**, **+ SECTOREQM** e **+ Célula LTE**. O clique abre

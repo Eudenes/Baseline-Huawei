@@ -1441,6 +1441,8 @@
       });
   }
   manBind("pwCopyCmds", "pwPasteIn", "pwRereadSt", window.TB_MANUAL.pwCmds, window.TB_MANUAL.pwApply);
+  // Placas & Células (aba 5): mesma lista da Conexão física (Rodada 1 de placas/RRU/setores/células + Rodada 2); colar reprocessa todas as abas
+  manBind("plCopyCmds", "plPasteIn", "plPasteSt", window.TB_MANUAL.physCmds, window.TB_MANUAL.fullApply);
   // Conexão física: depois de colar, as edições pendentes da aba saem (o site já está com elas, como no ⟳ Atualizar do MAE)
   manBind("physCopyCmds", "physPasteIn", "physRefreshSt", window.TB_MANUAL.physCmds, function (t) {
     var r = window.TB_MANUAL.fullApply(t);

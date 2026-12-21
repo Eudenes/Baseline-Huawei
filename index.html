@@ -412,6 +412,10 @@ c="width=1280, initial-scale="+(Math.round(sw/1280*1000)/1000)+", minimum-scale=
       <div class="status-chip"><strong id="statCellsLinked">0</strong>células vinculadas</div>
       <div class="status-chip warn"><strong id="statCellsOrphan">0</strong>células sem placa</div>
   </div>
+  <div class="navbar u-mt-8">
+      <button class="ghost" type="button" id="plCopyCmds" title="Copia todos os comandos de leitura desta aba (Rodada 1 de placas, RRU, setores e células + Rodada 2: BRDMFRINFO, BASEBANDEQM, ULOCELL…) para rodar no cliente MML na mão, sem o helper">📋 Copiar comandos</button><input type="text" id="plPasteIn" class="paste-in" spellcheck="false" placeholder="colar resposta ⌃V" title="Clique aqui e cole (Ctrl+V) a saída do MAE: troca essas respostas na coleta e atualiza esta aba e as outras que usam os mesmos comandos">
+      <span class="muted u-fs-12" id="plPasteSt"></span>
+  </div>
   <section class="result">
     <h2>Resultado consolidado</h2>
     <p class="instr">Uma linha por Baseband Equipment × célula; quando o baseband tem mais de uma placa, as posições, modelos e descrições aparecem juntos na mesma linha (separados por <strong>+</strong>). Clique numa cor da legenda para ver só aquele baseband. As demais colunas vão para a planilha exportada.</p>
@@ -1307,7 +1311,7 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
 <script src="js/relatorios_fonte.js?v=20261210c"></script>
 <script src="js/pw_hw.js?v=20261215f"></script>
 <script src="js/potencia.js?v=20261215f"></script>
-<script src="js/entrada.js?v=20261219a"></script>
+<script src="js/entrada.js?v=20261221a"></script>
 
 <script src="js/documentacao.js?v=20261210c"></script>
 <script src="js/editor_modal.js?v=20261210c"></script>
