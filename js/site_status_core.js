@@ -23,7 +23,7 @@
     { key: "uecnt", cmd: "DSP CELLUECNT:;" },
     { key: "nrue", cmd: "DSP NRCELLUENUMBER:;" },
     { key: "vswr", cmd: "DSP VSWR:;" },
-    { key: "clk", cmd: "DSP CLKSTAT:;", dyn: true }, // a tela troca por DSP CLKSTAT:SRN=0,SN=<slot da placa de controle>;
+    { key: "clk", cmd: "DSP CLKSTAT:SRN=0,SN=7;", dyn: true }, // sempre com a placa: padrão UMPT no slot 7; a tela troca pelo slot achado no DSP BRD
     { key: "gnss", cmd: "DSP GNSS:;" },
     { key: "ret", cmd: "DSP RET:;" },
     { key: "retsub", cmd: "DSP RETSUBUNIT:;" },

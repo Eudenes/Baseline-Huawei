@@ -446,10 +446,11 @@
           try {
             var C = window.SITE_STATUS_CORE,
               mb = C.mainBoard(C.build({ "DSP BRD:;": x }).hw);
-            if (mb) {
-              cmds.push("DSP CLKSTAT:SRN=" + mb.srn + ",SN=" + mb.slot + ";");
-              log("DSP CLKSTAT entra na Rodada 1 com a placa de controle (SRN=" + mb.srn + ", SN=" + mb.slot + ").", "in");
-            }
+            // sem placa de controle reconhecida no DSP BRD: usa o padrão SRN=0,SN=7 (UMPT) — nunca sem a placa
+            var srn = mb ? mb.srn : "0",
+              sn = mb ? mb.slot : "7";
+            cmds.push("DSP CLKSTAT:SRN=" + srn + ",SN=" + sn + ";");
+            log("DSP CLKSTAT entra na Rodada 1 com a placa de controle (SRN=" + srn + ", SN=" + sn + (mb ? "" : ", padrão") + ").", "in");
           } catch (e) {
             console.warn("[CLKSTAT]", e);
           }

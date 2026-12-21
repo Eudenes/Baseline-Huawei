@@ -714,7 +714,7 @@
       })[0] || mpts[0];
     // já veio na Rodada 1 (o Executar no MAE acrescenta depois do DSP BRD)? então não repete na Rodada 2
     var clkInR1 = /%%(?:\/\*\d+\*\/)?\s*DSP CLKSTAT:\s*SRN/i.test($("in1").value || "");
-    var clkCmds = mpt && !clkInR1 ? ["DSP CLKSTAT:SRN=" + mpt.srn + ",SN=" + mpt.slot + ";"] : [];
+    var clkCmds = clkInR1 ? [] : ["DSP CLKSTAT:SRN=" + (mpt ? mpt.srn : "0") + ",SN=" + (mpt ? mpt.slot : "7") + ";"]; // sem MPT no DSP BRD: padrão slot 7
     // LST SECTOR aberto por setor: traz as portas de antena (RRU/porta) e os SECTOREQMs de cada SECTOR
     var secCmds = (found.sector || [])
       .map(function (r) {

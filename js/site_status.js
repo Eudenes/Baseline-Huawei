@@ -758,7 +758,7 @@
   // ---------------------------------------------------------------- leitura no MAE
   var LINK =
     ' na <a data-goto="in" style="cursor:pointer;color:inherit;font-weight:700;text-decoration:underline">aba 1 · Executar no MAE</a> — esta aba tenta de novo sozinha.';
-  // DSP CLKSTAT precisa da placa de controle: usa o slot achado no DSP BRD (1ª leitura vai sem parâmetro)
+  // DSP CLKSTAT precisa da placa de controle: usa o slot achado no DSP BRD (antes disso, o padrão SRN=0,SN=7 da UMPT)
   function dynCmd(c, site) {
     return c.key === "clk" && S.mainSlot[site] ? "DSP CLKSTAT:" + S.mainSlot[site] + ";" : c.cmd;
   }
@@ -806,15 +806,11 @@
     if (!S.model) renderAll();
     var t0 = Date.now();
     try {
-      // DSP CLKSTAT sem a placa de controle dá erro: na 1ª leitura fica para depois do DSP BRD (2ª chamada logo abaixo)
+      // 1ª leitura: DSP CLKSTAT vai com o padrão SRN=0,SN=7; se o DSP BRD mostrar a placa de controle em outro slot, repete logo abaixo
       var clkLater =
         !S.mainSlot[site] &&
         cmds.some(function (c) {
           return c.key === "clk";
-        });
-      if (clkLater)
-        cmds = cmds.filter(function (c) {
-          return c.key !== "clk";
         });
       var r = await M.api("/run", {
         ne: site,
@@ -853,7 +849,8 @@
       rebuild(true);
       var mb = C.mainBoard(S.model.hw);
       if (mb) S.mainSlot[site] = "SRN=" + mb.srn + ",SN=" + mb.slot;
-      if (clkLater && S.mainSlot[site] && site === S.site) {
+      if (clkLater && S.mainSlot[site] && S.mainSlot[site] !== "SRN=0,SN=7" && site === S.site) {
+        delete resp["DSP CLKSTAT:SRN=0,SN=7;"]; // a leitura no slot padrão não vale: a placa de controle está em outro slot
         var ck = "DSP CLKSTAT:" + S.mainSlot[site] + ";",
           r2 = await M.api("/run", { ne: site, cmds: [ck], stopOnError: false });
         (Array.isArray(r2) ? r2 : []).forEach(function (x) {
@@ -2026,7 +2023,7 @@
     if (e.target && e.target.id === "ssCopyCmds")
       copyTxt(
         C.CMDS.map(function (c) {
-          return c.cmd;
+          return c.dyn ? dynCmd(c, S.site) : c.cmd; // DSP CLKSTAT com a placa de controle achada (ou o padrão SN=7)
         }).join("\n"),
         e.target
       );

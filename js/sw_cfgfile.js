@@ -88,7 +88,7 @@
       "DSP VSWR:;",
       "DSP SFP:;",
       "DSP CPRIPORT:;",
-      "DSP CLKSTAT:SN=7;",
+      "DSP CLKSTAT:SRN=0,SN=7;", // sempre com a placa de controle (UMPT no slot 7)
       "LST CNOPERATORTA:;",
       "LST CNOPERATOR:;",
       "LST ENODEBFUNCTION:;",
@@ -126,7 +126,7 @@
       "DSP RRUCHAIN:;",
       "DSP VSWR:;",
       "DSP CPRIPORT:;",
-      "DSP CLKSTAT:SN=7;",
+      "DSP CLKSTAT:SRN=0,SN=7;", // sempre com a placa de controle (UMPT no slot 7)
       "LST ETHPORT:;",
       "LST DEVIP:;",
       "LST VLANMAP:;",

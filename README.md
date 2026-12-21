@@ -288,6 +288,13 @@ desfaz; entra no histórico como `__rmv`). Script, depois das outras edições d
 
 Cada aba lembra onde estava rolada: ao voltar para ela a página abre no mesmo ponto (a aba 11 · Relatórios continua abrindo no topo).
 
+## DSP CLKSTAT sempre com a placa (v8.41)
+
+O `DSP CLKSTAT` sem a placa dá erro, então em todas as abas ele sai no mesmo formato, com a placa de controle:
+`DSP CLKSTAT:SRN=<srn>,SN=<slot>;`. O slot vem do DSP BRD (UMPT/LMPT/WMPT/GTMU); sem placa de controle reconhecida, usa o padrão
+`SRN=0,SN=7` (UMPT no slot 7). Vale para a Rodada 1 do Executar no MAE, a Rodada 2 (abas 5 e 6), o Status do site (aba 2, inclusive o
+Copiar comandos; se o DSP BRD mostrar a UMPT em outro slot, ele relê no slot certo) e as listas de log da aba 3 (antes `SN=7` sem SRN).
+
 ## Copiar comandos e colar resposta na aba 5 · Placas & Células (v8.40)
 
 Abaixo dos contadores da aba 5: **📋 Copiar comandos** copia toda a leitura que a aba usa (Rodada 1 de placas, BASEBANDEQM, BBP, células
