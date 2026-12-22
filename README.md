@@ -288,6 +288,31 @@ desfaz; entra no histórico como `__rmv`). Script, depois das outras edições d
 
 Cada aba lembra onde estava rolada: ao voltar para ela a página abre no mesmo ponto (a aba 11 · Relatórios continua abrindo no topo).
 
+## Aba 17 · Edição de site (v8.42)
+
+Editor do XML de configuração do site (o **CFGDATA.XML** exportado do MAE), no arranjo do Planned Area Portal:
+
+- **Abrir**: 📂 Abrir XML… ou **arraste o arquivo** para a aba. Lê arquivos grandes (35 MB abre em ~1 s). Mostra se o CRC do arquivo confere.
+- **Sites (últimos 20)**: cada XML aberto fica guardado no navegador (IndexedDB) com as mudanças; clique para reabrir, ✕ tira do histórico.
+- **Object Group** (árvore das MOs por seção NODE / eNodeB / gNodeB e pelos grupos da base MML) e **Pesquisa** (por atributo e/ou por objeto,
+  pelo nome do XML ou pela descrição da base da aba 16 — ex.: "pci", "Earfcn", "NCell"); clicar no resultado abre a MO e vai até a coluna.
+- **Grade da MO** (abas em cima, como no MAE): coluna com descrição + nome do XML, enum mostrado pelo rótulo (False/Normal/15M…), switches
+  (bits) pelos itens ligados. Clique no cabeçalho ordena; a linha de filtro filtra (contém; `=valor` filtra exato). Duplo clique, Enter ou
+  começar a digitar edita; enum abre a lista; switch abre as caixinhas. Shift/arrastar seleciona um bloco; **Ctrl+C** copia.
+- **Colar (Ctrl+V)** do Excel (TAB entre colunas) ou do Notepad++ (uma linha por linha): começa na célula clicada e cada linha colada cai
+  numa linha da grade (sobrou linha: ignorada e avisada). Um valor só com várias células marcadas preenche todas. Enum aceita o rótulo
+  (True/False, 15M…) ou o número; switch aceita o número, `A:On;B:Off` ou `A-1&B-0`.
+- **Sem Save**: cada mudança grava sozinha. **↶ Desfazer / ↷ Refazer** (Ctrl+Z / Ctrl+Y), até 500 passos (uma colagem = um passo).
+  Célula mudada fica amarela, linha nova verde, linha apagada riscada.
+- **+ Adicionar** copia a linha selecionada (ou a última) — troque a chave; **Apagar** usa as caixinhas (ou a linha da célula ativa).
+- **MOs ligadas** (embaixo): as MOs da mesma seção com a mesma chave (ex.: LocalCellId) filtradas pela linha escolhida em cima, também editáveis.
+- **⬇ Gerar XML**: aplica as mudanças direto no texto original (o resto sai byte a byte igual, com CRLF), atualiza o comentário do
+  enum/switch e recalcula o **CRC (SHA-256)** como a aba 14; "FID novo" grava um FID novo no cabeçalho. Sai `<arquivo>_editado.XML`.
+- **✓ Conferir**: CRC do XML novo, XML bem formado, valores mudados × faixas/enums da base MML e chave repetida nas MOs com linha nova.
+  A conferência de dependências entre MOs é a do MAE: importar na Planned Area e rodar **Check NE Data**.
+- Listas dentro de atributo (SECTOREQMANTENNA, SectorEqmRef…) aparecem resumidas e são só leitura nesta versão. MOs do gNodeB não têm base
+  MML na aba 16 (rótulos vêm só dos comentários do XML).
+
 ## DSP CLKSTAT sempre com a placa (v8.41)
 
 O `DSP CLKSTAT` sem a placa dá erro, então em todas as abas ele sai no mesmo formato, com a placa de controle:

@@ -51,6 +51,7 @@ c="width=1280, initial-scale="+(Math.round(sw/1280*1000)/1000)+", minimum-scale=
     <button type="button" class="app-tab" role="tab" id="tab-s4g" aria-controls="pane-s4g" aria-selected="false"><span class="tn">14</span>3G/4G puro → SRAN<span class="bdg" id="bdg-s4g"></span></button>
     <button type="button" class="app-tab" role="tab" id="tab-eng" aria-controls="pane-eng" aria-selected="false"><span class="tn">15</span>ENG-SI<span class="bdg" id="bdg-eng"></span></button>
     <button type="button" class="app-tab" role="tab" id="tab-mml" aria-controls="pane-mml" aria-selected="false"><span class="tn">16</span>Comandos MML<span class="bdg" id="bdg-mml"></span></button>
+    <button type="button" class="app-tab" role="tab" id="tab-ed" aria-controls="pane-ed" aria-selected="false"><span class="tn">17</span>Edição de site<span class="bdg" id="bdg-ed"></span></button>
     <button type="button" id="sideToggle" title="Recolher / expandir as abas"><span class="sti">«</span><span class="stl">Recolher abas</span></button>
   </nav>
 </header>
@@ -1287,6 +1288,7 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
 <!-- ================= ABA 14 — ENG-SI: banco de IPs TIM/VIVO (conteúdo montado por js/engsi.js) — não existe aba 13 ================= -->
 <div class="pane scB" id="pane-eng" role="tabpanel" aria-labelledby="tab-eng" hidden></div>
 <div class="pane scB" id="pane-mml" role="tabpanel" aria-labelledby="tab-mml" hidden></div>
+<div class="pane scB" id="pane-ed" role="tabpanel" aria-labelledby="tab-ed" hidden></div>
 
 </main>
 
@@ -1311,7 +1313,7 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
 <script src="js/relatorios_fonte.js?v=20261210c"></script>
 <script src="js/pw_hw.js?v=20261215f"></script>
 <script src="js/potencia.js?v=20261215f"></script>
-<script src="js/entrada.js?v=20261221a"></script>
+<script src="js/entrada.js?v=20261222a"></script>
 
 <script src="js/documentacao.js?v=20261210c"></script>
 <script src="js/editor_modal.js?v=20261210c"></script>
@@ -1335,6 +1337,8 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
 <script src="js/sran20.js?v=20261219a"></script>
 <script src="js/cfg_inspect.js?v=20261210c"></script>
 <script src="js/sran_conv.js?v=20261210c"></script>
+<script src="js/site_edit_core.js?v=20261222a"></script>
+<script src="js/site_edit.js?v=20261222a"></script>
 <script src="js/sran_3g_model.js?v=20261210c"></script>
 <script src="js/sran_3g.js?v=20261219b"></script>
 <script src="js/engsi_core.js?v=20261210c"></script>

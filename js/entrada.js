@@ -11,7 +11,7 @@
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
     });
   };
-  var TABS = ["in", "st", "sw", "ca", "pl", "ph", "pw", "bl", "doc", "rs", "rs4g", "s20", "s4g", "eng", "mml"];
+  var TABS = ["in", "st", "sw", "ca", "pl", "ph", "pw", "bl", "doc", "rs", "rs4g", "s20", "s4g", "eng", "mml", "ed"];
   // IMPEDITIVO — a aba de número 13 NUNCA pode existir (a numeração pula do 12 para o 14).
   // Se alguém criar uma aba com o número 13, ela é retirada da tela e aparece um aviso vermelho.
   (function () {
@@ -184,6 +184,7 @@
     if (t === "rs4g" && window.RS4G) window.RS4G.onShow();
     if (t === "eng" && window.ENGSI) window.ENGSI.onShow();
     if (t === "st" && window.SITE_STATUS) window.SITE_STATUS.onShow();
+    if (t === "ed" && window.SITE_EDIT) window.SITE_EDIT.onShow();
     var tip = $("tip");
     if (tip) tip.style.display = "none";
     if (prev && prev !== t) cascata($("pane-" + t));
