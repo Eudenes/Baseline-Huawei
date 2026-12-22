@@ -180,6 +180,7 @@
           if (!m) return;
           var k = m[2],
             o = by[k] || (by[k] = { d: "", g: "", p: {}, pr: 9 });
+          if (m[1] === "ADD") o.add = true; // MO criada por ADD (as sem ADD nascem sozinhas com o objeto pai)
           if (pri[m[1]] < o.pr) {
             o.pr = pri[m[1]];
             o.d = String(c.d || "").replace(/^(Add|Set|Modify|List|Display)\s+/i, "");
@@ -442,6 +443,10 @@
       }
       var e = S.ed.vals[a.vs];
       return e ? e.v : a.v;
+    }
+    if (r.a.link && col === r.a.lk) {
+      var P = addById(r.a.link); // MO automática da Cell nova: a chave segue a da Cell
+      return P ? rawOf({ a: P }, col) : "";
     }
     if (Object.prototype.hasOwnProperty.call(r.a.vals, col)) {
       var nv = r.a.vals[col];
@@ -1200,7 +1205,13 @@
       isNew: function (r) {
         return !!r.a;
       },
-      set: setCell
+      set: function (r, n, raw, ch) {
+        if (r.a && r.a.link && n === r.a.lk) {
+          flash("Esta linha nasceu com a Cell nova: a chave (" + n + ") segue a da Cell — mude lá.");
+          return false;
+        }
+        return setCell(r, n, raw, ch);
+      }
     };
   }
   // elementos de um atributo lista da linha escolhida em cima (como o "Sector Equipment Antenna" do MAE)
@@ -1702,6 +1713,19 @@
       inp.addEventListener("blur", function () {
         fin(true);
       });
+      // colar várias linhas/colunas com a célula em edição: sai da edição e cola na grade a partir desta célula
+      inp.addEventListener("paste", function (e) {
+        var t = (e.clipboardData || window.clipboardData).getData("text"),
+          t2 = t.replace(/(\r?\n)+$/, "");
+        if (/[\t\r\n]/.test(t2)) {
+          e.preventDefault();
+          fin(false);
+          g.paste(t);
+        } else if (t2 !== t && inp.setRangeText) {
+          e.preventDefault(); // 1 célula do Excel vem com quebra no fim
+          inp.setRangeText(t2, inp.selectionStart, inp.selectionEnd, "end");
+        }
+      });
       if (inp.tagName === "SELECT")
         inp.addEventListener("change", function () {
           fin(true);
@@ -1724,16 +1748,20 @@
       if (M2.length === 1 && M2[0].length === 1 && rg && (rg.r1 > rg.r0 || rg.c1 > rg.c0)) {
         for (var i = rg.r0; i <= rg.r1; i++) for (var j = rg.c0; j <= rg.c1; j++) put(i, j, M2[0][0]);
       } else {
+        // começa no canto de cima à esquerda do bloco marcado (marcou a coluna de baixo para cima também vale)
+        var r0 = rg ? rg.r0 : g.sel.r,
+          c0 = rg ? rg.c0 : g.sel.c;
         M2.forEach(function (row, di) {
-          var i = g.sel.r + di;
+          var i = r0 + di;
           if (i >= g.view.length) {
             extra++;
             return;
           }
           row.forEach(function (v, dj) {
-            put(i, g.sel.c + dj, v);
+            put(i, c0 + dj, v);
           });
         });
+        g.sel = { r: r0, c: c0 };
       }
       function put(i, j, v) {
         var r = g.view[i],
@@ -2145,6 +2173,77 @@
   };
 
   // ---------------------------------------------------------------- adicionar / apagar linhas
+  // ---------------------------------------------------------------- MOs que nascem com a célula
+  // Ao criar/apagar uma Cell (LTE), NRCell ou NRDUCell, as MOs de parâmetro da célula (CellAlgoSwitch, CellDrxPara…) vão junto,
+  // como o eNodeB/gNodeB faz no ADD CELL. Critério (a confirmar no MAE): mesma seção, 1º atributo = chave da célula,
+  // o mesmo nº de instâncias (≥ 1; ex.: 1 por QCI) em TODAS as células do XML e sem comando ADD na base MML
+  // (só SET/MOD/LST = criada sozinha). Copia todas as instâncias da célula modelo.
+  var CELL_MOS = ["Cell", "NRCell", "NRDUCell"];
+  function isCellMo(ci) {
+    var C = S.M.cls[ci];
+    return CELL_MOS.indexOf(C.name) >= 0 && S.M.secs[C.sec].type !== "NODE";
+  }
+  // kv = valor da chave da célula modelo → { auto: [{ci, insts}], addMos: [nomes com ADD que têm essa chave], partial: [nomes só em parte das células] }
+  function cellFamily(ci, kv) {
+    var C = S.M.cls[ci],
+      key = clsInfo(ci).key,
+      cells = liveInsts(C).map(function (i) {
+        return String(at(i).map[key] ? at(i).map[key].v : "");
+      }),
+      out = { auto: [], addMos: [], partial: [] };
+    S.M.cls.forEach(function (C2) {
+      if (C2 === C || C2.sec !== C.sec) return;
+      var L = liveInsts(C2);
+      if (!L.length) return;
+      var f = at(L[0]).arr[0];
+      if (!f || f.n !== key) return;
+      var cnt = {},
+        mine = [];
+      L.forEach(function (i) {
+        var a = at(i).map[key],
+          v = a ? String(a.v) : "";
+        cnt[v] = (cnt[v] || 0) + 1;
+        if (v === String(kv)) mine.push(i);
+      });
+      var bm = baseMo(C2.i);
+      if (!bm || bm.add) {
+        if (mine.length) out.addMos.push(C2.name);
+        return;
+      }
+      var same = cells.every(function (v) {
+        return cnt[v] && cnt[v] === cnt[cells[0]];
+      });
+      if (!same || !mine.length) {
+        if (
+          mine.length ||
+          cells.some(function (v) {
+            return cnt[v];
+          })
+        )
+          out.partial.push(C2.name);
+        return;
+      }
+      out.auto.push({ ci: C2.i, insts: mine });
+    });
+    return out;
+  }
+  // aviso curto: o que ficou de fora (lista completa no console)
+  function famNote(fam) {
+    function few(L) {
+      return L.slice(0, 5).join(", ") + (L.length > 5 ? "…" : "");
+    }
+    if (fam.addMos.length || fam.partial.length) console.info("Aba 17 · MOs de célula de fora:", fam);
+    return (
+      (fam.addMos.length ? " · " + fam.addMos.length + " com ADD próprio ficaram de fora (" + few(fam.addMos) + ")" : "") +
+      (fam.partial.length ? " · " + fam.partial.length + " só em parte das células ficaram de fora (" + few(fam.partial) + ")" : "")
+    );
+  }
+  function famCount(fam) {
+    return fam.auto.reduce(function (n, x) {
+      return n + x.insts.length;
+    }, 0);
+  }
+
   $("seAdd").onclick = function () {
     if (S.cur < 0) return flash("Abra uma MO primeiro.");
     var C = S.M.cls[S.cur],
@@ -2163,38 +2262,92 @@
         }, 0) + 1,
       A = { id: id, ci: S.cur, tpl: tpl.s, vals: vals, cm: {} };
     S.ed.add.push(A);
-    commit([{ k: "n:" + id, b: undefined, a: JSON.parse(JSON.stringify(A)) }], "linha nova em " + C.name);
+    var ch = [{ k: "n:" + id, b: undefined, a: JSON.parse(JSON.stringify(A)) }],
+      fam = null;
+    // Cell nova: leva junto as MOs que nascem com a célula, copiadas da célula modelo
+    if (isCellMo(S.cur)) {
+      var key = clsInfo(S.cur).key,
+        kv = at(tpl).map[key] ? at(tpl).map[key].v : "";
+      fam = cellFamily(S.cur, kv);
+      fam.auto.forEach(function (x) {
+        x.insts.forEach(function (inst) {
+          var A2 = { id: ++id, ci: x.ci, tpl: inst.s, vals: {}, cm: {}, link: A.id, lk: key };
+          S.ed.add.push(A2);
+          ch.push({ k: "n:" + A2.id, b: undefined, a: JSON.parse(JSON.stringify(A2)) });
+        });
+      });
+    }
+    commit(ch, "linha nova em " + C.name);
     var idx = G.view.length - 1;
     G.view.forEach(function (r, i) {
       if (r.a && r.a.id === id) idx = i;
     });
     G.select(idx, 0);
     G.el.focus(); // já pode digitar a chave nova
-    flash("Linha nova (cópia da " + (base ? "selecionada" : "última") + "): troque a chave (" + clsInfo(S.cur).key + ") e o que precisar.");
+    flash(
+      "Linha nova (cópia da " +
+        (base ? "selecionada" : "última") +
+        "): troque a chave (" +
+        clsInfo(S.cur).key +
+        ") e o que precisar." +
+        (fam ? " " + famCount(fam) + " linhas de " + fam.auto.length + " MOs da célula foram junto (seguem a chave)." + famNote(fam) : "")
+    );
   };
   $("seDel").onclick = function () {
     var ks = Object.keys(G.pick);
     if (!ks.length && G.sel && G.view[G.sel.r]) ks = [rowKey(G.view[G.sel.r])];
     if (!ks.length) return flash("Marque as linhas (caixinha à esquerda) ou clique numa célula da linha.");
-    var ch = [];
+    var ch = [],
+      nAuto = 0,
+      note = "";
     ks.forEach(function (k) {
       if (k.charAt(0) === "o") {
         var s = k.slice(1);
-        if (!S.ed.del[s]) {
-          applyK("d:" + s, 1);
-          ch.push({ k: "d:" + s, b: undefined, a: 1 });
+        delO(s);
+        // Cell apagada: as MOs que nasceram com ela vão junto
+        if (isCellMo(S.cur)) {
+          var inst = S.M.cls[S.cur].insts.filter(function (x) {
+              return String(x.s) === s;
+            })[0],
+            key = clsInfo(S.cur).key,
+            fam = inst && at(inst).map[key] ? cellFamily(S.cur, at(inst).map[key].v) : null;
+          if (fam) {
+            fam.auto.forEach(function (x) {
+              x.insts.forEach(function (i) {
+                delO(String(i.s));
+              });
+            });
+            nAuto += famCount(fam);
+            note = famNote(fam);
+          }
         }
       } else {
         var A = addById(+k.slice(1));
         if (A) {
-          var cp = JSON.parse(JSON.stringify(A));
-          applyK("n:" + A.id, undefined);
-          ch.push({ k: "n:" + A.id, b: cp, a: undefined });
+          delA(A);
+          S.ed.add
+            .filter(function (x) {
+              return x.link === A.id;
+            })
+            .forEach(function (x) {
+              delA(x);
+              nAuto++;
+            });
         }
       }
     });
+    function delO(s) {
+      if (S.ed.del[s]) return;
+      applyK("d:" + s, 1);
+      ch.push({ k: "d:" + s, b: undefined, a: 1 });
+    }
+    function delA(A) {
+      var cp = JSON.parse(JSON.stringify(A));
+      applyK("n:" + A.id, undefined);
+      ch.push({ k: "n:" + A.id, b: cp, a: undefined });
+    }
     G.pick = {};
-    commit(ch, ch.length + " linha(s) apagada(s)");
+    commit(ch, ks.length + " linha(s) apagada(s)" + (nAuto ? " + " + nAuto + " MOs da célula junto" + note : ""));
   };
   $("seClrF").onclick = function () {
     G.filt = {};
@@ -2204,6 +2357,14 @@
   $("seUndo").onclick = undo;
   $("seRedo").onclick = redo;
   // Ctrl+Z / Ctrl+Y com a aba na tela e fora de campos
+  // Ctrl+V com o foco fora da grade (clicou num botão, por exemplo): cola na grade de cima a partir da célula escolhida
+  document.addEventListener("paste", function (e) {
+    if (pane.hidden || !S.M || !G.sel) return;
+    var ae = document.activeElement;
+    if (ae && ae !== document.body && ae.tagName !== "BUTTON") return;
+    e.preventDefault();
+    G.paste((e.clipboardData || window.clipboardData).getData("text"));
+  });
   document.addEventListener("keydown", function (e) {
     if (pane.hidden || !S.M || !(e.ctrlKey || e.metaKey)) return;
     var ae = document.activeElement;
@@ -2226,7 +2387,17 @@
     return s;
   }
   function genXml() {
-    return X.build(S.M, S.ed, { fid: $("seFid").checked ? fid() : "", sha256: CV.sha256, latin1: CV.latin1 });
+    // MOs que nasceram com uma Cell nova: grava a chave da Cell nelas (se a Cell foi apagada, elas somem)
+    var ed = clone(S.ed);
+    ed.add = ed.add
+      .filter(function (A) {
+        return !A.link || addById(A.link);
+      })
+      .map(function (A) {
+        if (A.link) A.vals[A.lk] = rawOf({ a: addById(A.link) }, A.lk);
+        return A;
+      });
+    return X.build(S.M, ed, { fid: $("seFid").checked ? fid() : "", sha256: CV.sha256, latin1: CV.latin1 });
   }
   $("seGen").onclick = function () {
     if (!S.M) return flash("Abra o XML do site primeiro.");

@@ -309,6 +309,12 @@ Editor do XML de configuração do site (o **CFGDATA.XML** exportado do MAE), no
 - **Sem Save**: cada mudança grava sozinha. **↶ Desfazer / ↷ Refazer** (Ctrl+Z / Ctrl+Y), até 500 passos (uma colagem = um passo).
   Célula mudada fica amarela, linha nova verde, linha apagada riscada.
 - **+ Adicionar** copia a linha selecionada (ou a última) — troque a chave; **Apagar** usa as caixinhas (ou a linha da célula ativa).
+- **Cell nova leva as MOs da célula** (Cell LTE, NRCell, NRDUCell): o + Adicionar copia junto, da célula modelo, as MOs que nascem
+  sozinhas com a célula (CellAlgoSwitch, CellDrxPara, as por QCI…) e elas seguem a chave da Cell nova. Apagar uma Cell apaga essas também.
+  As MOs com ADD próprio (CellOp, EuCellSectorEqm, CellQciPara…) e as que só existem em parte das células ficam de fora (aviso na tela).
+  **Em teste**: conferir no MAE se o XML com a célula nova é aceito.
+- **Colar**: Ctrl+V com a célula clicada, com um bloco marcado (começa no canto de cima, mesmo marcado de baixo para cima) ou com a
+  célula em edição (sai da edição e cola na coluna). Ex.: copiar a coluna de nomes do Excel ou a lista do Notepad++ e colar em CellName.
 - **Painel de baixo (como no MAE)**: uma aba por atributo lista da MO (ex.: SECTOREQM → SECTOREQMANTENNA, SECTOR → SECTORANTENNA) com os
   elementos da linha escolhida em cima — editáveis, com **+ Adicionar** (cópia do elemento escolhido) e **Apagar** (a lista não pode ficar vazia).
   A última aba, **Outras MOs · mesma <chave>**, mostra as MOs da mesma seção com a mesma chave (ex.: tudo da LocalCellId escolhida).

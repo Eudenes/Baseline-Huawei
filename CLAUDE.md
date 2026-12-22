@@ -257,6 +257,15 @@ npx prettier@3.3.3 --check --print-width 140 --trailing-comma none --arrow-paren
 - ENG-SI solta na aba continua aceita e vale por cima do banco (conflitos aparecem no resumo).
 - O eRPD continua sendo arquivo.
 
+## Aba 17 · MOs que nascem com a célula (v8.45 — EM TESTE, revisar com o usuário)
+
+- `site_edit.js` › `cellFamily()`: ao adicionar/apagar Cell (LTE), NRCell ou NRDUCell, vão junto as MOs da mesma seção cujo 1º
+  atributo é a chave da célula, com o mesmo nº de instâncias em todas as células do XML e **sem comando ADD** na base `data/mml`
+  (só SET/MOD/LST = o eNodeB/gNodeB cria sozinho no ADD CELL). Linhas novas ligadas: `S.ed.add[i].link` (id da Cell nova) + `lk` (chave);
+  `genXml()` grava a chave da Cell nelas.
+- Ficam de fora (aviso na tela): MOs com ADD próprio (CellOp, EuCellSectorEqm, CellQciPara…) e as que só existem em parte das células.
+- O usuário vai testar no MAE (Check NE Data / importar o XML). Se o MAE reclamar, revisar o critério aqui — pergunte o resultado.
+
 ## Tabelas padrão (regra fixa, v7.42)
 
 - Toda tabela nova dentro de uma aba já ganha sozinha o padrão do `js/tabelas.js` (▾ ordenar/filtrar, Pesquisar/Copiar, largura de coluna, canto ↘). **Não** crie ordenação/filtro próprio — monte `<table>` com `<thead>` e uma célula por coluna em cada linha (colspan só na linha de aviso "nenhum dado").
