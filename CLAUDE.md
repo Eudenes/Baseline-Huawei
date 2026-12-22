@@ -59,7 +59,7 @@ Versões antigas ficam em `antigos/` (não usadas, não editar).
 | `js/engsi_core.js` / `js/engsi.js` | 780 / 2,2k | Aba 15 · leitor de ENG-SI sem DOM e tela do banco. `ENGSI_CORE`, `window.ENGSI` |
 | `js/mml.js` | 1k | Aba 16 · Comandos MML no arranjo do MAE, tela cheia: site + árvore à esquerda; Resposta/Histórico/Ajuda em cima (barra arrastável); editor (grade de parâmetros + SCRIPT editável ligado ao formulário, ▶ Executar) embaixo. Base única = `PARTS` (comm + enodeb + nodeb). `window.MML` |
 | `js/site_edit_core.js` / `js/site_edit.js` | 330 / 1,3k | Aba 17 · Edição de site: núcleo sem DOM (índice do CFGDATA.XML por posição de texto, atributos sob demanda, gera o XML novo por remendo + CRC SHA-256) e a tela (sites no IndexedDB `baselineHuawei.siteEdit`, Object Group/Pesquisa, grade editável com colar/desfazer). `SITE_EDIT_CORE`, `window.SITE_EDIT` |
-| `data/mml/<pasta>/` | enodeb, nodeb, comm (~4 MB + 38 MB) | Base de comandos RAN20 extraída do software da BTS: `index.json` (comandos/parâmetros) + `help/<id>.json` (ajuda). Gerada por `tools/mml_extract.py <arquivo.csp>[,<outro.csp>] <pasta>` — **não editar à mão** (COMM = `comm.csp,comm2.csp`) |
+| `data/mml/<pasta>/` | enodeb, nodeb, gnodeb, comm | Base de comandos RAN20 extraída do software da BTS: `index.json` (comandos/parâmetros) + `help/<id>.json` (ajuda). Gerada por `tools/mml_extract.py <arquivo.csp>[,<outro.csp>] <pasta>` — **não editar à mão** (COMM = `comm.csp,comm2.csp`; eNodeB = `rat_l.csp`, NodeB = `rat_u.csp`, gNodeB = `gNodeB.csp` com as partes .001/.002 juntadas). Enum/switch: `e`/`f` = opções; `ev`/`fv` = número real que o MAE grava (só quando não é a posição) |
 | `worker/index.js` + `wrangler.jsonc` + `.assetsignore` | 450 | **Login próprio no Cloudflare**: Worker na frente dos arquivos (`run_worker_first`), sessão 24 h; admins fixos no segredo `USERS`, demais usuários no KV `AUTH` (tela `/admin`), `/senha`, `/login?gerar`, `/login?diag`, `/logout`, `/whoami`. Sem login nada é servido |
 | `js/mobile.js` | 140 | CSS para telas ≤ 820 px (todas as abas) |
 | `tools/mml_helper_v2.py` | 1,4k | Helper local Python (HTTP 127.0.0.1:8765 → MAE TCP 31114). `VERSION = "3.8"` |
@@ -101,7 +101,7 @@ números antigos e não batem com a tela** — vale o `<span class="tn">` do bot
 | 12 | `s20` | New Site (planilha SRAN20) | `js/sran20.js` |
 | 14 | `s4g` | 3G/4G puro → SRAN | `js/sran_conv.js` + `js/sran_3g.js` + `js/cfg_inspect.js` |
 | 15 | `eng` | ENG-SI | `js/engsi_core.js` + `js/engsi.js` |
-| 16 | `mml` | Comandos MML (editor de comandos RAN20: eNodeB, NodeB e BBU/COMM; RNC quando houver o software) | `js/mml.js` + `data/mml/` (`tools/mml_extract.py`) |
+| 16 | `mml` | Comandos MML (editor de comandos RAN20: eNodeB, NodeB, gNodeB e BBU/COMM; RNC quando houver o software) | `js/mml.js` + `data/mml/` (`tools/mml_extract.py`) |
 | 17 | `ed` | Edição de site (CFGDATA.XML do MAE: MOs em grade, colar do Excel, desfazer, gera XML com CRC) | `js/site_edit_core.js` + `js/site_edit.js` (usa `SRANCONV.sha256` e a base `data/mml`) |
 
 **REGRA FIXA: não existe aba 13.** A numeração pula de 12 para 14. O código remove qualquer aba

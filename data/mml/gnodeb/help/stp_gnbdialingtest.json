@@ -1,0 +1,1 @@
+{"t":"Stop gNodeB Dialing Test (STP GNBDIALINGTEST)","f":"<p>Use this command to stop the gNodeB dialing test function.</p>","nt":"<p>None.</p>","ex":"To stop the gNodeB dialing test function, run the following command:\nSTP GNBDIALINGTEST:;"}

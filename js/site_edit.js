@@ -34,7 +34,12 @@
     CI = {},
     DB = null,
     DBP = null;
-  var SEC_BASE = { NODE: ["comm"], eNodeBFunction: ["enodeb", "comm"], NodeBFunction: ["nodeb", "comm"], gNodeBFunction: [] };
+  var SEC_BASE = {
+    NODE: ["comm"],
+    eNodeBFunction: ["enodeb", "comm"],
+    NodeBFunction: ["nodeb", "comm"],
+    gNodeBFunction: ["gnodeb", "comm"]
+  };
   var SEC_NAME = { NODE: "BBU / comum (NODE)", eNodeBFunction: "eNodeB · LTE", gNodeBFunction: "gNodeB · NR", NodeBFunction: "NodeB · 3G" };
   var MAX_SITES = 20,
     ROW_H = 26;
@@ -147,11 +152,11 @@
   // ---------------------------------------------------------------- base MML (aba 16): nomes, descrições, enums, faixas
   function loadBase() {
     if (DBP) return DBP;
-    var parts = ["comm", "enodeb", "nodeb"],
+    var parts = ["comm", "enodeb", "nodeb", "gnodeb"],
       raw = {};
     DBP = Promise.all(
       parts.map(function (p) {
-        return fetch("data/mml/" + p + "/index.json?v=20261213a")
+        return fetch("data/mml/" + p + "/index.json?v=20261222a")
           .then(function (r) {
             return r.ok ? r.json() : null;
           })
@@ -183,8 +188,10 @@
             o.src = p;
           }
           (c.p || []).forEach(function (q) {
-            var nk = String(q.n).toLowerCase();
-            if (!o.p[nk]) o.p[nk] = q;
+            var nk = String(q.n).toLowerCase(),
+              o0 = o.p[nk];
+            if (!o0) o.p[nk] = q;
+            else if (o0.t === "enum" && q.t === "enum" && o0.e && q.e) o.p[nk] = enumMerge(o0, q);
           });
         });
       });
@@ -194,6 +201,28 @@
       return DB;
     });
     return DBP;
+  }
+  // junta as opções do mesmo enum vindas de comandos diferentes (ADD/MOD/LST trazem subconjuntos), pelo número do MAE
+  function enumMerge(a, b) {
+    var seen = {},
+      e = [],
+      ev = [];
+    [a, b].forEach(function (p) {
+      p.e.forEach(function (x, i) {
+        var v = p.ev ? p.ev[i] : i;
+        if (seen[v]) return;
+        seen[v] = 1;
+        e.push(x);
+        ev.push(v);
+      });
+    });
+    var out = {};
+    Object.keys(a).forEach(function (k) {
+      out[k] = a[k];
+    });
+    out.e = e;
+    out.ev = ev;
+    return out;
   }
   // MO na base MML conforme a seção do XML
   function baseMo(ci) {
@@ -269,12 +298,19 @@
     c.kind = p ? (p.t === "enum" ? "enum" : p.t === "fieldarray" ? "bits" : p.t || "num") : "";
     c.lab = {};
     c.labC = {}; // valor → rótulo visto nos comentários do XML (vale mais que a base)
-    c.bits =
-      p && p.f
-        ? p.f.map(function (f) {
-            return f[0];
-          })
-        : null;
+    c.bits = null;
+    if (p && p.f) {
+      // nº do bit = posição na lista ou o "fv" da base (quando a numeração pula)
+      c.bits = [];
+      p.f.forEach(function (f, i) {
+        c.bits[p.fv ? p.fv[i] : i] = f[0];
+      });
+      for (var b = 0; b < c.bits.length; b++) if (c.bits[b] === undefined) c.bits[b] = "BIT" + b;
+    }
+  }
+  // número gravado no XML para a opção i do enum da base (posição ou o "ev" da base)
+  function enumNum(p, i) {
+    return String(p.ev ? p.ev[i] : i);
   }
   // aprende com o comentário do valor no XML: "A:On;B:Off" = bits; outro texto = rótulo do enum
   function colLearn(col, v, cmt) {
@@ -287,21 +323,26 @@
       col.labC[v] = cmt;
     }
   }
-  // fecha a coluna: a base MML numera o enum pela posição da lista, mas em parte dos parâmetros (BBP.TYPE, TZ…) o número
-  // do MAE é outro. Se algum rótulo do XML não bate com a posição, só valem os rótulos vistos no XML (c.pos = false).
+  // fecha a coluna: opções do enum pela base MML (número real do MAE = "ev" da base, ou a posição). Se algum rótulo visto
+  // no XML não bate com a base, a base não serve para este parâmetro: só valem os rótulos vistos no XML (c.pos = false).
   function colDone(c) {
     if (c.kind === "bits") c.bits = c.bitsC || c.bits || [];
-    var e = c.p && c.p.t === "enum" && c.p.e ? c.p.e : null;
+    var e = c.p && c.p.t === "enum" && c.p.e ? c.p.e : null,
+      byNum = {};
+    if (e)
+      e.forEach(function (x, i) {
+        byNum[enumNum(c.p, i)] = x;
+      });
     c.pos = !!e;
     if (e)
       Object.keys(c.labC).forEach(function (v) {
-        var x = e[+v];
+        var x = byNum[v];
         if (!x || (x[0] !== c.labC[v] && x[1] !== c.labC[v])) c.pos = false;
       });
     c.lab = {};
     if (c.pos)
-      e.forEach(function (x, i) {
-        c.lab[String(i)] = x[1] || x[0];
+      Object.keys(byNum).forEach(function (v) {
+        c.lab[v] = byNum[v][1] || byNum[v][0];
       });
     Object.keys(c.labC).forEach(function (v) {
       c.lab[v] = c.labC[v];
@@ -454,7 +495,7 @@
       });
       if (hit === null && col.p && col.p.e)
         col.p.e.forEach(function (e, i) {
-          if (String(e[0]).toLowerCase() === low) hit = String(i);
+          if (String(e[0]).toLowerCase() === low) hit = enumNum(col.p, i);
         });
       return hit;
     }

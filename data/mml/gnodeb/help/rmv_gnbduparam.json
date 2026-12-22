@@ -1,0 +1,1 @@
+{"t":"Remove gNodeB DU Configuration (RMV GNBDUPARAM)","f":"<p>Use this command to remove gNodeB DU parameter configurations.</p>","nt":"<p>None.</p>","ex":"To remove gNodeB DU parameter configurations, run the following command:\nRMV GNBDUPARAM:;"}

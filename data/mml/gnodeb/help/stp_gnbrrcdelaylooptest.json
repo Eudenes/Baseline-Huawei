@@ -1,0 +1,1 @@
+{"t":"Stop gNodeB RRC Access Signaling Delay Loopback Test (STP GNBRRCDELAYLOOPTEST)","f":"<p>Use this command to stop an RRC access signaling delay loopback test.</p>","nt":"<p>None.</p>","ex":"To stop an RRC access signaling delay loopback detection, run the following command:\nSTP GNBRRCDELAYLOOPTEST:;"}

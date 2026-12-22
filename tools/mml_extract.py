@@ -3,7 +3,7 @@
 
 Uso:  python tools/mml_extract.py <arquivo.csp>[,<outro.csp>…] <ne> [<saida>]
       (.csp grande dividido em partes pelo 7-Zip: junte antes — Windows: copy /b comm.csp.001+comm.csp.002+… comm.csp)
-      ne = enodeb | nodeb | comm | ...   saída padrão: data/mml
+      ne = enodeb | nodeb | gnodeb | comm | ...   saída padrão: data/mml
 O .csp guarda, compactados (zip/gzip), os arquivos da ajuda MML do WebLMT:
   - "<CMD>.xml"     macro do comando: parâmetros, faixas, listas, obrigatórios (must_give) e campos condicionais (child_select)
   - cmdtree_*.xml   árvore de comandos: grupo, nível de risco e avisos de confirmação
@@ -148,12 +148,22 @@ def parse_macro(t):
         if ln:
             la = attrs(ln.group(1))
             p["l"] = [_num(la.get("min")), _num(la.get("max"))]
-        en = [[attrs(e).get("name"), attrs(e).get("description")] for e in re.findall(r"<enum ([^>]*)/>", body)]
+        ea = [attrs(e) for e in re.findall(r"<enum ([^>]*)/>", body)]
+        en = [[x.get("name"), x.get("description")] for x in ea]
         if en:
             p["e"] = [[a, b] if b and b != a else [a] for a, b in en]
-        fa = [[attrs(e).get("name"), attrs(e).get("description")] for e in re.findall(r"<fieldarray ([^>]*)/>", body)]
+            # número real de cada opção (o que o MAE grava no XML): só quando não é a posição na lista
+            ev = [_num(x.get("value")) for x in ea]
+            if all(v is not None for v in ev) and ev != list(range(len(ev))):
+                p["ev"] = ev
+        fx = [attrs(e) for e in re.findall(r"<fieldarray ([^>]*)/>", body)]
+        fa = [[x.get("name"), x.get("description")] for x in fx]
         if fa:
             p["f"] = [[a, b] if b and b != a else [a] for a, b in fa]
+            # nº do bit de cada switch: só quando não é a posição na lista
+            fv = [_num(x.get("value")) for x in fx]
+            if all(v is not None for v in fv) and fv != list(range(len(fv))):
+                p["fv"] = fv
         cx = []
         for c in re.finditer(r'<complex name="([^"]*)">(.*?)</complex>', body, re.S):
             r = re.search(r"<range ([^>]*)/>", c.group(2))

@@ -301,8 +301,8 @@ Editor do XML de configuração do site (o **CFGDATA.XML** exportado do MAE), no
   cabeçalho** para mudar a largura (fica guardada por MO; duplo clique na borda ajusta ao conteúdo).
 - **Editar**: 1º clique seleciona; **2º clique** na mesma célula edita com o cursor onde clicou (texto/número) ou **abre a lista** (enum, com
   os valores da base MML da aba 16) / as caixinhas (switch). Enter/F2 ou começar a digitar também editam. Shift/arrastar seleciona um bloco; **Ctrl+C** copia.
-  Enum em que a numeração do MAE não é a posição da lista da base (ex.: BBP.TYPE, TZ) mostra só os valores vistos no XML até a base ser
-  reextraída com os números certos.
+  A lista usa o número real que o MAE grava (base reextraída em 12/2026 com os números de cada opção); se o XML mostrar um rótulo que não
+  bate com a base (raro, ex.: SFP.PT), a lista mostra só os valores vistos no XML.
 - **Colar (Ctrl+V)** do Excel (TAB entre colunas) ou do Notepad++ (uma linha por linha): começa na célula clicada e cada linha colada cai
   numa linha da grade (sobrou linha: ignorada e avisada). Um valor só com várias células marcadas preenche todas. Enum aceita o rótulo
   (True/False, 15M…) ou o número; switch aceita o número, `A:On;B:Off` ou `A-1&B-0`.
@@ -316,7 +316,7 @@ Editor do XML de configuração do site (o **CFGDATA.XML** exportado do MAE), no
   enum/switch e recalcula o **CRC (SHA-256)** como a aba 14; "FID novo" grava um FID novo no cabeçalho. Sai `<arquivo>_editado.XML`.
 - **✓ Conferir**: CRC do XML novo, XML bem formado, valores mudados × faixas/enums da base MML e chave repetida nas MOs com linha nova.
   A conferência de dependências entre MOs é a do MAE: importar na Planned Area e rodar **Check NE Data**.
-- MOs do gNodeB ainda não têm base MML na aba 16 (rótulos vêm só dos comentários do XML).
+- MOs do gNodeB usam a base `data/mml/gnodeb` (também na aba 16).
 
 ## DSP CLKSTAT sempre com a placa (v8.41)
 

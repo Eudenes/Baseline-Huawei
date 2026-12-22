@@ -24,9 +24,10 @@
   var PARTS = [
     { id: "comm", name: "BBU / comum" },
     { id: "enodeb", name: "eNodeB · LTE" },
-    { id: "nodeb", name: "NodeB · 3G" }
+    { id: "nodeb", name: "NodeB · 3G" },
+    { id: "gnodeb", name: "gNodeB · NR" }
   ];
-  var DATA_V = "20261213a"; // sobe quando a base em data/mml mudar (cache do navegador)
+  var DATA_V = "20261222a"; // sobe quando a base em data/mml mudar (cache do navegador)
 
   // Glossário do estado:
   //   DB = base única {cmds (sem repetidos), by: {NOME: cmd}, parts: {pasta: [cmds]}}
@@ -387,7 +388,7 @@
           return a.U < b.U ? -1 : 1;
         });
         DB = d;
-        $("mmlInfo").textContent = d.cmds.length + " comandos (BBU + eNodeB + NodeB) · RAN20 V100R020C10SPC270";
+        $("mmlInfo").textContent = d.cmds.length + " comandos (BBU + eNodeB + NodeB + gNodeB) · RAN20 V100R020C10SPC270";
         drawTree();
         drawChips();
       })
