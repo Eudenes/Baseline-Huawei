@@ -56,8 +56,8 @@
     ".app-tab{padding:9px 11px!important;font-size:12.5px!important;scroll-snap-align:start}",
     "main.app{padding:8px 6px 18px!important}",
     /* grades viram uma coluna; linhas quebram */
-    ".pane div,.pane section,.pane form,.pane fieldset,.pane aside{grid-template-columns:1fr!important;min-width:0}",
-    ".pane div{flex-wrap:wrap}",
+    ".pane div,.pane section,.pane form,.pane fieldset,.pane aside{grid-template-columns:minmax(0,1fr)!important;min-width:0}",
+    ".pane div:not([class^='se-']):not([class^='mm-']){flex-wrap:wrap}",
     ".pane section,.pane .step,.pane .card,.pane [class*='-card']{padding:12px!important;border-radius:10px}",
     ".pane h2{font-size:16px!important}.pane h3{font-size:15px!important}",
     /* tabelas largas: rolam de lado dentro da própria caixa */
@@ -68,6 +68,8 @@
     ".pane input:not([type=checkbox]):not([type=radio]):not([type=file]):not(.ed),.pane select:not(.ed){font-size:16px!important;max-width:100%}",
     ".pane input[type=file]{max-width:100%;font-size:13px}",
     ".pane button{min-height:36px}",
+    ".pane dd,.pane small,.pane code{overflow-wrap:anywhere}",
+    "#pane-mml .mm-tree *{white-space:normal!important;min-width:0}",
     ".pane img,.pane canvas{max-width:100%;height:auto}",
     /* janelas e painéis flutuantes */
     "dialog,[role=dialog],.modal,[class*='modal']{max-width:96vw!important;width:auto}",

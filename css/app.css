@@ -1,11 +1,11 @@
 /* Estilos da página (saíram do <style> do index.html na v7.45). Tema: variáveis em :root. */
 /* ===== Tema unificado ===== */
 :root{
-  --c-bg:#f2f4f8; --c-surface:#fff; --c-alt:#f7f8fb; --c-border:#dfe3eb; --c-text:#1d2433; --c-muted:#667085;
+  --c-bg:#f2f4f8; --c-surface:#fff; --c-alt:#f7f8fb; --c-border:#dfe3eb; --c-text:#1d2433; --c-muted:#5b6579;
   --c-accent:#c7000b; --c-accent2:#9d0009; --c-ok:#16613a; --c-ok-h:#0f4a2b; --c-okbg:#e3f6ea; --c-warn:#8a5a00; --c-warnbg:#fff3dc;
   --c-ghost:#e9ecf3; --c-ghost-h:#d9deea; --c-danger:#b42318; --c-danger-bd:#f1b5b0; --c-danger-bg:#fde7e7;
   /* cores de apoio (v7.45) — use sempre estas variáveis; cor nova só se não houver uma parecida aqui */
-  --c-info:#4f63d8; --c-info-bg:#e8ecff; --c-info-text:#2b3aa0; --c-link:#1f4e9a; --c-blue:#2e6fd0; --c-faint:#98a2b3; --c-text2:#475467;
+  --c-info:#4f63d8; --c-info-bg:#e8ecff; --c-info-text:#2b3aa0; --c-link:#1f4e9a; --c-blue:#2e6fd0; --c-faint:#6b7588; --c-text2:#475467;
   --c-line2:#eef0f4; --c-alt2:#eceef2; --c-orange:#e07b2b; --c-orange2:#c2571a; --c-ok2:#2f7d52; --c-green:#22a35a; --c-umts:#b03a6f;
   --c-purple:#7c4dbb; --c-gold:#e3c88a; --c-note-bg:#fffbea; --c-danger-bg2:#fff1f1; --c-gray:#888888;
   --font:"Segoe UI",Arial,sans-serif; --mono:Consolas,"Courier New",monospace;
@@ -19,6 +19,13 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0}
+/* "hidden" sempre esconde, mesmo em .row/.grid com display próprio (v8.48) */
+[hidden]{display:none!important}
+/* botão nativo de escolher arquivo com a cara do .ghost */
+input[type=file]::file-selector-button{font:600 12.5px var(--font);color:var(--c-text);background:var(--c-ghost);border:0;border-radius:6px;padding:7px 12px;margin-right:10px;cursor:pointer}
+input[type=file]::file-selector-button:hover{background:var(--c-ghost-h)}
+/* foco pelo teclado visível em todo botão e campo que não tenha o seu */
+:where(button,a,summary,input,select,textarea,[tabindex]):focus-visible{outline:2px solid var(--c-link);outline-offset:2px}
 body{font-family:var(--font);background:var(--c-bg);color:var(--c-text);font-size:13px}
 .muted{color:var(--c-muted)}
 .mono{font-family:var(--mono)}
@@ -42,6 +49,7 @@ body{font-family:var(--font);background:var(--c-bg);color:var(--c-text);font-siz
 .app-tab .tn{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--c-accent);color:#fff;font-size:11px}
 .app-tab .bdg{font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:9px;background:var(--c-okbg);color:var(--c-ok)}
 .app-tab .bdg:empty{display:none}
+.app-tabs .tgrp{display:none}
 /* ===== Abas na lateral esquerda (telas > 820 px; no celular continuam na horizontal — js/mobile.js) ===== */
 #sideToggle{display:none}
 @media (min-width:821px){
@@ -50,9 +58,16 @@ body{font-family:var(--font);background:var(--c-bg);color:var(--c-text);font-siz
   .app-top{max-width:none;margin:0}
   .app-tabs{position:fixed;left:0;top:var(--head-h,64px);bottom:0;width:var(--side-w);flex-direction:column;gap:2px;padding:10px 0 0;margin:0;max-width:none;
     overflow-x:hidden;overflow-y:auto;background:linear-gradient(180deg,var(--c-text),#2b1a20);box-shadow:2px 0 8px rgba(0,0,0,.18);z-index:59;scrollbar-width:thin;transition:width .15s}
-  .app-tab{flex:0 0 auto;border-radius:0 8px 8px 0;margin-right:8px;padding:9px 10px 9px 12px;white-space:normal;text-align:left;line-height:1.25;justify-content:flex-start}
+  .app-tab{flex:0 0 auto;border-radius:0 8px 8px 0;margin-right:8px;padding:7px 10px 7px 12px;white-space:normal;text-align:left;line-height:1.25;justify-content:flex-start}
   .app-tab[aria-selected="true"]{box-shadow:inset 4px 0 0 var(--c-accent)}
-  .app-tab .tn{flex:0 0 20px}
+  /* número discreto: só a aba aberta fica vermelha (v8.48) */
+  .app-tab .tn{flex:0 0 22px;width:22px;height:20px;border-radius:5px;background:rgba(255,255,255,.1);color:var(--c-ghost-h)}
+  .app-tab[aria-selected="true"] .tn{background:var(--c-accent);color:#fff}
+  /* grupos do menu */
+  .app-tabs .tgrp{display:block;flex:0 0 auto;padding:12px 12px 3px 14px;font-size:11.5px;font-weight:600;color:#a4adbf;line-height:1.2}
+  .app-tabs .tgrp:first-child{padding-top:2px}
+  body.side-mini .app-tabs .tgrp{font-size:0;padding:0;margin:7px 12px;height:1px;background:rgba(255,255,255,.18)}
+  body.side-mini .app-tabs .tgrp:first-child{display:none}
   .app-tab .tl{flex:1 1 auto;min-width:0}
   .app-tab .bdg{flex:0 0 auto}
   #sideToggle{display:flex;align-items:center;justify-content:center;gap:6px;position:sticky;bottom:0;margin-top:auto;padding:9px 0;border:0;border-top:1px solid rgba(255,255,255,.12);
@@ -153,7 +168,7 @@ table.hist{border-collapse:collapse;width:100%;font-size:12.5px}
 .scA .msg.err{background:var(--del);color:#9b1c1c}
 .scA .msg.ok{background:var(--add);color:var(--c-ok)}
 .scA .msg.info{background:var(--man);color:var(--c-info-text)}
-.scA .tag{display:inline-block;padding:1px 6px;border-radius:9px;font-size:10px;font-weight:700}
+.scA .tag{display:inline-block;padding:1px 6px;border-radius:9px;font-size:10.5px;font-weight:700}
 .scA .t-site{background:var(--add);color:var(--c-ok)}
 .scA .t-ext{background:var(--c-alt2);color:var(--mute)}
 .scA .t-nb{background:#f3e8ff;color:#6b21a8}
@@ -176,13 +191,13 @@ table.hist{border-collapse:collapse;width:100%;font-size:12.5px}
 .scA .mx tr.grp td{border-top:2px solid #b9c0cc}
 .scA .mx tr.over td.stk{background:var(--c-danger-bg2)}
 .scA .colh .ear{font-family:var(--mono);font-size:14px;font-weight:700}
-.scA .colh .bd{font-size:10px;color:var(--mute)}
+.scA .colh .bd{font-size:11px;color:var(--mute)}
 .scA .colh .bulk{display:flex;flex-direction:column;gap:2px;margin-top:4px;align-items:stretch}
 .scA .colh .bulk label{display:flex;gap:4px;align-items:center;font-size:10.5px;font-weight:600;padding:2px 5px;border-radius:5px;cursor:pointer;justify-content:flex-start}
 .scA .colh .bulk label.r{background:var(--del);color:#9b1c1c}
 .scA .colh .bulk label.a{background:var(--add);color:var(--c-ok)}
 .scA .colh .bulk label.dis{opacity:.35;cursor:default}
-.scA .colh .cnt{font-size:10px;color:var(--mute)}
+.scA .colh .cnt{font-size:11px;color:var(--mute)}
 .scA .colh.sitecol{background:var(--c-okbg)!important}
 .scA td.x{min-width:66px;height:30px;cursor:pointer;font-family:var(--mono);font-weight:600;user-select:none;position:relative}
 .scA td.x:hover{filter:brightness(.94)}
@@ -191,10 +206,10 @@ table.hist{border-collapse:collapse;width:100%;font-size:12.5px}
 .scA td.x.add{background:var(--add);color:var(--c-ok);box-shadow:inset 0 0 0 2px var(--addb)}
 .scA td.x.man{background:var(--man);color:var(--c-info-text);box-shadow:inset 0 0 0 2px var(--manb)}
 .scA td.x.miss{background:var(--miss);color:var(--c-warn);box-shadow:inset 0 0 0 2px var(--missb);font-size:10px}
-.scA td.x.serv{background:var(--serv);color:var(--c-faint);cursor:default;font-size:10px}
+.scA td.x.serv{background:var(--serv);color:var(--c-muted);cursor:default;font-size:11px}
 .scA td.x.none{color:transparent}
 .scA td.x.none:hover{color:var(--c-faint)}
-.scA td.x small{font-size:9px;font-weight:400;display:block;line-height:1;opacity:.75}
+.scA td.x small{font-size:10.5px;font-weight:400;display:block;line-height:1.05;opacity:.9}
 .scA .meter{font-family:var(--mono);font-weight:700;padding:2px 7px;border-radius:6px;display:inline-block}
 .scA .m-ok{background:var(--add);color:var(--c-ok)}
 .scA .m-err{background:var(--del);color:var(--c-danger)}
@@ -289,6 +304,9 @@ table.hist{border-collapse:collapse;width:100%;font-size:12.5px}
    .empty-note (e .ss-empty da aba 2, .s20-empty da aba 12) = card/tabela sem dados. Mesmo visual em todas as abas. */
 .empty-note, .scB .empty-note{ padding:16px; text-align:center; color:var(--c-muted); font-size:13px; border:1px dashed var(--c-border); border-radius:10px; background:var(--c-surface); margin:6px 0 }
 .scB .rsz{ resize: both; overflow: auto; height: 60vh; min-height: 160px; min-width: 320px; max-width: none; border: 1px solid var(--border); border-radius: 6px; margin-top: 10px; background: var(--surface); }
+/* sem dados: a caixa encolhe até o aviso (antes sobrava meia tela em branco) */
+.scB .rsz:has(.empty-note){ height: auto; min-height: 0; resize: none; border: 0; background: transparent; }
+.scB .rsz:empty{ height: 0; min-height: 0; resize: none; border: 0; }
 .scB .rsz .table-wrap{ max-height: none !important; overflow: visible; border: none; margin: 0; border-radius: 0; }
 .scB .rsz-hint{ font-size: 12px; color: var(--text-muted); margin-top: 4px; }
 .scB section.result, .scB section.ptab{ overflow: visible; }
@@ -319,6 +337,7 @@ table.hist{border-collapse:collapse;width:100%;font-size:12.5px}
 .scB #zoomPct{ font-family: Consolas, "Courier New", monospace; font-size: 13px; min-width: 48px; text-align: center; }
 .scB #physSelInfo{ font-size: 13px; color: var(--text-muted); margin-left: 8px; }
 .scB #physWrap{ position: relative; overflow: hidden; height: 75vh; min-height: 300px; resize: vertical; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); margin-top: 10px; cursor: grab; user-select: none; }
+.scB #physWrap:has(.empty-note){ height: 92px; min-height: 0; resize: none; }
 .scB #physWrap.grabbing{ cursor: grabbing; }
 .scB #physStage{ position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .scB .pg{ display: grid; grid-template-columns: repeat(5, 250px); column-gap: 100px; padding: 16px 20px; position: relative; z-index: 1; align-items: start; }
@@ -689,7 +708,7 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
 .scA table.ca td.ir-k{background:var(--keep)} .scA table.ca td.ir-a{background:var(--add);font-weight:700}
 .scA td.x.modc{box-shadow:inset 0 0 0 2px #7c3aed;color:#5b21b6}
 .scA .ir-modlg{background:var(--keep);border:2px solid #7c3aed!important}
-.scA td.x .au{font-size:8px;font-weight:700;opacity:.8;display:block;line-height:1}
+.scA td.x .au{font-size:9.5px;font-weight:700;opacity:.8;display:block;line-height:1}
 .scA td.ir-cnt{font-family:var(--mono);font-weight:700;white-space:nowrap}
 .scA td.ir-cnt.over{color:var(--c-danger);background:var(--del)}
 /* editor modal */
@@ -704,7 +723,6 @@ body.cell-selecting, body.cell-selecting *{ cursor: cell !important; user-select
 .tb-ed button{border:0;border-radius:6px;padding:6px 12px;font-weight:600;cursor:pointer;background:var(--c-ghost)}
 .tb-ed button.ok{background:var(--c-link);color:#fff}
 .tb-ed button:focus-visible,.tb-ed input:focus-visible,.tb-ed select:focus-visible{outline:2px solid var(--c-link);outline-offset:1px}
-@media (prefers-color-scheme:dark){.tb-ed{background:var(--c-text);color:var(--c-ghost)}.tb-ed input,.tb-ed select{background:var(--mono-bg);color:var(--c-ghost);border-color:#374151}.tb-ed button{background:#374151;color:var(--c-ghost)}}
 
 /* --- aba 4: aviso 3G (estava num <style> no meio do HTML) --- */
 #work .ca3g-note{display:none;margin:0 0 12px;padding:10px 14px;border:1px solid #f5c26b;background:var(--c-note-bg);border-radius:10px;font-size:13px}#work.only3g .ca3g-note{display:block}#work.only3g>section:not(#irRncSec),#work.only3g>.grid2{display:none}
@@ -715,6 +733,16 @@ pre.cj-on, textarea.cj-on{ cursor: pointer; }
 @keyframes cjFlash{ 0%{ box-shadow: 0 0 0 3px rgba(255,196,0,.9); } 100%{ box-shadow: 0 0 0 3px rgba(255,196,0,0); } }
 .cj-flash{ animation: cjFlash 1.2s ease-out; }
 .cj-toast{ position: fixed; z-index: 9999; background: var(--mono-border); color: #fff; font: 12.5px/1.35 system-ui, sans-serif; padding: 6px 10px; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.25); pointer-events: none; max-width: 420px; }
+
+/* ===== Índice da aba (js/indice_aba.js): faixa fixa com os blocos das abas compridas ===== */
+.aba-idx{position:sticky;top:var(--head-h,64px);z-index:40;display:flex;flex-wrap:wrap;gap:2px;scrollbar-width:none;margin:-14px -16px 12px;padding:6px 16px;background:var(--c-surface);border-bottom:1px solid var(--c-border)}
+.aba-idx::-webkit-scrollbar{display:none}
+.aba-idx-i{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 8px;border:0;border-radius:6px;background:transparent;color:var(--c-text2);font:600 12.5px var(--font);cursor:pointer}
+.aba-idx-i b{color:var(--c-muted);font-weight:700}
+.aba-idx-i:hover{background:var(--c-ghost)}
+.aba-idx-i[aria-current]{background:var(--c-danger-bg);color:var(--c-accent2)}
+.aba-idx-i[aria-current] b{color:inherit}
+@media (max-width:820px){.aba-idx{flex-wrap:nowrap;overflow-x:auto;top:0;margin:-8px -6px 8px;padding:4px 6px}}
 
 /* ===== Botões — padrão único (v7.45) =====================================================
    Só existem estes estilos de botão. Não crie outros (nem com style="…"):

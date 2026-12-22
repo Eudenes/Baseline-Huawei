@@ -2,7 +2,7 @@
    (saiu do index.html na v7.45 — mesmo código, mesma ordem de carga) */
 (function () {
   'use strict';
-  // modelos BULKLOAD e CDD: js/modelo_bulkload.js (window.TB_EMB_BULK / TB_EMB_CDD, carregado com defer)
+  // modelos BULKLOAD e CDD: js/modelo_bulkload.js (window.TB_EMB_BULK / TB_EMB_CDD, baixado por window.TB_LOAD)
 
   var $ = function (id) {
     return document.getElementById(id);
@@ -101,11 +101,13 @@
     $('bdg-doc').textContent = lte.length + nr.length + d.boards.length ? 'pronto' : '';
   }
   // modelo a usar: o arquivo escolhido pelo usuário ou o embutido (js/modelo_bulkload.js)
+  // o modelo embutido (1,8 MB) é baixado só na hora de gerar
   function fileBuf(inp, emb) {
     var f = $(inp).files[0];
     if (f) return f.arrayBuffer();
-    if (!emb) return Promise.reject(new Error('o modelo ainda está carregando (js/modelo_bulkload.js) — espere 1 s e clique de novo'));
-    return Promise.resolve(b64ab(emb));
+    return window.TB_LOAD('bulkload').then(function () {
+      return b64ab(window[emb]);
+    });
   }
   // linha da planilha → objeto {título da coluna: valor}
   function rowObj(ws, row) {
@@ -671,7 +673,7 @@
     var jobs = [];
     if (mode !== 'cdd')
       jobs.push(
-        fileBuf('docBulkFile', window.TB_EMB_BULK || '')
+        fileBuf('docBulkFile', 'TB_EMB_BULK')
           .then(function (ab) {
             return tplFill(ab, bulkSheets(), 'application/vnd.ms-excel.sheet.macroEnabled.12');
           })
@@ -683,7 +685,7 @@
       );
     if (mode !== 'bulk')
       jobs.push(
-        fileBuf('docCddFile', window.TB_EMB_CDD || '')
+        fileBuf('docCddFile', 'TB_EMB_CDD')
           .then(function (ab) {
             return tplFill(ab, cddSheets(), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
           })

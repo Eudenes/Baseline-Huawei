@@ -1839,7 +1839,7 @@
     var st = document.createElement("style");
     st.textContent =
       "#pane-ca .ca-load{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}" +
-      "#pane-ca .ca-load .ca-paste{margin-left:auto;width:160px;max-width:44vw;font-size:12px;padding:4px 8px;border:1px solid var(--c-border);border-radius:6px;background:var(--c-surface);color:var(--c-text)}" +
+      "#pane-ca .ca-load .ca-paste{width:160px;max-width:44vw;font-size:12px;padding:4px 8px;border:1px solid var(--c-border);border-radius:6px;background:var(--c-surface);color:var(--c-text)}" +
       "#pane-ca .ca-load .mute{font-size:12px}";
     document.head.appendChild(st);
     var bar = document.createElement("div");

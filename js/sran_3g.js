@@ -2817,16 +2817,17 @@ var SRAN3G = (function () {
       (!p.has3g || !p.has4g
         ? '<div class="s4-msg er">Este XML não é SRAN 3G+4G — escolha um FullScript com NODEBFUNCTION e eNodeBFunction.</div>'
         : "");
-    $("s3gMDef").hidden = !!m.def || !window.SRAN3G_MODEL_ZIP;
+    $("s3gMDef").hidden = !!m.def;
     refresh();
   }
   // carrega o modelo SRAN embutido (js/sran_3g_model.js)
   async function loadDefault() {
-    if (!window.SRAN3G_MODEL_ZIP || !window.JSZip) {
-      drawModel();
-      return;
-    }
     try {
+      if (window.TB_LOAD) await window.TB_LOAD("sran3g");
+      if (!window.SRAN3G_MODEL_ZIP || !window.JSZip) {
+        drawModel();
+        return;
+      }
       var z = await JSZip.loadAsync(b64ToBytes(window.SRAN3G_MODEL_ZIP));
       await setModelZip(z, window.SRAN3G_MODEL_NAME || "FullScript modelo", true);
       try {
@@ -2852,6 +2853,7 @@ var SRAN3G = (function () {
       else {
         var xs = await expand(f.name, u);
         if (!xs.length) throw new Error("não é um XML de configuração");
+        if (window.TB_LOAD) await window.TB_LOAD("sran3g");
         var dz = window.SRAN3G_MODEL_ZIP ? await JSZip.loadAsync(b64ToBytes(window.SRAN3G_MODEL_ZIP)) : null;
         st.model = { text: xs[0].text, zip: dz, label: f.name + " (ScriptNeModel do padrão)", prof: G.profile(xs[0].text), def: false };
         drawModel();
@@ -3209,7 +3211,16 @@ var SRAN3G = (function () {
 
   drawModel();
   refresh();
-  if (window.JSZip) loadDefault();
+  // o modelo (1,5 MB) só é baixado quando a aba 14 aparece pela 1ª vez
+  var pane3g = $("pane-s4g"),
+    asked = false;
+  function firstShow() {
+    if (asked || pane3g.hidden) return;
+    asked = true;
+    loadDefault();
+  }
+  firstShow();
+  if (!asked) new MutationObserver(firstShow).observe(pane3g, { attributes: true, attributeFilter: ["hidden"] });
   else window.addEventListener("load", loadDefault);
   window.SRAN3G_TAB = { state: st, setBackup: setBackup };
 })();

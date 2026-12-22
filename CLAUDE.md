@@ -27,6 +27,9 @@ Versões antigas ficam em `antigos/` (não usadas, não editar).
 | `css/app.css` | 750 | Tema (`:root`), componentes, **botões (padrão único, no fim)**, estado vazio e utilitários `u-*` |
 | `js/versao.js` | 50 | Selo da versão (`SITE_VERSION`) e aviso de versão nova (`version.json`) |
 | `js/abas_lateral.js` | 49 | Menu de abas na lateral (recolher/expandir) |
+| `js/carregar.js` | 35 | `window.TB_LOAD("bulkload"\|"sran3g")`: baixa os modelos pesados só quando a aba precisa. O `?v=` deles fica **aqui**, não no index.html |
+| `js/indice_aba.js` | 150 | Faixa fixa com os blocos das abas compridas (4, 5, 6, 9, 10), montada pelos `<h2>` visíveis. Aba nova comprida: incluir o id em `PANES` |
+| `js/lib/` | — | SheetJS 0.18.5 e JSZip 3.10.1 servidos pelo próprio site (antes CDN). Não editar |
 | `js/entrada.js` | 1,2k | Aba 1 · integração entre as abas: `TABS`, `show()`, `ALL_CMDS` (Rodada 1), `process()`, histórico local + Google, ⟳ Reler potência |
 | `js/mae_bridge.js` | 700 | Painel **Executar no MAE** (aba 1): login, lista de NEs, Rodada 1+2 (`runRound`, CLKSTAT dinâmico). `window.MAE` |
 | `js/mae_exec.js` | 1,4k | Botões **▶ Executar no site** ao lado dos scripts (lista `FIELDS`), janela de execução com comandos vigiados |
@@ -45,7 +48,7 @@ Versões antigas ficam em `antigos/` (não usadas, não editar).
 | `js/pw_hw.js` | 650 | Limites de potência da doc Huawei (79 modelos). `window.PW_HW` |
 | `js/baseline.js` | 105 | Aba 8 · aplica os templates às células 4G/5G |
 | `js/documentacao.js` | 860 | Aba 9 · BULKLOAD + CDD editando o modelo original (ZIP/XML sem biblioteca) |
-| `js/modelo_bulkload.js` | 1,8 MB | Modelos BULKLOAD e CDD em base64 (`TB_EMB_BULK`/`TB_EMB_CDD`), `defer` |
+| `js/modelo_bulkload.js` | 1,8 MB | Modelos BULKLOAD e CDD em base64 (`TB_EMB_BULK`/`TB_EMB_CDD`), baixado por `TB_LOAD` |
 | `js/doc_mail.js` | 1,7k | Aba 9 › card 5 · e-mail de resposta (regionais, prints PNG, copiar para o Outlook). `window.DOC_MAIL` |
 | `js/editor_modal.js` | 90 | Editor modal compartilhado (duplo clique). `window.TB_ED` |
 | `js/rs_4g.js` | 7,4k | Aba 10 · RanSharing (etapa 0 TX VIVO, MOU 4G/3G, 7 LTE, 8 criar 3G, 9 RNC). `window.RS4G` |
@@ -107,6 +110,9 @@ números antigos e não batem com a tela** — vale o `<span class="tn">` do bot
 **REGRA FIXA: não existe aba 13.** A numeração pula de 12 para 14. O código remove qualquer aba
 com número 13 e mostra um aviso vermelho (`engsi.js` também trava). Nova aba = **18**, 19, …
 (Em 12/2026 a aba 2 · Status do site entrou e as seguintes subiram um número: BKP 2→3 … New Site 11→12, 3G/4G→SRAN 12→14, ENG-SI 14→15.)
+
+**Grupos do menu (v8.48):** `<span class="tgrp">` antes do 1º botão de cada grupo (Site carregado · RAN Sharing · Site novo e conversão · Bases e edição).
+Aba nova entra no grupo dela. A ordem do array `TABS` (entrada.js) tem de ser a mesma da tela (setas do teclado).
 
 ## 4. Como os dados fluem
 
@@ -188,7 +194,7 @@ Página (GitHub Pages) --HTTP--> helper 127.0.0.1:8765 --TCP 31114--> MAE 10.220
 - Lógica pesada **sem DOM** num núcleo separado que roda no node
   (`if (typeof module !== "undefined" && module.exports) module.exports = …`), como
   `sran_conv.js`, `sran_3g.js`, `engsi_core.js`, `sran20.js`.
-- Bibliotecas por CDN: SheetJS `xlsx@0.18.5` (`window.XLSX`) e JSZip `3.10.1` (`window.JSZip`).
+- Bibliotecas em `js/lib/` (sem CDN): SheetJS `xlsx@0.18.5` (`window.XLSX`) e JSZip `3.10.1` (`window.JSZip`).
   `.gz` via `DecompressionStream` (Chrome/Edge). Tudo roda no navegador; arquivos não saem do PC.
 - Textos da interface curtos, diretos, em PT-BR, explicando o que o botão faz e o que vem a seguir.
 

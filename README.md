@@ -288,6 +288,14 @@ desfaz; entra no histórico como `__rmv`). Script, depois das outras edições d
 
 Cada aba lembra onde estava rolada: ao voltar para ela a página abre no mesmo ponto (a aba 11 · Relatórios continua abrindo no topo).
 
+## Navegação e telas (v8.48)
+
+- **Menu em grupos**: Site carregado (1–9), RAN Sharing (10–11), Site novo e conversão (12, 14), Bases e edição (15–17). Os números não mudaram. Setas ↑ ↓ trocam de aba.
+- **Índice da aba**: as abas compridas (4, 5, 6, 9 e 10) têm uma faixa fixa no topo com os blocos; clique vai direto e o bloco da tela fica marcado.
+- **Executar no MAE** (aba 1): sem o helper ligado, o painel vira uma faixa curta e a Rodada 1 sobe na tela. Ligou, o painel completo volta.
+- **Sem dados** nas abas 5 e 6: a área encolhe até o aviso.
+- **Abertura mais leve**: o modelo BULKLOAD/CDD é baixado ao gerar a documentação e o modelo SRAN 3G+4G ao abrir a aba 14. SheetJS e JSZip vêm do próprio site.
+
 ## Aba 17 · Edição de site (v8.42)
 
 Editor do XML de configuração do site (o **CFGDATA.XML** exportado do MAE), no arranjo do Planned Area Portal:

@@ -7,9 +7,9 @@
 c="width=1280, initial-scale="+(Math.round(sw/1280*1000)/1000)+", minimum-scale=0.1, maximum-scale=5, user-scalable=yes";}}catch(e){}document.write('<meta name="viewport" content="'+c+'">');})();</script>
 <title>TELEBIT RAN - Ferramenta Huawei</title>
 <link rel="icon" type="image/png" href="https://i.imgur.com/S6EvitM.png">
-<link rel="stylesheet" href="css/app.css?v=20261220d">
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="js/mobile.js?v=20261210c" defer></script>
+<link rel="stylesheet" href="css/app.css?v=20261222g">
+<script src="js/lib/xlsx.full.min.js?v=0.18.5"></script>
+<script src="js/mobile.js?v=20261222g" defer></script>
 </head>
 <body>
 <script>
@@ -35,6 +35,7 @@ c="width=1280, initial-scale="+(Math.round(sw/1280*1000)/1000)+", minimum-scale=
       fetch("/whoami").then(function (r) { return r.json(); }).then(function (w) { if (w.admin) document.getElementById("adminLnk").hidden = false; }).catch(function () {}); }</script>
   </div>
   <nav class="app-tabs" role="tablist" aria-label="Ferramentas">
+    <span class="tgrp" role="presentation">Site carregado</span>
     <button type="button" class="app-tab" role="tab" id="tab-in" aria-controls="pane-in" aria-selected="true"><span class="tn">1</span>Entrada &amp; histórico<span class="bdg" id="bdg-in"></span></button>
     <button type="button" class="app-tab" role="tab" id="tab-st" aria-controls="pane-st" aria-selected="false"><span class="tn">2</span>Status do site<span class="bdg" id="bdg-st"></span></button>
     <button type="button" class="app-tab" role="tab" id="tab-sw" aria-controls="pane-sw" aria-selected="false"><span class="tn">3</span>BKP, CFGFILE e SW<span class="bdg" id="bdg-sw"></span></button>
@@ -44,11 +45,14 @@ c="width=1280, initial-scale="+(Math.round(sw/1280*1000)/1000)+", minimum-scale=
     <button type="button" class="app-tab" role="tab" id="tab-pw" aria-controls="pane-pw" aria-selected="false"><span class="tn">7</span>Potência<span class="bdg" id="bdg-pw"></span></button>
     <button type="button" class="app-tab" role="tab" id="tab-bl" aria-controls="pane-bl" aria-selected="false"><span class="tn">8</span>Baseline (templates)<span class="bdg" id="bdg-bl"></span></button>
     <button type="button" class="app-tab" role="tab" id="tab-doc" aria-controls="pane-doc" aria-selected="false"><span class="tn">9</span>Documentação lógica<span class="bdg" id="bdg-doc"></span></button>
+    <span class="tgrp" role="presentation">RAN Sharing</span>
     <button type="button" class="app-tab" role="tab" id="tab-rs4g" aria-controls="pane-rs4g" aria-selected="false"><span class="tn">10</span>RanSharing<span class="bdg" id="bdg-rs4g"></span></button>
     <button type="button" class="app-tab" role="tab" id="tab-rs" aria-controls="pane-rs" aria-selected="false"><span class="tn">11</span>Relatórios de RanSharing<span class="bdg" id="bdg-rs"></span></button>
+    <span class="tgrp" role="presentation">Site novo e conversão</span>
     <button type="button" class="app-tab" role="tab" id="tab-s20" aria-controls="pane-s20" aria-selected="false"><span class="tn">12</span>New Site<span class="bdg" id="bdg-s20"></span></button>
     <!-- NÃO EXISTE ABA 13: a numeração pula do 12 para o 14 (regra fixa; o código bloqueia qualquer aba 13). -->
     <button type="button" class="app-tab" role="tab" id="tab-s4g" aria-controls="pane-s4g" aria-selected="false"><span class="tn">14</span>3G/4G puro → SRAN<span class="bdg" id="bdg-s4g"></span></button>
+    <span class="tgrp" role="presentation">Bases e edição</span>
     <button type="button" class="app-tab" role="tab" id="tab-eng" aria-controls="pane-eng" aria-selected="false"><span class="tn">15</span>ENG-SI<span class="bdg" id="bdg-eng"></span></button>
     <button type="button" class="app-tab" role="tab" id="tab-mml" aria-controls="pane-mml" aria-selected="false"><span class="tn">16</span>Comandos MML<span class="bdg" id="bdg-mml"></span></button>
     <button type="button" class="app-tab" role="tab" id="tab-ed" aria-controls="pane-ed" aria-selected="false"><span class="tn">17</span>Edição de site<span class="bdg" id="bdg-ed"></span></button>
@@ -413,7 +417,7 @@ c="width=1280, initial-scale="+(Math.round(sw/1280*1000)/1000)+", minimum-scale=
       <div class="status-chip"><strong id="statCellsLinked">0</strong>células vinculadas</div>
       <div class="status-chip warn"><strong id="statCellsOrphan">0</strong>células sem placa</div>
   </div>
-  <div class="navbar u-mt-8">
+  <div class="navbar u-m-8-0">
       <button class="ghost" type="button" id="plCopyCmds" title="Copia todos os comandos de leitura desta aba (Rodada 1 de placas, RRU, setores e células + Rodada 2: BRDMFRINFO, BASEBANDEQM, ULOCELL…) para rodar no cliente MML na mão, sem o helper">📋 Copiar comandos</button><input type="text" id="plPasteIn" class="paste-in" spellcheck="false" placeholder="colar resposta ⌃V" title="Clique aqui e cole (Ctrl+V) a saída do MAE: troca essas respostas na coleta e atualiza esta aba e as outras que usam os mesmos comandos">
       <span class="muted u-fs-12" id="plPasteSt"></span>
   </div>
@@ -1307,20 +1311,21 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
   </div>
 </footer>
 
-<script src="js/ca.js?v=20261219a"></script>
+<script src="js/carregar.js?v=20261222a"></script>
+<script src="js/ca.js?v=20261222g"></script>
 <script src="js/placas.js?v=20261221b"></script>
 <script src="js/baseline.js?v=20261218a"></script>
 <script src="js/relatorios_fonte.js?v=20261210c"></script>
 <script src="js/pw_hw.js?v=20261215f"></script>
 <script src="js/potencia.js?v=20261215f"></script>
-<script src="js/entrada.js?v=20261222a"></script>
+<script src="js/entrada.js?v=20261222g"></script>
 
-<script src="js/documentacao.js?v=20261210c"></script>
+<script src="js/documentacao.js?v=20261222g"></script>
 <script src="js/editor_modal.js?v=20261210c"></script>
 <script src="js/irat.js?v=20261215d"></script>
 
 <script src="js/clique_comando.js?v=20261214c"></script>
-<script src="js/mae_bridge.js?v=20261221b"></script>
+<script src="js/mae_bridge.js?v=20261222g"></script>
 <script src="js/site_status_core.js?v=20261221b"></script>
 <script src="js/site_status.js?v=20261221b"></script>
 <script src="js/umts_new.js?v=20261210c"></script>
@@ -1328,22 +1333,22 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
 <script src="js/pw_umts.js?v=20261211a"></script>
 <script src="js/ret_ald.js?v=20261218a"></script>
 <script src="js/almport.js?v=20261214e"></script>
-<script src="js/mml.js?v=20261222c"></script>
+<script src="js/mml.js?v=20261222g"></script>
 <script src="js/mae_exec.js?v=20261214e"></script>
 <script src="js/kpi_mae.js?v=20261210c"></script>
 <script src="js/sw_cfgfile.js?v=20261221b"></script>
 <script src="js/doc_mail.js?v=20261220b"></script>
-<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="js/lib/jszip.min.js?v=3.10.1"></script>
 <script src="js/sran20.js?v=20261219a"></script>
 <script src="js/cfg_inspect.js?v=20261210c"></script>
 <script src="js/sran_conv.js?v=20261210c"></script>
 <script src="js/site_edit_core.js?v=20261222b"></script>
-<script src="js/site_edit.js?v=20261222f"></script>
-<script src="js/sran_3g_model.js?v=20261210c"></script>
-<script src="js/sran_3g.js?v=20261219b"></script>
+<script src="js/site_edit.js?v=20261222g"></script>
+
+<script src="js/sran_3g.js?v=20261222g"></script>
 <script src="js/engsi_core.js?v=20261210c"></script>
-<script src="js/engsi.js?v=20261215i"></script>
+<script src="js/engsi.js?v=20261222g"></script>
 <script src="js/tabelas.js?v=20261210c"></script>
-<script src="js/modelo_bulkload.js?v=20261210c" defer></script>
+<script src="js/indice_aba.js?v=20261222a"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
     });
   };
-  var TABS = ["in", "st", "sw", "ca", "pl", "ph", "pw", "bl", "doc", "rs", "rs4g", "s20", "s4g", "eng", "mml", "ed"];
+  var TABS = ["in", "st", "sw", "ca", "pl", "ph", "pw", "bl", "doc", "rs4g", "rs", "s20", "s4g", "eng", "mml", "ed"];
   // IMPEDITIVO — a aba de número 13 NUNCA pode existir (a numeração pula do 12 para o 14).
   // Se alguém criar uma aba com o número 13, ela é retirada da tela e aparece um aviso vermelho.
   (function () {
@@ -196,7 +196,8 @@
       show(t);
     });
     b.addEventListener("keydown", function (e) {
-      var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      // menu na vertical (computador) = ↑ ↓; na horizontal (celular) = ← →
+      var d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
       if (!d) return;
       e.preventDefault();
       var n = TABS[(i + d + TABS.length) % TABS.length];

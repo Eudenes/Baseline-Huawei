@@ -211,7 +211,10 @@
         window.dispatchEvent(new Event("engsi:db"));
       })
       .catch(function (e) {
-        S.err = e.message;
+        // sem rede o navegador devolve "Failed to fetch": diz o que aconteceu e o que fazer
+        S.err = /failed to fetch|networkerror|load failed/i.test(e.message || "")
+          ? "Sem conexão com o Google: não consegui ler o banco. Confira a internet e clique em ↻ banco."
+          : e.message;
       })
       .then(function () {
         S.loading = false;
@@ -426,6 +429,8 @@
   // confere se a pasta e a chave do Drive estão configuradas (senão abre a configuração)
   function needCfg() {
     var id = folderId(S.cfg.folder);
+    // o banco nem respondeu: o problema é a conexão, não a configuração
+    if (S.err && (!id || !S.cfg.key)) throw new Error(S.err);
     if (!id || !S.cfg.key) {
       S.cfgOpen = true;
       throw new Error("falta configurar o link da pasta ENG_SI e a chave da API (botão ⚙ Pasta e chave)");
@@ -938,7 +943,7 @@
       (S.busy ? '<button class="danger" type="button" id="engStop">Parar</button>' : "") +
       '<button class="ghost sm" type="button" id="engReload" title="buscar o banco de novo no Google">↻ banco</button>' +
       '<button class="ghost sm" type="button" id="engCfgBtn">⚙ Pasta e chave</button></div>' +
-      (S.cfgOpen || (!S.outdated && S.loaded && (!folderId(S.cfg.folder) || !S.cfg.key)) ? cfgForm() : "") +
+      (S.cfgOpen || (!S.err && !S.outdated && S.loaded && (!folderId(S.cfg.folder) || !S.cfg.key)) ? cfgForm() : "") +
       (S.busy
         ? '<div class="muted u-fs-12_5">' + esc(S.prog) + '</div><div class="eng-prog"><i style="width:' + (S.pct || 0) + '%"></i></div>'
         : "") +

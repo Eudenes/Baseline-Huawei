@@ -62,6 +62,9 @@
     "#maeBox .mae-note{font-size:13px;color:var(--text-muted);margin:8px 0 0}" +
     "#maeOld{color:var(--warning)!important;background:var(--warning-bg);padding:6px 10px;border-radius:6px}#maeOld a{color:inherit;font-weight:600;cursor:pointer}" +
     "#maeBox a.mae-btn{display:inline-block;font-family:'Segoe UI',Arial,sans-serif;font-weight:600;font-size:13.5px;border-radius:6px;padding:9px 16px;border:1px solid var(--border);color:var(--text);text-decoration:none;cursor:pointer}" +
+    "#maeBox.mae-off{padding-top:10px;padding-bottom:10px}#maeBox.mae-off>.instr,#maeBox.mae-off>.row{display:none}" +
+    "#maeBox.mae-off .step-head{margin-bottom:4px}#maeBox.mae-off #maeHelp{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}" +
+    "#maeBox.mae-off #maeHelp .row{margin:0}#maeBox.mae-off #maeHelp .mae-note{margin:0;flex:1 1 420px}" +
     "#maeBox a.mae-btn:hover{border-color:var(--accent);color:var(--accent)}";
   document.head.appendChild(st);
 
@@ -100,10 +103,10 @@
     '<button class="ghost" type="button" id="maeExport" disabled>Exportar log (.txt)</button>' +
     "</div>" +
     '<div id="maeHelp" hidden><div class="row">' +
-    '<button class="primary" type="button" id="maeStart">Iniciar helper</button>' +
+    '<button class="ghost" type="button" id="maeStart">Iniciar helper</button>' +
     '<a class="ghost mae-btn" id="maeInstall" download="Instalar_Helper_MML.bat">Instalar neste PC (1ª vez)</a>' +
-    '</div><p class="mae-note">Helper offline. <b>Primeira vez neste computador?</b> Clique em <b>Instalar neste PC</b>, abra o arquivo baixado e aguarde o “PRONTO”: depois disso ele liga sozinho com o Windows. ' +
-    "Se já instalou, clique em <b>Iniciar helper</b> (o navegador pergunta se pode abrir — marque “sempre permitir”). O resto do Baseline funciona normalmente sem ele.</p></div>" +
+    '</div><p class="mae-note">Opcional: sem ele, copie os comandos abaixo, rode no MAE e cole as respostas. <b>1ª vez neste PC:</b> clique em <b>Instalar</b>, abra o arquivo e aguarde o “PRONTO”. ' +
+    "<b>Já instalou:</b> clique em <b>Iniciar helper</b> e marque “sempre permitir”.</p></div>" +
     '<p class="mae-note" id="maeOld" hidden><span id="maeOldTxt">⚠ Há uma versão nova do helper.</span> <a id="maeInstall2" download="Instalar_Helper_MML.bat">⬇ Atualizar helper</a> → abra o arquivo baixado e aguarde o “PRONTO” (ele para o helper antigo, instala o novo e liga de novo sozinho).</p>' +
     '<div id="maeLog" aria-live="polite"></div>';
   var pane = $("pane-in");
@@ -224,6 +227,8 @@
         (stuck ? " — parece travado: clique em Parar para liberar" : "");
     }
     $("maeHelp").hidden = online;
+    // sem o helper nada do painel funciona: mostra só o que dá para fazer (ligar/instalar), numa faixa compacta
+    box.classList.toggle("mae-off", !online);
     $("maeLogin").disabled = !online || busy;
     $("maeLogout").disabled = !online || !logged || busy;
     ["maeSite", "maeReload", "maeGo", "maeOnly1"].forEach(function (i) {

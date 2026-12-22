@@ -728,7 +728,7 @@
     '<div class="se-split-h" id="seSplitL" title="Arraste para mudar a altura"></div>' +
     '<div class="se-box se-nav"><div class="se-sub" role="tablist"><span role="tab" data-nav="grp" aria-selected="false">Object Group</span><span role="tab" data-nav="src" aria-selected="true">Pesquisa</span></div>' +
     '<div class="se-navp" id="seNavGrp" hidden><input type="search" id="seGrpQ" placeholder="Filtrar MO…" spellcheck="false"><label class="se-chk u-fs-12"><input type="checkbox" id="seGrpEmpty"> mostrar MOs sem instância</label><div class="se-tree" id="seTree"></div></div>' +
-    '<div class="se-navp" id="seNavSrc"><div class="se-sq"><select id="seSrcBy"><option value="ao">Por atributo e por objeto</option><option value="a">Por atributo</option><option value="o">Por objeto</option></select><input type="search" id="seSrcQ" placeholder="Pesquisar (ex.: pci, CellName, NCell)" spellcheck="false"></div>' +
+    '<div class="se-navp" id="seNavSrc"><div class="se-sq"><select id="seSrcBy" aria-label="Onde pesquisar"><option value="ao">Atributo e objeto</option><option value="a">Por atributo</option><option value="o">Por objeto</option></select><input type="search" id="seSrcQ" placeholder="Ex.: pci, CellName" aria-label="Pesquisar atributo ou objeto" spellcheck="false"></div>' +
     '<div class="se-tw"><table class="se-res" data-tbx="off"><thead><tr><th>Atributo</th><th>Objeto (MO)</th></tr></thead><tbody id="seRes"></tbody></table></div></div></div></div>' +
     '<div class="se-split-v" id="seSplitV" title="Arraste para mudar a largura"></div>' +
     '<div class="se-right"><div class="se-tabs" id="seTabs" role="tablist"></div>' +
@@ -757,6 +757,8 @@
     "#pane-ed .se-nav{flex:1}",
     "#pane-ed .se-bh{font:700 12px var(--font);text-transform:uppercase;letter-spacing:.05em;color:var(--c-muted);padding:8px 10px 6px;border-bottom:1px solid var(--c-line2)}",
     "#pane-ed .se-sl{overflow:auto;flex:1}",
+    /* tela estreita: navegação em cima, grade embaixo, cada tabela rolando dentro da própria caixa */
+    "@media (max-width:820px){#pane-ed .se-app{height:auto!important}#pane-ed .se-body{flex-direction:column;flex-wrap:nowrap}#pane-ed .se-left{width:auto!important;border-right:0}#pane-ed .se-split-v{display:none}#pane-ed .se-sites{height:150px}#pane-ed .se-nav{height:320px;flex:none}#pane-ed .se-right{width:100%;flex:none}#pane-ed .se-box,#pane-ed .se-navp,#pane-ed .se-rel,#pane-ed .se-right{flex-wrap:nowrap}#pane-ed .se-grid{flex:none;height:340px}#pane-ed .se-rel{height:auto!important}#pane-ed .se-grid2{height:240px}#pane-ed table.sg{display:table;max-width:none;overflow:visible}#pane-ed .se-top{flex:none}}",
     "#pane-ed .se-site{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:6px 10px;border-bottom:1px solid var(--c-line2);cursor:pointer;font-size:12.5px}",
     "#pane-ed .se-site:hover{background:var(--c-alt)}",
     "#pane-ed .se-site.on{background:var(--c-info-bg);box-shadow:inset 3px 0 0 var(--c-accent)}",
@@ -773,7 +775,7 @@
     "#pane-ed .se-navp[hidden]{display:none}",
     "#pane-ed input[type=search],#pane-ed select{padding:6px 8px;border:1px solid var(--c-border);border-radius:6px;font:13px var(--font);background:var(--c-surface);color:var(--c-text);min-width:0}",
     "#pane-ed input[type=search]:focus,#pane-ed select:focus{outline:none;border-color:var(--c-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--c-accent) 15%,transparent)}",
-    "#pane-ed .se-sq{display:grid;grid-template-columns:auto 1fr;gap:6px}",
+    "#pane-ed .se-sq{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:6px}",
     "#pane-ed .se-tw{overflow:auto;flex:1;border:1px solid var(--c-line2);border-radius:6px}",
     "#pane-ed .se-res{width:100%;border-collapse:collapse;font:12.5px var(--font);table-layout:fixed}",
     "#pane-ed .se-res td,#pane-ed .se-res th{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
@@ -862,7 +864,15 @@
   function paintStatus(t) {
     $("seStat").textContent = S.M ? countChanges() + " mudança(s) · " + t : "";
   }
+  // sem XML aberto os botões de edição ficam desligados (só Abrir funciona)
+  function paintIdle() {
+    ["seUndo", "seRedo", "seCheck", "seGen", "seAdd", "seDel", "seClrF", "seAdd2", "seDel2"].forEach(function (id) {
+      if ($(id)) $(id).disabled = !S.M;
+    });
+    $("seRelSel").hidden = !S.M;
+  }
   function paintTop() {
+    paintIdle();
     if (!S.M) return;
     var h = S.M.head;
     $("seFile").textContent =
@@ -1553,7 +1563,14 @@
         sv = (CW[g.src.wkey] || {})[c.n];
       if (sv) return sv;
       var w = Math.max(textW(c.d, "600 12.5px Inter, sans-serif"), textW(c.n, "10.5px monospace")) + 34;
-      return Math.round(Math.min(240, Math.max(j === 0 ? 90 : 80, w)));
+      // conteúdo das primeiras linhas também conta (nome de célula não pode nascer cortado)
+      g.src
+        .rows()
+        .slice(0, 40)
+        .forEach(function (r) {
+          w = Math.max(w, textW(shown(c, g.src.raw(r, c.n)), "12.5px monospace") + 18);
+        });
+      return Math.round(Math.min(260, Math.max(j === 0 ? 90 : 80, w)));
     };
     // filtra, ordena e desenha (cabeçalho + linhas visíveis)
     g.build = function (keep) {
@@ -2692,6 +2709,7 @@
     R.paint();
   }
   window.addEventListener("resize", fit);
+  paintIdle();
   function dragSplit(bar, fn) {
     bar.addEventListener("mousedown", function (e) {
       e.preventDefault();
