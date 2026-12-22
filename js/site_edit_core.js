@@ -90,7 +90,7 @@
 
   // ---------------------------------------------------------------- atributos de uma instância (lido sob demanda)
   // [{n, v, vs, ve, c, cs, ce}] — v já desescapado; c = comentário logo depois (rótulo do enum ou dos bits);
-  // atributo lista (<X><element>…</element></X>) vem como { n, list:[[{n,v,c}…]…], s, e } (só leitura)
+  // atributo lista (<X><element>…</element></X>) vem como { n, list:[[{n,v,c,cr}…]…], s, e } (cr = comentário cru, com espaços)
   function attrs(M, inst) {
     var t = M.text,
       p = inst.as,
@@ -132,7 +132,7 @@
         inner.replace(/<element>([\s\S]*?)<\/element>/g, function (m, b) {
           var it = [];
           b.replace(/<(\w+)>([^<]*)<\/\1>(?:<!--([\s\S]*?)-->)?/g, function (m2, k, v, c) {
-            it.push({ n: k, v: dec(v), c: (c || "").trim() });
+            it.push({ n: k, v: dec(v), c: (c || "").trim(), cr: c === undefined ? null : c });
           });
           list.push(it);
         });
@@ -141,6 +141,32 @@
       }
     }
     return out;
+  }
+  // XML de um atributo lista no formato do MAE (do "<X>" até o "</X>"; ind = recuo da linha do <X>)
+  // els = [[{n, v, c?, cr?}…]…]: c undefined/null = sem comentário; cr (cru) vale se o c não mudou
+  function listXml(name, els, ind, nl) {
+    var o = ["<" + name + ">", nl];
+    els.forEach(function (it) {
+      o.push(ind, "\t<element>", nl);
+      it.forEach(function (f) {
+        var cm = f.cr !== null && f.cr !== undefined && f.cr.trim() === (f.c || "") ? f.cr : f.c;
+        o.push(
+          ind,
+          "\t\t<",
+          f.n,
+          ">",
+          enc(f.v),
+          "</",
+          f.n,
+          ">",
+          cm !== null && cm !== undefined && cm !== "" ? "<!--" + cm + "-->" : "",
+          nl
+        );
+      });
+      o.push(ind, "\t</element>", nl);
+    });
+    o.push(ind, "</", name, ">");
+    return o.join("");
   }
   // texto curto de um atributo lista (ex.: "CN=0,SRN=80,SN=0,ANTN=R0B | …")
   function listTxt(a) {
@@ -206,7 +232,8 @@
   }
 
   // ---------------------------------------------------------------- gerar o XML novo
-  // ed = { vals: { vs: {v, ve, cs, ce, cm} }, del: { inst.s: 1 }, add: [{ ci, tpl (inst.s modelo), vals:{nome: valor}, cm:{nome: comentário} }] }
+  // ed = { vals: { vs: {v, ve, cs, ce, cm} }, del: { inst.s: 1 }, add: [{ ci, tpl (inst.s modelo), vals:{nome: valor | lista}, cm:{nome: comentário} }],
+  //        lists: { início do <X> da lista: {n, e (fim), els:[[{n,v,c,cr}…]…]} } }
   // opts = { fid (novo FID ou vazio = mantém), sha256, latin1 }
   function build(M, ed, opts) {
     var t = M.text,
@@ -228,6 +255,12 @@
       if (x.cm !== undefined) {
         if (x.cs >= 0) P.push([x.cs, x.ce, x.cm ? "<!--" + x.cm + "-->" : ""]); // sem comentário antes: não inventa
       }
+    });
+    // listas trocadas inteiras (elementos novos/apagados/editados)
+    Object.keys(ed.lists || {}).forEach(function (k) {
+      var L = ed.lists[k],
+        s0 = +k;
+      P.push([s0, L.e, listXml(L.n, L.els, t.slice(lineStart(s0), s0), nl)]);
     });
     // instâncias apagadas: some a linha inteira; se a MO ficar sem nenhuma, fica o esqueleto vazio
     var delBy = {};
@@ -268,7 +301,11 @@
         snip = t.slice(a, b),
         loc = [];
       attrs(M, tp).forEach(function (at) {
-        if (at.list || !Object.prototype.hasOwnProperty.call(A.vals, at.n)) return;
+        if (!Object.prototype.hasOwnProperty.call(A.vals, at.n)) return;
+        if (at.list) {
+          if (Array.isArray(A.vals[at.n])) loc.push([at.s - a, at.e - a, listXml(at.n, A.vals[at.n], t.slice(lineStart(at.s), at.s), nl)]);
+          return;
+        }
         loc.push([at.vs - a, at.ve - a, enc(A.vals[at.n])]);
         if (at.cs >= 0 && A.cm && A.cm[at.n] !== undefined) loc.push([at.cs - a, at.ce - a, A.cm[at.n] ? "<!--" + A.cm[at.n] + "-->" : ""]);
       });
@@ -340,6 +377,7 @@
     parse: parse,
     attrs: attrs,
     listTxt: listTxt,
+    listXml: listXml,
     build: build,
     dec: dec,
     enc: enc,

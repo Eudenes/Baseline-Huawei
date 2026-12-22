@@ -26,7 +26,8 @@
   //   S.ed mudanças { vals:{ posição do valor: {v,ve,cs,ce,cm} }, del:{ início da instância: 1 }, add:[{id,ci,tpl,vals,cm}] }
   //   S.undo / S.redo pilhas de passos [{ch:[{k, a, b}]}] (k = "o:<pos>" valor original, "a:<id>:<attr>" linha nova, "d:<pos>" apagar,
   //   "n:<id>" linha nova inteira) · S.tabs MOs abertas (índice da classe) · S.cur MO na tela
-  //   G = grade de cima, R = grade das MOs ligadas · AC cache de atributos por instância · CI cache por classe (colunas, enums)
+  //   S.ed.lists listas trocadas inteiras { início do <X>: {n, e, els} } (SECTOREQMANTENNA…) · S.bot aba de baixo por MO ("L:<lista>" ou "rel")
+  //   G = grade de cima (MO), R = grade de baixo (lista da linha escolhida, como no MAE, ou outras MOs com a mesma chave) · AC cache de atributos por instância · CI cache por classe (colunas, enums)
   //   DB base MML (data/mml) por seção: { NODE:{CLASSE:{d,g,p:{nome minúsculo: parâmetro}}}, eNodeBFunction:{…} }
   var S = { id: null, file: "", M: null, ed: null, undo: [], redo: [], tabs: [], cur: -1, relSel: {} },
     AC = new WeakMap(),
@@ -242,21 +243,8 @@
       });
     });
     cols.forEach(function (c) {
-      var p = bm && bm.p[c.n.toLowerCase()];
-      c.p = p || null;
-      c.d = (p && p.d) || c.n;
-      c.kind = c.list ? "list" : p ? (p.t === "enum" ? "enum" : p.t === "fieldarray" ? "bits" : p.t || "num") : "";
-      c.lab = {}; // valor → rótulo (comentários do XML e base)
-      if (p && p.t === "enum" && p.e)
-        p.e.forEach(function (e, i) {
-          c.lab[String(i)] = e[1] || e[0];
-        });
-      c.bits =
-        p && p.f
-          ? p.f.map(function (f) {
-              return f[0];
-            })
-          : null;
+      colInit(c, bm && bm.p[c.n.toLowerCase()]);
+      if (c.list) c.kind = "list";
     });
     // aprende rótulos dos comentários (até 400 instâncias)
     L.slice(0, 400).forEach(function (inst) {
@@ -266,21 +254,117 @@
           return c.n === a.n;
         })[0];
         if (!col) return;
-        if (/:(On|Off)\b/.test(a.c)) {
-          col.kind = "bits";
-          if (!col.bitsC) col.bitsC = X.bitNames(a.c);
-        } else {
-          if (!col.kind) col.kind = "enum";
-          col.lab[a.v] = a.c;
-        }
+        colLearn(col, a.v, a.c);
       });
     });
-    cols.forEach(function (c) {
-      if (c.kind === "bits") c.bits = c.bitsC || c.bits || [];
-    });
+    cols.forEach(colDone);
     var info = { cols: cols, bm: bm, name: C.name, disp: bm && bm.d ? bm.d : C.name, key: cols[0] ? cols[0].n : "" };
     CI[ci] = info;
     return info;
+  }
+  // coluna: tipo, descrição, enums e bits pela base MML (p = parâmetro da base ou null)
+  function colInit(c, p) {
+    c.p = p || null;
+    c.d = c.d || (p && p.d) || c.n;
+    c.kind = p ? (p.t === "enum" ? "enum" : p.t === "fieldarray" ? "bits" : p.t || "num") : "";
+    c.lab = {};
+    c.labC = {}; // valor → rótulo visto nos comentários do XML (vale mais que a base)
+    c.bits =
+      p && p.f
+        ? p.f.map(function (f) {
+            return f[0];
+          })
+        : null;
+  }
+  // aprende com o comentário do valor no XML: "A:On;B:Off" = bits; outro texto = rótulo do enum
+  function colLearn(col, v, cmt) {
+    if (!cmt) return;
+    if (/:(On|Off)\b/.test(cmt)) {
+      col.kind = "bits";
+      if (!col.bitsC) col.bitsC = X.bitNames(cmt);
+    } else if (col.kind !== "list") {
+      if (!col.kind || col.kind === "num") col.kind = "enum";
+      col.labC[v] = cmt;
+    }
+  }
+  // fecha a coluna: a base MML numera o enum pela posição da lista, mas em parte dos parâmetros (BBP.TYPE, TZ…) o número
+  // do MAE é outro. Se algum rótulo do XML não bate com a posição, só valem os rótulos vistos no XML (c.pos = false).
+  function colDone(c) {
+    if (c.kind === "bits") c.bits = c.bitsC || c.bits || [];
+    var e = c.p && c.p.t === "enum" && c.p.e ? c.p.e : null;
+    c.pos = !!e;
+    if (e)
+      Object.keys(c.labC).forEach(function (v) {
+        var x = e[+v];
+        if (!x || (x[0] !== c.labC[v] && x[1] !== c.labC[v])) c.pos = false;
+      });
+    c.lab = {};
+    if (c.pos)
+      e.forEach(function (x, i) {
+        c.lab[String(i)] = x[1] || x[0];
+      });
+    Object.keys(c.labC).forEach(function (v) {
+      c.lab[v] = c.labC[v];
+    });
+  }
+  // colunas de um atributo lista (ex.: SECTOREQMANTENNA → CN, SRN, SN, ANTN, ANTTYPE, TXBKPMODE), com a base do ADD da MO
+  // (ANT1CN, ANTTYPE1… → nome sem o número da antena)
+  function listCols(ci, name) {
+    var info = clsInfo(ci);
+    info.lc = info.lc || {};
+    if (info.lc[name]) return info.lc[name];
+    var cols = [],
+      seen = {},
+      L = liveInsts(S.M.cls[ci]).slice(0, 400),
+      ps = info.bm
+        ? Object.keys(info.bm.p).map(function (k) {
+            return info.bm.p[k];
+          })
+        : [];
+    function norm(x) {
+      return String(x).toUpperCase().replace(/\d+/g, "");
+    }
+    function baseOf(f) {
+      var nf = norm(f),
+        hit = ps.filter(function (q) {
+          return norm(q.n) === nf;
+        });
+      if (!hit.length)
+        hit = ps.filter(function (q) {
+          return norm(q.n).slice(-nf.length) === nf;
+        });
+      hit.sort(function (a, b) {
+        return (/1/.test(b.n) ? 1 : 0) - (/1/.test(a.n) ? 1 : 0);
+      });
+      return hit[0] || null;
+    }
+    L.forEach(function (inst) {
+      var a = at(inst).map[name];
+      if (!a || !a.list) return;
+      a.list.forEach(function (it) {
+        it.forEach(function (f) {
+          var col = seen[f.n];
+          if (!col) {
+            var p = baseOf(f.n);
+            col = seen[f.n] = {
+              n: f.n,
+              d: p
+                ? String(p.d)
+                    .replace(/\s*of Antenna \d+/i, "")
+                    .replace(/Antenna \d+\s*/i, "Antenna ")
+                    .trim()
+                : ""
+            };
+            colInit(col, p);
+            cols.push(col);
+          }
+          colLearn(col, f.v, f.c);
+        });
+      });
+    });
+    cols.forEach(colDone);
+    info.lc[name] = cols;
+    return cols;
   }
   function moLabel(ci) {
     var C = S.M.cls[ci],
@@ -311,11 +395,17 @@
     if (r.o) {
       var a = at(r.o).map[col];
       if (!a) return "";
-      if (a.list) return X.listTxt(a);
+      if (a.list) {
+        var Lx = S.ed.lists[a.s];
+        return X.listTxt(Lx ? { list: Lx.els } : a);
+      }
       var e = S.ed.vals[a.vs];
       return e ? e.v : a.v;
     }
-    if (Object.prototype.hasOwnProperty.call(r.a.vals, col)) return r.a.vals[col];
+    if (Object.prototype.hasOwnProperty.call(r.a.vals, col)) {
+      var nv = r.a.vals[col];
+      return Array.isArray(nv) ? X.listTxt({ list: nv }) : nv;
+    }
     var tp = tplInst(r.a),
       b = tp && at(tp).map[col];
     return b ? (b.list ? X.listTxt(b) : b.v) : "";
@@ -323,7 +413,7 @@
   function changed(r, col) {
     if (r.a) return Object.prototype.hasOwnProperty.call(r.a.vals, col);
     var a = at(r.o).map[col];
-    return !!(a && !a.list && S.ed.vals[a.vs]);
+    return !!(a && (a.list ? S.ed.lists[a.s] : S.ed.vals[a.vs]));
   }
   function tplInst(A) {
     var C = S.M.cls[A.ci];
@@ -424,10 +514,13 @@
         delete A.vals[p[2]];
         delete A.cm[p[2]];
       } else {
-        A.vals[p[2]] = v.v;
+        A.vals[p[2]] = Array.isArray(v.v) ? clone(v.v) : v.v;
         if (v.cm !== undefined) A.cm[p[2]] = v.cm;
         else delete A.cm[p[2]];
       }
+    } else if (p[0] === "L") {
+      if (v === undefined) delete S.ed.lists[p[1]];
+      else S.ed.lists[p[1]] = clone(v);
     } else if (p[0] === "d") {
       if (v) S.ed.del[p[1]] = 1;
       else delete S.ed.del[p[1]];
@@ -437,6 +530,9 @@
       });
       if (v) S.ed.add.push(JSON.parse(JSON.stringify(v)));
     }
+  }
+  function clone(x) {
+    return x === undefined ? undefined : JSON.parse(JSON.stringify(x));
   }
   function addById(id) {
     return (
@@ -456,7 +552,7 @@
     saveSoon();
     paintTop();
     G.refresh();
-    R.refresh();
+    botShow();
     if (what) flash(what);
   }
   function undo() {
@@ -485,6 +581,7 @@
     return (
       Object.keys(S.ed.vals).length +
       Object.keys(S.ed.del).length +
+      Object.keys(S.ed.lists || {}).length +
       S.ed.add.reduce(function (n, A) {
         return n + 1 + Object.keys(A.vals).length;
       }, 0)
@@ -513,10 +610,13 @@
     '<div class="se-split-v" id="seSplitV" title="Arraste para mudar a largura"></div>' +
     '<div class="se-right"><div class="se-tabs" id="seTabs" role="tablist"></div>' +
     '<div class="se-bar"><button class="ghost sm" type="button" id="seAdd" title="Nova linha copiando a linha selecionada (ou a última)">+ Adicionar</button><button class="danger sm" type="button" id="seDel" title="Apaga as linhas marcadas (as novas somem; as lidas saem do XML)">Apagar</button>' +
-    '<button class="ghost sm" type="button" id="seClrF" title="Limpar filtros das colunas">Limpar filtros</button><span class="se-hint">Clique numa célula e cole (Ctrl+V) do Excel ou do Notepad++: cada linha colada vai para uma linha da grade. Duplo clique ou Enter edita · Ctrl+C copia.</span><span id="seCnt" class="muted u-fs-12"></span></div>' +
+    '<button class="ghost sm" type="button" id="seClrF" title="Limpar filtros das colunas">Limpar filtros</button><span class="se-hint">Clique seleciona; clique de novo edita (cursor onde clicou) ou abre a lista. Ctrl+V cola do Excel/Notepad++ linha por linha · Ctrl+C copia · arraste a borda do cabeçalho para a largura.</span><span id="seCnt" class="muted u-fs-12"></span></div>' +
     '<div class="se-grid" id="seGrid" tabindex="0"></div>' +
     '<div class="se-split-h" id="seSplitR" title="Arraste para mudar a altura"></div>' +
-    '<div class="se-rel"><div class="se-relh"><b>MOs ligadas</b><span class="muted u-fs-12" id="seRelKey"></span><select id="seRelSel"></select></div><div class="se-grid se-grid2" id="seGrid2" tabindex="0"></div></div>' +
+    '<div class="se-rel"><div class="se-tabs se-btabs" id="seBTabs" role="tablist"></div>' +
+    '<div class="se-bar"><span id="seBBtns" class="se-bb"><button class="ghost sm" type="button" id="seAdd2" title="Novo elemento copiando o selecionado (ou o último)">+ Adicionar</button><button class="danger sm" type="button" id="seDel2" title="Apaga os elementos marcados (ou o da célula ativa)">Apagar</button></span>' +
+    '<select id="seRelSel" title="Outra MO da mesma seção com a mesma chave"></select><span class="muted u-fs-12" id="seRelKey"></span><span id="seCnt2" class="muted u-fs-12"></span></div>' +
+    '<div class="se-grid se-grid2" id="seGrid2" tabindex="0"></div></div>' +
     '</div></div><div class="se-drop" id="seDrop" hidden>Solte o XML do site aqui</div><div class="se-flash" id="seFlash"></div></div>';
 
   var css = [
@@ -573,12 +673,18 @@
     "#pane-ed .se-hint{font-size:11.5px;color:var(--c-muted);flex:1;min-width:200px}",
     "#pane-ed .se-grid{flex:1;overflow:auto;position:relative;min-height:120px;outline:none;border-top:1px solid var(--c-line2)}",
     "#pane-ed .se-rel{height:34%;min-height:90px;display:flex;flex-direction:column}",
-    "#pane-ed .se-relh{display:flex;align-items:center;gap:10px;padding:6px 8px;flex:none}",
-    "#pane-ed .se-relh select{max-width:420px}",
+    "#pane-ed .se-btabs{padding-top:6px;min-height:32px}",
+    "#pane-ed .se-btabs [role=tab]{padding:5px 11px;font-size:11.5px}",
+    "#pane-ed .se-rel .se-bar select{max-width:420px}",
+    "#pane-ed .se-bb{display:inline-flex;gap:6px}",
+    "#pane-ed [hidden].se-bb,#pane-ed .se-rel select[hidden]{display:none}",
+    "#pane-ed table.sg td.ls{color:var(--c-link);cursor:pointer}",
+    "#pane-ed table.sg th .rz{position:absolute;right:0;top:0;bottom:0;width:7px;cursor:col-resize;z-index:6}",
+    "#pane-ed table.sg th .rz:hover{background:color-mix(in srgb,var(--c-accent) 35%,transparent)}",
     "#pane-ed table.sg{border-collapse:separate;border-spacing:0;font-size:12.5px;table-layout:fixed}",
     "#pane-ed table.sg th,#pane-ed table.sg td{border-right:1px solid var(--c-line2);border-bottom:1px solid var(--c-line2);padding:0 6px;height:" +
       (ROW_H - 1) +
-      "px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}",
+      "px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
     "#pane-ed table.sg thead th{position:sticky;top:0;z-index:3;background:var(--c-alt);font:600 12.5px var(--font);color:var(--c-text2);text-align:left;cursor:pointer}",
     "#pane-ed table.sg thead tr.f th{top:" + (ROW_H + 8) + "px;padding:2px 3px;cursor:default}",
     "#pane-ed table.sg thead tr.f input{width:100%;box-sizing:border-box;padding:2px 5px;border:1px solid var(--c-border);border-radius:4px;font:12px var(--mono)}",
@@ -669,6 +775,8 @@
     S.M = M;
     S.file = file;
     S.ed = rec && rec.ed ? rec.ed : { vals: {}, del: {}, add: [] };
+    S.ed.lists = S.ed.lists || {};
+    S.bot = {};
     S.ed.add.forEach(function (A) {
       A.cm = A.cm || {};
     });
@@ -1027,31 +1135,189 @@
     if (t) openMo(+t.getAttribute("data-tab"));
   });
 
-  // ---------------------------------------------------------------- grade (usada em cima e nas MOs ligadas)
+  // ---------------------------------------------------------------- fontes de dados da grade
+  // src = { ci, wkey (larguras salvas), cols, rows(), raw(r,col), changed(r,col), isDel(r), key(r), isNew(r), set(r,col,valor,ch) }
+  // MO inteira (linhas = instâncias); only = {col, val} mostra só as linhas com aquele valor (outras MOs da mesma chave)
+  function moSrc(ci, only) {
+    return {
+      ci: ci,
+      only: only || null,
+      wkey: S.M.cls[ci].name,
+      cols: clsInfo(ci).cols,
+      rows: function () {
+        var all = rowsOf(ci);
+        return only
+          ? all.filter(function (r) {
+              return String(rawOf(r, only.col)) === String(only.val);
+            })
+          : all;
+      },
+      raw: rawOf,
+      changed: changed,
+      isDel: isDel,
+      key: rowKey,
+      isNew: function (r) {
+        return !!r.a;
+      },
+      set: setCell
+    };
+  }
+  // elementos de um atributo lista da linha escolhida em cima (como o "Sector Equipment Antenna" do MAE)
+  function listSrc(row, name, ci) {
+    var cols = listCols(ci, name);
+    function fld(it, n) {
+      for (var i = 0; i < it.length; i++) if (it[i].n === n) return it[i];
+      return null;
+    }
+    function origA() {
+      return row.o ? at(row.o).map[name] : null;
+    }
+    function tplA() {
+      var tp = row.a && tplInst(row.a);
+      return tp ? at(tp).map[name] : null;
+    }
+    // lista original (para marcar o que mudou)
+    function base() {
+      var a = row.o ? origA() : tplA();
+      return (a && a.list) || [];
+    }
+    // lista atual (com as mudanças)
+    function els() {
+      if (row.o) {
+        var a = origA();
+        if (!a || !a.list) return [];
+        var L = S.ed.lists[a.s];
+        return L ? L.els : a.list;
+      }
+      var v = row.a.vals[name];
+      return Array.isArray(v) ? v : base();
+    }
+    // grava a lista inteira com desfazer
+    function put(ne, ch) {
+      if (row.o) {
+        var a = origA(),
+          k = "L:" + a.s,
+          b = clone(S.ed.lists[a.s]),
+          af = JSON.stringify(ne) === JSON.stringify(a.list) ? undefined : { n: name, e: a.e, els: clone(ne) };
+        if (JSON.stringify(b) === JSON.stringify(af)) return;
+        applyK(k, af);
+        ch.push({ k: k, b: b, a: af });
+      } else {
+        var k2 = "a:" + row.a.id + ":" + name,
+          b2 = Object.prototype.hasOwnProperty.call(row.a.vals, name) ? { v: clone(row.a.vals[name]) } : undefined,
+          a2 = { v: clone(ne) };
+        applyK(k2, a2);
+        ch.push({ k: k2, b: b2, a: a2 });
+      }
+    }
+    return {
+      ci: ci,
+      list: name,
+      pkey: rowKey(row) + "|" + name,
+      wkey: S.M.cls[ci].name + "." + name,
+      cols: cols,
+      els: els,
+      put: put,
+      rows: function () {
+        return els().map(function (it, i) {
+          return { i: i, it: it };
+        });
+      },
+      raw: function (r, n) {
+        var f = fld(r.it, n);
+        return f ? f.v : "";
+      },
+      changed: function (r, n) {
+        var b = base()[r.i];
+        if (!b) return true;
+        var f = fld(r.it, n),
+          f0 = fld(b, n);
+        return !f || !f0 || f.v !== f0.v;
+      },
+      isDel: function () {
+        return false;
+      },
+      key: function (r) {
+        return "e" + r.i;
+      },
+      isNew: function (r) {
+        return r.i >= base().length;
+      },
+      set: function (r, n, raw, ch) {
+        var ne = clone(els()),
+          f = ne[r.i] && fld(ne[r.i], n);
+        if (!f || f.v === raw) return false;
+        f.v = raw;
+        var col = cols.filter(function (c) {
+            return c.n === n;
+          })[0],
+          cm = col ? cmtFor(col, raw, !!f.c || (f.cr !== null && f.cr !== undefined)) : undefined;
+        if (cm !== undefined) {
+          f.c = String(cm).trim();
+          f.cr = cm;
+        }
+        put(ne, ch);
+        return true;
+      }
+    };
+  }
+
+  // larguras das colunas (arrastar a borda do cabeçalho), por MO, guardadas no navegador
+  var CW_KEY = "baselineHuawei.siteEdit.colw.v1",
+    CW = {};
+  try {
+    CW = JSON.parse(localStorage.getItem(CW_KEY) || "{}") || {};
+  } catch (e) {
+    CW = {};
+  }
+  function cwSave() {
+    try {
+      localStorage.setItem(CW_KEY, JSON.stringify(CW));
+    } catch (e) {}
+  }
+  var mctx = document.createElement("canvas").getContext("2d");
+  function textW(t, font) {
+    mctx.font = font;
+    return mctx.measureText(String(t)).width;
+  }
+
+  // ---------------------------------------------------------------- grade (usada em cima e embaixo)
   // g.rows linhas na ordem da tela (filtro + ordem) · g.sel {r,c} célula ativa e g.anc âncora da seleção em bloco
   function Grid(el, isRel) {
-    var g = { el: el, ci: -1, rows: [], view: [], cols: [], sort: null, filt: {}, sel: null, anc: null, pick: {}, only: null };
+    var g = { el: el, ci: -1, src: null, rows: [], view: [], cols: [], sort: null, filt: {}, sel: null, anc: null, pick: {}, only: null };
+    // MO inteira (ci) ou só as linhas com only = {col, val}
     g.show = function (ci, only) {
-      g.ci = ci;
-      g.only = only || null;
-      if (ci < 0 || !S.M) {
+      g.showSrc(ci < 0 || !S.M ? null : moSrc(ci, only));
+    };
+    // mostra uma fonte de dados (moSrc / listSrc); null = aviso (msg)
+    g.showSrc = function (src, msg) {
+      g.src = src;
+      g.ci = src ? src.ci : -1;
+      g.only = (src && src.only) || null;
+      if (!src) {
         el.innerHTML =
           '<div class="se-empty">' +
-          (isRel
-            ? "Escolha uma linha em cima para ver as MOs ligadas a ela."
-            : S.M
-              ? "Abra uma MO pela árvore (Object Group) ou pela Pesquisa."
-              : "Abra o XML do site para começar.") +
+          esc(
+            msg ||
+              (isRel
+                ? "Escolha uma linha em cima."
+                : S.M
+                  ? "Abra uma MO pela árvore (Object Group) ou pela Pesquisa."
+                  : "Abra o XML do site para começar.")
+          ) +
           "</div>";
         g.view = [];
+        g.tb = null;
         if (!isRel) $("seCnt").textContent = "";
         return;
       }
-      var info = clsInfo(ci);
-      g.cols = info.cols;
-      if (!isRel) {
-        g.sort = (S.sortBy || {})[ci] || null;
-        g.filt = (S.filtBy || {})[ci] || {};
+      g.cols = src.cols;
+      if (isRel) {
+        g.sort = null;
+        g.filt = {};
+      } else {
+        g.sort = (S.sortBy || {})[g.ci] || null;
+        g.filt = (S.filtBy || {})[g.ci] || {};
       }
       g.sel = null;
       g.anc = null;
@@ -1059,17 +1325,21 @@
       g.build();
     };
     g.refresh = function () {
-      if (g.ci < 0 || !S.M) return;
+      if (!g.src || !S.M) return;
       g.build(true);
+    };
+    // largura da coluna j (salva > automática pelo cabeçalho)
+    g.colW = function (j) {
+      var c = g.cols[j],
+        sv = (CW[g.src.wkey] || {})[c.n];
+      if (sv) return sv;
+      var w = Math.max(textW(c.d, "600 12.5px Inter, sans-serif"), textW(c.n, "10.5px monospace")) + 34;
+      return Math.round(Math.min(240, Math.max(j === 0 ? 90 : 80, w)));
     };
     // filtra, ordena e desenha (cabeçalho + linhas visíveis)
     g.build = function (keep) {
-      var all = rowsOf(g.ci);
-      if (g.only) {
-        all = all.filter(function (r) {
-          return String(rawOf(r, g.only.col)) === String(g.only.val);
-        });
-      }
+      var src = g.src,
+        all = src.rows();
       var fk = Object.keys(g.filt).filter(function (k) {
         return g.filt[k];
       });
@@ -1080,7 +1350,7 @@
               return c.n === k;
             })[0];
             var fv = g.filt[k].trim().toLowerCase(),
-              raw = String(rawOf(r, k)),
+              raw = String(src.raw(r, k)),
               lab = String(col ? shown(col, raw) : raw);
             // "=valor" filtra exato (ex.: =1 só o LCID 1); senão, contém
             if (fv.charAt(0) === "=") return raw.toLowerCase() === fv.slice(1) || lab.toLowerCase() === fv.slice(1);
@@ -1095,7 +1365,7 @@
           })[0];
         all = all
           .map(function (r, i) {
-            return { r: r, v: colS ? shown(colS, rawOf(r, sc)) : "", i: i };
+            return { r: r, v: colS ? shown(colS, src.raw(r, sc)) : "", i: i };
           })
           .sort(function (a, b) {
             var x = a.v,
@@ -1113,9 +1383,18 @@
       g.view = all;
       var st = keep ? el.scrollTop : 0,
         sl = keep ? el.scrollLeft : 0;
-      var h = [
-        '<table class="sg" data-tbx="off"><thead><tr class="h"><th class="ck"><input type="checkbox" data-ckall title="Marcar todas"></th>'
-      ];
+      var ws = g.cols.map(function (c, j) {
+          return g.colW(j);
+        }),
+        h = [
+          '<table class="sg" data-tbx="off"><colgroup><col style="width:28px">' +
+            ws
+              .map(function (w) {
+                return '<col style="width:' + w + 'px">';
+              })
+              .join("") +
+            '</colgroup><thead><tr class="h"><th class="ck"><input type="checkbox" data-ckall title="Marcar todas"></th>'
+        ];
       g.cols.forEach(function (c, j) {
         var tip =
           c.d +
@@ -1130,7 +1409,8 @@
                 })
                 .join(", ")
             : "") +
-          (c.kind === "list" ? " · lista (só leitura)" : "");
+          (c.kind === "list" ? " · lista: edite embaixo (clique de novo na célula)" : "") +
+          (c.kind === "enum" && c.p && !c.pos ? " · lista pelos valores vistos no XML" : "");
         h.push(
           '<th data-hc="' +
             j +
@@ -1143,7 +1423,9 @@
             esc(c.d) +
             "<small>" +
             esc(c.n) +
-            "</small></th>"
+            '</small><span class="rz" data-rz="' +
+            j +
+            '" title="Arraste para mudar a largura · duplo clique ajusta ao conteúdo"></span></th>'
         );
       });
       h.push('</tr><tr class="f"><th class="ck"></th>');
@@ -1161,14 +1443,18 @@
       h.push("</tr></thead><tbody></tbody></table>");
       el.innerHTML = h.join("");
       var tbl = el.querySelector("table");
-      tbl.style.width = 28 + g.cols.length * 130 + "px";
+      tbl.style.width =
+        28 +
+        ws.reduce(function (a, b) {
+          return a + b;
+        }, 0) +
+        "px";
       g.tb = el.querySelector("tbody");
       el.scrollTop = st;
       el.scrollLeft = sl;
       g.paint();
       if (!isRel) {
-        var n = rowsOf(g.ci).length,
-          dn = Object.keys(S.ed.del).length;
+        var n = src.rows().length;
         $("seCnt").textContent = g.view.length + " de " + n + " linha(s)" + (fk.length ? " (filtro)" : "");
       }
     };
@@ -1185,8 +1471,8 @@
       if (a > 0) h.push('<tr class="sp"><td colspan="' + nc + '" style="height:' + a * ROW_H + 'px"></td></tr>');
       for (var i = a; i < b; i++) {
         var r = g.view[i],
-          rk = rowKey(r),
-          cls = (r.a ? "nw " : "") + (isDel(r) ? "dl " : "") + (g.pick[rk] ? "pk" : "");
+          rk = g.src.key(r),
+          cls = (g.src.isNew(r) ? "nw " : "") + (g.src.isDel(r) ? "dl " : "") + (g.pick[rk] ? "pk" : "");
         h.push(
           '<tr data-r="' +
             i +
@@ -1200,7 +1486,7 @@
         );
         for (var j = 0; j < g.cols.length; j++) {
           var c = g.cols[j],
-            raw = rawOf(r, c.n),
+            raw = g.src.raw(r, c.n),
             txt = shown(c, raw),
             sel = g.sel && g.sel.r === i && g.sel.c === j,
             inR = g.inRange(i, j);
@@ -1209,8 +1495,8 @@
               j +
               '" class="' +
               (j === 0 ? "k1 " : "") +
-              (c.kind === "list" ? "ro " : "") +
-              (changed(r, c.n) ? "ch " : "") +
+              (c.kind === "list" ? "ls " : "") +
+              (g.src.changed(r, c.n) ? "ch " : "") +
               (sel ? "sel " : "") +
               (inR && !sel ? "rg" : "") +
               '" title="' +
@@ -1225,7 +1511,7 @@
       if (b < g.view.length)
         h.push('<tr class="sp"><td colspan="' + nc + '" style="height:' + (g.view.length - b) * ROW_H + 'px"></td></tr>');
       if (!g.view.length)
-        h.push('<tr><td colspan="' + nc + '" class="ro">Nenhuma linha' + (g.only ? " ligada a esta" : "") + ".</td></tr>");
+        h.push('<tr><td colspan="' + nc + '" class="ro">Nenhuma linha' + (g.only ? " com esta chave" : "") + ".</td></tr>");
       g.tb.innerHTML = h.join("");
     };
     g.inRange = function (i, j) {
@@ -1250,7 +1536,7 @@
       g.sel = { r: r, c: c };
       g.scrollTo(r, c);
       g.paint();
-      if (!isRel) relShow();
+      if (!isRel) botShow();
     };
     g.scrollTo = function (r, c) {
       var head = ROW_H * 2 + 8,
@@ -1276,15 +1562,17 @@
       el.focus();
     };
     // edição na célula: texto, lista (enum) ou caixinhas (bits)
-    g.edit = function (first) {
-      if (!g.sel) return;
+    // first = 1ª tecla digitada (substitui o valor) · clickX = posição do clique (cursor de texto naquele ponto)
+    g.edit = function (first, clickX) {
+      if (!g.sel || !g.tb) return;
       var r = g.view[g.sel.r],
         c = g.cols[g.sel.c];
-      if (!r || c.kind === "list") return flash("Lista: só leitura nesta versão (veja o valor no tooltip).");
-      if (isDel(r)) return flash("Linha marcada para apagar: desfaça antes de editar.");
+      if (!r) return;
+      if (c.kind === "list") return isRel ? flash("Lista: abra esta MO em cima para editar os elementos.") : botOpenList(c.n);
+      if (g.src.isDel(r)) return flash("Linha marcada para apagar: desfaça antes de editar.");
       var td = g.tb.querySelector('tr[data-r="' + g.sel.r + '"] td[data-c="' + g.sel.c + '"]');
-      if (!td) return;
-      var raw = rawOf(r, c.n);
+      if (!td || td.querySelector(".ed")) return;
+      var raw = g.src.raw(r, c.n);
       if (c.kind === "bits") return bitsPop(g, r, c, td);
       var inp;
       if (c.kind === "enum" && Object.keys(c.lab).length) {
@@ -1315,7 +1603,29 @@
       td.textContent = "";
       td.appendChild(inp);
       inp.focus();
-      if (inp.select && first === undefined) inp.select();
+      if (inp.tagName === "SELECT") {
+        // abre a lista direto (Chrome/Edge); sem suporte, mostra as opções abertas
+        try {
+          inp.showPicker();
+        } catch (e) {
+          inp.size = Math.min(12, inp.options.length);
+        }
+      } else if (clickX !== undefined) {
+        // cursor de texto onde clicou (2º clique na célula)
+        var cs = getComputedStyle(inp),
+          x = clickX - inp.getBoundingClientRect().left - parseFloat(cs.paddingLeft) - parseFloat(cs.borderLeftWidth) + inp.scrollLeft,
+          v0 = inp.value,
+          pos = v0.length;
+        for (var q = 0; q < v0.length; q++) {
+          var w0 = textW(v0.slice(0, q), cs.font),
+            w1 = textW(v0.slice(0, q + 1), cs.font);
+          if (x < (w0 + w1) / 2) {
+            pos = q;
+            break;
+          }
+        }
+        inp.setSelectionRange(pos, pos);
+      } else if (inp.select && first === undefined) inp.select();
       var done = false;
       function fin(save, move) {
         if (done) return;
@@ -1327,7 +1637,7 @@
             var bad = X.checkVal(v, c.p);
             if (bad) flash("⚠ " + c.d + ": " + bad + " (gravado assim mesmo)");
             var ch = [];
-            setCell(r, c.n, v, ch);
+            g.src.set(r, c.n, v, ch);
             if (ch.length) commit(ch, c.d + " = " + shown(c, v));
           }
         }
@@ -1387,16 +1697,16 @@
       function put(i, j, v) {
         var r = g.view[i],
           c = g.cols[j];
-        if (!r || !c || c.kind === "list" || isDel(r)) {
+        if (!r || !c || c.kind === "list" || g.src.isDel(r)) {
           skip++;
           return;
         }
-        var raw = parseIn(c, v, rawOf(r, c.n));
+        var raw = parseIn(c, v, g.src.raw(r, c.n));
         if (raw === null || raw === undefined) {
           bad++;
           return;
         }
-        setCell(r, c.n, raw, ch);
+        g.src.set(r, c.n, raw, ch);
       }
       if (ch.length) commit(ch, "colagem de " + ch.length + " valor(es)");
       flash(
@@ -1416,7 +1726,7 @@
       var out = [];
       for (var i = rg.r0; i <= rg.r1; i++) {
         var row = [];
-        for (var j = rg.c0; j <= rg.c1; j++) row.push(shown(g.cols[j], rawOf(g.view[i], g.cols[j].n)));
+        for (var j = rg.c0; j <= rg.c1; j++) row.push(shown(g.cols[j], g.src.raw(g.view[i], g.cols[j].n)));
         out.push(row.join("\t"));
       }
       return out.join("\r\n");
@@ -1426,10 +1736,20 @@
       requestAnimationFrame(g.paint);
     });
     el.addEventListener("mousedown", function (e) {
+      var rz = e.target.closest("[data-rz]");
+      if (rz) return colDrag(e, +rz.getAttribute("data-rz"));
       var td = e.target.closest("td[data-c]");
       if (!td || e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
-      var tr = td.parentNode;
-      g.select(+tr.getAttribute("data-r"), +td.getAttribute("data-c"), e.shiftKey);
+      var tr = td.parentNode,
+        ri = +tr.getAttribute("data-r"),
+        cj = +td.getAttribute("data-c");
+      // 2º clique na célula já escolhida: edita (cursor no ponto clicado) ou abre a lista
+      if (!e.shiftKey && g.sel && g.sel.r === ri && g.sel.c === cj && !g.anc) {
+        e.preventDefault();
+        g.edit(undefined, e.clientX);
+        return;
+      }
+      g.select(ri, cj, e.shiftKey);
       el.focus();
       e.preventDefault();
       var drag = function (ev) {
@@ -1447,12 +1767,48 @@
       document.addEventListener("mousemove", drag);
       document.addEventListener("mouseup", up);
     });
+    // arrasta a borda do cabeçalho: muda a largura da coluna e guarda por MO
+    function colDrag(e, j) {
+      e.preventDefault();
+      e.stopPropagation();
+      var x0 = e.clientX,
+        tbl = el.querySelector("table"),
+        col = tbl.querySelectorAll("col")[j + 1],
+        w0 = col.getBoundingClientRect().width || g.colW(j),
+        t0 = tbl.getBoundingClientRect().width,
+        w = w0;
+      var mv = function (ev) {
+        w = Math.max(40, Math.round(w0 + ev.clientX - x0));
+        col.style.width = w + "px";
+        tbl.style.width = t0 + (w - w0) + "px";
+      };
+      var up = function () {
+        document.removeEventListener("mousemove", mv);
+        document.removeEventListener("mouseup", up);
+        (CW[g.src.wkey] = CW[g.src.wkey] || {})[g.cols[j].n] = w;
+        cwSave();
+        g.noSort = Date.now();
+      };
+      document.addEventListener("mousemove", mv);
+      document.addEventListener("mouseup", up);
+    }
+    // duplo clique na borda: ajusta a largura ao maior texto da coluna (cabeçalho + linhas)
     el.addEventListener("dblclick", function (e) {
-      if (e.target.closest("td[data-c]")) g.edit();
+      var rz = e.target.closest("[data-rz]");
+      if (!rz || !g.src) return;
+      var j = +rz.getAttribute("data-rz"),
+        c = g.cols[j],
+        w = Math.max(textW(c.d, "600 12.5px Inter, sans-serif"), textW(c.n, "10.5px monospace"));
+      g.view.slice(0, 3000).forEach(function (r) {
+        w = Math.max(w, textW(shown(c, g.src.raw(r, c.n)), "12px monospace"));
+      });
+      (CW[g.src.wkey] = CW[g.src.wkey] || {})[c.n] = Math.min(600, Math.round(w + 24));
+      cwSave();
+      g.build(true);
     });
     el.addEventListener("click", function (e) {
       var th = e.target.closest("th[data-hc]");
-      if (th && e.target.tagName !== "INPUT") {
+      if (th && e.target.tagName !== "INPUT" && !e.target.closest("[data-rz]") && !(g.noSort && Date.now() - g.noSort < 300)) {
         var c = g.cols[+th.getAttribute("data-hc")];
         g.sort = g.sort && g.sort.c === c.n ? (g.sort.d > 0 ? { c: c.n, d: -1 } : null) : { c: c.n, d: 1 };
         if (!isRel) (S.sortBy = S.sortBy || {})[g.ci] = g.sort;
@@ -1470,7 +1826,7 @@
         g.pick = {};
         if (all.checked)
           g.view.forEach(function (r) {
-            g.pick[rowKey(r)] = 1;
+            g.pick[g.src.key(r)] = 1;
           });
         g.paint();
       }
@@ -1537,10 +1893,9 @@
       }
       if (!ctrl && k.length === 1) {
         var c = g.cols[g.sel.c];
-        if (c.kind !== "enum" && c.kind !== "bits") {
-          e.preventDefault();
-          return g.edit(k);
-        }
+        e.preventDefault();
+        // enum, bits e lista abrem a escolha; texto/número começa a digitar por cima
+        return c.kind !== "enum" && c.kind !== "bits" && c.kind !== "list" ? g.edit(k) : g.edit();
       }
     });
     el.addEventListener("copy", function (e) {
@@ -1561,7 +1916,7 @@
   function bitsPop(g, r, c, td) {
     var old = document.querySelector("#pane-ed .se-bits");
     if (old) old.remove();
-    var raw = rawOf(r, c.n),
+    var raw = g.src.raw(r, c.n),
       n = Number(raw) || 0,
       box = document.createElement("div");
     box.className = "se-bits";
@@ -1596,7 +1951,7 @@
       });
       box.remove();
       var ch = [];
-      setCell(r, c.n, String(v), ch);
+      g.src.set(r, c.n, String(v), ch);
       if (ch.length) commit(ch, c.d);
       g.el.focus();
     });
@@ -1605,18 +1960,42 @@
   var G = Grid($("seGrid"), false),
     R = Grid($("seGrid2"), true);
 
-  // ---------------------------------------------------------------- MOs ligadas (embaixo): mesma chave da linha escolhida
+  // ---------------------------------------------------------------- painel de baixo (como no MAE)
+  // abas = atributos lista da MO (ex.: SECTOREQM → SECTOREQMANTENNA): elementos da linha escolhida em cima, editáveis;
+  // última aba = outras MOs da mesma seção com a mesma chave (ex.: tudo da LocalCellId escolhida)
+  function botTabs() {
+    if (S.cur < 0 || !S.M) return [];
+    var t = clsInfo(S.cur)
+      .cols.filter(function (c) {
+        return c.kind === "list";
+      })
+      .map(function (c) {
+        return "L:" + c.n;
+      });
+    t.push("rel");
+    return t;
+  }
+  function botCur() {
+    var t = botTabs(),
+      c = S.bot[S.cur];
+    return t.indexOf(c) >= 0 ? c : t[0];
+  }
   function relOptions() {
+    var tabs = botTabs(),
+      cur = botCur(),
+      key = S.cur >= 0 ? clsInfo(S.cur).key : "";
+    $("seBTabs").innerHTML = tabs
+      .map(function (t) {
+        var lab = t === "rel" ? "Outras MOs · mesma " + key : t.slice(2);
+        return '<span role="tab" data-bt="' + esc(t) + '" aria-selected="' + (t === cur) + '">' + esc(lab) + "</span>";
+      })
+      .join("");
     var sel = $("seRelSel");
     if (S.cur < 0 || !S.M) {
       sel.innerHTML = "";
-      R.show(-1);
-      $("seRelKey").textContent = "";
-      return;
+      return botShow();
     }
-    var info = clsInfo(S.cur),
-      key = info.key,
-      C0 = S.M.cls[S.cur],
+    var C0 = S.M.cls[S.cur],
       opts = [];
     S.M.cls.forEach(function (C) {
       if (C.i === S.cur || C.sec !== C0.sec || !liveInsts(C).length) return;
@@ -1633,27 +2012,96 @@
             return '<option value="' + ci + '"' + (ci === last ? " selected" : "") + ">" + esc(moLabel(ci)) + "</option>";
           })
           .join("")
-      : '<option value="">(nenhuma MO com a chave ' + esc(key) + ")</option>";
-    relShow();
+      : '<option value="">(nenhuma outra MO com a chave ' + esc(key) + ")</option>";
+    botShow();
   }
-  function relShow() {
-    var sel = $("seRelSel"),
-      ci = sel.value === "" ? -1 : +sel.value;
-    if (ci < 0 || !G.sel || !G.view[G.sel.r]) {
-      R.show(-1);
-      $("seRelKey").textContent = ci < 0 ? "" : "escolha uma linha em cima";
+  function botShow() {
+    var cur = botCur(),
+      isList = cur && cur !== "rel",
+      row = G.sel && G.view[G.sel.r];
+    $("seBBtns").hidden = !isList;
+    $("seRelSel").hidden = isList;
+    $("seCnt2").textContent = "";
+    if (S.cur < 0 || !S.M) {
+      $("seRelKey").textContent = "";
+      return R.showSrc(null, S.M ? "Abra uma MO." : "Abra o XML do site para começar.");
+    }
+    if (isList) {
+      var name = cur.slice(2);
+      if (!row) {
+        $("seRelKey").textContent = "";
+        return R.showSrc(null, "Escolha uma linha em cima para ver a lista " + name + " dela.");
+      }
+      var key = clsInfo(S.cur).key;
+      $("seRelKey").textContent = name + " de " + key + " = " + G.src.raw(row, key);
+      var pk = G.src.key(row) + "|" + name;
+      if (R.src && R.src.pkey === pk) R.refresh();
+      else R.showSrc(listSrc(row, name, S.cur));
+      $("seCnt2").textContent = R.view.length + " elemento(s)";
       return;
     }
-    var key = clsInfo(S.cur).key,
-      val = rawOf(G.view[G.sel.r], key);
-    $("seRelKey").textContent = key + " = " + val;
-    if (R.ci !== ci || !R.only || R.only.val !== val) R.show(ci, { col: key, val: val });
+    var sel = $("seRelSel"),
+      ci = sel.value === "" ? -1 : +sel.value;
+    if (ci < 0 || !row) {
+      $("seRelKey").textContent = ci < 0 ? "" : "escolha uma linha em cima";
+      return R.showSrc(null, ci < 0 ? "Nenhuma outra MO com a mesma chave." : "Escolha uma linha em cima.");
+    }
+    var k2 = clsInfo(S.cur).key,
+      val = G.src.raw(row, k2);
+    $("seRelKey").textContent = k2 + " = " + val;
+    if (R.ci !== ci || !R.only || R.only.val !== val || R.src.list) R.show(ci, { col: k2, val: val });
   }
+  // abre embaixo a aba da lista (2º clique / Enter numa célula lista em cima)
+  function botOpenList(name) {
+    S.bot[S.cur] = "L:" + name;
+    relOptions();
+    R.el.focus();
+    if (R.view.length && !R.sel) R.select(0, 0);
+  }
+  $("seBTabs").addEventListener("click", function (e) {
+    var t = e.target.closest("[data-bt]");
+    if (!t || S.cur < 0) return;
+    S.bot[S.cur] = t.getAttribute("data-bt");
+    R.src = null;
+    relOptions();
+  });
   $("seRelSel").addEventListener("change", function () {
     S.relSel[S.cur] = +this.value;
     R.ci = -1;
-    relShow();
+    botShow();
   });
+  // elementos da lista: + Adicionar (cópia do escolhido) e Apagar
+  $("seAdd2").onclick = function () {
+    var src = R.src;
+    if (!src || !src.list) return flash("Escolha uma linha em cima.");
+    var E = src.els(),
+      b = R.sel && R.view[R.sel.r] ? E[R.view[R.sel.r].i] : E[E.length - 1];
+    if (!b) return flash("A lista está vazia: não há elemento para copiar.");
+    var ne = clone(E),
+      ch = [];
+    ne.push(clone(b));
+    src.put(ne, ch);
+    commit(ch, "elemento novo em " + src.list + " (cópia): troque o que precisar");
+    R.select(R.view.length - 1, 0);
+    R.el.focus();
+  };
+  $("seDel2").onclick = function () {
+    var src = R.src;
+    if (!src || !src.list) return;
+    var ks = Object.keys(R.pick);
+    if (!ks.length && R.sel && R.view[R.sel.r]) ks = ["e" + R.view[R.sel.r].i];
+    if (!ks.length) return flash("Marque os elementos (caixinha à esquerda) ou clique numa célula.");
+    var E = src.els(),
+      ne = E.filter(function (x, i) {
+        return ks.indexOf("e" + i) < 0;
+      });
+    if (!ne.length) return flash("A lista precisa de pelo menos 1 elemento (o MAE não aceita a lista vazia).");
+    var ch = [];
+    src.put(ne, ch);
+    R.pick = {};
+    R.sel = null;
+    commit(ch, E.length - ne.length + " elemento(s) apagado(s) de " + src.list);
+  };
 
   // ---------------------------------------------------------------- adicionar / apagar linhas
   $("seAdd").onclick = function () {
