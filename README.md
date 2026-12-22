@@ -329,6 +329,10 @@ Editor do XML de configuração do site (o **CFGDATA.XML** exportado do MAE), no
   sozinhas com a célula (CellAlgoSwitch, CellDrxPara, as por QCI…) e elas seguem a chave da Cell nova. Apagar uma Cell apaga essas também.
   As MOs com ADD próprio (CellOp, EuCellSectorEqm, CellQciPara…) e as que só existem em parte das células ficam de fora (aviso na tela).
   **Em teste**: conferir no MAE se o XML com a célula nova é aceito.
+- **Linha ativa** destacada de ponta a ponta, também durante a edição.
+- **Copiar dentro da grade** (v8.50): marque as células (arrastar ou Shift+clique), Ctrl+C, clique no destino, Ctrl+V. Se o destino marcado for
+  múltiplo do copiado (5 → 10), repete. Coluna numérica aceita o formato do Excel (`1.425`, `339,00`, `"339"`); vazio ou texto não entra, e
+  valor fora da faixa entra com aviso.
 - **Colar**: Ctrl+V com a célula clicada, com um bloco marcado (começa no canto de cima, mesmo marcado de baixo para cima) ou com a
   célula em edição (sai da edição e cola na coluna). Ex.: copiar a coluna de nomes do Excel ou a lista do Notepad++ e colar em CellName.
 - **Painel de baixo (como no MAE)**: uma aba por atributo lista da MO (ex.: SECTOREQM → SECTOREQMANTENNA, SECTOR → SECTORANTENNA) com os

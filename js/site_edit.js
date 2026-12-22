@@ -509,6 +509,20 @@
     return s;
   }
 
+  // coluna numérica = tem faixa na base MML (PCI, EARFCN, TAC…)
+  function isNum(c) {
+    return !!(c.p && c.p.r && c.p.r.length && ["enum", "fieldarray", "string", "kstring", "password", "IPv4"].indexOf(c.p.t) < 0);
+  }
+  // número do jeito que o Excel copia ("339", 1.425, 339,00) → 339 / 1425 / 339
+  function numTxt(v) {
+    var t = String(v)
+      .replace(/[\s\u00a0"]/g, "")
+      .replace(/[.,]0+$/, function (m) {
+        return m.length === 4 && m.charAt(0) === "." ? m : ""; // 1.000 é mil, não 1
+      });
+    return /^-?\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, "") : t;
+  }
+
   // ---------------------------------------------------------------- mudanças com desfazer
   function setCell(r, col, raw, ch) {
     var C = clsInfo(r.o ? clsOfInst(r.o) : r.a.ci),
@@ -860,7 +874,11 @@
     "#pane-ed table.sg thead .k1{z-index:4;background:var(--c-alt)}",
     "#pane-ed table.sg td{cursor:cell;font-family:var(--mono);font-size:12px}",
     "#pane-ed table.sg td.ro{color:var(--c-muted);cursor:default}",
-    "#pane-ed table.sg td.ch{background:var(--c-warnbg)}",
+    /* linha da célula ativa: destacada inteira (também durante a edição); valor mudado continua amarelo */
+    "#pane-ed table.sg tbody tr.cur td{background:var(--c-info-bg);border-bottom-color:var(--c-info);box-shadow:inset 0 1px 0 var(--c-info)}",
+    "#pane-ed table.sg tbody tr.cur td.ck{box-shadow:inset 0 1px 0 var(--c-info),inset 4px 0 0 var(--c-accent)}",
+    "#pane-ed table.sg td.ch,#pane-ed table.sg tbody tr.cur td.ch{background:var(--c-warnbg)}",
+    "#pane-ed table.sg tbody td{user-select:none}#pane-ed table.sg tbody td .ed{user-select:text;outline:none}",
     "#pane-ed table.sg tr.nw td{background:var(--c-okbg)}",
     "#pane-ed table.sg tr.nw td.ch{background:color-mix(in srgb,var(--c-okbg) 50%,var(--c-warnbg))}",
     "#pane-ed table.sg tr.dl td{text-decoration:line-through;color:var(--c-danger);background:var(--c-danger-bg)}",
@@ -1754,7 +1772,11 @@
       for (var i = a; i < b; i++) {
         var r = g.view[i],
           rk = g.src.key(r),
-          cls = (g.src.isNew(r) ? "nw " : "") + (g.src.isDel(r) ? "dl " : "") + (g.pick[rk] ? "pk" : "");
+          cls =
+            (g.src.isNew(r) ? "nw " : "") +
+            (g.src.isDel(r) ? "dl " : "") +
+            (g.pick[rk] ? "pk " : "") +
+            (g.sel && g.sel.r === i ? "cur" : "");
         h.push(
           '<tr data-r="' +
             i +
@@ -1973,7 +1995,22 @@
         ch = [],
         bad = 0,
         skip = 0,
-        extra = 0;
+        extra = 0,
+        off = 0;
+      // destino marcado = múltiplo do que foi copiado (ex.: 5 copiadas, 10 marcadas): repete, como o Excel
+      if (rg && M2.length * M2[0].length > 1) {
+        var rn = rg.r1 - rg.r0 + 1,
+          cn = rg.c1 - rg.c0 + 1,
+          w0 = M2[0].length,
+          h0 = M2.length;
+        if (cn > w0 && cn % w0 === 0)
+          M2 = M2.map(function (l) {
+            var o = [];
+            while (o.length < cn) o = o.concat(l);
+            return o;
+          });
+        if (rn > h0 && rn % h0 === 0) for (var q = h0; q < rn; q++) M2.push(M2[q % h0]);
+      }
       // um valor só e várias células marcadas: preenche todas
       if (M2.length === 1 && M2[0].length === 1 && rg && (rg.r1 > rg.r0 || rg.c1 > rg.c0)) {
         for (var i = rg.r0; i <= rg.r1; i++) for (var j = rg.c0; j <= rg.c1; j++) put(i, j, M2[0][0]);
@@ -2000,19 +2037,21 @@
           skip++;
           return;
         }
-        var raw = parseIn(c, v, g.src.raw(r, c.n));
-        if (raw === null || raw === undefined) {
+        var cur = g.src.raw(r, c.n),
+          raw = parseIn(c, isNum(c) ? numTxt(v) : v, cur);
+        // coluna numérica: vazio ou texto não entra (ficaria um valor que o MAE recusa)
+        if (raw === null || raw === undefined || (isNum(c) && raw !== cur && !/^-?\d+(\.\d+)?$/.test(raw))) {
           bad++;
           return;
         }
+        if (raw !== cur && X.checkVal(raw, c.p)) off++;
         g.src.set(r, c.n, raw, ch);
       }
       if (ch.length) commit(ch, "colagem de " + ch.length + " valor(es)");
       flash(
-        "Colado: " +
-          ch.length +
-          " valor(es) mudaram" +
-          (bad ? " · " + bad + " não reconhecido(s)" : "") +
+        (ch.length ? "Colado: " + ch.length + " valor(es) mudaram" : "Colado: nenhum valor mudou") +
+          (bad ? " · " + bad + " não reconhecido(s), ficaram como estavam" : "") +
+          (off ? " · ⚠ " + off + " fora da faixa (veja no Conferir)" : "") +
           (skip ? " · " + skip + " célula(s) só leitura/fora" : "") +
           (extra ? " · " + extra + " linha(s) a mais ignorada(s)" : "")
       );
@@ -2197,17 +2236,29 @@
         return c.kind !== "enum" && c.kind !== "bits" && c.kind !== "list" ? g.edit(k) : g.edit();
       }
     });
-    el.addEventListener("copy", function (e) {
-      if (e.target !== el || !g.sel) return;
-      e.preventDefault();
-      e.clipboardData.setData("text/plain", g.copy());
-      flash("Copiado (" + (g.range().r1 - g.range().r0 + 1) + " linha(s)).");
-    });
-    el.addEventListener("paste", function (e) {
-      if (e.target !== el) return;
-      e.preventDefault();
-      g.paste((e.clipboardData || window.clipboardData).getData("text"));
-    });
+    // Copiar/colar: vale onde está o foco (activeElement). O navegador às vezes entrega o evento na célula ou na página, não na grade —
+    // por isso fica no documento, antes dos outros ouvintes (a aba 5 também ouve Ctrl+C).
+    document.addEventListener(
+      "copy",
+      function (e) {
+        if (document.activeElement !== el || !g.sel) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        e.clipboardData.setData("text/plain", g.copy());
+        flash("Copiado (" + (g.range().r1 - g.range().r0 + 1) + " linha(s)).");
+      },
+      true
+    );
+    document.addEventListener(
+      "paste",
+      function (e) {
+        if (document.activeElement !== el) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        g.paste((e.clipboardData || window.clipboardData).getData("text"));
+      },
+      true
+    );
     return g;
   }
 
