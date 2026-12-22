@@ -296,6 +296,9 @@ Editor do XML de configuração do site (o **CFGDATA.XML** exportado do MAE), no
   (`BKPFileOf_swmengine…tar.gz` → `<SITE>/SYSAUTOBAKDATA…/CFGDATA.XML.gz`, também dentro de .zip) — o XML é tirado de dentro e fica
   com o nome `<SITE>_CFGDATA.XML`. Lê arquivos grandes (35 MB abre em ~1 s). Mostra se o CRC do arquivo confere.
 - **Sites (últimos 20)**: cada XML aberto fica guardado no navegador (IndexedDB) com as mudanças; clique para reabrir, ✕ tira do histórico.
+  O site é identificado pelo **Network Element Name** (MO NE › NENAME). Mudou o NENAME → o histórico ganha um **item novo** com o nome
+  novo (com todas as mudanças) e o item antigo fica como estava antes da troca. Item antigo que já tinha o nome trocado (antes da v8.47)
+  é separado em dois ao ser aberto.
 - **Object Group** (árvore das MOs por seção NODE / eNodeB / gNodeB e pelos grupos da base MML) e **Pesquisa** (por atributo e/ou por objeto,
   pelo nome do XML ou pela descrição da base da aba 16 — ex.: "pci", "Earfcn", "NCell"); clicar no resultado abre a MO e vai até a coluna.
 - **Grade da MO** (abas em cima, como no MAE): coluna com descrição + nome do XML, enum mostrado pelo rótulo (False/Normal/15M…), switches

@@ -27,6 +27,7 @@
   //   S.undo / S.redo pilhas de passos [{ch:[{k, a, b}]}] (k = "o:<pos>" valor original, "a:<id>:<attr>" linha nova, "d:<pos>" apagar,
   //   "n:<id>" linha nova inteira) · S.tabs MOs abertas (índice da classe) · S.cur MO na tela
   //   S.ed.lists listas trocadas inteiras { início do <X>: {n, e, els} } (SECTOREQMANTENNA…) · S.bot aba de baixo por MO ("L:<lista>" ou "rel")
+  //   S.siteName nome do site = NE › NENAME (Network Element Name) quando o item do histórico foi criado/separado
   //   G = grade de cima (MO), R = grade de baixo (lista da linha escolhida, como no MAE, ou outras MOs com a mesma chave) · AC cache de atributos por instância · CI cache por classe (colunas, enums)
   //   DB base MML (data/mml) por seção: { NODE:{CLASSE:{d,g,p:{nome minúsculo: parâmetro}}}, eNodeBFunction:{…} }
   var S = { id: null, file: "", M: null, ed: null, undo: [], redo: [], tabs: [], cur: -1, relSel: {} },
@@ -99,7 +100,7 @@
     if (!S.id) return;
     var rec = {
       id: S.id,
-      site: S.M.site,
+      site: neName(),
       file: S.file,
       ver: S.M.head.neversion || "",
       size: S.M.text.length,
@@ -592,6 +593,7 @@
     S.undo.push({ ch: ch, what: what });
     if (S.undo.length > 500) S.undo.shift();
     S.redo = [];
+    if (checkRename(ch)) what = "";
     after(what);
   }
   function after(what) {
@@ -622,16 +624,91 @@
     S.undo.push(u);
     after("↷ refeito: " + (u.what || "mudança"));
   }
-  function countChanges() {
-    if (!S.ed) return 0;
+  function countChanges(ed) {
+    ed = ed || S.ed;
+    if (!ed) return 0;
     return (
-      Object.keys(S.ed.vals).length +
-      Object.keys(S.ed.del).length +
-      Object.keys(S.ed.lists || {}).length +
-      S.ed.add.reduce(function (n, A) {
+      Object.keys(ed.vals).length +
+      Object.keys(ed.del).length +
+      Object.keys(ed.lists || {}).length +
+      ed.add.reduce(function (n, A) {
         return n + 1 + Object.keys(A.vals).length;
       }, 0)
     );
+  }
+
+  // ---------------------------------------------------------------- nome do site = NE › NENAME (Network Element Name)
+  // o histórico controla o site por esse nome; mudou o NENAME → item novo no histórico (o antigo fica como estava antes)
+  function neAttr() {
+    if (!S.M) return null;
+    var C = S.M.cls.filter(function (c) {
+      return c.name === "NE" && S.M.secs[c.sec].type === "NODE";
+    })[0];
+    var inst = C && liveInsts(C)[0];
+    return inst && at(inst).map.NENAME ? { inst: inst, a: at(inst).map.NENAME } : null;
+  }
+  function neName() {
+    var x = neAttr();
+    return (x && String(rawOf({ o: x.inst }, "NENAME")).trim()) || (S.M ? S.M.site : "");
+  }
+  // cria o item novo (id novo, mesmo XML original, mudanças atuais) e regrava o antigo com oldEd
+  function forkSite(oldName, oldEd, newName) {
+    clearTimeout(saveT);
+    var now = Date.now(),
+      oldRec = {
+        id: S.id,
+        site: oldName,
+        file: S.file,
+        ver: S.M.head.neversion || "",
+        size: S.M.text.length,
+        created: S.created,
+        updated: now - 1,
+        ed: oldEd,
+        nch: countChanges(oldEd)
+      };
+    S.id = newName + "|" + now;
+    S.created = now;
+    S.siteName = newName;
+    var newRec = {
+      id: S.id,
+      site: newName,
+      file: S.file,
+      ver: oldRec.ver,
+      size: oldRec.size,
+      created: now,
+      updated: now,
+      ed: S.ed,
+      nch: countChanges()
+    };
+    return dbDo("sites", "readwrite", function (st) {
+      st.put(oldRec);
+    })
+      .then(function () {
+        return dbAddSite(newRec, S.M.text);
+      })
+      .then(function () {
+        renderSites();
+        paintTop();
+        flash(
+          "Network Element Name mudou: " + oldName + " → " + newName + " · item novo no histórico (o " + oldName + " ficou como estava)."
+        );
+      })
+      .catch(function (e) {
+        flash("✖ não gravou o item novo: " + e.message);
+      });
+  }
+  // depois de uma mudança: o NENAME mudou? (oldEd = estado antes da mudança)
+  function checkRename(ch) {
+    var nm = neName();
+    if (!S.siteName || !nm || nm === S.siteName) return false;
+    var cur = S.ed,
+      old = S.siteName;
+    S.ed = clone(cur);
+    for (var i = ch.length - 1; i >= 0; i--) applyK(ch[i].k, ch[i].b);
+    var oldEd = S.ed;
+    S.ed = cur;
+    forkSite(old, oldEd, nm);
+    return true;
   }
 
   // ---------------------------------------------------------------- tela
@@ -789,7 +866,7 @@
     if (!S.M) return;
     var h = S.M.head;
     $("seFile").textContent =
-      S.M.site +
+      neName() +
       " · " +
       S.file +
       " · " +
@@ -912,8 +989,9 @@
     Object.keys(CI).forEach(function (k) {
       delete CI[k];
     });
-    S.id = rec ? rec.id : M.site + "|" + Date.now();
     S.created = rec ? rec.created : Date.now();
+    S.siteName = neName();
+    S.id = rec ? rec.id : S.siteName + "|" + Date.now();
     paintTop();
     renderTree();
     renderSearch();
@@ -952,7 +1030,7 @@
         var M = openText(text, fname, null);
         var rec = {
           id: S.id,
-          site: M.site,
+          site: S.siteName,
           file: fname,
           ver: M.head.neversion || "",
           size: text.length,
@@ -963,7 +1041,7 @@
         };
         return dbAddSite(rec, text).then(function () {
           renderSites();
-          flash(M.site + " aberto · " + M.cls.length + " MOs · CRC " + (M.crcOk ? "ok" : "não confere"));
+          flash(S.siteName + " aberto · " + M.cls.length + " MOs · CRC " + (M.crcOk ? "ok" : "não confere"));
         });
       })
       .catch(function (e) {
@@ -983,6 +1061,13 @@
       .then(function (r) {
         if (!r[0] || !r[1]) throw new Error("Site não está mais guardado.");
         openText(r[1].text, r[0].file, r[0]);
+        // item gravado antes de o histórico seguir o NENAME, com o nome já mudado: separa em dois (antigo sem a troca do nome)
+        var x = neAttr();
+        if (x && r[0].site !== S.siteName && S.ed.vals[x.a.vs] && String(x.a.v).trim() === r[0].site) {
+          var oldEd = clone(S.ed);
+          delete oldEd.vals[x.a.vs];
+          return forkSite(r[0].site, oldEd, S.siteName);
+        }
         r[0].updated = Date.now();
         return dbDo("sites", "readwrite", function (st) {
           st.put(r[0]);
