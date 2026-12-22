@@ -637,8 +637,8 @@
   // ---------------------------------------------------------------- tela
   pane.innerHTML =
     '<div class="se-app" id="seApp">' +
-    '<div class="se-top"><div class="se-tt"><b>Edição de site</b><span id="seFile" class="muted">nenhum XML aberto — arraste o CFGDATA.XML aqui ou clique em Abrir</span></div>' +
-    '<div class="se-act"><button class="ghost sm" type="button" id="seOpen" title="Abrir o XML de configuração do site (CFGDATA.XML exportado do MAE)">📂 Abrir XML…</button><input type="file" id="seFileIn" accept=".xml,.XML" hidden>' +
+    '<div class="se-top"><div class="se-tt"><b>Edição de site</b><span id="seFile" class="muted">nenhum XML aberto — arraste o CFGDATA.XML (ou o .XML.gz / pacote BKPFileOf…tar.gz) aqui ou clique em Abrir</span></div>' +
+    '<div class="se-act"><button class="ghost sm" type="button" id="seOpen" title="Abrir o XML de configuração do site: CFGDATA.XML, CFGDATA.XML.gz ou o pacote de backup BKPFileOf…tar.gz (o XML é tirado de dentro)">📂 Abrir XML…</button><input type="file" id="seFileIn" accept=".xml,.XML,.gz,.tgz,.tar,.zip" hidden>' +
     '<button class="ghost sm" type="button" id="seUndo" title="Desfazer a última mudança (Ctrl+Z)">↶ Desfazer</button><button class="ghost sm" type="button" id="seRedo" title="Refazer (Ctrl+Y)">↷ Refazer</button>' +
     '<button class="ghost sm" type="button" id="seCheck" title="Confere o XML novo: CRC, XML bem formado, faixas/enums da base MML, chave repetida nas linhas novas">✓ Conferir</button>' +
     '<label class="se-chk" title="Grava um FID novo no cabeçalho (como a aba 14). Desmarcado: mantém o FID do arquivo"><input type="checkbox" id="seFid" checked> FID novo</label>' +
@@ -663,7 +663,7 @@
     '<div class="se-bar"><span id="seBBtns" class="se-bb"><button class="ghost sm" type="button" id="seAdd2" title="Novo elemento copiando o selecionado (ou o último)">+ Adicionar</button><button class="danger sm" type="button" id="seDel2" title="Apaga os elementos marcados (ou o da célula ativa)">Apagar</button></span>' +
     '<select id="seRelSel" title="Outra MO da mesma seção com a mesma chave"></select><span class="muted u-fs-12" id="seRelKey"></span><span id="seCnt2" class="muted u-fs-12"></span></div>' +
     '<div class="se-grid se-grid2" id="seGrid2" tabindex="0"></div></div>' +
-    '</div></div><div class="se-drop" id="seDrop" hidden>Solte o XML do site aqui</div><div class="se-flash" id="seFlash"></div></div>';
+    '</div></div><div class="se-drop" id="seDrop" hidden>Solte aqui o XML do site (ou o .gz / pacote BKPFileOf…tar.gz)</div><div class="se-flash" id="seFlash"></div></div>';
 
   var css = [
     "#pane-ed .se-app{display:flex;flex-direction:column;gap:6px;min-height:520px;position:relative}",
@@ -802,17 +802,94 @@
   }
 
   // ---------------------------------------------------------------- abrir XML (arquivo, arrastar, histórico)
+  // aceita o CFGDATA.XML, o CFGDATA.XML.gz e o pacote de backup do MAE (BKPFileOf_swmengine…tar.gz → <SITE>/SYSAUTOBAKDATA…/CFGDATA.XML.gz),
+  // também dentro de .zip; devolve { text, name } com o XML em ISO-8859-1 (1 byte = 1 caractere: o CRC depende disso)
+  var FILE_RX = /\.(xml|gz|tgz|tar|zip)$/i;
   function readFile(f) {
-    return new Promise(function (ok, ko) {
-      var r = new FileReader();
-      r.onload = function () {
-        ok(r.result);
-      };
-      r.onerror = function () {
-        ko(r.error);
-      };
-      r.readAsText(f, "ISO-8859-1"); // o XML do MAE é ISO-8859-1: 1 byte = 1 caractere (o CRC depende disso)
+    return f.arrayBuffer().then(function (ab) {
+      return findXml(new Uint8Array(ab), f.name, 0);
     });
+  }
+  function bytesLatin1(u8) {
+    var out = [];
+    for (var i = 0; i < u8.length; i += 0x8000) out.push(String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)));
+    return out.join("");
+  }
+  function gunzipU8(u8) {
+    if (typeof DecompressionStream === "undefined")
+      return Promise.reject(new Error("Este navegador não abre .gz — use Chrome ou Edge atualizado."));
+    return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer().then(function (ab) {
+      return new Uint8Array(ab);
+    });
+  }
+  // .tar (blocos de 512 bytes) → [{name, bytes}]
+  function untarU8(u8) {
+    var out = [],
+      o = 0;
+    function str(h, a, b) {
+      var t = "";
+      for (var i = a; i < b && h[i]; i++) t += String.fromCharCode(h[i]);
+      return t;
+    }
+    while (o + 512 <= u8.length) {
+      var h = u8.subarray(o, o + 512);
+      if (!h[0]) break;
+      var name = str(h, 0, 100),
+        pre = str(h, 345, 500),
+        size = parseInt(str(h, 124, 136).trim() || "0", 8) || 0,
+        tf = String.fromCharCode(h[156] || 48);
+      if (pre) name = pre + "/" + name;
+      o += 512;
+      if (tf === "0" || tf === "\0") out.push({ name: name, bytes: u8.subarray(o, o + size) });
+      o += Math.ceil(size / 512) * 512;
+    }
+    return out;
+  }
+  // procura o CFGDATA.XML dentro de gz/tar/zip (até 4 níveis); prefere o arquivo chamado CFGDATA.XML
+  function findXml(u8, name, depth) {
+    if (depth > 4) return Promise.resolve(null);
+    if (u8[0] === 0x1f && u8[1] === 0x8b)
+      return gunzipU8(u8).then(function (x) {
+        return findXml(x, name.replace(/\.tgz$/i, ".tar").replace(/\.gz$/i, ""), depth + 1);
+      });
+    var list = null;
+    if (u8.length > 262 && bytesLatin1(u8.subarray(257, 262)) === "ustar") list = Promise.resolve(untarU8(u8));
+    else if (u8[0] === 0x50 && u8[1] === 0x4b) {
+      if (!window.JSZip) return Promise.reject(new Error("Não consegui abrir o .zip (biblioteca JSZip não carregou)."));
+      list = JSZip.loadAsync(u8).then(function (z) {
+        var names = Object.keys(z.files).filter(function (n) {
+          return !z.files[n].dir;
+        });
+        return Promise.all(
+          names.map(function (n) {
+            return z.files[n].async("uint8array").then(function (b) {
+              return { name: n, bytes: b };
+            });
+          })
+        );
+      });
+    }
+    if (list)
+      return list.then(function (L) {
+        L = L.filter(function (x) {
+          return /\.(xml|gz|tgz|tar|zip)$/i.test(x.name) && !/neinfo\.xml$/i.test(x.name);
+        }).sort(function (a, b) {
+          return (/cfgdata\.xml/i.test(b.name) ? 1 : 0) - (/cfgdata\.xml/i.test(a.name) ? 1 : 0);
+        });
+        // tenta um por um até achar o XML de configuração
+        var i = 0;
+        function next() {
+          if (i >= L.length) return null;
+          var x = L[i++];
+          return findXml(x.bytes, x.name, depth + 1).then(function (r) {
+            return r || next();
+          });
+        }
+        return next();
+      });
+    var head = bytesLatin1(u8.subarray(0, 4000));
+    if (!/<spec:BACKUPCFG|<spec:syndata/.test(head)) return Promise.resolve(null);
+    return Promise.resolve({ text: bytesLatin1(u8), name: name });
   }
   function openText(text, file, rec) {
     if (!/<spec:BACKUPCFG|<spec:syndata/.test(text.slice(0, 4000)))
@@ -866,12 +943,17 @@
   function openFile(f) {
     flash("Lendo " + f.name + "…");
     return readFile(f)
-      .then(function (text) {
-        var M = openText(text, f.name, null);
+      .then(function (got) {
+        if (!got) throw new Error("Não achei o CFGDATA.XML em " + f.name + ".");
+        var text = got.text,
+          fname = got.name.split("/").pop() === f.name ? f.name : got.name.split("/").pop();
+        // veio de dentro do pacote: nome do arquivo = <SITE>_CFGDATA.XML (a 1ª pasta do tar é o site)
+        if (fname !== f.name && /\//.test(got.name)) fname = got.name.split("/")[0] + "_" + fname;
+        var M = openText(text, fname, null);
         var rec = {
           id: S.id,
           site: M.site,
-          file: f.name,
+          file: fname,
           ver: M.head.neversion || "",
           size: text.length,
           created: S.created,
@@ -936,7 +1018,7 @@
                 );
               })
               .join("")
-          : '<div class="se-empty">Nenhum site ainda. Arraste o CFGDATA.XML para esta aba ou clique em 📂 Abrir XML.</div>';
+          : '<div class="se-empty">Nenhum site ainda. Arraste o CFGDATA.XML (ou o pacote BKPFileOf…tar.gz) para esta aba ou clique em 📂 Abrir XML.</div>';
       })
       .catch(function () {
         $("seSites").innerHTML = '<div class="se-empty">O navegador não deixou guardar (IndexedDB bloqueado).</div>';
@@ -986,7 +1068,7 @@
     $("seDrop").hidden = true;
     if (!f) return;
     e.preventDefault();
-    if (!/\.xml$/i.test(f.name)) return flash("✖ Arraste o XML do site (CFGDATA.XML).");
+    if (!FILE_RX.test(f.name)) return flash("✖ Arraste o XML do site (CFGDATA.XML, .XML.gz ou o pacote BKPFileOf…tar.gz).");
     openFile(f);
   });
 

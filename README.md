@@ -292,7 +292,9 @@ Cada aba lembra onde estava rolada: ao voltar para ela a página abre no mesmo p
 
 Editor do XML de configuração do site (o **CFGDATA.XML** exportado do MAE), no arranjo do Planned Area Portal:
 
-- **Abrir**: 📂 Abrir XML… ou **arraste o arquivo** para a aba. Lê arquivos grandes (35 MB abre em ~1 s). Mostra se o CRC do arquivo confere.
+- **Abrir**: 📂 Abrir XML… ou **arraste o arquivo** para a aba: CFGDATA.XML, CFGDATA.XML.gz ou o **pacote de backup do MAE**
+  (`BKPFileOf_swmengine…tar.gz` → `<SITE>/SYSAUTOBAKDATA…/CFGDATA.XML.gz`, também dentro de .zip) — o XML é tirado de dentro e fica
+  com o nome `<SITE>_CFGDATA.XML`. Lê arquivos grandes (35 MB abre em ~1 s). Mostra se o CRC do arquivo confere.
 - **Sites (últimos 20)**: cada XML aberto fica guardado no navegador (IndexedDB) com as mudanças; clique para reabrir, ✕ tira do histórico.
 - **Object Group** (árvore das MOs por seção NODE / eNodeB / gNodeB e pelos grupos da base MML) e **Pesquisa** (por atributo e/ou por objeto,
   pelo nome do XML ou pela descrição da base da aba 16 — ex.: "pci", "Earfcn", "NCell"); clicar no resultado abre a MO e vai até a coluna.
