@@ -423,7 +423,10 @@
   // ---------- histórico compartilhado (Google Drive, via Google Apps Script) ----------
   // Endereço do "App da Web" publicado no Google Apps Script (termina com /exec).
   // Configurado uma única vez aqui no código: nenhum computador precisa configurar nada.
-  var HIST_URL = "https://script.google.com/macros/s/AKfycbx0jKll4isi6nkpzdCFqo_V6MJHdGoEo5m5OBopWzjzb4DE0uzXIj-ESWhJEy7zV7a4/exec";
+  // Site com login (Cloudflare): passa pelo Worker (/api/hist), que confere a sessão e acrescenta a chave; a chave nunca chega ao navegador.
+  var HIST_URL = window.TB_CF
+    ? location.origin + "/api/hist"
+    : "https://script.google.com/macros/s/AKfycbx0jKll4isi6nkpzdCFqo_V6MJHdGoEo5m5OBopWzjzb4DE0uzXIj-ESWhJEy7zV7a4/exec";
   window.TB_HIST_URL = HIST_URL; // a aba 15 · ENG-SI usa o mesmo Apps Script (EngSi.gs)
   var remote = [],
     remoteDel = {},
@@ -436,7 +439,7 @@
     ghChain = Promise.resolve(),
     ghLocalCopy = {};
   function ghOn() {
-    return /^https:\/\/script\.google(usercontent)?\.com\//.test(HIST_URL);
+    return !!window.TB_CF || /^https:\/\/script\.google(usercontent)?\.com\//.test(HIST_URL);
   }
   // chama o Apps Script do histórico compartilhado (GET com parâmetros ou POST com JSON)
   function rCall(get, body) {
@@ -446,6 +449,7 @@
       : { cache: "no-store" };
     return fetch(url, opt)
       .then(function (r) {
+        if (r.status === 401) throw new Error("sua sessão terminou: recarregue a página e entre de novo");
         if (!r.ok) throw new Error("Google " + r.status);
         return r.json();
       })
@@ -455,7 +459,9 @@
           return d;
         },
         function (err) {
-          throw new Error(/Google|resposta/.test(err.message) ? err.message : "sem conexão com o Google (" + err.message + ")");
+          throw new Error(
+            /Google|resposta|sessão|login/.test(err.message) ? err.message : "sem conexão com o Google (" + err.message + ")"
+          );
         }
       );
   }

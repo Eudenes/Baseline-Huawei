@@ -123,6 +123,7 @@
     if (!URL) return Promise.reject(new Error("endereço do Apps Script não configurado"));
     return fetch(URL + "?" + q + "&t=" + Date.now(), { cache: "no-store" })
       .then(function (r) {
+        if (r.status === 401) throw new Error("sua sessão terminou: recarregue a página e entre de novo");
         if (!r.ok) throw new Error("Google " + r.status);
         return r.json();
       })
@@ -140,6 +141,7 @@
   function gPost1(body) {
     return fetch(URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) })
       .then(function (r) {
+        if (r.status === 401) throw new Error("sua sessão terminou: recarregue a página e entre de novo");
         if (!r.ok) throw new Error("Google " + r.status);
         return r.json();
       })

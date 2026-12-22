@@ -272,6 +272,12 @@ npx prettier@3.3.3 --check --print-width 140 --trailing-comma none --arrow-paren
 - Ficam de fora (aviso na tela): MOs com ADD próprio (CellOp, EuCellSectorEqm, CellQciPara…) e as que só existem em parte das células.
 - O usuário vai testar no MAE (Check NE Data / importar o XML). Se o MAE reclamar, revisar o critério aqui — pergunte o resultado.
 
+## Histórico compartilhado com chave (v8.49)
+
+- No Cloudflare `TB_HIST_URL` = `/api/hist` (Worker `histProxy`): exige sessão e acrescenta `?k=HIST_KEY`. O Apps Script (`temAcesso_`) só cobra
+  a chave se existir a propriedade `CHAVE`. Fora do Cloudflare o endereço do Google é direto e sem chave.
+- **Nunca** pôr a chave no código, no repo ou na página. Passo a passo de ligar/desligar: README › Login no Cloudflare.
+
 ## Tabelas padrão (regra fixa, v7.42)
 
 - Toda tabela nova dentro de uma aba já ganha sozinha o padrão do `js/tabelas.js` (▾ ordenar/filtrar, Pesquisar/Copiar, largura de coluna, canto ↘). **Não** crie ordenação/filtro próprio — monte `<table>` com `<thead>` e uma célula por coluna em cada linha (colspan só na linha de aviso "nenhum dado").

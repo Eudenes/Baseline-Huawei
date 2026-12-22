@@ -63,9 +63,21 @@ function saida_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
 
+// Chave de acesso: propriedade do script "CHAVE" (Configurações do projeto › Propriedades do script).
+// Sem a propriedade, funciona aberto como antes; com ela, só entra quem manda a mesma chave em ?k=…
+// (o Worker do Cloudflare acrescenta, depois de conferir o login). NUNCA escreva a chave aqui no código.
+function temAcesso_(e) {
+  var chave = PropertiesService.getScriptProperties().getProperty('CHAVE');
+  return !chave || String((e && e.parameter && e.parameter.k) || '') === chave;
+}
+function semAcesso_() {
+  return saida_({ ok: false, erro: 'histórico compartilhado só pelo endereço com login (baseline-huawei.eng-eudenes.workers.dev)' });
+}
+
 // Leitura: ?a=index (lista dos sites) ou ?a=get&id=... (site completo)
 function doGet(e) {
   try {
+    if (!temAcesso_(e)) return semAcesso_();
     var p = (e && e.parameter) || {};
     if (/^eng_/.test(p.a || '')) return saida_(engGet_(p) || { ok: false, erro: 'ação ENG-SI desconhecida' });
     if (/^alm_/.test(p.a || '')) return saida_(almGet_(p) || { ok: false, erro: 'ação de alarmes desconhecida' });
@@ -82,6 +94,7 @@ function doGet(e) {
 
 // Gravação: { a: "put", site, resumo }  ou  { a: "del", id }
 function doPost(e) {
+  if (!temAcesso_(e)) return semAcesso_();
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {

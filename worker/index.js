@@ -9,6 +9,8 @@
      Cada um troca a própria senha em /senha. Remover alguém derruba a sessão dele em até 1 min.
    Segredos/ligações (Workers → baseline-huawei → Settings): SESSION_SECRET (texto aleatório longo), USERS, e o KV AUTH
    declarado no wrangler.jsonc.
+   HIST_KEY (segredo): chave do Apps Script, igual à propriedade CHAVE de lá. O navegador chama /api/hist; só com sessão
+   válida o Worker repassa ao Google e acrescenta a chave.
    Segurança: senha só como hash PBKDF2-SHA256 (100 mil iterações, sal por usuário), comparação em tempo constante,
    cookie HttpOnly + Secure + SameSite=Strict assinado (HMAC-SHA256, 24 h na máquina), atraso + bloqueio após tentativas
    erradas, API só aceita pedidos da própria origem, cabeçalhos de segurança. */
@@ -21,11 +23,15 @@ const ITER = 100000; // PBKDF2 (máximo aceito pelo Worker)
 const tries = new Map();
 const ucache = new Map(); // usuário → {v, t} (evita ler o KV a cada arquivo)
 
+// histórico compartilhado, ENG-SI, filtros e regionais: Apps Script da planilha (o mesmo endereço do js/entrada.js)
+const HIST_GS = "https://script.google.com/macros/s/AKfycbx0jKll4isi6nkpzdCFqo_V6MJHdGoEo5m5OBopWzjzb4DE0uzXIj-ESWhJEy7zV7a4/exec";
+
 const enc = new TextEncoder();
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const b64url = buf => b64(buf).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const esc = s =>
+  String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const NAME_RE = /^[a-z0-9._-]{2,32}$/;
 
 // compara dois textos sem vazar tempo (evita descobrir hash/assinatura por cronômetro)
@@ -134,7 +140,10 @@ const SEC = {
   "Strict-Transport-Security": "max-age=31536000"
 };
 function page(html, status = 200, extra = {}) {
-  return new Response(html, { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", ...SEC, ...extra } });
+  return new Response(html, {
+    status,
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", ...SEC, ...extra }
+  });
 }
 function json(o, status = 200) {
   return new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...SEC } });
@@ -316,6 +325,26 @@ async function adminApi(env, s, body) {
   return json({ e: "Operação desconhecida." }, 400);
 }
 
+// repassa GET/POST da ferramenta ao Apps Script com a chave (só chega aqui quem tem sessão)
+async function histProxy(env, req, url) {
+  if (req.method !== "GET" && req.method !== "POST") return json({ ok: false, erro: "método não permitido" }, 405);
+  if (req.method === "POST" && !sameOrigin(req, url)) return json({ ok: false, erro: "origem não permitida" }, 403);
+  const to = new URL(HIST_GS);
+  for (const [k, v] of url.searchParams) if (k !== "k") to.searchParams.append(k, v);
+  if (env.HIST_KEY) to.searchParams.set("k", env.HIST_KEY);
+  const opt =
+    req.method === "POST" ? { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: await req.text() } : {};
+  try {
+    const r = await fetch(to.toString(), { ...opt, redirect: "follow" });
+    const t = await r.text();
+    // o Google responde HTML quando dá erro interno ou a implantação saiu do ar
+    if (!r.ok || !/^\s*[{[]/.test(t)) return json({ ok: false, erro: "o Google não respondeu como esperado (" + r.status + ")" }, 502);
+    return new Response(t, { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...SEC } });
+  } catch (e) {
+    return json({ ok: false, erro: "sem conexão com o Google" }, 502);
+  }
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -335,6 +364,7 @@ export default {
         "SESSION_SECRET: " + (env.SESSION_SECRET ? "OK (" + String(env.SESSION_SECRET).length + " caracteres)" : "NÃO EXISTE"),
         "USERS: " + n,
         "KV AUTH (usuários da tela Usuários): " + (env.AUTH ? "OK" : "não ligado"),
+        "HIST_KEY (chave do histórico): " + (env.HIST_KEY ? "OK" : "não criada — histórico ainda aberto"),
         "ASSETS: " + (env.ASSETS ? "OK" : "faltando (wrangler.jsonc não aplicado)"),
         "Sessão: " + SESSION_H + " h"
       ];
@@ -361,7 +391,11 @@ export default {
         const c = await makeSession(env, user);
         return new Response(null, {
           status: 303,
-          headers: { Location: next, "Set-Cookie": `${COOKIE}=${encodeURIComponent(c)}; Path=/; Max-Age=${SESSION_H * 3600}; HttpOnly; Secure; SameSite=Strict`, ...SEC }
+          headers: {
+            Location: next,
+            "Set-Cookie": `${COOKIE}=${encodeURIComponent(c)}; Path=/; Max-Age=${SESSION_H * 3600}; HttpOnly; Secure; SameSite=Strict`,
+            ...SEC
+          }
         });
       }
       fail(key);
@@ -378,6 +412,8 @@ export default {
     }
     if (P === "/login") return redirect("/");
     if (P === "/whoami") return json({ user: s.u, admin: s.admin });
+
+    if (P === "/api/hist") return histProxy(env, req, url);
 
     // troca da própria senha
     if (P === "/senha") {

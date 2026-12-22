@@ -307,6 +307,9 @@ Editor do XML de configuração do site (o **CFGDATA.XML** exportado do MAE), no
   O site é identificado pelo **Network Element Name** (MO NE › NENAME). Mudou o NENAME → o histórico ganha um **item novo** com o nome
   novo (com todas as mudanças) e o item antigo fica como estava antes da troca. Item antigo que já tinha o nome trocado (antes da v8.47)
   é separado em dois ao ser aberto.
+- **Nome do site em todo o XML (v8.49)**: trocar o NENAME troca junto o **NODE › NODENAME** (mesmo passo do Desfazer); trocar o
+  eNodeB/gNodeB Function Name atualiza também o cabeçalho da seção (`Id="eNodeBFunctionName=…"`). O arquivo sai com o nome atual
+  (`SR-CE07CW_CFGDATA_editado.XML`). O **Conferir** avisa se os nomes ficaram diferentes e quantas vezes o nome antigo ainda aparece.
 - **Object Group** (árvore das MOs por seção NODE / eNodeB / gNodeB e pelos grupos da base MML) e **Pesquisa** (por atributo e/ou por objeto,
   pelo nome do XML ou pela descrição da base da aba 16 — ex.: "pci", "Earfcn", "NCell"); clicar no resultado abre a MO e vai até a coluna.
 - **Grade da MO** (abas em cima, como no MAE): coluna com descrição + nome do XML, enum mostrado pelo rótulo (False/Normal/15M…), switches
@@ -1069,4 +1072,21 @@ O núcleo (`SRANCONV` em `js/sran_conv.js`) não usa DOM e roda também no node:
   Conferir em **/login?diag** (mostra só se cada item existe).
 - Senhas só como hash PBKDF2-SHA256 (100 mil iterações, sal por usuário); cookie HttpOnly/Secure/SameSite=Strict assinado;
   5 erros seguidos por IP+usuário bloqueiam 15 min. Reforço: regra de Rate limiting do WAF em `/login`.
+
+### Chave do histórico compartilhado (v8.49)
+
+O histórico, a ENG-SI, os filtros de alarmes e as regionais ficam na planilha, atrás do Apps Script. No Cloudflare o navegador chama
+`/api/hist`; o Worker confere o login e só então repassa ao Google, com a chave. Enquanto a chave não é criada, tudo funciona aberto
+como antes. Para ligar, **nesta ordem**:
+
+1. Apps Script da planilha: colar o `google-apps-script/Historico.gs` novo no arquivo dele e publicar **Implantar › Gerenciar implantações ›
+   editar › Nova versão** (mesmo /exec). Nada muda ainda.
+2. Inventar uma chave longa (40+ letras e números, sem espaço). Não mandar por mensagem nem gravar no repositório.
+3. Cloudflare › Workers › baseline-huawei › Settings › Variables and Secrets: criar o segredo `HIST_KEY` com a chave. Conferir em **/login?diag**.
+4. Apps Script › Configurações do projeto › Propriedades do script: criar `CHAVE` com a mesma chave. **A partir daqui** só entra quem fez login.
+5. Conferir na aba 1 do endereço do Cloudflare: “Sincronizado”. No GitHub Pages deve aparecer o aviso de que o histórico é só no endereço com login.
+
+Deu problema? Apague a propriedade `CHAVE`: volta a funcionar aberto na hora. Depois de ligar, troque também a chave da API do Drive
+(aba 15 › ⚙ Pasta e chave), porque a antiga podia ser lida por qualquer pessoa.
+
 - No GitHub Pages / arquivo local continua a palavra-chave antiga (`admin`). Helper 3.6 aceita o endereço do Cloudflare.

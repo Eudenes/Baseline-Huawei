@@ -590,6 +590,7 @@
   }
   function commit(ch, what) {
     if (!ch.length) return;
+    syncNodeName(ch);
     S.undo.push({ ch: ch, what: what });
     if (S.undo.length > 500) S.undo.shift();
     S.redo = [];
@@ -650,6 +651,44 @@
   function neName() {
     var x = neAttr();
     return (x && String(rawOf({ o: x.inst }, "NENAME")).trim()) || (S.M ? S.M.site : "");
+  }
+  // MO NODE (NODENAME): 2º lugar do XML com o nome do elemento de rede
+  function nodeAttr() {
+    if (!S.M) return null;
+    var C = S.M.cls.filter(function (c) {
+      return c.name === "NODE" && S.M.secs[c.sec].type === "NODE";
+    })[0];
+    var inst = C && liveInsts(C)[0];
+    return inst && at(inst).map.NODENAME ? { inst: inst, a: at(inst).map.NODENAME } : null;
+  }
+  // NENAME mudou → NODE.NODENAME vai junto (mesmo passo do desfazer). Se a pessoa mexeu no NODENAME na mesma mudança, vale o dela.
+  function syncNodeName(ch) {
+    var ne = neAttr(),
+      nd = nodeAttr();
+    if (!ne || !nd) return false;
+    var touched = function (vs) {
+      return ch.some(function (c) {
+        return c.k === "o:" + vs;
+      });
+    };
+    if (!touched(ne.a.vs) || touched(nd.a.vs)) return false;
+    // desfez o nome na mão (voltou ao original): o NODENAME também volta ao original
+    var nm = S.ed.vals[ne.a.vs] ? neName() : nd.a.v;
+    return setCell({ o: nd.inst }, "NODENAME", nm, ch);
+  }
+  // nome do XML gerado: sempre com o Network Element Name atual (SR-FLCJJ1_CFGDATA.XML → SR-CE07CW_CFGDATA_editado.XML)
+  function outName() {
+    var base = S.file.replace(/(\.xml)?$/i, ""),
+      nm = neName().replace(/[^\w.-]+/g, "_"),
+      x = neAttr(),
+      old = x ? String(x.a.v).trim() : "",
+      short = old.replace(/^[A-Z0-9]{2}-/i, "");
+    if (nm && base.indexOf(nm) < 0) {
+      if (old && base.indexOf(old) >= 0) base = base.split(old).join(nm);
+      else if (short.length > 3 && base.indexOf(short) >= 0) base = base.split(short).join(nm);
+      else base = nm + "_" + base;
+    }
+    return base + "_editado.XML";
   }
   // cria o item novo (id novo, mesmo XML original, mudanças atuais) e regrava o antigo com oldEd
   function forkSite(oldName, oldEd, newName) {
@@ -1071,11 +1110,18 @@
       .then(function (r) {
         if (!r[0] || !r[1]) throw new Error("Site não está mais guardado.");
         openText(r[1].text, r[0].file, r[0]);
+        // nome trocado antes da v8.49: o NODENAME tinha ficado com o nome antigo
+        var ne0 = neAttr(),
+          nd0 = nodeAttr();
+        if (ne0 && nd0 && S.ed.vals[ne0.a.vs] && !S.ed.vals[nd0.a.vs] && !S.ed.nameSync)
+          commit([{ k: "o:" + ne0.a.vs, b: clone(S.ed.vals[ne0.a.vs]), a: clone(S.ed.vals[ne0.a.vs]) }], "");
+        S.ed.nameSync = 1; // só uma vez por item: depois disso vale o que a pessoa escolher
         // item gravado antes de o histórico seguir o NENAME, com o nome já mudado: separa em dois (antigo sem a troca do nome)
         var x = neAttr();
         if (x && r[0].site !== S.siteName && S.ed.vals[x.a.vs] && String(x.a.v).trim() === r[0].site) {
           var oldEd = clone(S.ed);
           delete oldEd.vals[x.a.vs];
+          if (nd0) delete oldEd.vals[nd0.a.vs];
           return forkSite(r[0].site, oldEd, S.siteName);
         }
         r[0].updated = Date.now();
@@ -2588,7 +2634,7 @@
     var t0 = Date.now(),
       r = genXml(),
       bytes = CV.latin1(r.text),
-      nm = S.file.replace(/(\.xml)?$/i, "") + "_editado.XML",
+      nm = outName(),
       a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([bytes], { type: "application/xml" }));
     a.download = nm;
@@ -2618,6 +2664,64 @@
       perr ? "XML mal formado: " + perr.textContent.slice(0, 200) : "XML bem formado (" + (r.text.length / 1048576).toFixed(1) + " MB)"
     ]);
     it.push([M2.cls.length === S.M.cls.length, "MOs no arquivo novo: " + M2.cls.length + " (original " + S.M.cls.length + ")"]);
+    // identidade do site: NE × NODE, cabeçalho das funções e nome antigo que sobrou
+    var x0 = neAttr(),
+      nd = nodeAttr(),
+      nmNow = neName(),
+      ndNow = nd ? String(rawOf({ o: nd.inst }, "NODENAME")) : nmNow;
+    it.push([
+      ndNow === nmNow,
+      ndNow === nmNow
+        ? "Nome do elemento de rede igual em NE e NODE: " + esc(nmNow)
+        : "Nome diferente: NE.NENAME = " + esc(nmNow) + " e NODE.NODENAME = " + esc(ndNow)
+    ]);
+    var badId = M2.secs.filter(function (s, si) {
+      var m = /^(\w+)=(.*)$/.exec(s.id),
+        C = M2.cls.filter(function (c) {
+          return c.sec === si && c.name === s.type;
+        })[0],
+        i0 =
+          C &&
+          C.insts.filter(function (q) {
+            return !q.empty;
+          })[0],
+        a =
+          i0 &&
+          m &&
+          s.type !== "NODE" &&
+          X.attrs(M2, i0).filter(function (q) {
+            return q.n === m[1];
+          })[0];
+      return a && X.enc(a.v) !== m[2];
+    });
+    if (badId.length)
+      it.push([
+        false,
+        "Cabeçalho da seção com nome diferente da MO: " +
+          badId
+            .map(function (s) {
+              return esc(s.id);
+            })
+            .join(", ")
+      ]);
+    var old = x0
+      ? String(x0.a.v)
+          .trim()
+          .replace(/^[A-Z0-9]{2}-/i, "")
+      : "";
+    if (x0 && nmNow !== String(x0.a.v).trim() && old.length > 3 && nmNow.indexOf(old) < 0) {
+      var left = r.text.split(old).length - 1;
+      it.push([
+        !left,
+        left
+          ? "O nome antigo “" +
+            esc(old) +
+            "” ainda aparece " +
+            left +
+            " vez(es) (eNodeB/gNodeB Name, User Label, Cell Name…). Troque se fizer parte da mudança."
+          : "O nome antigo não aparece mais no XML"
+      ]);
+    }
     // valores mudados × base MML
     var vbad = [];
     S.M.cls.forEach(function (C) {

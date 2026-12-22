@@ -318,6 +318,28 @@
       var ins = lineStart(C.inEnd);
       P.push([ins, ins, snip]);
     });
+    // cabeçalho da seção (Id="eNodeBFunctionName=…"): acompanha o nome trocado na MO da função — o MAE lê o nome dali
+    M.secs.forEach(function (sec, si) {
+      var m = /^(\w+)=(.*)$/.exec(sec.id);
+      if (!m || sec.type === "NODE") return;
+      var C = M.cls.filter(function (c) {
+          return c.sec === si && c.name === sec.type;
+        })[0],
+        inst =
+          C &&
+          C.insts.filter(function (x) {
+            return !x.empty;
+          })[0],
+        a =
+          inst &&
+          attrs(M, inst).filter(function (x) {
+            return x.n === m[1] && !x.list;
+          })[0],
+        x = a && (ed.vals || {})[a.vs];
+      if (!x || enc(a.v) !== m[2]) return;
+      var at0 = t.indexOf(' Id="' + sec.id + '"', sec.s) + 5 + m[1].length + 1;
+      P.push([at0, at0 + m[2].length, enc(x.v).replace(/"/g, "&quot;")]);
+    });
     if (opts && opts.fid && M.head.FID) {
       var fi = t.indexOf('FID="' + M.head.FID + '"');
       if (fi >= 0) P.push([fi + 5, fi + 5 + M.head.FID.length, opts.fid]);
