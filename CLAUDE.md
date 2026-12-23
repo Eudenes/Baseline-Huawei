@@ -275,6 +275,8 @@ npx prettier@3.3.3 --check --print-width 140 --trailing-comma none --arrow-paren
 ## Aba 17 · grupos de abas (v8.52)
 
 - `GR` em `site_edit.js`, `localStorage` `baselineHuawei.siteEdit.groups.v1`: `[{id, name, mos:["<seção>:<MO>"]}]` (a ordem de `mos` = ordem de abertura).
+  Desde a v8.53 a fonte é a nuvem: Worker `/api/grupos` (`gruposApi`), KV `AUTH`, uma chave `g:<id>` por grupo (apagado = `del:true`); o localStorage é
+  cópia/fila (`dirty`). `grSave(g)` marca e sobe, `grSync()` busca. KV grátis: 1.000 listagens e 1.000 gravações/dia — não sincronizar em laço.
   Modelo inicial `GR_INTEG` = PPT “Ajustar parâmetros para integração”. `sortable()` = arrastar (abas do editor e lista do grupo).
 
 ## Histórico compartilhado com chave (v8.49)

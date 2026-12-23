@@ -345,6 +345,44 @@ async function histProxy(env, req, url) {
   }
 }
 
+// ------------------------------------------------------------------ grupos de abas da aba 17 (compartilhados por todos)
+// KV AUTH, uma chave por grupo ("g:<id>") para duas pessoas mexendo em grupos diferentes não se atropelarem:
+// {id, name, mos:["<seção>:<MO>"], at (ms da gravação), by (quem), del?}. Apagado fica como marca del:true (some para todos).
+// GET = todos · POST {id, name, mos, del, base}: base = "at" que a tela conhecia; se alguém gravou depois, 409 com o atual.
+async function gruposApi(env, s, req, url) {
+  if (!env.AUTH) return json({ e: "KV AUTH não ligado ao Worker." }, 503);
+  if (req.method === "GET") {
+    const keys = [];
+    let cursor;
+    do {
+      const r = await env.AUTH.list({ prefix: "g:", cursor });
+      r.keys.forEach(k => keys.push(k.name));
+      cursor = r.list_complete ? null : r.cursor;
+    } while (cursor);
+    const L = await Promise.all(keys.map(k => env.AUTH.get(k, "json")));
+    return json({ user: s.u, groups: L.filter(Boolean) });
+  }
+  if (req.method !== "POST" || !sameOrigin(req, url)) return json({ e: "pedido inválido" }, 400);
+  const t = await req.text();
+  let b = null;
+  try {
+    b = t.length < 40000 ? JSON.parse(t) : null;
+  } catch (e) {}
+  const del = !!(b && b.del);
+  const name = b && typeof b.name === "string" ? b.name.trim() : "";
+  const okMos =
+    b && Array.isArray(b.mos) && b.mos.length <= 300 && b.mos.every(m => typeof m === "string" && /^\w{1,60}:\w{1,80}$/.test(m));
+  if (!b || !/^[a-z0-9]{2,40}$/.test(String(b.id)) || (!del && (!name || name.length > 80 || !okMos)))
+    return json({ e: "grupo inválido" }, 400);
+  const key = "g:" + b.id;
+  const cur = await env.AUTH.get(key, "json");
+  if (cur && cur.at > (+b.base || 0)) return json({ e: "conflito", cur }, 409);
+  const g = { id: String(b.id), name, mos: del ? [] : [...new Set(b.mos)], at: Math.max(Date.now(), (+b.base || 0) + 1), by: s.u };
+  if (del) g.del = true;
+  await env.AUTH.put(key, JSON.stringify(g));
+  return json({ ok: 1, at: g.at, by: g.by });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -414,6 +452,7 @@ export default {
     if (P === "/whoami") return json({ user: s.u, admin: s.admin });
 
     if (P === "/api/hist") return histProxy(env, req, url);
+    if (P === "/api/grupos") return gruposApi(env, s, req, url);
 
     // troca da própria senha
     if (P === "/senha") {

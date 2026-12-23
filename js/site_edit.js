@@ -782,7 +782,7 @@
     '<div class="se-split-h" id="seSplitL" title="Arraste para mudar a altura"></div>' +
     '<div class="se-box se-nav"><div class="se-sub" role="tablist"><span role="tab" data-nav="grp" aria-selected="false">Object Group</span><span role="tab" data-nav="set" aria-selected="false">Grupos</span><span role="tab" data-nav="src" aria-selected="true">Pesquisa</span></div>' +
     '<div class="se-navp" id="seNavGrp" hidden><input type="search" id="seGrpQ" placeholder="Filtrar MO…" spellcheck="false"><label class="se-chk u-fs-12"><input type="checkbox" id="seGrpEmpty"> mostrar MOs sem instância</label><div class="se-tree" id="seTree"></div></div>' +
-    '<div class="se-navp" id="seNavSet" hidden><div class="se-gtop"><button class="ghost sm" type="button" id="seGNew">+ Novo grupo</button><button class="ghost sm" type="button" id="seGFrom" title="Cria um grupo com as abas abertas agora, na ordem em que estão">Criar das abas abertas</button></div><div class="se-list se-gl" id="seGroups"></div></div>' +
+    '<div class="se-navp" id="seNavSet" hidden><div class="se-gtop"><button class="ghost sm" type="button" id="seGNew">+ Novo grupo</button><button class="ghost sm" type="button" id="seGFrom" title="Cria um grupo com as abas abertas agora, na ordem em que estão">Criar das abas abertas</button></div><div class="se-gsync"><span id="seGSync" role="status"></span><button class="ghost sm" type="button" id="seGPull" title="Buscar agora os grupos dos outros usuários">⟳ Atualizar</button></div><div class="se-list se-gl" id="seGroups"></div></div>' +
     '<div class="se-navp" id="seNavSrc"><div class="se-sq"><select id="seSrcBy" aria-label="Onde pesquisar"><option value="ao">Atributo e objeto</option><option value="a">Por atributo</option><option value="o">Por objeto</option></select><input type="search" id="seSrcQ" placeholder="Ex.: pci, CellName" aria-label="Pesquisar atributo ou objeto" spellcheck="false"></div>' +
     '<div class="se-tw"><table class="se-res" data-tbx="off"><thead><tr><th>Atributo</th><th>Objeto (MO)</th></tr></thead><tbody id="seRes"></tbody></table></div></div></div></div>' +
     '<div class="se-split-v" id="seSplitV" title="Arraste para mudar a largura"></div>' +
@@ -830,6 +830,7 @@
     "#pane-ed .se-navp[hidden]{display:none}",
     /* grupos de abas */
     "#pane-ed .se-gtop{display:flex;gap:6px;flex-wrap:wrap}",
+    "#pane-ed .se-gsync{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--c-muted)}#pane-ed .se-gsync span{flex:1}#pane-ed .se-gsync .bad{color:var(--c-danger)}",
     "#pane-ed .se-gl{flex:1;min-height:0;overflow:auto;border:1px solid var(--c-border);border-radius:6px}",
     "#pane-ed .se-g{border-bottom:1px solid var(--c-border)}",
     "#pane-ed .se-gh{display:flex;align-items:center;gap:6px;padding:7px 8px}#pane-ed .se-g.on .se-gh{background:var(--c-info-bg);box-shadow:inset 3px 0 0 var(--c-accent)}",
@@ -1395,6 +1396,7 @@
     });
     $("seNavGrp").hidden = t.getAttribute("data-nav") !== "grp";
     $("seNavSet").hidden = t.getAttribute("data-nav") !== "set";
+    if (!$("seNavSet").hidden) grSync();
     $("seNavSrc").hidden = t.getAttribute("data-nav") !== "src";
   });
 
@@ -1525,10 +1527,12 @@
   });
 
   // ---------------------------------------------------------------- grupos de abas (roteiro de uma atividade)
-  // GR.list = [{ id, name, mos: ["<tipo da seção>:<MO>"…] }] no localStorage; vale para qualquer site. A ordem de mos = ordem de abertura.
+  // GR.list = [{ id, name, mos: ["<tipo da seção>:<MO>"…], at, by, dirty, del }]; vale para qualquer site. A ordem de mos = ordem de abertura.
+  // Gravado na nuvem para todos (Worker /api/grupos) e copiado no localStorage. at/by = última gravação na nuvem e de quem;
+  // dirty = mudança que ainda não subiu; del = apagado (fica a marca para sumir também nos outros PCs).
   // GR.sel grupo expandido · GR.ren grupo com o nome em edição · GR.q texto do "adicionar MO"
   var GR_KEY = "baselineHuawei.siteEdit.groups.v1",
-    GR = { list: [], sel: "", ren: "", q: "" },
+    GR = { list: [], sel: "", ren: "", q: "", t: 0, busy: false, timer: 0, err: "", last: 0 },
     GR_INTEG = {
       id: "integracao",
       name: "Integração de site",
@@ -1545,13 +1549,159 @@
   } catch (e) {
     GR.list = [clone(GR_INTEG)];
   }
-  function grSave() {
+  // grupos feitos antes da nuvem (v8.52): sobem na primeira sincronização; o modelo sem mudança não precisa
+  GR.list.forEach(function (g) {
+    if (!g.at && !grSame(g, GR_INTEG)) g.dirty = true;
+  });
+  function grSame(a, b) {
+    return a.id === b.id && a.name === b.name && !a.del === !b.del && a.mos.join() === b.mos.join();
+  }
+  function grStore() {
     try {
       localStorage.setItem(GR_KEY, JSON.stringify(GR.list));
     } catch (e) {
-      flash("✖ não consegui guardar o grupo neste navegador.");
+      if (!window.TB_CF) flash("✖ não consegui guardar o grupo neste navegador.");
     }
+  }
+  // guarda aqui na hora e sobe para a nuvem logo depois (junta várias mudanças seguidas numa gravação só)
+  function grSave(g) {
+    if (g) {
+      g.dirty = true;
+      g.rev = (g.rev || 0) + 1;
+    }
+    grStore();
     renderGroups();
+    clearTimeout(GR.timer);
+    if (window.TB_CF) GR.timer = setTimeout(grPush, 1200);
+  }
+  // pedido à nuvem; erro vira texto para a linha de situação
+  function grApi(body) {
+    return fetch(
+      "/api/grupos",
+      body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" }
+    )
+      .catch(function () {
+        throw new Error("sem conexão com a nuvem");
+      })
+      .then(function (r) {
+        if (r.status === 401) throw new Error("sessão vencida: recarregue a página e entre de novo");
+        return r
+          .json()
+          .catch(function () {
+            return {};
+          })
+          .then(function (j) {
+            if (!r.ok && r.status !== 409) throw new Error(j.e || "a nuvem respondeu erro " + r.status);
+            j.status = r.status;
+            return j;
+          });
+      });
+  }
+  // sobe as mudanças pendentes, uma por vez. Se outra pessoa gravou o mesmo grupo antes, vale o dela e o meu vira uma cópia.
+  async function grPush() {
+    if (!window.TB_CF || GR.busy) return;
+    GR.busy = true;
+    GR.err = "";
+    grStat();
+    var g;
+    try {
+      while (
+        (g = GR.list.filter(function (x) {
+          return x.dirty && x.id !== GR.ren;
+        })[0])
+      ) {
+        var rev = g.rev,
+          j = await grApi({ id: g.id, name: g.name, mos: g.mos, del: !!g.del, base: g.at || 0 });
+        if (j.status !== 409) {
+          g.at = j.at;
+          g.by = j.by;
+          if (g.rev === rev) delete g.dirty;
+        } else {
+          var i = GR.list.indexOf(g),
+            who = String(j.cur.by || "").toUpperCase();
+          GR.list[i] = j.cur;
+          if (g.del) flash(who + " mudou o grupo “" + j.cur.name + "” antes de você: ele não foi deletado.");
+          else if (!grSame(g, j.cur)) {
+            var c = { id: grId(), name: (g.name + " (cópia)").slice(0, 80), mos: g.mos, dirty: true, rev: 1 };
+            GR.list.push(c);
+            if (GR.sel === g.id) GR.sel = c.id;
+            flash(who + " mudou “" + j.cur.name + "” antes de você. Essa versão ficou valendo e a sua foi guardada como “" + c.name + "”.");
+          }
+        }
+        grStore();
+      }
+      GR.last = Date.now();
+    } catch (e) {
+      GR.err = e.message;
+    }
+    GR.busy = false;
+    grRefresh();
+  }
+  // busca os grupos dos outros usuários (no máximo a cada 2 min; now = botão Atualizar) e sobe o que estiver pendente
+  async function grSync(now) {
+    if (!window.TB_CF) return grStat();
+    if (GR.busy || (!now && Date.now() - GR.t < 120000)) return;
+    GR.t = Date.now();
+    GR.busy = true;
+    GR.err = "";
+    grStat();
+    try {
+      (await grApi()).groups.forEach(function (n) {
+        var g = grById(n.id);
+        if (!g) GR.list.push(n);
+        else if (!g.dirty && n.at > (g.at || 0)) GR.list[GR.list.indexOf(g)] = n;
+      });
+      grStore();
+      GR.last = Date.now();
+    } catch (e) {
+      GR.err = e.message;
+      GR.t = 0;
+    }
+    GR.busy = false;
+    grRefresh();
+    if (!GR.err) grPush();
+  }
+  // redesenha sem atrapalhar quem está digitando o nome, procurando MO ou arrastando
+  function grRefresh() {
+    if (GR.ren || pane.classList.contains("mving")) return grStat();
+    var f = document.activeElement && document.activeElement.id === "seGAdd";
+    renderGroups();
+    if (f && $("seGAdd")) {
+      $("seGAdd").focus();
+      $("seGAdd").setSelectionRange(GR.q.length, GR.q.length);
+    }
+  }
+  // linha de situação em cima da lista
+  function grStat() {
+    var el = $("seGSync"),
+      pend = GR.list.some(function (g) {
+        return g.dirty;
+      });
+    $("seGPull").hidden = !window.TB_CF;
+    $("seGPull").disabled = GR.busy;
+    el.className = GR.err ? "bad" : "";
+    el.textContent = !window.TB_CF
+      ? "Só neste navegador. Para compartilhar, use o endereço com login."
+      : GR.err
+        ? "✖ " + GR.err + (pend ? ". A mudança está guardada aqui e sobe depois." : "")
+        : GR.busy || pend
+          ? "☁ Gravando / atualizando…"
+          : GR.last
+            ? "☁ Na nuvem, para todos os usuários"
+            : "☁ Compartilhado com todos os usuários";
+  }
+  function grId() {
+    return "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+  // grupos que aparecem na tela: o modelo de integração primeiro, os outros por nome
+  function grShown() {
+    return GR.list
+      .filter(function (g) {
+        return !g.del;
+      })
+      .sort(function (a, b) {
+        return (b.id === GR_INTEG.id) - (a.id === GR_INTEG.id) || a.name.localeCompare(b.name, "pt-BR", { numeric: true });
+      });
   }
   function grById(id) {
     return GR.list.filter(function (g) {
@@ -1727,8 +1877,9 @@
     var el = $("seGroups"),
       st = el.scrollTop;
     $("seGFrom").disabled = !S.M || !S.tabs.length;
+    grStat();
     el.innerHTML =
-      GR.list
+      grShown()
         .map(function (g) {
           var on = g.id === GR.sel;
           return (
@@ -1745,6 +1896,7 @@
                 esc(g.name) +
                 "<small>" +
                 (S.M ? grCis(g).length + " de " + g.mos.length + " MOs neste site" : g.mos.length + " MOs") +
+                (g.by ? " · por " + esc(String(g.by).toUpperCase()) : "") +
                 "</small></button>") +
             (on ? "" : '<button class="ghost sm" type="button" data-ga="open"' + (S.M ? "" : " disabled") + ">Abrir</button>") +
             "</div>" +
@@ -1753,19 +1905,18 @@
           );
         })
         .join("") +
-      (grById(GR_INTEG.id)
+      (grById(GR_INTEG.id) && !grById(GR_INTEG.id).del
         ? ""
         : '<div class="se-gb"><button class="ghost sm" type="button" data-ga="model">+ Modelo “' + esc(GR_INTEG.name) + "”</button></div>");
     el.scrollTop = st;
   }
   // cria grupo já expandido, com o nome pronto para digitar
   function grNew(mos) {
-    var id = "g" + Date.now(),
-      n = GR.list.length + 1;
-    GR.list.push({ id: id, name: "Grupo " + n, mos: mos });
-    GR.sel = GR.ren = id;
+    var g = { id: grId(), name: "Grupo " + (grShown().length + 1), mos: mos };
+    GR.list.push(g);
+    GR.sel = GR.ren = g.id;
     GR.q = "";
-    grSave();
+    grSave(g);
     $("seGName").focus();
     $("seGName").select();
   }
@@ -1774,8 +1925,10 @@
       g = grById(GR.ren);
     if (!inp || !g) return;
     GR.ren = "";
-    if (ok && inp.value.trim()) g.name = inp.value.trim();
-    grSave();
+    var nm = inp.value.trim();
+    if (!ok || !nm || nm === g.name) return grSave(); // nada mudou (grupo novo já está marcado para subir)
+    g.name = nm;
+    grSave(g);
   }
   $("seGNew").onclick = function () {
     grNew([]);
@@ -1790,9 +1943,15 @@
       b = e.target.closest("[data-ga]"),
       a = b && b.getAttribute("data-ga");
     if (a === "model") {
-      GR.list.push(clone(GR_INTEG));
+      var old = grById(GR_INTEG.id),
+        nw = clone(GR_INTEG);
+      if (old) {
+        nw.at = old.at;
+        nw.rev = old.rev;
+        GR.list[GR.list.indexOf(old)] = nw;
+      } else GR.list.push(nw);
       GR.sel = GR_INTEG.id;
-      return grSave();
+      return grSave(nw);
     }
     if (!g) return;
     if (a === "sel") {
@@ -1807,7 +1966,7 @@
     if (a === "close") return grClose(g);
     if (a === "keep") {
       g.mos = grTabOrder(g);
-      grSave();
+      grSave(g);
       return flash("Ordem guardada: " + g.name + " vai abrir assim.");
     }
     if (a === "ren") {
@@ -1817,17 +1976,24 @@
       return $("seGName").select();
     }
     if (a === "del") {
-      if (!confirm("Deletar o grupo “" + g.name + "”? As abas abertas e as mudanças do site não são afetadas.")) return;
-      GR.list = GR.list.filter(function (x) {
-        return x !== g;
-      });
-      return grSave();
+      if (
+        !confirm(
+          "Deletar o grupo “" +
+            g.name +
+            "”" +
+            (window.TB_CF ? " para todos os usuários" : "") +
+            "? As abas abertas e as mudanças do site não são afetadas."
+        )
+      )
+        return;
+      g.del = true;
+      return grSave(g);
     }
     var add = e.target.closest("[data-gadd]");
     if (add) {
       g.mos.push(add.getAttribute("data-gadd"));
       GR.q = "";
-      grSave();
+      grSave(g);
       return $("seGAdd").focus();
     }
     var m = e.target.closest("[data-gm]");
@@ -1841,7 +2007,7 @@
       if (j < 0 || j >= g.mos.length) return;
       g.mos.splice(i, 1);
       g.mos.splice(j, 0, k);
-      grSave();
+      grSave(g);
       // o foco acompanha a MO que andou
       return $("seGroups")
         .querySelectorAll("[data-gm]")
@@ -1850,7 +2016,7 @@
     }
     if (e.target.closest("[data-gx]")) {
       g.mos.splice(i, 1);
-      return grSave();
+      return grSave(g);
     }
     if (moOf(k) >= 0) openMo(moOf(k));
   });
@@ -1874,7 +2040,19 @@
   sortable($("seGroups"), "[data-gm]", "y", "gm", function (o, par) {
     var g = grById(par.closest("[data-g]").getAttribute("data-g"));
     g.mos = o;
-    grSave();
+    grSave(g);
+  });
+  $("seGPull").onclick = function () {
+    grSync(true);
+  };
+  // voltou para a página (ou a internet voltou) com a sub-aba Grupos à vista: atualiza
+  function grBack() {
+    if (!document.hidden && !pane.hidden && !$("seNavSet").hidden) grSync();
+  }
+  document.addEventListener("visibilitychange", grBack);
+  window.addEventListener("online", function () {
+    GR.t = 0;
+    grBack();
   });
   renderGroups();
   $("seTabs").addEventListener("click", function (e) {
@@ -3402,6 +3580,7 @@
   window.SITE_EDIT = {
     onShow: function () {
       setTimeout(fit, 0);
+      if (!$("seNavSet").hidden || GR.list.some(g => g.dirty)) grSync();
     },
     openText: openText,
     _t: { S: S, G: G, R: R, clsInfo: clsInfo, rowsOf: rowsOf, rawOf: rawOf, genXml: genXml, undo: undo, redo: redo, loadBase: loadBase }

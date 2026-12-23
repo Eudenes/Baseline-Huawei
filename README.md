@@ -333,7 +333,11 @@ Editor do XML de configuração do site (o **CFGDATA.XML** exportado do MAE), no
 - **Grupos de abas** (v8.52, sub-aba **Grupos** à esquerda): roteiro de uma atividade. **+ Novo grupo** ou **Criar das abas abertas**; **Abrir grupo**
   abre todas na ordem do grupo (o que não for do grupo fica depois), **Fechar todas** fecha só as do grupo. A ordem de abertura muda
   arrastando a MO na lista, com ↑ ↓ ou com **Guardar ordem das abas**. Clicar numa MO da lista vai para ela. MO sem linhas no site é pulada e avisada.
-  Já vem o grupo “Integração de site” (33 MOs do PPT de integração). Os grupos valem para todos os sites e ficam guardados neste navegador.
+  Já vem o grupo “Integração de site” (33 MOs do PPT de integração). Os grupos valem para todos os sites.
+  **Compartilhados** (v8.53): no endereço com login (Cloudflare) os grupos ficam na nuvem e são de **todos os usuários**: qualquer um cria, muda ou
+  deleta, e aparece quem mexeu por último. Gravam sozinhos; a mudança dos outros chega ao abrir a sub-aba ou em **⟳ Atualizar** (pode levar até 1 min).
+  Sem internet, a mudança fica no navegador e sobe depois. Se duas pessoas mudarem o mesmo grupo juntas, vale a primeira e a outra vira “(cópia)”.
+  No GitHub Pages (sem login) os grupos continuam só no navegador.
 - **Linha ativa** destacada de ponta a ponta, também durante a edição.
 - **A tela fica onde você está** (v8.51): editar, colar, desfazer ou apagar não muda a rolagem. Com ordem ou filtro ligados, a linha editada
   também não muda de lugar; para reordenar ou filtrar de novo, clique no cabeçalho ou mexa no filtro.
