@@ -272,6 +272,11 @@ npx prettier@3.3.3 --check --print-width 140 --trailing-comma none --arrow-paren
 - Ficam de fora (aviso na tela): MOs com ADD próprio (CellOp, EuCellSectorEqm, CellQciPara…) e as que só existem em parte das células.
 - O usuário vai testar no MAE (Check NE Data / importar o XML). Se o MAE reclamar, revisar o critério aqui — pergunte o resultado.
 
+## Aba 17 · grupos de abas (v8.52)
+
+- `GR` em `site_edit.js`, `localStorage` `baselineHuawei.siteEdit.groups.v1`: `[{id, name, mos:["<seção>:<MO>"]}]` (a ordem de `mos` = ordem de abertura).
+  Modelo inicial `GR_INTEG` = PPT “Ajustar parâmetros para integração”. `sortable()` = arrastar (abas do editor e lista do grupo).
+
 ## Histórico compartilhado com chave (v8.49)
 
 - No Cloudflare `TB_HIST_URL` = `/api/hist` (Worker `histProxy`): exige sessão e acrescenta `?k=HIST_KEY`. O Apps Script (`temAcesso_`) só cobra

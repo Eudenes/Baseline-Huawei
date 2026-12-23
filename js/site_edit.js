@@ -780,8 +780,9 @@
     MAX_SITES +
     ')</div><div class="se-sl" id="seSites"></div></div>' +
     '<div class="se-split-h" id="seSplitL" title="Arraste para mudar a altura"></div>' +
-    '<div class="se-box se-nav"><div class="se-sub" role="tablist"><span role="tab" data-nav="grp" aria-selected="false">Object Group</span><span role="tab" data-nav="src" aria-selected="true">Pesquisa</span></div>' +
+    '<div class="se-box se-nav"><div class="se-sub" role="tablist"><span role="tab" data-nav="grp" aria-selected="false">Object Group</span><span role="tab" data-nav="set" aria-selected="false">Grupos</span><span role="tab" data-nav="src" aria-selected="true">Pesquisa</span></div>' +
     '<div class="se-navp" id="seNavGrp" hidden><input type="search" id="seGrpQ" placeholder="Filtrar MO…" spellcheck="false"><label class="se-chk u-fs-12"><input type="checkbox" id="seGrpEmpty"> mostrar MOs sem instância</label><div class="se-tree" id="seTree"></div></div>' +
+    '<div class="se-navp" id="seNavSet" hidden><div class="se-gtop"><button class="ghost sm" type="button" id="seGNew">+ Novo grupo</button><button class="ghost sm" type="button" id="seGFrom" title="Cria um grupo com as abas abertas agora, na ordem em que estão">Criar das abas abertas</button></div><div class="se-list se-gl" id="seGroups"></div></div>' +
     '<div class="se-navp" id="seNavSrc"><div class="se-sq"><select id="seSrcBy" aria-label="Onde pesquisar"><option value="ao">Atributo e objeto</option><option value="a">Por atributo</option><option value="o">Por objeto</option></select><input type="search" id="seSrcQ" placeholder="Ex.: pci, CellName" aria-label="Pesquisar atributo ou objeto" spellcheck="false"></div>' +
     '<div class="se-tw"><table class="se-res" data-tbx="off"><thead><tr><th>Atributo</th><th>Objeto (MO)</th></tr></thead><tbody id="seRes"></tbody></table></div></div></div></div>' +
     '<div class="se-split-v" id="seSplitV" title="Arraste para mudar a largura"></div>' +
@@ -827,6 +828,24 @@
     "#pane-ed .se-sub [role=tab][aria-selected=true],#pane-ed .se-tabs [role=tab][aria-selected=true]{background:var(--c-accent);border-color:var(--c-accent);color:#fff}",
     "#pane-ed .se-navp{display:flex;flex-direction:column;gap:6px;padding:8px;min-height:0;flex:1}",
     "#pane-ed .se-navp[hidden]{display:none}",
+    /* grupos de abas */
+    "#pane-ed .se-gtop{display:flex;gap:6px;flex-wrap:wrap}",
+    "#pane-ed .se-gl{flex:1;min-height:0;overflow:auto;border:1px solid var(--c-border);border-radius:6px}",
+    "#pane-ed .se-g{border-bottom:1px solid var(--c-border)}",
+    "#pane-ed .se-gh{display:flex;align-items:center;gap:6px;padding:7px 8px}#pane-ed .se-g.on .se-gh{background:var(--c-info-bg);box-shadow:inset 3px 0 0 var(--c-accent)}",
+    "#pane-ed .se-gn{flex:1;min-width:0;border:0;background:none;padding:2px 4px;text-align:left;font:600 13px var(--font);color:var(--c-text);cursor:pointer}",
+    "#pane-ed .se-gn small{display:block;font:400 11.5px var(--font);color:var(--c-muted)}",
+    "#pane-ed .se-gh input{flex:1;min-width:0}",
+    "#pane-ed .se-gb{padding:6px 8px 10px}#pane-ed .se-gact{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}",
+    "#pane-ed .se-gm{display:flex;align-items:center;gap:6px;padding:3px 4px;border-radius:5px;font-size:12.5px;cursor:pointer;touch-action:none}",
+    "#pane-ed .se-gm:hover{background:var(--c-ghost)}#pane-ed .se-gm.cur{background:var(--c-danger-bg);color:var(--c-accent2);font-weight:600}#pane-ed .se-gm.off{color:var(--c-muted);cursor:default}",
+    "#pane-ed .se-gm .h{cursor:grab;color:var(--c-faint)}#pane-ed .se-gm .i{width:20px;text-align:right;color:var(--c-muted);font-variant-numeric:tabular-nums}",
+    "#pane-ed .se-gm .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#pane-ed .se-gm .t small{color:var(--c-muted);font-weight:400}",
+    "#pane-ed .se-gm .k{border:0;background:none;padding:2px 5px;min-height:0;color:var(--c-muted);cursor:pointer;border-radius:4px}#pane-ed .se-gm .k:hover{background:var(--c-ghost-h);color:var(--c-text)}",
+    "#pane-ed .se-gadd{margin-top:8px;display:grid;gap:4px}#pane-ed .se-gadd .r{display:block;width:100%;text-align:left;border:0;background:none;padding:4px 8px;font:12.5px var(--font);color:var(--c-link);cursor:pointer;border-radius:5px}#pane-ed .se-gadd .r:hover{background:var(--c-ghost)}",
+    /* item sendo arrastado (aba do editor ou MO do grupo) */
+    "#pane-ed .mvg{opacity:.55;outline:2px dashed var(--c-accent);outline-offset:-2px}#pane-ed.mving,#pane-ed.mving *{cursor:grabbing!important;user-select:none}",
+    "#pane-ed .se-tabs#seTabs [role=tab]{touch-action:none;flex:none}",
     "#pane-ed input[type=search],#pane-ed select{padding:6px 8px;border:1px solid var(--c-border);border-radius:6px;font:13px var(--font);background:var(--c-surface);color:var(--c-text);min-width:0}",
     "#pane-ed input[type=search]:focus,#pane-ed select:focus{outline:none;border-color:var(--c-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--c-accent) 15%,transparent)}",
     "#pane-ed .se-sq{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:6px}",
@@ -1375,20 +1394,22 @@
       x.setAttribute("aria-selected", x === t ? "true" : "false");
     });
     $("seNavGrp").hidden = t.getAttribute("data-nav") !== "grp";
+    $("seNavSet").hidden = t.getAttribute("data-nav") !== "set";
     $("seNavSrc").hidden = t.getAttribute("data-nav") !== "src";
   });
 
   // ---------------------------------------------------------------- abas de MO
   function openMo(ci) {
     if (S.tabs.indexOf(ci) < 0) S.tabs.push(ci);
-    if (S.tabs.length > 12) S.tabs.shift();
     S.cur = ci;
     renderTabs();
     G.show(ci);
     relOptions();
   }
   function renderTabs() {
-    $("seTabs").innerHTML = S.tabs
+    var bar = $("seTabs"),
+      sl = bar.scrollLeft;
+    bar.innerHTML = S.tabs
       .map(function (ci) {
         return (
           '<span role="tab" data-tab="' +
@@ -1405,8 +1426,459 @@
         );
       })
       .join("");
+    // muitas abas: a faixa fica onde estava e só anda o necessário para mostrar a aba aberta
+    bar.scrollLeft = sl;
+    var on = bar.querySelector('[aria-selected="true"]');
+    if (on) {
+      var x = on.offsetLeft - bar.offsetLeft;
+      if (x < bar.scrollLeft) bar.scrollLeft = x - 40;
+      else if (x + on.offsetWidth > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = x + on.offsetWidth - bar.clientWidth + 40;
+    }
+    renderGroups();
   }
+  // roda do mouse em cima da faixa anda de lado
+  $("seTabs").addEventListener(
+    "wheel",
+    function (e) {
+      if (this.scrollWidth <= this.clientWidth || !e.deltaY || e.shiftKey) return;
+      e.preventDefault();
+      this.scrollLeft += e.deltaY;
+    },
+    { passive: false }
+  );
+
+  // Arrastar para mudar a ordem (abas do editor e MOs do grupo). box = quem contém, sel = item, axis "x"|"y",
+  // done(ordem dos data-<key>) ao soltar. Clique simples continua clique; Esc cancela.
+  var noClick = 0;
+  function sortable(box, sel, axis, key, done) {
+    box.addEventListener("pointerdown", function (e) {
+      var it = e.target.closest(sel);
+      if (!it || e.button || e.target.closest("button,input,.x")) return;
+      var par = it.parentNode,
+        p0 = axis === "x" ? e.clientX : e.clientY,
+        on = false,
+        first = order().join();
+      function order() {
+        return [].map.call(par.querySelectorAll(sel), function (n) {
+          return n.getAttribute("data-" + key);
+        });
+      }
+      function mv(ev) {
+        var p = axis === "x" ? ev.clientX : ev.clientY;
+        if (!on) {
+          if (Math.abs(p - p0) < 6) return;
+          on = true;
+          it.classList.add("mvg");
+          pane.classList.add("mving");
+        }
+        // perto da ponta, a faixa/lista rola junto
+        var b = box.getBoundingClientRect();
+        if (axis === "x") box.scrollLeft += p > b.right - 40 ? 14 : p < b.left + 40 ? -14 : 0;
+        else box.scrollTop += p > b.bottom - 30 ? 10 : p < b.top + 30 ? -10 : 0;
+        var next = [].filter.call(par.querySelectorAll(sel), function (n) {
+          if (n === it) return false;
+          var r = n.getBoundingClientRect();
+          return axis === "x" ? p < r.left + r.width / 2 : p < r.top + r.height / 2;
+        })[0];
+        if (next) {
+          if (it.nextElementSibling !== next) par.insertBefore(it, next);
+        } else {
+          var all = par.querySelectorAll(sel),
+            last = all[all.length - 1];
+          if (last !== it) par.insertBefore(it, last.nextSibling);
+        }
+      }
+      function end(ok) {
+        document.removeEventListener("pointermove", mv);
+        document.removeEventListener("pointerup", up);
+        document.removeEventListener("pointercancel", no);
+        document.removeEventListener("keydown", esc1, true);
+        pane.classList.remove("mving");
+        if (!on) return;
+        it.classList.remove("mvg");
+        noClick = Date.now();
+        var o = order();
+        if (ok && o.join() !== first) done(o, par);
+        else renderTabs();
+      }
+      function up() {
+        end(true);
+      }
+      function no() {
+        end(false);
+      }
+      function esc1(ev) {
+        if (ev.key === "Escape") {
+          ev.stopPropagation();
+          end(false);
+        }
+      }
+      document.addEventListener("pointermove", mv);
+      document.addEventListener("pointerup", up);
+      document.addEventListener("pointercancel", no);
+      document.addEventListener("keydown", esc1, true);
+    });
+  }
+  sortable($("seTabs"), "[data-tab]", "x", "tab", function (o) {
+    S.tabs = o.map(Number);
+    renderTabs();
+  });
+
+  // ---------------------------------------------------------------- grupos de abas (roteiro de uma atividade)
+  // GR.list = [{ id, name, mos: ["<tipo da seção>:<MO>"…] }] no localStorage; vale para qualquer site. A ordem de mos = ordem de abertura.
+  // GR.sel grupo expandido · GR.ren grupo com o nome em edição · GR.q texto do "adicionar MO"
+  var GR_KEY = "baselineHuawei.siteEdit.groups.v1",
+    GR = { list: [], sel: "", ren: "", q: "" },
+    GR_INTEG = {
+      id: "integracao",
+      name: "Integração de site",
+      mos: (
+        "NODE:NODE NODE:NE eNodeBFunction:eNodeBFunction gNodeBFunction:gNodeBFunction eNodeBFunction:CnOperatorTa gNodeBFunction:gNBTrackingArea " +
+        "eNodeBFunction:Cell gNodeBFunction:NRCell gNodeBFunction:NRDUCell NODE:RRUCHAIN NODE:RRU NODE:RFU eNodeBFunction:CellOp NODE:SECTOR " +
+        "NODE:SECTOREQM NODE:BBP NODE:BASEBANDEQM eNodeBFunction:eUCellSectorEqm eNodeBFunction:PDSCHCfg eNodeBFunction:CellDlpcPdschPa " +
+        "NODE:DEVIP NODE:VLANMAP NODE:IPRT NODE:SRCIPRT NODE:OMCH NODE:TWAMPRESPONDER NODE:SCTPHOST NODE:SCTPPEER NODE:USERPLANEHOST " +
+        "eNodeBFunction:EutranIntraFreqNCell eNodeBFunction:EutranInterFreqNCell NODE:SUBRACK NODE:CABINET"
+      ).split(" ")
+    };
+  try {
+    GR.list = JSON.parse(localStorage.getItem(GR_KEY) || "null") || [clone(GR_INTEG)];
+  } catch (e) {
+    GR.list = [clone(GR_INTEG)];
+  }
+  function grSave() {
+    try {
+      localStorage.setItem(GR_KEY, JSON.stringify(GR.list));
+    } catch (e) {
+      flash("✖ não consegui guardar o grupo neste navegador.");
+    }
+    renderGroups();
+  }
+  function grById(id) {
+    return GR.list.filter(function (g) {
+      return g.id === id;
+    })[0];
+  }
+  // chave da MO que vale em qualquer site
+  function moKey(ci) {
+    var C = S.M.cls[ci];
+    return S.M.secs[C.sec].type + ":" + C.name;
+  }
+  // chave → índice da MO no XML aberto (-1 = o site não tem ou está sem nenhuma linha)
+  function moOf(key) {
+    if (!S.M) return -1;
+    var C = S.M.cls.filter(function (c) {
+      return S.M.secs[c.sec].type + ":" + c.name === key && rowsOf(c.i).length;
+    })[0];
+    return C ? C.i : -1;
+  }
+  function grCis(g) {
+    return g.mos.map(moOf).filter(function (ci) {
+      return ci >= 0;
+    });
+  }
+  // abre as abas do grupo na ordem dele; outras abas que já estavam abertas ficam depois
+  function grOpen(g) {
+    var cis = grCis(g);
+    if (!cis.length) return flash("Este site não tem nenhuma MO deste grupo.");
+    S.tabs = cis.concat(
+      S.tabs.filter(function (t) {
+        return cis.indexOf(t) < 0;
+      })
+    );
+    $("seTabs").scrollLeft = 0;
+    openMo(cis[0]);
+    var miss = g.mos.filter(function (k) {
+      return moOf(k) < 0;
+    });
+    flash(
+      g.name +
+        ": " +
+        cis.length +
+        " aba(s) aberta(s)" +
+        (miss.length
+          ? " · sem linhas neste site: " +
+            miss
+              .map(function (k) {
+                return k.split(":")[1];
+              })
+              .join(", ")
+          : "")
+    );
+  }
+  // fecha só as abas do grupo; as outras continuam
+  function grClose(g) {
+    var cis = grCis(g),
+      n = S.tabs.length;
+    S.tabs = S.tabs.filter(function (t) {
+      return cis.indexOf(t) < 0;
+    });
+    if (S.tabs.length === n) return flash("Nenhuma aba deste grupo está aberta.");
+    if (S.tabs.indexOf(S.cur) < 0) S.cur = S.tabs.length ? S.tabs[0] : -1;
+    renderTabs();
+    G.show(S.cur);
+    relOptions();
+    flash(n - S.tabs.length + " aba(s) de " + g.name + " fechada(s). As mudanças continuam guardadas.");
+  }
+  // ordem das abas abertas aplicada às MOs do grupo (quem não está aberto fica no lugar relativo do fim)
+  function grTabOrder(g) {
+    var open = S.M
+      ? S.tabs.map(moKey).filter(function (k) {
+          return g.mos.indexOf(k) >= 0;
+        })
+      : [];
+    var i = 0;
+    return g.mos.map(function (k) {
+      return open.indexOf(k) >= 0 ? open[i++] : k;
+    });
+  }
+  function grBody(g) {
+    var open = S.M
+        ? S.tabs.map(moKey).filter(function (k) {
+            return g.mos.indexOf(k) >= 0;
+          }).length
+        : 0,
+      cur = S.M && S.cur >= 0 ? moKey(S.cur) : "",
+      dis = S.M ? "" : " disabled",
+      h = [
+        '<div class="se-gb"><div class="se-gact"><button class="primary sm" type="button" data-ga="open"' +
+          dis +
+          '>Abrir grupo</button><button class="ghost sm" type="button" data-ga="close"' +
+          (open ? "" : " disabled") +
+          ">Fechar todas</button>" +
+          (open && grTabOrder(g).join() !== g.mos.join()
+            ? '<button class="ghost sm" type="button" data-ga="keep" title="O grupo passa a abrir na ordem em que as abas estão agora">Guardar ordem das abas</button>'
+            : "") +
+          '<button class="ghost sm" type="button" data-ga="ren">Renomear</button><button class="danger sm" type="button" data-ga="del">Deletar</button></div><div class="se-gms">'
+      ];
+    g.mos.forEach(function (k, i) {
+      var ci = moOf(k),
+        nm = k.split(":")[1],
+        lab = ci >= 0 ? moLabel(ci).replace(/\s*\([^()]*\)$/, "") : nm,
+        n = ci >= 0 ? rowsOf(ci).length : 0;
+      h.push(
+        '<div class="se-gm' +
+          (k === cur ? " cur" : "") +
+          (S.M && ci < 0 ? " off" : "") +
+          '" data-gm="' +
+          esc(k) +
+          '" title="' +
+          esc(nm + (lab !== nm ? " · " + lab : "") + (S.M ? (ci < 0 ? " · sem linhas neste site" : " · " + n + " linha(s)") : "")) +
+          '"><span class="h" aria-hidden="true">⠿</span><span class="i">' +
+          (i + 1) +
+          '</span><span class="t">' +
+          esc(nm) +
+          (lab !== nm ? " <small>" + esc(lab) + "</small>" : "") +
+          '</span><button class="k" type="button" data-gu="-1" aria-label="Subir ' +
+          esc(nm) +
+          '" title="Subir">↑</button><button class="k" type="button" data-gu="1" aria-label="Descer ' +
+          esc(nm) +
+          '" title="Descer">↓</button><button class="k" type="button" data-gx aria-label="Tirar ' +
+          esc(nm) +
+          ' do grupo" title="Tirar do grupo">✕</button></div>'
+      );
+    });
+    h.push("</div>");
+    if (!g.mos.length) h.push('<p class="muted u-fs-12">Grupo vazio: adicione as MOs abaixo, na ordem em que devem abrir.</p>');
+    h.push(
+      '<div class="se-gadd"><input type="search" id="seGAdd" placeholder="Adicionar MO (ex.: SECTOREQM, Cell)" aria-label="Adicionar MO ao grupo" spellcheck="false" value="' +
+        esc(GR.q) +
+        '"' +
+        dis +
+        '><div id="seGHits">' +
+        grHits(g) +
+        "</div></div></div>"
+    );
+    return h.join("");
+  }
+  // sugestões do "Adicionar MO": a aba aberta agora (campo vazio) ou o que casa com o texto
+  function grHits(g) {
+    if (!S.M) return '<span class="muted u-fs-12">Abra um XML para adicionar MOs.</span>';
+    var q = GR.q.trim().toLowerCase(),
+      L = [];
+    if (!q) {
+      if (S.cur >= 0 && g.mos.indexOf(moKey(S.cur)) < 0) L = [S.cur];
+    } else
+      S.M.cls.forEach(function (C) {
+        if (g.mos.indexOf(moKey(C.i)) < 0 && moLabel(C.i).toLowerCase().indexOf(q) >= 0 && rowsOf(C.i).length) L.push(C.i);
+      });
+    // nome igual primeiro, depois começa com, depois contém
+    L.sort(function (a, b) {
+      function w(ci) {
+        var n = S.M.cls[ci].name.toLowerCase();
+        return n === q ? 0 : n.indexOf(q) === 0 ? 1 : 2;
+      }
+      return w(a) - w(b);
+    });
+    if (q && !L.length) return '<span class="muted u-fs-12">Nada encontrado (ou já está no grupo).</span>';
+    return L.slice(0, 8)
+      .map(function (ci) {
+        return (
+          '<button class="r" type="button" data-gadd="' +
+          esc(moKey(ci)) +
+          '">+ ' +
+          (q ? "" : "Aba atual: ") +
+          esc(moLabel(ci)) +
+          "</button>"
+        );
+      })
+      .join("");
+  }
+  function renderGroups() {
+    var el = $("seGroups"),
+      st = el.scrollTop;
+    $("seGFrom").disabled = !S.M || !S.tabs.length;
+    el.innerHTML =
+      GR.list
+        .map(function (g) {
+          var on = g.id === GR.sel;
+          return (
+            '<div class="se-g' +
+            (on ? " on" : "") +
+            '" data-g="' +
+            esc(g.id) +
+            '"><div class="se-gh">' +
+            (GR.ren === g.id
+              ? '<input type="text" id="seGName" maxlength="60" aria-label="Nome do grupo" value="' + esc(g.name) + '">'
+              : '<button class="se-gn" type="button" data-ga="sel" aria-expanded="' +
+                on +
+                '">' +
+                esc(g.name) +
+                "<small>" +
+                (S.M ? grCis(g).length + " de " + g.mos.length + " MOs neste site" : g.mos.length + " MOs") +
+                "</small></button>") +
+            (on ? "" : '<button class="ghost sm" type="button" data-ga="open"' + (S.M ? "" : " disabled") + ">Abrir</button>") +
+            "</div>" +
+            (on ? grBody(g) : "") +
+            "</div>"
+          );
+        })
+        .join("") +
+      (grById(GR_INTEG.id)
+        ? ""
+        : '<div class="se-gb"><button class="ghost sm" type="button" data-ga="model">+ Modelo “' + esc(GR_INTEG.name) + "”</button></div>");
+    el.scrollTop = st;
+  }
+  // cria grupo já expandido, com o nome pronto para digitar
+  function grNew(mos) {
+    var id = "g" + Date.now(),
+      n = GR.list.length + 1;
+    GR.list.push({ id: id, name: "Grupo " + n, mos: mos });
+    GR.sel = GR.ren = id;
+    GR.q = "";
+    grSave();
+    $("seGName").focus();
+    $("seGName").select();
+  }
+  function grRename(ok) {
+    var inp = $("seGName"),
+      g = grById(GR.ren);
+    if (!inp || !g) return;
+    GR.ren = "";
+    if (ok && inp.value.trim()) g.name = inp.value.trim();
+    grSave();
+  }
+  $("seGNew").onclick = function () {
+    grNew([]);
+  };
+  $("seGFrom").onclick = function () {
+    grNew(S.tabs.map(moKey));
+  };
+  $("seGroups").addEventListener("click", function (e) {
+    if (Date.now() - noClick < 250) return;
+    var box = e.target.closest("[data-g]"),
+      g = box && grById(box.getAttribute("data-g")),
+      b = e.target.closest("[data-ga]"),
+      a = b && b.getAttribute("data-ga");
+    if (a === "model") {
+      GR.list.push(clone(GR_INTEG));
+      GR.sel = GR_INTEG.id;
+      return grSave();
+    }
+    if (!g) return;
+    if (a === "sel") {
+      GR.sel = GR.sel === g.id ? "" : g.id;
+      GR.q = "";
+      return renderGroups();
+    }
+    if (a === "open") {
+      GR.sel = g.id;
+      return grOpen(g);
+    }
+    if (a === "close") return grClose(g);
+    if (a === "keep") {
+      g.mos = grTabOrder(g);
+      grSave();
+      return flash("Ordem guardada: " + g.name + " vai abrir assim.");
+    }
+    if (a === "ren") {
+      GR.ren = g.id;
+      renderGroups();
+      $("seGName").focus();
+      return $("seGName").select();
+    }
+    if (a === "del") {
+      if (!confirm("Deletar o grupo “" + g.name + "”? As abas abertas e as mudanças do site não são afetadas.")) return;
+      GR.list = GR.list.filter(function (x) {
+        return x !== g;
+      });
+      return grSave();
+    }
+    var add = e.target.closest("[data-gadd]");
+    if (add) {
+      g.mos.push(add.getAttribute("data-gadd"));
+      GR.q = "";
+      grSave();
+      return $("seGAdd").focus();
+    }
+    var m = e.target.closest("[data-gm]");
+    if (!m) return;
+    var k = m.getAttribute("data-gm"),
+      i = g.mos.indexOf(k),
+      up = e.target.closest("[data-gu]");
+    if (up) {
+      var d = +up.getAttribute("data-gu"),
+        j = i + d;
+      if (j < 0 || j >= g.mos.length) return;
+      g.mos.splice(i, 1);
+      g.mos.splice(j, 0, k);
+      grSave();
+      // o foco acompanha a MO que andou
+      return $("seGroups")
+        .querySelectorAll("[data-gm]")
+        [j].querySelector('[data-gu="' + d + '"]')
+        .focus();
+    }
+    if (e.target.closest("[data-gx]")) {
+      g.mos.splice(i, 1);
+      return grSave();
+    }
+    if (moOf(k) >= 0) openMo(moOf(k));
+  });
+  $("seGroups").addEventListener("input", function (e) {
+    if (e.target.id !== "seGAdd") return;
+    GR.q = e.target.value;
+    $("seGHits").innerHTML = grHits(grById(GR.sel));
+  });
+  $("seGroups").addEventListener("keydown", function (e) {
+    if (e.target.id === "seGName" && (e.key === "Enter" || e.key === "Escape")) {
+      e.preventDefault();
+      grRename(e.key === "Enter");
+    } else if (e.target.id === "seGAdd" && e.key === "Enter") {
+      var f = $("seGHits").querySelector("[data-gadd]");
+      if (f) f.click();
+    }
+  });
+  $("seGroups").addEventListener("focusout", function (e) {
+    if (e.target.id === "seGName") grRename(true);
+  });
+  sortable($("seGroups"), "[data-gm]", "y", "gm", function (o, par) {
+    var g = grById(par.closest("[data-g]").getAttribute("data-g"));
+    g.mos = o;
+    grSave();
+  });
+  renderGroups();
   $("seTabs").addEventListener("click", function (e) {
+    if (Date.now() - noClick < 250) return; // acabou de arrastar
     var x = e.target.closest("[data-tx]");
     if (x) {
       var ci = +x.getAttribute("data-tx");

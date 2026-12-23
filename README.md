@@ -329,6 +329,11 @@ Editor do XML de configuração do site (o **CFGDATA.XML** exportado do MAE), no
   sozinhas com a célula (CellAlgoSwitch, CellDrxPara, as por QCI…) e elas seguem a chave da Cell nova. Apagar uma Cell apaga essas também.
   As MOs com ADD próprio (CellOp, EuCellSectorEqm, CellQciPara…) e as que só existem em parte das células ficam de fora (aviso na tela).
   **Em teste**: conferir no MAE se o XML com a célula nova é aceito.
+- **Abas do editor** (v8.52): arraste para mudar a ordem; a roda do mouse anda a faixa de lado. Não há mais limite de 12 abas.
+- **Grupos de abas** (v8.52, sub-aba **Grupos** à esquerda): roteiro de uma atividade. **+ Novo grupo** ou **Criar das abas abertas**; **Abrir grupo**
+  abre todas na ordem do grupo (o que não for do grupo fica depois), **Fechar todas** fecha só as do grupo. A ordem de abertura muda
+  arrastando a MO na lista, com ↑ ↓ ou com **Guardar ordem das abas**. Clicar numa MO da lista vai para ela. MO sem linhas no site é pulada e avisada.
+  Já vem o grupo “Integração de site” (33 MOs do PPT de integração). Os grupos valem para todos os sites e ficam guardados neste navegador.
 - **Linha ativa** destacada de ponta a ponta, também durante a edição.
 - **A tela fica onde você está** (v8.51): editar, colar, desfazer ou apagar não muda a rolagem. Com ordem ou filtro ligados, a linha editada
   também não muda de lugar; para reordenar ou filtrar de novo, clique no cabeçalho ou mexa no filtro.
