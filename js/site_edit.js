@@ -615,6 +615,7 @@
     saveSoon();
     paintTop();
     G.refresh();
+    if (botCur() === "rel") R.refresh();
     botShow();
     if (what) flash(what);
   }
@@ -1619,7 +1620,7 @@
     };
     g.refresh = function () {
       if (!g.src || !S.M) return;
-      g.build(true);
+      g.build(true, true);
     };
     // largura da coluna j (salva > automática pelo cabeçalho)
     g.colW = function (j) {
@@ -1637,13 +1638,34 @@
       return Math.round(Math.min(260, Math.max(j === 0 ? 90 : 80, w)));
     };
     // filtra, ordena e desenha (cabeçalho + linhas visíveis)
-    g.build = function (keep) {
+    // keep = mantém a rolagem; still = depois de uma mudança: mantém também a ordem/filtro que estava na tela
+    g.build = function (keep, still) {
       var src = g.src,
         all = src.rows();
       var fk = Object.keys(g.filt).filter(function (k) {
         return g.filt[k];
       });
-      if (fk.length)
+      // refazendo depois de uma mudança com filtro/ordem ligados: as linhas ficam onde estavam (só reordena ao clicar no
+      // cabeçalho ou mexer no filtro), senão a linha editada fugiria da área em que a pessoa está
+      var hold = still && (fk.length || g.sort) && g.viewSrc === src;
+      if (hold) {
+        var now = {},
+          had = {};
+        all.forEach(function (r) {
+          now[src.key(r)] = r;
+        });
+        var same = [];
+        g.view.forEach(function (r) {
+          var k = src.key(r);
+          had[k] = 1;
+          if (now[k]) same.push(now[k]);
+        });
+        all = same.concat(
+          all.filter(function (r) {
+            return src.isNew(r) && !had[src.key(r)];
+          })
+        );
+      } else if (fk.length)
         all = all.filter(function (r) {
           return fk.every(function (k) {
             var col = g.cols.filter(function (c) {
@@ -1657,7 +1679,7 @@
             return (lab + " " + raw).toLowerCase().indexOf(fv) >= 0;
           });
         });
-      if (g.sort) {
+      if (g.sort && !hold) {
         var sc = g.sort.c,
           dir = g.sort.d,
           colS = g.cols.filter(function (c) {
@@ -1681,6 +1703,7 @@
           });
       }
       g.view = all;
+      g.viewSrc = src;
       var st = keep ? el.scrollTop : 0,
         sl = keep ? el.scrollLeft : 0;
       var ws = g.cols.map(function (c, j) {
@@ -1750,18 +1773,20 @@
         }, 0) +
         "px";
       g.tb = el.querySelector("tbody");
+      // desenha primeiro (com os espaçadores) e só então devolve a rolagem: com a tabela vazia o navegador volta para o topo
+      g.paint(st);
       el.scrollTop = st;
       el.scrollLeft = sl;
-      g.paint();
+      if (el.scrollTop !== st) g.paint();
       if (!isRel) {
         var n = src.rows().length;
         $("seCnt").textContent = g.view.length + " de " + n + " linha(s)" + (fk.length ? " (filtro)" : "");
       }
     };
     // desenha só as linhas visíveis (+ margem); espaçadores em cima/embaixo mantêm a rolagem
-    g.paint = function () {
+    g.paint = function (at0) {
       if (!g.tb) return;
-      var top = el.scrollTop,
+      var top = typeof at0 === "number" ? at0 : el.scrollTop,
         hh = el.clientHeight,
         head = ROW_H * 2 + 8,
         a = Math.max(0, Math.floor((top - head) / ROW_H) - 15),
@@ -2071,7 +2096,9 @@
     };
     // eventos da grade
     el.addEventListener("scroll", function () {
-      requestAnimationFrame(g.paint);
+      requestAnimationFrame(function () {
+        g.paint();
+      });
     });
     el.addEventListener("mousedown", function (e) {
       var rz = e.target.closest("[data-rz]");

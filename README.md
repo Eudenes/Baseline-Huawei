@@ -330,6 +330,8 @@ Editor do XML de configuração do site (o **CFGDATA.XML** exportado do MAE), no
   As MOs com ADD próprio (CellOp, EuCellSectorEqm, CellQciPara…) e as que só existem em parte das células ficam de fora (aviso na tela).
   **Em teste**: conferir no MAE se o XML com a célula nova é aceito.
 - **Linha ativa** destacada de ponta a ponta, também durante a edição.
+- **A tela fica onde você está** (v8.51): editar, colar, desfazer ou apagar não muda a rolagem. Com ordem ou filtro ligados, a linha editada
+  também não muda de lugar; para reordenar ou filtrar de novo, clique no cabeçalho ou mexa no filtro.
 - **Copiar dentro da grade** (v8.50): marque as células (arrastar ou Shift+clique), Ctrl+C, clique no destino, Ctrl+V. Se o destino marcado for
   múltiplo do copiado (5 → 10), repete. Coluna numérica aceita o formato do Excel (`1.425`, `339,00`, `"339"`); vazio ou texto não entra, e
   valor fora da faixa entra com aviso.
