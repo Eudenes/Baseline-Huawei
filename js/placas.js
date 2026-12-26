@@ -9034,10 +9034,18 @@
       };
       return rrus[k];
     }
-    var out = { cells: [], umts: [], rrus: rrus };
+    var out = { cells: [], umts: [], nr: [], rrus: rrus };
     sortedCells().forEach(function (c) {
       var t = cellTech(c);
-      if (t === "NR") return;
+      // NR só entra na lista nr (id + RRUs): a aba Potência avisa quando ela divide a AAU com o LTE
+      if (t === "NR") {
+        var nk = [];
+        txAnts(c.sectorEqms || []).forEach(function (a) {
+          if (nk.indexOf(a.k) === -1) nk.push(a.k);
+        });
+        out.nr.push({ id: String(c.localCellId), name: c.cellName || "", rrus: nk });
+        return;
+      }
       var bi = bandInfo(c) || {};
       var secs = c.sectorEqms.slice(),
         ants = txAnts(secs);

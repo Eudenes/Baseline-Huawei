@@ -7,6 +7,8 @@
        por portadora em cada combinação (AAU5726, AAU5711/5711a, AAU5940, AAU5942, AAU3940)
      • "AAU5726 Technical Specifications (05)": 1800: 200 W · 2100: 200 W ·
        1800+2100: 300 W; LTE de 5 MHz no máximo 60 W; 2 LTE por banda; 2100: 2 UMTS + 2 LTE
+     • "AAU5733 Technical Specifications (V100R020C10, Draft A)": 2600 (B7/n7) 240 W no total, 32T32R, 2 LTE;
+       a Typical Power Configuration não traz a AAU5733 → potência por portadora calculada (tabela T5733, pool)
      • Regras gerais (cap. "RF Output Power Configuration Rules"): 2 LTE na mesma
        banda → mesma densidade espectral (W/MHz); potência balanceada entre canais.
    Exposto como window.PW_HW. Não mexe em nada fora da aba Potência.
@@ -264,7 +266,7 @@
     AAU5726: { mm: true, ch: 32, tbl: ["T5726", "T5726AP"] },
     AAU5711A: { mm: true, ch: 32, tbl: ["T5711A"] },
     AAU5711: { mm: true, ch: 32, tbl: ["T5711"] },
-    AAU5733: { mm: true, ch: 32, tbl: [], doc: "AAU5733 " + D + " — 2600: 240 W (sem tabela típica na pasta)" },
+    AAU5733: { mm: true, ch: 32, tbl: ["T5733"] },
     // Massive MIMO TDD (LTE TDD) — Typical Power Configuration Reference for AAU (07); NR fica fora da aba
     AAU5831: { mm: true, ch: 32, tbl: ["TM5831"] },
     AAU5339W: { mm: true, ch: 32, tbl: ["TM5339"] },
@@ -386,6 +388,26 @@
         [2, 80, BA, 0, 0, 0, 0, []]
       ]
     }
+  };
+
+  // AAU5733 (LTE FDD 2600): a doc só dá o total de 240 W; por portadora = total ÷ nº de portadoras (no máx. 2).
+  // pool: W totais divididos entre as portadoras · maxA: máx. de portadoras LTE · minW: mínimo por portadora (total/16)
+  // LTE de 5 MHz ≤ 60 W: não está na doc da AAU5733, é o limite da AAU5726 usado por segurança (a aba avisa)
+  T.T5733 = {
+    As: ["2600"],
+    A: "2600",
+    B: null,
+    tot: 240,
+    pool: 240,
+    maxA: 2,
+    minW: 15,
+    max: { A: 240 },
+    doc: "AAU5733 Technical Specifications (V100R020C10): 2600 32T32R, 240 W no total, máx. 2 LTE",
+    rows: [
+      [1, 60, B5, 0, 0, 0, 0, []],
+      [1, 240, B10, 0, 0, 0, 0, []],
+      [2, 120, BA, 0, 0, 0, 0, []]
+    ]
   };
 
   // tabelas de uma banda (LTE TDD): potência da portadora conforme o nº de portadoras

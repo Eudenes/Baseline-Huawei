@@ -645,6 +645,11 @@ gravados em `js/pw_hw.js` (79 modelos). Liga/desliga em **1 · Padrão → Limit
 - **AAU Massive MIMO** (potência total da portadora, pela *Typical Power Configuration Reference for AAU*):
   AAU5726 (1800+2100 e AWS+PCS), AAU5711/5711a e as AAU LTE TDD (5313, 5339, 5613, 5614, 5631, 5636, 5639, 5649, 5271, 5281, 5831).
   AAU5726: 1800 ≤ 200 W, 2100 ≤ 200 W, juntas ≤ 300 W; máx. 2 LTE por banda; 2100 até 2 UMTS + 2 LTE; LTE 5 MHz ≤ 60 W.
+- **AAU5733** (2600 B7, 32T32R, v8.54): **240 W no total** da AAU, máx. 2 LTE (*AAU5733 Technical Specifications* V100R020C10).
+  A *Typical Power Configuration* da pasta não traz esse modelo, então a potência por portadora é **calculada**: 1 LTE = 240 W;
+  2 LTE = 120 + 120 W, ou mesma densidade com a divisão "proporcional à banda" (20+10 MHz = 160 + 80 W).
+  LTE 5 MHz ≤ 60 W por segurança (regra da AAU5726, com aviso). Avisa se a soma passa de 240 W ou se a portadora fica abaixo de
+  15 W (total ÷ 16). NR FDD na mesma AAU: não calcula sozinha, digite a potência do LTE.
 
 Visual da tabela igual ao original (colunas RRU · LTE juntas · 3G · Auto · Usar). Na AAU Massive MIMO a coluna
 RRU mostra a potência total da portadora (Σ), "Auto" mostra o total da AAU (ex.: 300/300 W) e a coluna 3G vira o

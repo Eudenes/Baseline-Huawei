@@ -329,6 +329,7 @@
         U: U,
         plan: plan3g(k),
         warn: [],
+        info: [],
         err: null,
         cell: {},
         src: {},
@@ -452,6 +453,27 @@
         var t = HW.T[tk];
         d.doc = t.doc;
         d.tbl = tk;
+        // AAU de potência única (AAU5733): NR FDD na mesma AAU gasta os mesmos W e a aba não lê a potência do NR
+        var nrs = t.pool
+          ? (M.nr || []).filter(function (c) {
+              return c.rrus.indexOf(k) !== -1;
+            })
+          : [];
+        if (nrs.length) {
+          d.err =
+            "NR FDD " +
+            nrs
+              .map(function (c) {
+                return c.id;
+              })
+              .join("+") +
+            " divide os " +
+            t.pool +
+            " W da " +
+            f.name +
+            " → digite a potência da célula LTE";
+          return;
+        }
         var inA = function (b) {
           return HW.inA(t, b);
         };
@@ -488,7 +510,7 @@
               })[0] || t.A
             : t.A
         };
-        var maxA = t.As ? t.rows.length : 2;
+        var maxA = t.maxA || (t.As ? t.rows.length : 2);
         if (q.A.length > maxA || q.B.length > 2)
           d.warn.push("doc: máx. " + maxA + " portadoras LTE por banda (" + (q.A.length + q.B.length) + " EARFCNs nesta AAU)");
         if (q.U > 2) d.warn.push("doc: máx. 2 portadoras UMTS na " + t.B + " (" + q.U + " configuradas/planejadas)");
@@ -508,6 +530,19 @@
         }
         d.row = lk;
         d.umtsDoc = lk.umts;
+        if (t.pool) {
+          d.info.push(
+            t.pool + " W no total ÷ " + q.A.length + " portadora(s): calculado, a Typical Power Configuration não traz a " + f.name
+          );
+          if (q.A.indexOf(5) !== -1) d.warn.push("LTE 5 MHz limitado a 60 W por segurança (regra da AAU5726) — confirme para a " + f.name);
+          if (
+            ed.g.split !== "bw" &&
+            q.A.some(function (b) {
+              return b !== q.A[0];
+            })
+          )
+            d.warn.push('larguras diferentes: a doc recomenda a mesma densidade (W/MHz) — use a divisão "proporcional à banda"');
+        }
         // divide a potência do canal entre as portadoras que dividem o PA (igual, proporcional à banda ou manual)
         // respeitando o limite por canal da documentação Huawei
         function put(keys, ex, ws0, band) {
@@ -523,6 +558,15 @@
                   return w / bws[i];
                 })
               );
+            // potência única (AAU5733): a densidade sai do total ÷ soma das larguras; 5 MHz continua ≤ 60 W
+            if (t.pool) {
+              psd =
+                t.pool /
+                bws.reduce(function (a, b) {
+                  return a + b;
+                }, 0);
+              if (bws.indexOf(5) !== -1) psd = Math.min(psd, 60 / 5);
+            }
             if (
               ws.some(function (w, i) {
                 return Math.abs(w - psd * bws[i]) > 1e-9;
@@ -541,7 +585,7 @@
               d.cell[c.id] = w / cs.length;
               d.carrier[c.id] = w;
               d.src[c.id] =
-                "doc: portadora " +
+                (t.pool ? "calculado (" + t.pool + " W no total): portadora " : "doc: portadora ") +
                 band +
                 " = " +
                 HW.fmtW(w) +
@@ -849,14 +893,43 @@
             dmm.row.t.tot +
             " W" +
             (dmm.cell[c.id] !== dmm.carrier[c.id] ? " · ÷" + Math.round(dmm.carrier[c.id] / dmm.cell[c.id]) : "");
-          flags.push(["d", "doc " + dmm.f.name + ": " + dmm.row.txt, "hw"]);
+          if (!dmm.row.t.pool) flags.push(["d", "doc " + dmm.f.name + ": " + dmm.row.txt, "hw"]);
         }
+        dmm.info.forEach(function (w) {
+          flags.push(["i", w, "hw"]);
+        });
         dmm.warn.forEach(function (w) {
           flags.push(["w", w, "hw"]);
         });
         if (dmm.warn.length) warn = true;
         r.W = r.man ? +e.w : r.autoW;
-        if (r.man && dmm.carrier && dmm.carrier[c.id] && +e.w > dmm.carrier[c.id] + 1e-9) {
+        var pool = dmm.tbl && HW.T[dmm.tbl].pool ? HW.T[dmm.tbl] : null;
+        if (pool) {
+          // AAU5733: confere a soma das células (digitadas + automáticas) com o total e o mínimo por portadora (total/16)
+          var usedOf = function (o) {
+            var x = ed.c[o.id] || {};
+            return x.w != null && x.w !== "" ? +x.w : dmm.cell[o.id] || 0;
+          };
+          var sumW = function (list) {
+            return list.reduce(function (a, o) {
+              return a + usedOf(o);
+            }, 0);
+          };
+          var all = sumW(dmm.L),
+            mine = sumW(
+              dmm.L.filter(function (o) {
+                return o.id === c.id || (c.dl && o.dl === c.dl);
+              })
+            );
+          if (all > pool.pool + 1e-6) {
+            flags.push(["w", "soma das células LTE = " + fmt(xround(all, 1)) + " W, acima dos " + pool.pool + " W da AAU"]);
+            warn = true;
+          }
+          if (mine > 0 && mine < pool.minW - 1e-6) {
+            flags.push(["w", "portadora com " + fmt(xround(mine, 1)) + " W, abaixo do mínimo da doc (" + pool.minW + " W = total ÷ 16)"]);
+            warn = true;
+          }
+        } else if (r.man && dmm.carrier && dmm.carrier[c.id] && +e.w > dmm.carrier[c.id] + 1e-9) {
           flags.push(["w", "acima da doc (" + HW.fmtW(dmm.carrier[c.id]) + " W)"]);
           warn = true;
         }
