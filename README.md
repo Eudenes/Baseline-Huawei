@@ -635,7 +635,9 @@ desmarcada — marque à mão se quiser que entre mesmo assim (fica guardado no 
 ## Potência (aba 7) — sugestão de maior uso do hardware (v8.55)
 
 Card **Sugestão · maior uso do hardware**: para cada equipamento do site mostra a potência usada hoje, a sugerida e o limite,
-com o PA/PB que enche o PA tanto no símbolo com CRS quanto no sem CRS (sem boost: **−3 / 1**; com CRS Power Boosting de 3 dB: **0 / 1**).
+com o PA/PB que enche o PA tanto no símbolo com CRS quanto no sem CRS (sem boost: **−3 / 1**).
+Com **CRS Power Boosting** mantém o PA/PB que está no site e só ajusta o RS (v8.56): em campo o eNodeB recusou PA 0 com boost de 3 dB
+(*1973485797 · The cell power exceeds the RRU capability*), mesmo com a conta abaixo do limite da doc.
 A potência por célula é a "Auto" da tabela 2 (doc Huawei, já sem 3G e NB-IoT). **Dados** = variação do PDSCH; **Cobertura** = variação da RSRP
 (laranja se cair mais de 1 dB). "Hoje" em vermelho = pela conta, passa do limite da doc. **Aplicar** só preenche o Proposto; há Desfazer.
 Coluna **Uso** da tabela 2 = uso real (símbolo com CRS × sem CRS); o valor da planilha original fica na dica do mouse.

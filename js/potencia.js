@@ -1797,7 +1797,11 @@
         return;
       }
       var boost = r.cur.boost || 0,
-        b = bestPaPb(r.ports, boost),
+        cu = r.cur,
+        curOk = cu.pa != null && cu.pb != null && !!PA_ENUM[paKey(cu.pa)] && PB_RATIO[r.ports][cu.pb] != null,
+        // Com CRS Power Boosting o eNodeB recusou subir o PA (1973485797, SR-PE45CW: −3 → 0 em 2600 20 MHz e 1800 15 MHz),
+        // mesmo com a conta abaixo do limite da doc → mantém o PA/PB que já está no site e só ajusta o RS
+        b = boost > 0 ? { pa: curOk ? cu.pa : ed.g.pa, pb: curOk ? cu.pb : ed.g.pb } : bestPaPb(r.ports, boost),
         k = calc(r.mm ? W / r.ports : W, r.bw, r.ports, b.pa, b.pb, r.mm || boost > 0, boost),
         mul = r.mm ? r.ports : 1,
         full = function (rs, pa, pb) {
