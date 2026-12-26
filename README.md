@@ -642,6 +642,15 @@ A potência por célula é a "Auto" da tabela 2 (doc Huawei, já sem 3G e NB-IoT
 (laranja se cair mais de 1 dB). "Hoje" em vermelho = pela conta, passa do limite da doc. **Aplicar** só preenche o Proposto; há Desfazer.
 Coluna **Uso** da tabela 2 = uso real (símbolo com CRS × sem CRS); o valor da planilha original fica na dica do mouse.
 
+## Potência (aba 7) — 5G na mesma tabela (v8.57)
+
+As células **5G (NR)** aparecem na tabela 2, no card de sugestão e no mesmo script/rollback do LTE. O 5G não usa RS/PA/PB: a potência é o
+**Max Transmit Power** do `LST NRDUCELLTRP`, em 0,1 dBm **por canal TX** (na tela: colunas RS/RSmml; coluna Usar em W por canal).
+Limite: linhas NR TDD da *Typical Power Configuration Reference for AAU* (AAU5310, 5313, 5339/w, 5612, 5613, 5614, 5631, 5636/w, 5639/w, 5649,
+5811, 5831), pela largura e pelo nº de portadoras. Sem sugestão (só a potência atual) quando o modelo não está na doc, há LTE na mesma AAU ou
+o TRP está em mW. Sem edição, o 5G **não entra no script**; entra ao aplicar a sugestão ou digitar os W: `MOD NRDUCELLTRP: NrDuCellTrpId, MaxTransmitPower`.
+O ⟳ Reler potência também lê o `LST NRDUCELLTRP` quando o site tem 5G. Sugestão do 5G ainda não testada em campo.
+
 ## Potência (aba 7) — limites da documentação Huawei
 
 A conta de RS/PA/PB usa os limites de hardware da documentação Huawei (SRAN16.1 / V100R016C10),

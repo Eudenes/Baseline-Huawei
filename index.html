@@ -59,7 +59,7 @@ c="width=1280, initial-scale="+(Math.round(sw/1280*1000)/1000)+", minimum-scale=
     <button type="button" id="sideToggle" title="Recolher / expandir as abas"><span class="sti">«</span><span class="stl">Recolher abas</span></button>
   </nav>
 </header>
-<script src="js/versao.js?v=20261226c"></script>
+<script src="js/versao.js?v=20261226d"></script>
 <script src="js/abas_lateral.js?v=20261212a"></script>
 
 <main class="app">
@@ -1212,8 +1212,8 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
   <section class="pw-card pw-hero">
     <div class="pw-hero-top">
       <div>
-        <h2>Potência LTE — RS · PA · PB</h2>
-        <p class="pw-sub">Lê <b>LST PDSCHCFG</b> e <b>LST CELLDLPCPDSCHPA</b> (situação atual), cruza com <b>LST CELL</b> (banda e portas), <b>SECTOREQM</b> (célula → RRU) e <b>DSP BRDMFRINFO</b> (potência da RRU, rodada 2) e gera o script. Só mexe em <b>Reference signal power</b>, <b>PB</b> e <b>PA for even power distribution</b>. NB-IoT fica de fora.</p>
+        <h2>Potência LTE e 5G</h2>
+        <p class="pw-sub">Lê <b>LST PDSCHCFG</b> e <b>LST CELLDLPCPDSCHPA</b> (situação atual), cruza com <b>LST CELL</b> (banda e portas), <b>SECTOREQM</b> (célula → RRU) e <b>DSP BRDMFRINFO</b> (potência da RRU, rodada 2) e gera o script. Só mexe em <b>Reference signal power</b>, <b>PB</b> e <b>PA for even power distribution</b>. No <b>5G</b>, mexe só no <b>Max Transmit Power</b> (LST NRDUCELLTRP, por canal). NB-IoT fica de fora.</p>
       </div>
       <div class="pw-chips" id="pwChips"></div>
     </div>
@@ -1250,7 +1250,7 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
 
   <section class="pw-card">
     <div class="pw-scripthead">
-      <h3 class="pw-h">2 · Células LTE</h3>
+      <h3 class="pw-h">2 · Células LTE e 5G</h3>
       <button class="ghost" type="button" id="pwImpAll" title="Copia o PA e o PB que já estão configurados no site para o Proposto de todas as células">⇐ Importar PA/PB atuais (todas)</button>
     </div>
     <div class="pw-tblwrap" id="pwTbl"></div>
@@ -1322,12 +1322,12 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
 
 <script src="js/carregar.js?v=20261222a"></script>
 <script src="js/ca.js?v=20261222g"></script>
-<script src="js/placas.js?v=20261226a"></script>
+<script src="js/placas.js?v=20261226d"></script>
 <script src="js/baseline.js?v=20261218a"></script>
 <script src="js/relatorios_fonte.js?v=20261210c"></script>
-<script src="js/pw_hw.js?v=20261226a"></script>
-<script src="js/potencia.js?v=20261226c"></script>
-<script src="js/entrada.js?v=20261222h"></script>
+<script src="js/pw_hw.js?v=20261226d"></script>
+<script src="js/potencia.js?v=20261226d"></script>
+<script src="js/entrada.js?v=20261226d"></script>
 
 <script src="js/documentacao.js?v=20261222g"></script>
 <script src="js/editor_modal.js?v=20261210c"></script>

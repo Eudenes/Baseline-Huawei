@@ -29,11 +29,12 @@
   var BWN = { N6: 1.4, N15: 3, N25: 5, N50: 10, N75: 15, N100: 20 };
   var DEF = { pa: -3, pb: 1, split: "half", margin: 1, defW: 40, onlyChg: false, doc: true, iot: true };
   // Estado da aba (nomes curtos usados no arquivo todo):
-  //   ed   = edições do usuário (g: padrão da seção 1; c: por célula; off: células fora do script; p3g: potência 3G no mesmo PA; opt: opções)
+  //   ed   = edições do usuário (g: padrão da seção 1; c: por célula; off: células fora do script; p3g: potência 3G no mesmo PA; opt: opções;
+  //          n: 5G, W por canal pedidos em cada TRP)
   //   text = texto da Rodada 1 (PDSCHCFG, CELLDLPCPDSCHPA…)   sel = célula clicada   last = último resultado de compute() (R)
   //   sugOld = edições antes de aplicar a sugestão (botão Desfazer)
   //   Nas funções: R = resultado do compute (rows, iot, cur); r = uma linha/célula; M = PL_TOOL.powerModel(); g = ed.g
-  var ed = { v: 2, g: clone(DEF), c: {}, off: {}, p3g: {}, opt: {} },
+  var ed = { v: 2, g: clone(DEF), c: {}, off: {}, p3g: {}, opt: {}, n: {} },
     text = "",
     sel = null,
     last = null,
@@ -1304,7 +1305,159 @@
       r.status = block ? "block" : warn ? "warn" : r.chg ? "ok" : "same";
       return r;
     });
-    return { M: M, rows: rows, iot: iot, cur: cur, dk: DK, locMp: locMp };
+    return { M: M, rows: rows, iot: iot, cur: cur, dk: DK, locMp: locMp, nr: nrRows(M, lte) };
+  }
+
+  // ===== 5G (NR): não usa RS/PA/PB; a potência é o Max Transmit Power do NRDUCELLTRP (0,1 dBm por canal TX) =====
+  // potência de cada TRP no LST NRDUCELLTRP (tabela horizontal ou resultado único na vertical): { trp: { mode, p, mw } }
+  function readTrp(t) {
+    var out = {},
+      P = window.PL_TOOL,
+      N = function (v) {
+        return /^\s*\d+(\.\d+)?\s*$/.test(String(v == null ? "" : v)) ? +v : null;
+      };
+    var put = function (id, mode, p, mw) {
+      if (id != null && id !== "") out[String(id).trim()] = { mode: String(mode || ""), p: N(p), mw: N(mw) };
+    };
+    var tb = P.parseTitled(t, "List NR DU Cell TRP Configuration");
+    (tb ? tb.rows : []).forEach(function (r) {
+      put(
+        col(r, "NR DU Cell TRP ID"),
+        col(r, "Power Config Mode"),
+        col(r, "Max Transmit Power(0.1dBm)"),
+        col(r, "Max Transmit Power in Milliwatt(mW)")
+      );
+    });
+    if (!Object.keys(out).length)
+      String(t || "")
+        .split(/List NR DU Cell TRP Configuration/i)
+        .slice(1)
+        .forEach(function (b) {
+          b = b.split(/---\s+END/)[0];
+          var g = function (re) {
+            var m = re.exec(b);
+            return m ? m[1].trim() : null;
+          };
+          put(
+            g(/NR DU Cell TRP ID\s*=\s*(\d+)/i),
+            g(/Power Config Mode\s*=\s*([^\r\n]+)/i),
+            g(/Max Transmit Power\(0\.1dBm\)\s*=\s*([^\r\n]+)/i),
+            g(/Max Transmit Power in Milliwatt\(mW\)\s*=\s*([^\r\n]+)/i)
+          );
+        });
+    return out;
+  }
+  // W por canal → Max Transmit Power (0,1 dBm), arredondado para baixo para não passar do limite
+  function nrMml(w) {
+    return Math.floor(100 * Math.log10(w * 1000) + 1e-6);
+  }
+  // linhas do 5G: potência atual, limite da doc (AAU × nº de portadoras × largura) e valor proposto.
+  // Sem edição o proposto é o atual: a célula 5G só entra no script se o usuário aplicar a sugestão ou digitar os W
+  function nrRows(M, lte) {
+    var HW = window.PW_HW,
+      T = readTrp(text),
+      by = {};
+    var rows = (M.nr || []).map(function (c) {
+      var t = T[c.trp] || {},
+        u = (c.hw || [])[0] || null,
+        m = /(\d+)\s*T/i.exec(c.txrx || ""),
+        bw = /(\d+)/.exec(c.bwRaw || "");
+      var r = {
+        id: c.id,
+        key: "NR" + c.trp,
+        trp: c.trp,
+        name: c.name,
+        c: c,
+        rruU: u,
+        band: c.band,
+        mhz: HW ? HW.nrMHz(c.dl) : null,
+        bw: bw ? +bw[1] : null,
+        ch: m ? +m[1] : null,
+        f: HW && u ? HW.find([u.model, u.desc, u.name, u.type]) : null,
+        mode: t.mode || "",
+        cur: t.p,
+        curW: t.p != null ? mpW(t.p) : t.mw != null ? t.mw / 1000 : null,
+        lim: null,
+        n: 1,
+        why: ""
+      };
+      r.mw = t.p == null && t.mw != null;
+      if (c.rrus.length === 1) (by[c.rrus[0]] = by[c.rrus[0]] || []).push(r);
+      else r.why = c.rrus.length ? "TRP em mais de um módulo de RF" : "sem ligação TRP → AAU (LST NRDUCELLCOVERAGE / SECTOREQM)";
+      return r;
+    });
+    Object.keys(by).forEach(function (k) {
+      var L = by[k],
+        r0 = L[0],
+        grp = HW ? HW.nrGroup(r0.mhz) : "",
+        arf = {},
+        why = "";
+      L.forEach(function (r) {
+        r.n = L.length;
+        arf[r.c.dl] = 1;
+      });
+      if (!HW || ed.g.doc === false) why = "limites da documentação desligados";
+      else if (
+        lte.some(function (c) {
+          return c.rrus.indexOf(k) !== -1;
+        })
+      )
+        why = "LTE na mesma AAU: divide a potência com o 5G, sem limite definido aqui";
+      else if (!r0.f || !HW.NR[r0.f.key]) why = "modelo sem tabela de NR na doc";
+      else if (Object.keys(arf).length !== L.length) why = "mais de uma célula NR no mesmo NARFCN desta AAU";
+      else {
+        var q = HW.nrLimit(
+          r0.f.key,
+          grp,
+          L.map(function (r) {
+            return r.bw;
+          })
+        );
+        if (!q) why = "combinação de largura/portadoras fora da tabela da doc";
+        else if (
+          L.some(function (r) {
+            return r.ch !== q.ch;
+          })
+        )
+          why = "TX/RX diferente do da doc (" + q.ch + "T)";
+        else
+          L.forEach(function (r, i) {
+            r.lim = q.w[i];
+          });
+      }
+      if (why)
+        L.forEach(function (r) {
+          r.why = why;
+        });
+    });
+    rows.forEach(function (r) {
+      var e = (ed.n || {})[r.trp];
+      r.can = r.cur != null && r.trp !== ""; // só o modo Transmit Power (0,1 dBm)
+      r.sug = r.lim != null && r.can ? nrMml(r.lim) : null;
+      if (r.sug != null && Math.abs(r.sug - r.cur) <= 1) r.sug = r.cur; // diferença de arredondamento
+      r.man = r.can && e != null && +e > 0;
+      r.pro = r.man ? nrMml(+e) : r.cur;
+      if (r.man && r.lim != null && Math.abs(+e - r.lim) < 1e-9) r.pro = r.sug;
+      r.proW = r.pro != null ? mpW(r.pro) : r.curW;
+      r.chg = r.can && r.pro !== r.cur;
+      r.flags = [["i", "5G: Max Transmit Power por canal (não usa RS/PA/PB)"]];
+      if (r.proW != null && r.ch) r.flags.push(["i", "total " + fmt(xround(r.proW * r.ch, 1)) + " W (" + r.ch + " canais)"]);
+      if (r.lim != null) {
+        r.flags.push(["d", "doc " + r.f.name + ": " + r.ch + "x" + fmt(r.lim) + " W com " + r.n + " portadora(s) NR", "hw"]);
+        if (r.proW > r.lim * 1.03) r.flags.push(["w", "acima da doc (" + fmt(r.lim) + " W/canal)"]);
+      } else if (r.why) r.flags.push(["w", r.why + ": sem sugestão"]);
+      if (r.mw) r.flags.push(["w", "TRP configurado em mW: só mostro o valor atual"]);
+      else if (r.curW == null) r.flags.push(["w", "sem potência atual (LST NRDUCELLTRP)"]);
+    });
+    return rows;
+  }
+  // célula 5G marcada para o script? (só quando muda; desmarcar guarda em ed.off com a chave NR<trp>)
+  function nrOn(r) {
+    return r.chg && ed.off[r.key] !== true;
+  }
+  // comando MML da potência 5G
+  function nrCmd(r, p) {
+    return "MOD NRDUCELLTRP: NrDuCellTrpId=" + r.trp + ", MaxTransmitPower=" + p + ";";
   }
 
   // divide a potência do PA entre as células LTE: a soma sempre fecha (79 = 40+39, 59 = 30+29);
@@ -1437,7 +1590,20 @@
         from = { rsMml: r.cur.rsMml, pb: r.cur.pb, pa: r.cur.pa };
       if (from.rsMml != null && from.pb != null && from.pa != null && PA_ENUM[paKey(from.pa)]) rb = rb.concat(ordered(r, from, to));
     });
-    return { ap: ap.join("\n"), rb: rb.join("\n"), n: n };
+    // 5G no fim: primeiro as TRPs que baixam, depois as que sobem (no rollback, o contrário)
+    var nr = (R.nr || []).filter(nrOn),
+      ord = function (s) {
+        return nr.slice().sort(function (x, y) {
+          return s * (x.pro - x.cur) - s * (y.pro - y.cur);
+        });
+      };
+    ord(1).forEach(function (r) {
+      ap.push(nrCmd(r, r.pro));
+    });
+    ord(-1).forEach(function (r) {
+      rb.push(nrCmd(r, r.cur));
+    });
+    return { ap: ap.join("\n"), rb: rb.join("\n"), n: n + nr.length, cmds: ap.length };
   }
 
   // ===== importar PA/PB atuais =====
@@ -1498,9 +1664,11 @@
       '<div class="pw-chip"><b>' +
       R.rows.length +
       '</b><span>células LTE</span></div><div class="pw-chip ok"><b>' +
-      R.rows.filter(function (r) {
-        return r.chg && !r.block;
-      }).length +
+      R.rows
+        .filter(function (r) {
+          return r.chg && !r.block;
+        })
+        .concat(R.nr.filter(nrOn)).length +
       "</b><span>vão mudar</span></div>" +
       '<div class="pw-chip"><b>' +
       c.same +
@@ -1509,6 +1677,7 @@
       '</b><span>conferir</span></div><div class="pw-chip block"><b>' +
       c.block +
       "</b><span>não calculadas</span></div>" +
+      (R.nr.length ? '<div class="pw-chip"><b>' + R.nr.length + "</b><span>células 5G</span></div>" : "") +
       '<div class="pw-chip"><b>' +
       R.iot.length +
       "</b><span>NB-IoT " +
@@ -1750,6 +1919,9 @@
           .join("") +
         "</td></tr>";
     });
+    R.nr.forEach(function (r) {
+      h += nrTr(r);
+    });
     R.iot.forEach(function (c) {
       var cu = R.cur.cells[c.id] || {};
       h +=
@@ -1770,18 +1942,175 @@
         iotDocTxt(R, c) +
         '</td><td><span class="flag">NB-IoT</span></td></tr>';
     });
-    if (!R.rows.length && !R.iot.length)
+    if (!R.rows.length && !R.iot.length && !R.nr.length)
       h +=
-        '<tr><td colspan="21" class="muted u-p-16">Nenhuma célula LTE. Processe a rodada 1 na aba <b>Entrada</b> (com LST CELL, LST PDSCHCFG e LST CELLDLPCPDSCHPA).</td></tr>';
+        '<tr><td colspan="21" class="muted u-p-16">Nenhuma célula LTE ou 5G. Processe a rodada 1 na aba <b>Entrada</b> (com LST CELL, LST PDSCHCFG e LST CELLDLPCPDSCHPA).</td></tr>';
     $("pwTbl").innerHTML = h + "</tbody></table>";
     var ok = R.rows.filter(function (r) {
         return !r.block;
       }),
-      on = ok.filter(isOn).length,
+      nrc = R.nr.filter(function (r) {
+        return r.chg;
+      }),
+      on = ok.filter(isOn).length + nrc.filter(nrOn).length,
       all = $("pwAll");
-    all.checked = ok.length > 0 && on === ok.length;
-    all.indeterminate = on > 0 && on < ok.length;
-    all.disabled = !ok.length;
+    var tot = ok.length + nrc.length;
+    all.checked = tot > 0 && on === tot;
+    all.indeterminate = on > 0 && on < tot;
+    all.disabled = !tot;
+  }
+  // linha de uma célula 5G na tabela 2 (mesmas colunas do LTE; RS = Max Transmit Power em dBm por canal)
+  function nrTr(r) {
+    var u = r.rruU,
+      dash = '<span class="muted">—</span>',
+      over = r.lim != null && r.proW > r.lim * 1.03;
+    return (
+      '<tr class="r ' +
+      (r.curW == null || over ? "warn" : r.chg ? "ok" : "same") +
+      '" data-id="' +
+      esc(r.key) +
+      '"><td class="ck"><input type="checkbox" data-ck="' +
+      esc(r.key) +
+      '"' +
+      (nrOn(r) ? " checked" : "") +
+      (r.chg ? "" : " disabled") +
+      ' title="Incluir no script"></td><td class="st"><b class="mono">' +
+      esc(r.id) +
+      '</b> <span class="muted">' +
+      esc(r.name) +
+      "</span></td><td>" +
+      esc("5G " + (r.band || "") + (r.mhz ? " · " + Math.round(r.mhz) : "")) +
+      "</td><td>" +
+      (r.bw ? r.bw + " MHz" : "—") +
+      "</td><td>" +
+      esc(r.ch ? r.ch + "T" : r.c.txrx || "—") +
+      "</td><td>" +
+      (u ? esc((r.f ? r.f.name : u.model || u.type || "AAU") + " · " + u.cab + "/" + u.srn + "/" + u.slot) : dash) +
+      '</td><td class="mono" title="Limite da doc por canal para esta combinação de portadoras NR">' +
+      wTxt(r.lim) +
+      '</td><td class="mono">' +
+      dash +
+      "</td><td>" +
+      dash +
+      '</td><td class="mono">' +
+      wTxt(r.lim) +
+      '</td><td><input class="ed' +
+      (r.man ? " man" : "") +
+      '" type="number" step="any" min="0" data-f="nw" data-id="' +
+      esc(r.trp) +
+      '" value="' +
+      (r.man ? esc(ed.n[r.trp]) : "") +
+      '" placeholder="' +
+      (r.curW != null ? fmt(xround(r.curW, 2)) : "—") +
+      '" title="W por canal. Vazio = mantém a potência atual"' +
+      (r.can ? "" : " disabled") +
+      '></td><td class="cur mono" title="Max Transmit Power (0,1 dBm por canal)">' +
+      (r.cur != null ? r.cur : r.curW != null ? fmt(xround(r.curW * 1000, 0)) + " mW" : "—") +
+      '</td><td class="cur">' +
+      dash +
+      '</td><td class="cur">' +
+      dash +
+      "</td><td>" +
+      dash +
+      '</td><td class="new' +
+      (r.chg ? " chg" : "") +
+      '">' +
+      (r.pro != null ? fmt(r.pro / 10, 1) + " dBm" : "—") +
+      '</td><td class="new">' +
+      dash +
+      '</td><td class="new">' +
+      dash +
+      '</td><td class="new' +
+      (r.chg ? " chg" : "") +
+      '">' +
+      (r.chg ? '<span class="was">' + r.cur + "</span>" : "") +
+      (r.pro != null ? r.pro : "—") +
+      "</td><td>" +
+      (r.lim != null && r.proW != null ? utilHtml(r.proW / r.lim) : dash) +
+      "</td><td>" +
+      r.flags
+        .map(function (f) {
+          return '<span class="flag ' + f[0] + '">' + esc(f[1]) + "</span>";
+        })
+        .join("") +
+      "</td></tr>"
+    );
+  }
+  // 5G: linhas do card de sugestão (só as que têm limite na doc)
+  function nrSugTr(R) {
+    return R.nr
+      .filter(function (r) {
+        return r.sug != null;
+      })
+      .map(function (r) {
+        var u = r.rruU,
+          L = R.nr.filter(function (x) {
+            return x.sug != null && x.c.rrus[0] === r.c.rrus[0];
+          }),
+          sum = function (f) {
+            return L.reduce(function (a, x) {
+              return a + f(x) * x.ch;
+            }, 0);
+          },
+          lim = sum(function (x) {
+            return x.lim;
+          }),
+          now = sum(function (x) {
+            return x.curW;
+          }),
+          sug = sum(function (x) {
+            return mpW(x.sug);
+          }),
+          d = (r.sug - r.cur) / 10,
+          dt = (d > 0 ? "+" : d < 0 ? "−" : "") + fmt(Math.abs(d), 1) + " dB",
+          tx = function (w) {
+            return fmt(xround(w, 1)) + " · " + Math.round((w / lim) * 100) + "%";
+          };
+        return (
+          "<tr><td>" +
+          esc(r.f.name + " · " + u.cab + "/" + u.srn + "/" + u.slot) +
+          "</td><td>" +
+          esc("5G " + (r.band || "") + " · " + r.bw + " MHz") +
+          '</td><td class="mono">' +
+          esc(r.id) +
+          '</td><td class="mono">—</td><td class="mono"><span class="flag ' +
+          (now > lim * 1.03 ? "b" : "") +
+          '">' +
+          tx(now) +
+          '</span></td><td class="mono"><b>' +
+          tx(sug) +
+          '</b></td><td class="mono">' +
+          fmt(xround(mpW(r.sug) * r.ch, 1)) +
+          '</td><td class="mono">—</td><td class="mono" title="Max Transmit Power (0,1 dBm por canal)">' +
+          r.sug +
+          '</td><td class="mono">' +
+          dt +
+          '</td><td class="mono">' +
+          (d < -1 ? '<span class="flag w">' + dt + "</span>" : dt) +
+          "</td><td>" +
+          (r.pro === r.sug
+            ? '<span class="muted">✓ no Proposto</span>'
+            : '<button type="button" class="ghost sm" data-sugn="' +
+              esc(
+                L.map(function (x) {
+                  return x.trp;
+                }).join(",")
+              ) +
+              '" title="Aplica no Proposto das células 5G desta AAU. Valor da doc Huawei, ainda não testado em campo por esta ferramenta">Aplicar</button>') +
+          "</td></tr>"
+        );
+      })
+      .join("");
+  }
+  // leva a sugestão do 5G para o Proposto (trps vazio = todas as células 5G com limite na doc)
+  function applyNr(R, trps) {
+    ed.n = ed.n || {};
+    R.nr.forEach(function (r) {
+      if (r.sug == null || (trps && trps.indexOf(r.trp) === -1)) return;
+      if (r.sug === r.cur) delete ed.n[r.trp];
+      else ed.n[r.trp] = r.lim;
+      delete ed.off[r.key];
+    });
   }
   // ===== sugestão para o site todo: maior uso do hardware =====
   // Para cada equipamento (células que dividem o mesmo PA): potência usada hoje, potência com a sugestão e o PA/PB que
@@ -1896,11 +2225,19 @@
         ids.every(function (id) {
           return hasSug(byId[id], S.cells[id]);
         });
-    b.disabled = !ids.length || done;
-    b.textContent = done ? "✓ Sugestão aplicada no Proposto" : "Aplicar sugestão no site todo";
+    var nrS = R.nr.filter(function (r) {
+      return r.sug != null;
+    });
+    done =
+      (done || !ids.length) &&
+      nrS.every(function (r) {
+        return r.pro === r.sug;
+      });
+    b.disabled = !(ids.length + nrS.length) || done;
+    b.textContent = done && ids.length + nrS.length ? "✓ Sugestão aplicada no Proposto" : "Aplicar sugestão no site todo";
     $("pwSugUndo").hidden = !sugOld;
-    if (!S.list.length) {
-      box.innerHTML = '<p class="empty-note">Sem células LTE calculadas. Processe as Rodadas 1 e 2 na aba Entrada.</p>';
+    if (!S.list.length && !nrS.length) {
+      box.innerHTML = '<p class="empty-note">Sem células LTE ou 5G calculadas. Processe as Rodadas 1 e 2 na aba Entrada.</p>';
       return;
     }
     var pct = function (w, lim) {
@@ -1972,6 +2309,7 @@
           );
         })
         .join("") +
+      nrSugTr(R) +
       "</tbody></table></div>" +
       (S.skip.length
         ? '<p class="pw-note">Fora da sugestão (potência não calculada, veja a observação na tabela 2): ' + esc(S.skip.join(", ")) + "</p>"
@@ -1998,7 +2336,7 @@
     var s = scripts(R);
     $("pwScript").textContent = s.ap || "— nada para aplicar —";
     $("pwRb").textContent = s.rb || "—";
-    $("pwCnt").textContent = s.n ? "(" + s.n + " célula" + (s.n > 1 ? "s" : "") + ", " + s.n * 2 + " comandos)" : "";
+    $("pwCnt").textContent = s.n ? "(" + s.n + " célula" + (s.n > 1 ? "s" : "") + ", " + s.cmds + " comandos)" : "";
     syncCfg();
   }
   // botão "Importar PA/PB atuais (todas)": liga/desliga para todas as células que têm valor lido
@@ -2079,7 +2417,7 @@
         !confirm("Voltar ao padrão e apagar as edições por célula e o 3G planejado?")
       )
         return;
-      ed = { v: 2, g: clone(DEF), c: {}, off: {}, p3g: {}, opt: {} };
+      ed = { v: 2, g: clone(DEF), c: {}, off: {}, p3g: {}, opt: {}, n: {} };
       changed();
     });
     $("pwTbl").addEventListener("change", function (e) {
@@ -2110,6 +2448,14 @@
       var id = t.getAttribute("data-id"),
         f = t.getAttribute("data-f");
       if (!id || !f) return;
+      if (f === "nw") {
+        ed.n = ed.n || {};
+        var wn = num(t.value);
+        if (wn == null || wn <= 0) delete ed.n[id];
+        else ed.n[id] = wn;
+        setTimeout(changed, 0);
+        return;
+      }
       if (f === "u3g") {
         var Rr =
             last && last.rows
@@ -2148,6 +2494,9 @@
             ed.off[r.id] = !on; // false = marcada à mão (vale também para a que não muda nada)
           }
         });
+        (last ? last.nr : []).forEach(function (r) {
+          if (r.chg) ed.off[r.key] = !on;
+        });
         setTimeout(changed, 0);
         return;
       }
@@ -2183,6 +2532,7 @@
       if (!last) return;
       sugOld = sugOld || clone(ed);
       applySug(last);
+      applyNr(last);
       changed();
     });
     $("pwSugUndo").addEventListener("click", function () {
@@ -2192,6 +2542,13 @@
       changed();
     });
     $("pwSug").addEventListener("click", function (e) {
+      var tn = e.target.closest && e.target.closest("[data-sugn]");
+      if (tn && last) {
+        sugOld = sugOld || clone(ed);
+        applyNr(last, tn.getAttribute("data-sugn").split(","));
+        setTimeout(changed, 0);
+        return;
+      }
       var t = e.target.closest && e.target.closest("[data-sug]");
       if (!t || !last) return;
       sugOld = sugOld || clone(ed);
@@ -2286,7 +2643,7 @@
       text = "";
       sel = null;
       sugOld = null;
-      ed = { v: 2, g: clone(DEF), c: {}, off: {}, p3g: {}, opt: {} };
+      ed = { v: 2, g: clone(DEF), c: {}, off: {}, p3g: {}, opt: {}, n: {} };
       render();
     },
     getEdits: function () {
@@ -2306,7 +2663,8 @@
         c: (o && o.c) || {},
         off: (o && o.off) || {},
         p3g: (o && o.p3g) || {},
-        opt: (o && o.opt) || {}
+        opt: (o && o.opt) || {},
+        n: (o && o.n) || {}
       };
       render();
     },
@@ -2317,15 +2675,18 @@
         Object.keys(ed.off).length > 0 ||
         Object.keys(ed.p3g || {}).length > 0 ||
         Object.keys(ed.opt || {}).length > 0 ||
+        Object.keys(ed.n || {}).length > 0 ||
         JSON.stringify(ed.g) !== JSON.stringify(DEF)
       );
     },
     // selo da aba no menu: quantas células vão mudar
     badge: function () {
-      if (!last || !last.rows.length) return "";
-      var n = last.rows.filter(function (r) {
-        return r.chg && !r.block;
-      }).length;
+      if (!last || !(last.rows.length + last.nr.length)) return "";
+      var n = last.rows
+        .filter(function (r) {
+          return r.chg && !r.block;
+        })
+        .concat(last.nr.filter(nrOn)).length;
       return n ? n + " mudar" : "✓";
     },
     _calc: calc,

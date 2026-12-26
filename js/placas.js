@@ -9043,7 +9043,23 @@
         txAnts(c.sectorEqms || []).forEach(function (a) {
           if (nk.indexOf(a.k) === -1) nk.push(a.k);
         });
-        out.nr.push({ id: String(c.localCellId), name: c.cellName || "", rrus: nk });
+        var hws = nk.map(function (k) {
+          var had = !!rrus[k],
+            u = rruInfo(k);
+          if (!had) delete rrus[k]; // a lista rrus continua só com as RRUs de LTE/3G
+          return u;
+        });
+        out.nr.push({
+          id: String(c.localCellId),
+          name: c.cellName || "",
+          rrus: nk,
+          hw: hws,
+          trp: c.trpId != null ? String(c.trpId) : "",
+          band: c.band || "",
+          dl: c.dlEarfcn || "",
+          bwRaw: c.dlBandwidth || "",
+          txrx: c.trxMode || ""
+        });
         return;
       }
       var bi = bandInfo(c) || {};

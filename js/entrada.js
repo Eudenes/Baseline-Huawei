@@ -1119,7 +1119,12 @@
   // Roda só os LST de potência: LTE (PDSCHCFG + CELLDLPCPDSCHPA, guardados na Rodada 1) e 3G (LST ULOCELL:MODE=LOCALCELL,
   // guardados na Rodada 2). Troca as respostas antigas desses comandos pelas novas (o resto da coleta fica igual), reprocessa
   // e salva no histórico — Potência LTE/3G, RanSharing (RNC MAXTXPOWER) e Status leem a coleta atualizada.
-  var PW_R1 = ["LST PDSCHCFG:;", "LST CELLDLPCPDSCHPA:;"];
+  var PW_LTE = ["LST PDSCHCFG:;", "LST CELLDLPCPDSCHPA:;"],
+    PW_NR = "LST NRDUCELLTRP:;";
+  // comandos da releitura: LTE sempre; 5G (Max Transmit Power) só se a Rodada 1 trouxe alguma TRP
+  function pwR1() {
+    return /NR DU Cell TRP ID/i.test(cur.r1 || "") ? PW_LTE.concat(PW_NR) : PW_LTE.slice();
+  }
   // comando normalizado para comparar (sem /*n*/, espaços e ; final, maiúsculo)
   function cmdKey(c) {
     return String(c || "")
@@ -1225,10 +1230,11 @@
     var t0 = Date.now();
     btn.disabled = true;
     M.setBusy(true, "a releitura de potência (aba Potência)");
-    st.textContent = "lendo potência em " + ne + " (" + (PW_R1.length + (has3g ? r2cmds.length : 0)) + " comandos)…";
+    st.textContent = "lendo potência em " + ne + " (" + (pwR1().length + (has3g ? r2cmds.length : 0)) + " comandos)…";
     try {
-      var a = await pwRunCmds(ne, PW_R1);
-      var r1 = swapReports(cur.r1, PW_R1.map(cmdKey), a.txt);
+      var cmdsR1 = pwR1(),
+        a = await pwRunCmds(ne, cmdsR1);
+      var r1 = swapReports(cur.r1, cmdsR1.map(cmdKey), a.txt);
       cur.r1 = r1;
       $("uniIn").value = r1;
       $("in1").value = r1;
@@ -1359,12 +1365,12 @@
   var hora = function () {
     return new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   };
-  var PW_KEYS = PW_R1.map(cmdKey);
+  var PW_KEYS = PW_LTE.concat(PW_NR).map(cmdKey);
   window.TB_MANUAL = {
     copy: manCopy,
     // Potência: LST PDSCHCFG + LST CELLDLPCPDSCHPA e os LST ULOCELL:MODE=LOCALCELL (3G) da Rodada 2
     pwCmds: function () {
-      return PW_R1.concat(
+      return pwR1().concat(
         r2Lines().filter(function (l) {
           return /^LST ULOCELL:MODE=LOCALCELL/i.test(l);
         })
@@ -1376,7 +1382,7 @@
       var m = mergePasted(text, function (k) {
         return PW_KEYS.indexOf(k) !== -1 || /^LSTULOCELL:MODE=LOCALCELL/.test(k);
       });
-      if (!m.n1 && !m.n2) return { ok: false, txt: "Não achei LST PDSCHCFG / CELLDLPCPDSCHPA / ULOCELL no texto colado." };
+      if (!m.n1 && !m.n2) return { ok: false, txt: "Não achei LST PDSCHCFG / CELLDLPCPDSCHPA / NRDUCELLTRP / ULOCELL no texto colado." };
       if (m.n1) {
         cur.r1 = m.r1;
         $("uniIn").value = m.r1;
