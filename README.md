@@ -632,6 +632,14 @@ padrão ligado), a potência dela é **reservada antes de dividir** o PA entre a
 Ao abrir, só vêm **marcadas** as células em que o script muda alguma coisa (RS, PA ou PB). Célula sem mudança começa
 desmarcada — marque à mão se quiser que entre mesmo assim (fica guardado no histórico).
 
+## Potência (aba 7) — sugestão de maior uso do hardware (v8.55)
+
+Card **Sugestão · maior uso do hardware**: para cada equipamento do site mostra a potência usada hoje, a sugerida e o limite,
+com o PA/PB que enche o PA tanto no símbolo com CRS quanto no sem CRS (sem boost: **−3 / 1**; com CRS Power Boosting de 3 dB: **0 / 1**).
+A potência por célula é a "Auto" da tabela 2 (doc Huawei, já sem 3G e NB-IoT). **Dados** = variação do PDSCH; **Cobertura** = variação da RSRP
+(laranja se cair mais de 1 dB). "Hoje" em vermelho = pela conta, passa do limite da doc. **Aplicar** só preenche o Proposto; há Desfazer.
+Coluna **Uso** da tabela 2 = uso real (símbolo com CRS × sem CRS); o valor da planilha original fica na dica do mouse.
+
 ## Potência (aba 7) — limites da documentação Huawei
 
 A conta de RS/PA/PB usa os limites de hardware da documentação Huawei (SRAN16.1 / V100R016C10),
@@ -647,7 +655,7 @@ gravados em `js/pw_hw.js` (79 modelos). Liga/desliga em **1 · Padrão → Limit
   AAU5726: 1800 ≤ 200 W, 2100 ≤ 200 W, juntas ≤ 300 W; máx. 2 LTE por banda; 2100 até 2 UMTS + 2 LTE; LTE 5 MHz ≤ 60 W.
 - **AAU5733** (2600 B7, 32T32R, v8.54): **240 W no total** da AAU, máx. 2 LTE (*AAU5733 Technical Specifications* V100R020C10).
   A *Typical Power Configuration* da pasta não traz esse modelo, então a potência por portadora é **calculada**: 1 LTE = 240 W;
-  2 LTE = 120 + 120 W, ou mesma densidade com a divisão "proporcional à banda" (20+10 MHz = 160 + 80 W).
+  2 LTE = sempre a mesma densidade (20+20 MHz = 120 + 120 W; 20+10 MHz = 160 + 80 W), qualquer que seja a opção de divisão.
   LTE 5 MHz ≤ 60 W por segurança (regra da AAU5726, com aviso). Avisa se a soma passa de 240 W ou se a portadora fica abaixo de
   15 W (total ÷ 16). NR FDD na mesma AAU: não calcula sozinha, digite a potência do LTE.
 

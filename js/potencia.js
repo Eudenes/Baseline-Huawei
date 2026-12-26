@@ -31,11 +31,13 @@
   // Estado da aba (nomes curtos usados no arquivo todo):
   //   ed   = edições do usuário (g: padrão da seção 1; c: por célula; off: células fora do script; p3g: potência 3G no mesmo PA; opt: opções)
   //   text = texto da Rodada 1 (PDSCHCFG, CELLDLPCPDSCHPA…)   sel = célula clicada   last = último resultado de compute() (R)
+  //   sugOld = edições antes de aplicar a sugestão (botão Desfazer)
   //   Nas funções: R = resultado do compute (rows, iot, cur); r = uma linha/célula; M = PL_TOOL.powerModel(); g = ed.g
   var ed = { v: 2, g: clone(DEF), c: {}, off: {}, p3g: {}, opt: {} },
     text = "",
     sel = null,
-    last = null;
+    last = null,
+    sugOld = null;
 
   function clone(o) {
     return JSON.parse(JSON.stringify(o));
@@ -122,6 +124,7 @@
       return s + row[1].v;
     }, 0);
     r.util = xround(Math.min(r.e19, r.f19) / Math.max(r.e19, r.f19), 2); // B22
+    r.real = xround(symLoad(PA, PB, ports, r.boost).use, 2); // uso real (coluna Uso)
     r.rsOcc = (2 * r.rsMw * nrb) / (P * 1000 * 2); // B23
     r.eaOcc = (r.eaMw * 12 * nrb) / (P * 1000 * 2); // B24
     r.ebOcc = ports === 1 ? (r.ebMw * 10 * nrb) / (P * 1000 * 2) : (r.ebMw * 8 * nrb) / (P * 1000 * 2); // B25
@@ -169,17 +172,32 @@
     }
     return g;
   }
+  // soma da potência nas 12 subportadoras (RS = 1) do símbolo sem CRS (a) e do símbolo com CRS (b), já com o boost.
+  // use = min/max: 1 = o PA trabalha cheio nos dois símbolos (uso real do hardware, sem contar as portas em silêncio)
+  function symLoad(PA, PB, ports, boost) {
+    var rho = Math.pow(10, PA / 10),
+      a = 12 * rho,
+      b = 2 * Math.pow(10, (boost || 0) / 10) + (ports === 1 ? 10 : 8) * rho * PB_RATIO[ports][PB];
+    return { a: a, b: b, use: Math.min(a, b) / Math.max(a, b) };
+  }
+  // PA/PB que mais aproveitam o PA para este nº de portas e este CRS Power Boosting.
+  // Empate (ex.: sem boost −3/1, 0/0, −4,77/2 e −6/3 usam 100%): fica o que mantém os dados 3 dB abaixo do CRS no ar
+  function bestPaPb(ports, boost) {
+    var best = null;
+    PA_LIST.forEach(function (pa) {
+      [0, 1, 2, 3].forEach(function (pb) {
+        var u = xround(symLoad(pa, pb, ports, boost).use, 2),
+          d = Math.abs(pa - (boost || 0) + 3);
+        if (!best || u > best.use || (u === best.use && d < best.d - 1e-9)) best = { pa: pa, pb: pb, use: u, d: d };
+      });
+    });
+    return best;
+  }
   // potência por canal (W) que um estado RS/PA/PB realmente usa (pior símbolo)
   function usedW(rsDbm, PA, PB, ports, nrb, boost) {
     if (rsDbm == null || PA == null || PB == null || !PB_RATIO[ports]) return null;
-    var g = grid(ports, xrounddown(Math.pow(10, PA / 10), 5), PB_RATIO[ports][PB], boost);
-    var e = 0,
-      f = 0;
-    g.forEach(function (row) {
-      e += row[0].v;
-      f += row[1].v;
-    });
-    return (Math.pow(10, rsDbm / 10) * nrb * Math.max(e, f)) / 100 / 1000;
+    var s = symLoad(PA, PB, ports, boost);
+    return (Math.pow(10, rsDbm / 10) * nrb * Math.max(s.a, s.b)) / 1000;
   }
 
   // ===== leitura da situação atual =====
@@ -535,20 +553,14 @@
             t.pool + " W no total ÷ " + q.A.length + " portadora(s): calculado, a Typical Power Configuration não traz a " + f.name
           );
           if (q.A.indexOf(5) !== -1) d.warn.push("LTE 5 MHz limitado a 60 W por segurança (regra da AAU5726) — confirme para a " + f.name);
-          if (
-            ed.g.split !== "bw" &&
-            q.A.some(function (b) {
-              return b !== q.A[0];
-            })
-          )
-            d.warn.push('larguras diferentes: a doc recomenda a mesma densidade (W/MHz) — use a divisão "proporcional à banda"');
         }
         // divide a potência do canal entre as portadoras que dividem o PA (igual, proporcional à banda ou manual)
         // respeitando o limite por canal da documentação Huawei
         function put(keys, ex, ws0, band) {
           var ws = ws0.slice();
           // 2 LTE na mesma banda com bandas diferentes: "proporcional à banda" = mesma densidade (W/MHz), sem passar do máximo da doc
-          if (ed.g.split === "bw" && keys.length > 1) {
+          // (AAU de potência única, como a AAU5733: sempre assim — os W totais são os mesmos e o RS das portadoras fica igual)
+          if ((ed.g.split === "bw" || t.pool) && keys.length > 1) {
             var bws = keys.map(function (x) {
                 return bwOf(ex[x]) || 1;
               }),
@@ -575,7 +587,7 @@
               ws = bws.map(function (b) {
                 return psd * b;
               });
-              d.warn.push(band + ": mesma densidade " + HW.fmtW(psd) + " W/MHz (regra da doc p/ 2 LTE)");
+              (t.pool ? d.info : d.warn).push(band + ": mesma densidade " + HW.fmtW(psd) + " W/MHz (regra da doc p/ 2 LTE)");
             }
           }
           keys.forEach(function (x, i) {
@@ -1256,6 +1268,7 @@
       r.pa = e.pa != null && e.pa !== "" ? +e.pa : g.pa;
       r.pb = e.pb != null && e.pb !== "" ? +e.pb : g.pb;
       r.block = block;
+      r.needMan = !!manNeed;
       if (!block) {
         // AAU Massive MIMO: r.W é a potência TOTAL da célula → divide pelas portas CRS (o RS é por porta).
         // Arredonda para baixo: o eNodeB recusa (1977761760 "Failed to check the power parameter configurations") se passar
@@ -1721,7 +1734,11 @@
           "</select></td>" +
           newCell(k.rsMml, r.cur.rsMml, String) +
           "<td>" +
-          utilHtml(k.util) +
+          '<span title="Uso real do PA (símbolo com CRS × sem CRS). Na conta da planilha original: ' +
+          Math.round(k.util * 100) +
+          '%">' +
+          utilHtml(k.real) +
+          "</span>" +
           "</td>";
       } else h += '<td colspan="5"><span class="flag b">' + esc(r.block) + "</span></td>";
       h +=
@@ -1766,6 +1783,196 @@
     all.indeterminate = on > 0 && on < ok.length;
     all.disabled = !ok.length;
   }
+  // ===== sugestão para o site todo: maior uso do hardware =====
+  // Para cada equipamento (células que dividem o mesmo PA): potência usada hoje, potência com a sugestão e o PA/PB que
+  // enche o PA nos dois símbolos. Devolve { list: linhas por portadora, cells: { id: {pa, pb} }, skip: ids sem cálculo }
+  function suggest(R) {
+    var groups = {},
+      out = { list: [], cells: {}, skip: [] };
+    R.rows.forEach(function (r) {
+      var keepW = r.man && (r.needMan || !(r.autoW > 0)), // potência digitada porque a doc não dá o valor: mantém
+        W = keepW ? r.W : r.autoW;
+      if ((r.needMan && !keepW) || !(W > 0) || !r.bw || !PB_RATIO[r.ports]) {
+        out.skip.push(r.id);
+        return;
+      }
+      var boost = r.cur.boost || 0,
+        b = bestPaPb(r.ports, boost),
+        k = calc(r.mm ? W / r.ports : W, r.bw, r.ports, b.pa, b.pb, r.mm || boost > 0, boost),
+        mul = r.mm ? r.ports : 1,
+        full = function (rs, pa, pb) {
+          var s = symLoad(pa, pb, r.ports, boost);
+          return (Math.pow(10, rs / 10) * k.nrb * Math.max(s.a, s.b) * mul) / 1000;
+        },
+        c = r.cur,
+        has = c.rsMml != null && c.pa != null && c.pb != null && !!PB_RATIO[r.ports][c.pb];
+      out.cells[r.id] = { pa: b.pa, pb: b.pb, keepW: keepW };
+      var hk =
+        (r.rruU ? r.rruU.k : "?") +
+        "|" +
+        (r.share || [r.c])
+          .map(function (o) {
+            return o.id;
+          })
+          .sort()
+          .join("+");
+      var g = groups[hk] || (groups[hk] = { r: r, now: 0, sug: 0, okNow: true, car: {} });
+      var now = has ? full(c.rsMml / 10, c.pa, c.pb) : null;
+      if (now == null) g.okNow = false;
+      else g.now += now;
+      g.sug += full(k.rs, b.pa, b.pb);
+      var ck = [r.c.dl || r.id, r.bw, boost, c.rsMml, c.pa, c.pb, k.rsMml].join("|");
+      var x = g.car[ck] || (g.car[ck] = { g: g, r: r, ids: [], boost: boost, pa: b.pa, pb: b.pb, k: k, W: W });
+      x.ids.push(r.id);
+      x.dCrs = has ? xround(k.rs - c.rsMml / 10, 1) : null;
+      x.dData = has ? xround(k.rs + b.pa - c.rsMml / 10 - c.pa, 1) : null;
+    });
+    Object.keys(groups).forEach(function (hk) {
+      var g = groups[hk],
+        r = g.r;
+      // limite: AAU Massive MIMO = total da combinação da doc; RRU = W por canal (ou limite conjunto das bandas)
+      var dk = (r.doc || [])[0],
+        ex = 0;
+      if (r.mm) {
+        g.lim = dk && dk.row ? dk.row.tot : null;
+        ex = dk && dk.row ? (dk.row.umts || 0) * (dk.nU || 0) : 0;
+      } else {
+        g.lim = r.rruW;
+        ex = (dk && dk.ulRule ? 0 : r.umtsW || 0) + (r.iotW || 0); // LampSite UMTS+LTE: o limite da doc já é só o do LTE
+        if (r.docMulti && dk) {
+          var sb = 0;
+          ex = r.iotW || 0;
+          dk.bands.forEach(function (b) {
+            sb += dk.bandW[b] || 0;
+            if (!(dk.ulRule && dk.ulRule[b])) ex += dk.uw[b] || 0;
+          });
+          g.lim = dk.shared != null ? dk.shared : sb;
+        }
+      }
+      g.now += ex;
+      g.sug += ex;
+      Object.keys(g.car).forEach(function (ck) {
+        out.list.push(g.car[ck]);
+      });
+    });
+    return out;
+  }
+  // a célula já está com a sugestão no Proposto? (PA/PB sugeridos e potência automática)
+  function hasSug(r, s) {
+    return !!s && r.pa === s.pa && r.pb === s.pb && (!r.man || s.keepW);
+  }
+  // leva a sugestão para o Proposto das células pedidas (ids; vazio = site todo)
+  function applySug(R, ids) {
+    var S = suggest(R);
+    R.rows.forEach(function (r) {
+      var s = S.cells[r.id];
+      if (!s || (ids && ids.indexOf(r.id) === -1)) return;
+      var c = ed.c[r.id] || (ed.c[r.id] = {});
+      if (!s.keepW) delete c.w;
+      c.pa = s.pa;
+      c.pb = s.pb;
+      if (s.pa === ed.g.pa) delete c.pa;
+      if (s.pb === ed.g.pb) delete c.pb;
+      if (!Object.keys(c).length) delete ed.c[r.id];
+      delete ed.off[r.id];
+    });
+  }
+  // desenha o card "Sugestão · maior uso do hardware" (uma linha por portadora de cada equipamento)
+  function sugCard(R) {
+    var S = suggest(R),
+      box = $("pwSug"),
+      b = $("pwSugAll");
+    var byId = {};
+    R.rows.forEach(function (r) {
+      byId[r.id] = r;
+    });
+    var ids = Object.keys(S.cells),
+      done =
+        ids.length > 0 &&
+        ids.every(function (id) {
+          return hasSug(byId[id], S.cells[id]);
+        });
+    b.disabled = !ids.length || done;
+    b.textContent = done ? "✓ Sugestão aplicada no Proposto" : "Aplicar sugestão no site todo";
+    $("pwSugUndo").hidden = !sugOld;
+    if (!S.list.length) {
+      box.innerHTML = '<p class="empty-note">Sem células LTE calculadas. Processe as Rodadas 1 e 2 na aba Entrada.</p>';
+      return;
+    }
+    var pct = function (w, lim) {
+      return lim ? " · " + Math.round((w / lim) * 100) + "%" : "";
+    };
+    var sg = function (v) {
+      return v == null ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + fmt(Math.abs(v), 1) + " dB";
+    };
+    box.innerHTML =
+      '<div class="pw-tblwrap"><table class="pw"><thead><tr><th>Equipamento</th><th>Portadora</th><th>Células</th><th title="CRS Power Boosting lido no LST PDSCHCFG">Boost</th>' +
+      '<th title="Soma das células LTE + 3G + NB-IoT no mesmo PA. AAU: total; RRU: por canal">Hoje (W)</th><th>Sugerido (W)</th><th>W/célula</th><th>PA / PB</th><th>RS</th>' +
+      '<th title="Variação da potência dos dados (PDSCH, símbolo sem CRS)">Dados</th><th title="Variação da RSRP (potência do CRS)">Cobertura</th><th></th></tr></thead><tbody>' +
+      S.list
+        .map(function (x) {
+          var r = x.r,
+            g = x.g,
+            u = r.rruU,
+            over = g.okNow && g.lim && g.now > g.lim * 1.01,
+            f = (r.doc || [])[0];
+          var ok = x.ids.every(function (id) {
+            return hasSug(byId[id], S.cells[id]);
+          });
+          return (
+            "<tr><td>" +
+            esc(u ? (f && f.f ? f.f.name : u.model || u.type || "RRU") + " · " + u.cab + "/" + u.srn + "/" + u.slot : "—") +
+            "</td><td>" +
+            esc((r.freq || r.band || "—") + " · " + r.bw + " MHz") +
+            '</td><td class="mono">' +
+            esc(x.ids.join(", ")) +
+            '</td><td class="mono">' +
+            fmt(x.boost) +
+            ' dB</td><td class="mono">' +
+            (g.okNow
+              ? '<span class="flag ' +
+                (over ? "b" : "") +
+                '"' +
+                (over ? ' title="Pela conta, o site usa hoje mais que o limite da doc"' : "") +
+                ">" +
+                fmt(xround(g.now, 1)) +
+                pct(g.now, g.lim) +
+                "</span>"
+              : "—") +
+            '</td><td class="mono"><b>' +
+            fmt(xround(g.sug, 1)) +
+            pct(g.sug, g.lim) +
+            '</b></td><td class="mono">' +
+            wTxt(x.W) +
+            '</td><td class="mono"><b>' +
+            esc(fmt(x.pa) + " / " + x.pb) +
+            '</b></td><td class="mono">' +
+            x.k.rsMml +
+            '</td><td class="mono">' +
+            sg(x.dData) +
+            '</td><td class="mono">' +
+            (x.dCrs != null && x.dCrs < -1 ? '<span class="flag w">' + sg(x.dCrs) + "</span>" : sg(x.dCrs)) +
+            "</td><td>" +
+            (ok
+              ? '<span class="muted">✓ no Proposto</span>'
+              : '<button type="button" class="ghost sm" data-sug="' +
+                esc(
+                  (r.share || [r.c])
+                    .map(function (o) {
+                      return o.id;
+                    })
+                    .join(",")
+                ) +
+                '" title="Aplica no Proposto de todas as células deste equipamento">Aplicar</button>') +
+            "</td></tr>"
+          );
+        })
+        .join("") +
+      "</tbody></table></div>" +
+      (S.skip.length
+        ? '<p class="pw-note">Fora da sugestão (potência não calculada, veja a observação na tabela 2): ' + esc(S.skip.join(", ")) + "</p>"
+        : "");
+  }
   // recalcula tudo e redesenha a aba (contadores, avisos, tabela, scripts)
   function render() {
     if (!$("pane-pw")) return;
@@ -1782,6 +1989,7 @@
     chips(R);
     msgs(R);
     table(R);
+    sugCard(R);
     impAllBtn(R);
     var s = scripts(R);
     $("pwScript").textContent = s.ap || "— nada para aplicar —";
@@ -1966,6 +2174,26 @@
       sel = sel === tid ? null : tid; // clicar de novo na mesma linha tira o destaque
       paintSel();
     });
+    // sugestão de maior uso: site todo, um equipamento ou desfazer
+    $("pwSugAll").addEventListener("click", function () {
+      if (!last) return;
+      sugOld = sugOld || clone(ed);
+      applySug(last);
+      changed();
+    });
+    $("pwSugUndo").addEventListener("click", function () {
+      if (!sugOld) return;
+      ed = sugOld;
+      sugOld = null;
+      changed();
+    });
+    $("pwSug").addEventListener("click", function (e) {
+      var t = e.target.closest && e.target.closest("[data-sug]");
+      if (!t || !last) return;
+      sugOld = sugOld || clone(ed);
+      applySug(last, t.getAttribute("data-sug").split(","));
+      setTimeout(changed, 0);
+    });
     $("pwImpAll").addEventListener("click", function () {
       if (!last) return;
       var on = this.dataset.on !== "1";
@@ -2045,6 +2273,7 @@
     setText: function (t) {
       text = String(t || "");
       sel = null;
+      sugOld = null;
       render();
     },
     render: render,
@@ -2052,6 +2281,7 @@
     reset: function () {
       text = "";
       sel = null;
+      sugOld = null;
       ed = { v: 2, g: clone(DEF), c: {}, off: {}, p3g: {}, opt: {} };
       render();
     },
@@ -2060,6 +2290,7 @@
     },
     // restaura as edições salvas no histórico (coletas antigas sem v:2 voltam ao padrão PA −3 / PB 1)
     setEdits: function (o) {
+      sugOld = null;
       var g = Object.assign({}, (o && o.g) || {});
       if (!o || o.v !== 2) {
         delete g.pa;
@@ -2094,6 +2325,9 @@
       return n ? n + " mudar" : "✓";
     },
     _calc: calc,
+    _suggest: function () {
+      return suggest(compute());
+    },
     _compute: function () {
       return compute();
     },
