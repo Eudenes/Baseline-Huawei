@@ -54,7 +54,7 @@ Versões antigas ficam em `antigos/` (não usadas, não editar).
 | `js/rs_4g.js` | 7,4k | Aba 10 · RanSharing (etapa 0 TX VIVO, MOU 4G/3G, 7 LTE, 8 criar 3G, 9 RNC). `window.RS4G` |
 | `js/umts_new.js` | 220 | Núcleo sem DOM: criar célula 3G (site e RNC). `UMTS_NEW` |
 | `js/kpi_mae.js` | 510 | Painel KPIs MAE (SFTP) na aba 11 |
-| `js/relatorios_fonte.js` | 120 KB | Aba 11 · ferramenta de Relatórios original em base64 (`TB_RS_SRC`), aberta num iframe |
+| `js/relatorios_fonte.js` | 170 KB | Aba 11 · ferramenta de Relatórios de KPIs em base64 (`TB_RS_SRC`), aberta num iframe. **Gerado**: edite `tools/relatorios/relatorios.html` e rode `python tools/gerar_relatorios.py` (visão TIM × VIVO = `_draw`; por célula = `_drawGen`, `S.mode`) |
 | `js/sran20.js` | 2,9k · 1,6 MB | Aba 12 · New Site (SRAN20). Núcleo `SRAN20Core`. eRPD carregado fica em `window.TB_ERPD` (também pela aba 14 › 3G) para a aba 6 |
 | `js/sran_conv.js` | 1,9k | Aba 14 › 4G puro → SRAN. `SRANCONV` |
 | `js/sran_3g.js` | 2,5k | Aba 14 › 3G puro + LTE → SRAN. `SRAN3G` (+ `js/sran_3g_model.js`, 1,5 MB) |
@@ -100,7 +100,7 @@ números antigos e não batem com a tela** — vale o `<span class="tn">` do bot
 | 8 | `bl` | Baseline (templates) | templates no `index.html` (`#templates`) + `js/baseline.js` |
 | 9 | `doc` | Documentação lógica (BULKLOAD + CDD + e-mail) | `js/documentacao.js` + `js/modelo_bulkload.js` + `js/doc_mail.js` |
 | 10 | `rs4g` | RanSharing (antes RS_4G; 4G + 3G: TX VIVO, MOU 4G/3G, 7 LTE, 8 criar 3G no site, 9 RNC: A criar 3G + B MOCN) | `js/rs_4g.js` + `js/umts_new.js` |
-| 11 | `rs` | Relatórios de RanSharing | iframe com `js/relatorios_fonte.js` (`RS_TAB` em `js/potencia.js`) + `js/kpi_mae.js` |
+| 11 | `rs` | Relatórios de KPIs (por célula ou RAN Sharing TIM × VIVO) | iframe com `js/relatorios_fonte.js` (`RS_TAB` em `js/potencia.js`) + `js/kpi_mae.js` |
 | 12 | `s20` | New Site (planilha SRAN20) | `js/sran20.js` |
 | 14 | `s4g` | 3G/4G puro → SRAN | `js/sran_conv.js` + `js/sran_3g.js` + `js/cfg_inspect.js` |
 | 15 | `eng` | ENG-SI | `js/engsi_core.js` + `js/engsi.js` |

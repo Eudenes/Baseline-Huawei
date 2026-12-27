@@ -498,7 +498,7 @@ Cell ID, PSC, UARFCN, portadora/banda (atual → projeção), LAI/RAI VIVO e sta
 
 ## RanSharing (aba 10, antes "RS_4G") — seções 7, 8 e 9 (LTE, criar 3G e RNC)
 
-A aba trocou de nome e de lugar com a 11 (Relatórios de RanSharing).
+A aba trocou de nome e de lugar com a 11 (Relatórios de KPIs).
 
 - **7 · Script LTE**: RAN Sharing 4G no site (como antes).
 - **8 · 3G em BBU separada:** quando o 3G do site está em outra BBU/NE (ex.: SR-JECE33 com o 3G numa NodeB própria), informe o
@@ -591,13 +591,26 @@ No **Executar no site** do script TX: para no 1º comando de configuração que 
 PING roda sozinho e o resultado (OK/NOK, recebidos, perda) aparece na tabela da seção 0.
 O RAN Sharing (seções 1–7) passa a usar os MMEs do grupo e os SCTPHOST/UPHOST VIVO da etapa 0.
 
-## Copiar painel para e-mail (aba Relatórios de RanSharing)
+## Relatórios de KPIs (aba 11) — qualquer CSV de KPI (v8.58)
+
+A aba aceita qualquer resultado de KPI em CSV do MAE/U2020/PRS (cabeçalho com `Start Time`) e escolhe o tipo sozinha (dá para trocar em **Tipo de relatório**):
+- **TIM × VIVO**: arquivos com `CnOperator` (4G) ou contadores `.PLMNx` (3G). Igual ao de antes.
+- **Por célula**: os demais (2G/3G/4G/5G, 15 ou 60 min, ou só por NE). Blocos: Resumo, Destaques, Scorecard, Grade, Mapa de calor célula × hora,
+  Ranking, Explorador, Painéis e Tabela. Vários arquivos das mesmas células se juntam por célula + hora.
+
+Contas: throughput DL = (`L.Thrp.bits.DL` − `LastTTI`) ÷ `L.Thrp.Time.DL.RmvLastTTI`; UL = (`L.Thrp.bits.UL` − `L.Thrp.bits.UE.UL.LastTTI`) ÷
+`L.Thrp.Time.UE.UL.RmvLastTTI`, sempre Σ÷Σ. Disponibilidade = `L.Cell.Avail.Dur` ÷ período, só nas horas com registro. Usuários = soma das células, média das horas.
+Contador sem fórmula conhecida aparece em **Contadores**: média para taxas/médias, pico para máximos, soma para o resto.
+Hora sem nenhum registro aparece como "sem dados" (a linha não liga os pontos). **Marco da atividade › Manual** compara antes × depois.
+Banda pelo nome da célula (`4G-SITE-26-1A` → 2600 MHz).
+
+## Copiar painel para e-mail (aba Relatórios de KPIs)
 
 O botão **📋 Copiar painel p/ e-mail (selecionados)** copia em HTML os gráficos marcados em "Painel": o cabeçalho e **uma imagem por gráfico**, com largura fixa (até 900 px, resolução 2×). Cole com Ctrl+V no Outlook: as imagens entram no tamanho certo e não encolhem no envio (antes era uma imagem única e muito alta, que o Outlook reduzia e ficava ilegível). Se o navegador bloquear a área de transferência, baixa o PNG do painel. O **⬇ PNG painel** continua gerando a imagem única.
 
-## KPIs MAE (aba Relatórios de RanSharing) — fase 1: descoberta no SFTP
+## KPIs MAE (aba Relatórios de KPIs) — fase 1: descoberta no SFTP
 
-Painel **KPIs MAE · Explorar SFTP** no topo da aba Relatórios de RanSharing (recolhido por padrão). Precisa do
+Painel **KPIs MAE · Explorar SFTP** no topo da aba Relatórios de KPIs (recolhido por padrão). Precisa do
 helper **v2.2+** com `paramiko` (o instalador já instala; para atualizar, rode o instalador de novo).
 
 - Login SFTP (10.220.30.9:22, somente leitura; pode reaproveitar a senha do MML — fica só no helper).

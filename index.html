@@ -47,7 +47,7 @@ c="width=1280, initial-scale="+(Math.round(sw/1280*1000)/1000)+", minimum-scale=
     <button type="button" class="app-tab" role="tab" id="tab-doc" aria-controls="pane-doc" aria-selected="false"><span class="tn">9</span>Documentação lógica<span class="bdg" id="bdg-doc"></span></button>
     <span class="tgrp" role="presentation">RAN Sharing</span>
     <button type="button" class="app-tab" role="tab" id="tab-rs4g" aria-controls="pane-rs4g" aria-selected="false"><span class="tn">10</span>RanSharing<span class="bdg" id="bdg-rs4g"></span></button>
-    <button type="button" class="app-tab" role="tab" id="tab-rs" aria-controls="pane-rs" aria-selected="false"><span class="tn">11</span>Relatórios de RanSharing<span class="bdg" id="bdg-rs"></span></button>
+    <button type="button" class="app-tab" role="tab" id="tab-rs" aria-controls="pane-rs" aria-selected="false"><span class="tn">11</span>Relatórios de KPIs<span class="bdg" id="bdg-rs"></span></button>
     <span class="tgrp" role="presentation">Site novo e conversão</span>
     <button type="button" class="app-tab" role="tab" id="tab-s20" aria-controls="pane-s20" aria-selected="false"><span class="tn">12</span>New Site<span class="bdg" id="bdg-s20"></span></button>
     <!-- NÃO EXISTE ABA 13: a numeração pula do 12 para o 14 (regra fixa; o código bloqueia qualquer aba 13). -->
@@ -59,7 +59,7 @@ c="width=1280, initial-scale="+(Math.round(sw/1280*1000)/1000)+", minimum-scale=
     <button type="button" id="sideToggle" title="Recolher / expandir as abas"><span class="sti">«</span><span class="stl">Recolher abas</span></button>
   </nav>
 </header>
-<script src="js/versao.js?v=20261226d"></script>
+<script src="js/versao.js?v=20261227a"></script>
 <script src="js/abas_lateral.js?v=20261212a"></script>
 
 <main class="app">
@@ -1278,9 +1278,9 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
 
 </div>
 
-<!-- ================= ABA 8 — RAN SHARING ================= -->
+<!-- ================= ABA 11 — RELATÓRIOS DE KPIs (js/relatorios_fonte.js, gerado de tools/relatorios/relatorios.html) ================= -->
 <div class="pane" id="pane-rs" role="tabpanel" aria-labelledby="tab-rs" hidden>
-  <iframe id="rsFrame" title="RAN Sharing TIM × VIVO" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+  <iframe id="rsFrame" title="Relatórios de KPIs" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
 </div>
 
 <!-- ================= ABA 2 — STATUS DO SITE (conteúdo montado por js/site_status.js) ================= -->
@@ -1324,7 +1324,7 @@ MOD NRDUCELLPUSCH:NRDUCELLID=11,ULSMARTPREALLOCATIONDUR=250;
 <script src="js/ca.js?v=20261222g"></script>
 <script src="js/placas.js?v=20261226d"></script>
 <script src="js/baseline.js?v=20261218a"></script>
-<script src="js/relatorios_fonte.js?v=20261210c"></script>
+<script src="js/relatorios_fonte.js?v=20261227a"></script>
 <script src="js/pw_hw.js?v=20261226d"></script>
 <script src="js/potencia.js?v=20261226d"></script>
 <script src="js/entrada.js?v=20261226d"></script>
