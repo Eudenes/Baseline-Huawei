@@ -609,6 +609,9 @@ A aba aceita qualquer resultado de KPI em CSV ou XLSX (v8.63) do MAE/U2020/PRS (
 
 Contas: throughput DL = (`L.Thrp.bits.DL` − `LastTTI`) ÷ `L.Thrp.Time.DL.RmvLastTTI`; UL = (`L.Thrp.bits.UL` − `L.Thrp.bits.UE.UL.LastTTI`) ÷
 `L.Thrp.Time.UE.UL.RmvLastTTI`, sempre Σ÷Σ. Disponibilidade = `L.Cell.Avail.Dur` ÷ período, só nas horas com registro. Usuários = soma das células, média das horas.
+**KPIs 5G (v8.66):** calculados dos contadores `N.*` (throughput por usuário e da célula, PRB, CCE, CQI, erro na 1ª transmissão, acesso aleatório, adição/queda da
+perna 5G, troca de PSCell, usuários ativos, distância por TA e os de SA). Carregue junto o arquivo de NR DU Cell e o de NR Cell: as linhas se juntam por célula + hora.
+KPI só aparece quando os contadores dele vieram no arquivo.
 Contador sem fórmula conhecida aparece em **Contadores**: média para taxas/médias, pico para máximos, soma para o resto.
 Passe o mouse em qualquer gráfico de linha, área ou barra (Grade, Explorador e Painéis): o balão mostra os valores da hora embaixo do mouse.
 Hora sem nenhum registro aparece como "sem dados" (a linha não liga os pontos). **Marco da atividade › Manual** compara antes × depois.

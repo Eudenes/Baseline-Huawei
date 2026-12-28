@@ -185,7 +185,7 @@ const LOGO_DEFAULT='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAVgAAABQCAYAAA
 const MODES=['MOCN','MORAN · TIM','MORAN · VIVO','Sem tráfego'];
 const DIMS={op:'Operadora',tech:'Tecnologia',mode:'Tipo de célula',site:'Site',cell:'Célula',band:'Banda',sector:'Setor',plmn:'PLMN / CN Op.',ne:'NE (RNC/eNB)',techop:'Tecnologia × Operadora',modeop:'Tipo × Operadora',siteop:'Site × Operadora',bandop:'Banda × Operadora'};
 const FDIMS=['tech','op','mode','ne','site','band','cell'];
-const CATS=['Disponibilidade','Tráfego','Throughput','Capacidade','Acessibilidade','Retenção','Mobilidade','Usuários','Voz / CSFB','Contadores'];
+const CATS=['Disponibilidade','Tráfego','Throughput','Capacidade','Qualidade','Acessibilidade','NSA / SCG','Retenção','Mobilidade','Usuários','Distância','5G SA','Voz / CSFB','Contadores'];
 const $=id=>document.getElementById(id);
 
 /* ================= CATÁLOGO DE KPIs =================
@@ -202,23 +202,58 @@ const availOf=c=>c['L.Cell.Avail.Dur']??c['N.Cell.Avail.Dur'];
 const DUR=['L.Cell.Avail.Dur','L.Cell.Unavail.Dur.Sys','L.Cell.Unavail.Dur.Manual','N.Cell.Avail.Dur','N.Cell.Unavail.Dur.System','N.Cell.Unavail.Dur.Manual'];
 const availSum=c=>SUM(c,DUR);
 const MIN=v=>v===undefined?undefined:v/60;
+/* ---- 5G (NR): contadores N.*. Volume em kbit e tempo em microssegundo no MAE; aqui viram bit e ms para usar a mesma conta do 4G ---- */
+const NSA='N.NsaDc.',RNG=(p,a,b)=>Array.from({length:b-a+1},(_,i)=>p+(a+i));
+const QM=['QPSK','16QAM','64QAM','256QAM'],TBS=(d,x)=>QM.map(q=>`N.${d}.SCH.${q}.${x}`);
+const CQ=RNG('N.ChMeas.CQI.SingleCW.',0,15),TA5=RNG('N.RA.TA.UE.Index',0,15);
+/* a - b1 - b2…: só calcula se todos os contadores vieram no arquivo */
+const DIF=(c,a,...b)=>[a,...b].some(k=>c[k]===undefined)?undefined:b.reduce((s,k)=>s-c[k],c[a]);
+const xK=(v,m)=>v===undefined?undefined:v*m;
 const KPIS=[
  {id:'avail',sh:'Disponib.',cat:'Disponibilidade',name:'Disponibilidade da célula',kind:'ratio',unit:'%',mult:100,hb:true,tech:['4G','5G'],std:1,num:(c,r)=>r.per?availOf(c):undefined,den:(c,r)=>r.per*60},
  {id:'un_sys',sh:'Indisp. sist.',cat:'Disponibilidade',name:'Indisponibilidade por falha (sistema)',kind:'sum',unit:'min',hb:false,tech:['4G','5G'],std:1,num:c=>MIN(c['L.Cell.Unavail.Dur.Sys']??c['N.Cell.Unavail.Dur.System'])},
  {id:'un_man',sh:'Indisp. manual',cat:'Disponibilidade',name:'Indisponibilidade manual (bloqueio)',kind:'sum',unit:'min',hb:false,tech:['4G','5G'],std:1,num:c=>MIN(c['L.Cell.Unavail.Dur.Manual']??c['N.Cell.Unavail.Dur.Manual'])},
- {id:'prb_dl',sh:'PRB DL',cat:'Capacidade',name:'Uso de PRB DL',kind:'ratio',unit:'%',mult:100,hb:false,tech:['4G'],std:1,num:c=>c['L.ChMeas.PRB.DL.Used.Avg'],den:c=>c['L.ChMeas.PRB.DL.Avail']},
- {id:'prb_ul',sh:'PRB UL',cat:'Capacidade',name:'Uso de PRB UL',kind:'ratio',unit:'%',mult:100,hb:false,tech:['4G'],std:1,num:c=>c['L.ChMeas.PRB.UL.Used.Avg'],den:c=>c['L.ChMeas.PRB.UL.Avail']},
- {id:'ul_int',sh:'Interf. UL',cat:'Capacidade',name:'Interferência UL média',kind:'avg',unit:'dBm',hb:false,tech:['4G'],std:1,num:c=>c['L.UL.Interference.Avg']},
+ {id:'prb_dl',sh:'PRB DL',cat:'Capacidade',name:'Uso de PRB DL',kind:'ratio',unit:'%',mult:100,hb:false,tech:['4G','5G'],std:1,num:c=>c['L.ChMeas.PRB.DL.Used.Avg']??c['N.PRB.DL.Used.Avg'],den:c=>c['L.ChMeas.PRB.DL.Avail']??c['N.PRB.DL.Avail.Avg']},
+ {id:'prb_ul',sh:'PRB UL',cat:'Capacidade',name:'Uso de PRB UL',kind:'ratio',unit:'%',mult:100,hb:false,tech:['4G','5G'],std:1,num:c=>c['L.ChMeas.PRB.UL.Used.Avg']??c['N.PRB.UL.Used.Avg'],den:c=>c['L.ChMeas.PRB.UL.Avail']??c['N.PRB.UL.Avail.Avg']},
+ {id:'ul_int',sh:'Interf. UL',cat:'Capacidade',name:'Interferência UL média',kind:'avg',unit:'dBm',hb:false,tech:['4G','5G'],std:1,num:c=>c['L.UL.Interference.Avg']??c['N.UL.NI.Avg']},
+ {id:'nr_cce',sh:'CCE',cat:'Capacidade',name:'Uso de CCE (PDCCH)',kind:'ratio',unit:'%',mult:100,hb:false,tech:['5G'],std:0,num:c=>c['N.CCE.Used.Avg'],den:c=>c['N.CCE.Avail.Avg']},
+ {id:'nr_eff',sh:'MB/PRB',cat:'Capacidade',name:'Volume DL por PRB usado, por hora',kind:'ratio',unit:'MB',mult:1,hb:true,tech:['5G'],std:0,num:c=>xK(c['N.ThpVol.DL'],1/8000),den:(c,r)=>xK(c['N.PRB.DL.Used.Avg'],(r.per||60)/60)},
+ {id:'nr_mimo',sh:'MU-MIMO DL',cat:'Capacidade',name:'Camadas de MU-MIMO no DL',kind:'avg',unit:'camadas',hb:true,tech:['5G'],std:0,num:c=>c['N.ChMeas.MIMO.DL.Pair.Layer.Avg']},
+ {id:'nr_cqi',sh:'CQI',cat:'Qualidade',name:'CQI DL médio',kind:'ratio',unit:'',mult:1,hb:true,tech:['5G'],std:1,num:c=>{let s=0,f=false;CQ.forEach((k,i)=>{if(c[k]!==undefined){s+=i*c[k];f=true}});return f?s:undefined},den:c=>SUM(c,CQ)},
+ {id:'nr_bler_dl',sh:'Erro DL',cat:'Qualidade',name:'Erro na 1ª transmissão DL (IBLER)',kind:'ratio',unit:'%',mult:100,hb:false,tech:['5G'],std:1,num:c=>SUM(c,TBS('DL','ErrTB.Ibler')),den:c=>SUM(c,TBS('DL','TB'))},
+ {id:'nr_bler_ul',sh:'Erro UL',cat:'Qualidade',name:'Erro na 1ª transmissão UL (IBLER)',kind:'ratio',unit:'%',mult:100,hb:false,tech:['5G'],std:1,num:c=>SUM(c,TBS('UL','ErrTB.Ibler')),den:c=>SUM(c,TBS('UL','TB'))},
+ {id:'nr_qpsk',sh:'QPSK DL',cat:'Qualidade',name:'Parcela em QPSK no DL',kind:'ratio',unit:'%',mult:100,hb:false,tech:['5G'],std:0,num:c=>c['N.DL.SCH.QPSK.TB'],den:c=>SUM(c,TBS('DL','TB'))},
  {id:'rrc_sr',sh:'RRC SR',cat:'Acessibilidade',name:'RRC Setup Success Rate',kind:'ratio',unit:'%',mult:100,hb:true,tech:['4G'],std:1,num:c=>c['L.RRC.ConnReq.Succ'],den:c=>c['L.RRC.ConnReq.Att']},
  {id:'vol_tot',cat:'Tráfego',name:'Volume DL+UL',kind:'vol',tech:['3G','4G','5G'],std:1,num:(c,r)=>r.tech==='5G'?SUM(c,['NR.bytes.DL','NR.bytes.UL']):r.tech==='4G'?SUM(c,['L.Thrp.bits.DL.PLMN','L.Thrp.bits.UL.PLMN'])/8:SUM(c,['VS.PSLoad.DLThruput.MOCN','VS.PSLoad.ULThruput.MOCN'])},
  {id:'vol_dl',cat:'Tráfego',name:'Volume DL',kind:'vol',tech:['3G','4G','5G'],std:1,num:(c,r)=>r.tech==='5G'?c['NR.bytes.DL']:r.tech==='4G'?S8(c['L.Thrp.bits.DL.PLMN']):c['VS.PSLoad.DLThruput.MOCN']},
  {id:'vol_ul',cat:'Tráfego',name:'Volume UL',kind:'vol',tech:['3G','4G','5G'],std:1,num:(c,r)=>r.tech==='5G'?c['NR.bytes.UL']:r.tech==='4G'?S8(c['L.Thrp.bits.UL.PLMN']):c['VS.PSLoad.ULThruput.MOCN']},
  {id:'tr_hsdpa',cat:'Tráfego',name:'Tráfego HSDPA (KPI.Traffic.HSDPA)',kind:'sum',unit:'',tech:['3G'],std:0,num:c=>c['KPI.Traffic.HSDPA']},
  {id:'tr_hsupa',cat:'Tráfego',name:'Tráfego HSUPA (KPI.Traffic.HSUPA)',kind:'sum',unit:'',tech:['3G'],std:0,num:c=>c['KPI.Traffic.HSUPA']},
- {id:'thp_dl',cat:'Throughput',name:'Throughput DL por usuário',kind:'ratio',unit:'Mbps',mult:1/1000,hb:true,tech:['4G'],std:1,
-   num:c=>c['L.Thrp.bits.DL.PLMN']===undefined||c['L.Thrp.Time.DL.RmvLastTTI.PLMN']===undefined?undefined:c['L.Thrp.bits.DL.PLMN']-(c['L.Thrp.bits.DL.LastTTI.PLMN']||0),den:c=>c['L.Thrp.Time.DL.RmvLastTTI.PLMN']},
- {id:'thp_ul',cat:'Throughput',name:'Throughput UL por usuário',kind:'ratio',unit:'Mbps',mult:1/1000,hb:true,tech:['4G'],std:1,
-   num:c=>{const u=c['L.Thrp.bits.UL.PLMN'];if(u===undefined)return undefined;if(c['L.Thrp.Time.UE.UL.RmvSmallPkt.PLMN']!==undefined)return u-(c['L.Thrp.bits.UE.UL.SmallPkt.PLMN']||0);return c[ULT]===undefined?undefined:u-(c['L.Thrp.bits.UE.UL.LastTTI']||0)},den:c=>c['L.Thrp.Time.UE.UL.RmvSmallPkt.PLMN']??c[ULT]},
+ {id:'thp_dl',cat:'Throughput',name:'Throughput DL por usuário',kind:'ratio',unit:'Mbps',mult:1/1000,hb:true,tech:['4G','5G'],std:1,
+   num:c=>c['N.ThpTime.DL.RmvLastSlot']!==undefined?xK(DIF(c,'N.ThpVol.DL','N.ThpVol.DL.LastSlot'),1000):c['L.Thrp.bits.DL.PLMN']===undefined||c['L.Thrp.Time.DL.RmvLastTTI.PLMN']===undefined?undefined:c['L.Thrp.bits.DL.PLMN']-(c['L.Thrp.bits.DL.LastTTI.PLMN']||0),den:c=>xK(c['N.ThpTime.DL.RmvLastSlot'],1/1000)??c['L.Thrp.Time.DL.RmvLastTTI.PLMN']},
+ {id:'thp_ul',cat:'Throughput',name:'Throughput UL por usuário',kind:'ratio',unit:'Mbps',mult:1/1000,hb:true,tech:['4G','5G'],std:1,
+   num:c=>{if(c['N.ThpTime.UE.UL.RmvSmallPkt']!==undefined)return xK(DIF(c,'N.ThpVol.UL','N.ThpVol.UE.UL.SmallPkt'),1000);const u=c['L.Thrp.bits.UL.PLMN'];if(u===undefined)return undefined;if(c['L.Thrp.Time.UE.UL.RmvSmallPkt.PLMN']!==undefined)return u-(c['L.Thrp.bits.UE.UL.SmallPkt.PLMN']||0);return c[ULT]===undefined?undefined:u-(c['L.Thrp.bits.UE.UL.LastTTI']||0)},den:c=>xK(c['N.ThpTime.UE.UL.RmvSmallPkt'],1/1000)??c['L.Thrp.Time.UE.UL.RmvSmallPkt.PLMN']??c[ULT]},
+ {id:'nr_thc_dl',sh:'Thp cél. DL',cat:'Throughput',name:'Throughput DL da célula',kind:'ratio',unit:'Mbps',mult:1000,hb:true,tech:['5G'],std:1,num:c=>c['N.ThpVol.DL.Cell'],den:c=>c['N.ThpTime.DL.Cell']},
+ {id:'nr_thc_ul',sh:'Thp cél. UL',cat:'Throughput',name:'Throughput UL da célula',kind:'ratio',unit:'Mbps',mult:1000,hb:true,tech:['5G'],std:0,num:c=>c['N.ThpVol.UL.Cell'],den:c=>c['N.ThpTime.UL.Cell']},
+ {id:'nr_ra_c',sh:'RA contenção',cat:'Acessibilidade',name:'Acesso aleatório por contenção completo',kind:'ratio',unit:'%',mult:100,hb:true,tech:['5G'],std:1,num:c=>c['N.RA.Contention.Resolution.Succ'],den:c=>c['N.RA.Contention.Att']},
+ {id:'nr_ra_d',sh:'RA dedicado',cat:'Acessibilidade',name:'Acesso aleatório dedicado completo',kind:'ratio',unit:'%',mult:100,hb:true,tech:['5G'],std:1,num:c=>c['N.RA.Dedicated.Msg3'],den:c=>c['N.RA.Dedicated.Att']},
+ {id:'nr_add',sh:'Adição 5G',cat:'NSA / SCG',name:'Sucesso de adição da perna 5G',kind:'ratio',unit:'%',mult:100,hb:true,tech:['5G'],std:1,num:c=>c[NSA+'SgNB.Add.Succ'],den:c=>c[NSA+'SgNB.Add.Att']},
+ {id:'nr_drop',sh:'Queda 5G',cat:'NSA / SCG',name:'Queda da perna 5G disparada pelo gNodeB',kind:'ratio',unit:'%',mult:100,hb:false,tech:['5G'],std:1,num:c=>c[NSA+'SgNB.AbnormRel'],den:c=>c[NSA+'SgNB.Rel']},
+ {id:'nr_dropt',sh:'Queda 5G total',cat:'NSA / SCG',name:'Queda da perna 5G, total (4G ou 5G)',kind:'ratio',unit:'%',mult:100,hb:false,tech:['5G'],std:1,num:c=>{const x=DIF(c,NSA+'SgNB.Rel',NSA+'SgNB.Rel.SgNBTrigger',NSA+'SgNB.Rel.MeNBTrigger.NormalRel'),a=c[NSA+'SgNB.AbnormRel'];return x===undefined||a===undefined?undefined:x+a},den:c=>c[NSA+'SgNB.Rel']},
+ {id:'nr_psi',sh:'PSCell entre',cat:'NSA / SCG',name:'Troca de PSCell entre gNodeBs',kind:'ratio',unit:'%',mult:100,hb:true,tech:['5G'],std:1,num:c=>c[NSA+'InterSgNB.PSCell.Change.Succ'],den:c=>c[NSA+'InterSgNB.PSCell.Change.Att']},
+ {id:'nr_psa',sh:'PSCell mesmo',cat:'NSA / SCG',name:'Troca de PSCell no mesmo gNodeB',kind:'ratio',unit:'%',mult:100,hb:true,tech:['5G'],std:0,num:c=>c[NSA+'IntraSgNB.PSCell.Change.Succ'],den:c=>c[NSA+'IntraSgNB.PSCell.Change.Att']},
+ {id:'nr_afr',sh:'Falha rádio',cat:'NSA / SCG',name:'Falha de adição por rádio',kind:'ratio',unit:'%',mult:100,hb:false,tech:['5G'],std:0,num:c=>c[NSA+'SgNB.Add.Fail.Radio'],den:c=>c[NSA+'SgNB.Add.Att']},
+ {id:'nr_aft',sh:'Falha transp.',cat:'NSA / SCG',name:'Falha de adição por transporte',kind:'ratio',unit:'%',mult:100,hb:false,tech:['5G'],std:0,num:c=>c[NSA+'SgNB.Add.Fail.TNL'],den:c=>c[NSA+'SgNB.Add.Att']},
+ {id:'nr_afl',sh:'Falha licença',cat:'NSA / SCG',name:'Falha de adição por licença',kind:'ratio',unit:'%',mult:100,hb:false,tech:['5G'],std:0,num:c=>c[NSA+'SgNB.Add.Fail.Radio.License'],den:c=>c[NSA+'SgNB.Add.Att']},
+ {id:'nr_x2',sh:'Lib. X2',cat:'NSA / SCG',name:'Liberações por queda de X2',kind:'sum',unit:'qtd',hb:false,tech:['5G'],std:0,num:c=>c[NSA+'SgNB.Rel.X2SctpFault']},
+ {id:'nr_unsa',sh:'Usuários NSA',cat:'NSA / SCG',name:'Usuários NSA médios',kind:'level',unit:'usuários',tech:['5G'],std:0,num:c=>c['N.User.NsaDc.PSCell.Avg']},
+ {id:'nr_ta1',sh:'Até 546 m',cat:'Distância',name:'Acessos até 546 m do site',kind:'ratio',unit:'%',mult:100,hb:null,tech:['5G'],std:1,num:c=>SUM(c,TA5.slice(0,4)),den:c=>SUM(c,TA5)},
+ {id:'nr_ta2',sh:'Além 1 km',cat:'Distância',name:'Acessos além de 1.014 m do site',kind:'ratio',unit:'%',mult:100,hb:false,tech:['5G'],std:0,num:c=>SUM(c,TA5.slice(5)),den:c=>SUM(c,TA5)},
+ {id:'nr_rrc',sh:'RRC SA',cat:'5G SA',name:'Sucesso de RRC (SA)',kind:'ratio',unit:'%',mult:100,hb:true,tech:['5G'],std:0,num:c=>c['N.RRC.SetupReq.Succ'],den:c=>c['N.RRC.SetupReq.Att']},
+ {id:'nr_ng',sh:'Sinaliz. NG',cat:'5G SA',name:'Sucesso de sinalização NG (SA)',kind:'ratio',unit:'%',mult:100,hb:true,tech:['5G'],std:0,num:c=>c['N.NGSig.ConnEst.Succ'],den:c=>c['N.NGSig.ConnEst.Att']},
+ {id:'nr_qos',sh:'QoS Flow',cat:'5G SA',name:'Sucesso de QoS Flow (SA)',kind:'ratio',unit:'%',mult:100,hb:true,tech:['5G'],std:0,num:c=>c['N.QosFlow.Est.Succ'],den:c=>DIF(c,'N.QosFlow.Est.Att','N.QosFlow.Est.Att.EPSFB','N.QosFlow.Est.Att.EmcFB')},
+ {id:'nr_qdr',sh:'Queda SA',cat:'5G SA',name:'Queda de serviço (SA)',kind:'ratio',unit:'%',mult:100,hb:false,tech:['5G'],std:0,num:c=>c['N.QosFlow.AbnormRel'],den:c=>SUM(c,['N.QosFlow.AbnormRel','N.QosFlow.NormRel'])},
+ {id:'nr_n2e',sh:'HO 5G→4G',cat:'5G SA',name:'Sucesso de handover 5G para 4G (SA)',kind:'ratio',unit:'%',mult:100,hb:true,tech:['5G'],std:0,num:c=>c['N.HO.InterRAT.N2E.ExecSuccOut'],den:c=>c['N.HO.InterRAT.N2E.ExecAttOut']},
  {id:'thp_dlc',cat:'Throughput',name:'Throughput DL médio (c/ último TTI)',kind:'ratio',unit:'Mbps',mult:1/1000,hb:true,tech:['4G'],std:0,num:c=>c['L.Thrp.Time.DL.PLMN']===undefined?undefined:c['L.Thrp.bits.DL.PLMN'],den:c=>c['L.Thrp.Time.DL.PLMN']},
  {id:'thp_ulc',cat:'Throughput',name:'Throughput UL médio',kind:'ratio',unit:'Mbps',mult:1/1000,hb:true,tech:['4G'],std:0,num:c=>c['L.Thrp.Time.UL.PLMN']===undefined?undefined:c['L.Thrp.bits.UL.PLMN'],den:c=>c['L.Thrp.Time.UL.PLMN']},
  {id:'erab_sr',cat:'Acessibilidade',name:'E-RAB Setup Success Rate',kind:'ratio',unit:'%',mult:100,hb:true,tech:['4G'],std:1,num:c=>c['L.E-RAB.SuccEst.PLMN'],den:c=>c['L.E-RAB.AttEst.PLMN']},
@@ -230,7 +265,8 @@ const KPIS=[
  {id:'ho_inter',cat:'Mobilidade',name:'HO SR interfrequência',kind:'ratio',unit:'%',mult:100,hb:true,tech:['4G'],std:1,num:c=>SUM(c,[HO_S[1],HO_S[3]]),den:c=>SUM(c,[HO_A[1],HO_A[3]])},
  {id:'ho_att',cat:'Mobilidade',name:'HO tentativas',kind:'sum',unit:'tent.',tech:['4G'],std:0,num:c=>SUM(c,HO_A)},
  {id:'usr_avg',cat:'Usuários',sh:'Usuários',name:'Usuários médios',kind:'level',unit:'usuários',tech:['4G','5G'],std:1,num:c=>c['L.Traffic.User.Avg.PLMN']??c['N.User.RRCConn.Avg']},
- {id:'usr_max',cat:'Usuários',name:'Usuários máximos (pico)',kind:'max',unit:'usuários',tech:['4G'],std:1,num:c=>c['L.Traffic.User.Max.PLMN']},
+ {id:'usr_max',cat:'Usuários',name:'Usuários máximos (pico)',kind:'max',unit:'usuários',tech:['4G','5G'],std:1,num:c=>c['L.Traffic.User.Max.PLMN']??c['N.User.RRCConn.Max']},
+ {id:'nr_uact',sh:'Usuários ativos',cat:'Usuários',name:'Usuários 5G ativos',kind:'level',unit:'usuários',tech:['5G'],std:1,num:c=>c['N.User.RRCConn.Active.Avg']},
  {id:'usr_lte',cat:'Usuários',name:'LTE-Avg Users in a Cell PLMN',kind:'level',unit:'usuários',tech:['4G'],std:0,num:c=>c['LTE-Avg Users in a Cell PLMN']},
  {id:'usr_hsdpa',cat:'Usuários',name:'Usuários HSDPA (KEA_HSDPA_USER)',kind:'level',unit:'usuários',tech:['3G'],std:1,num:c=>c['KEA_HSDPA_USER']},
  {id:'csfb_att',cat:'Voz / CSFB',name:'CSFB tentativas (PrepAtt)',kind:'sum',unit:'tent.',tech:['4G'],std:1,num:c=>c['L.CSFB.PrepAtt.PLMN']},
@@ -238,7 +274,8 @@ const KPIS=[
  {id:'cs_erl',cat:'Voz / CSFB',name:'Tráfego CS (Erlang equiv.)',kind:'level',unit:'Erl',tech:['3G'],std:1,num:c=>c['VS.CSLoad.Erlang.Equiv']},
  {id:'amr',cat:'Voz / CSFB',name:'Tráfego de voz AMR',kind:'level',unit:'Erl',tech:['3G'],std:1,num:c=>c['KPI.Traffic.AMR']}
 ];
-const USED=new Set([...DUR,ULT,'L.Thrp.bits.UE.UL.LastTTI','L.ChMeas.PRB.DL.Used.Avg','L.ChMeas.PRB.DL.Avail','L.ChMeas.PRB.UL.Used.Avg','L.ChMeas.PRB.UL.Avail','L.UL.Interference.Avg','L.RRC.ConnReq.Succ','L.RRC.ConnReq.Att','NR.bytes.DL','NR.bytes.UL','N.ThpVol.DL','N.ThpVol.UL','N.User.RRCConn.Avg','L.Thrp.bits.DL.PLMN','L.Thrp.bits.UL.PLMN','VS.PSLoad.DLThruput.MOCN','VS.PSLoad.ULThruput.MOCN','KPI.Traffic.HSDPA','KPI.Traffic.HSUPA','L.Thrp.bits.DL.LastTTI.PLMN','L.Thrp.Time.DL.RmvLastTTI.PLMN','L.Thrp.bits.UE.UL.SmallPkt.PLMN','L.Thrp.Time.UE.UL.RmvSmallPkt.PLMN','L.Thrp.Time.DL.PLMN','L.Thrp.Time.UL.PLMN','L.E-RAB.SuccEst.PLMN','L.E-RAB.AttEst.PLMN','L.E-RAB.AbnormRel.PLMN','L.E-RAB.NormRel.PLMN',...HO_A,...HO_S,'L.Traffic.User.Avg.PLMN','L.Traffic.User.Max.PLMN','LTE-Avg Users in a Cell PLMN','KEA_HSDPA_USER','L.CSFB.PrepAtt.PLMN','L.CSFB.E2W+E2G.PLMN','VS.CSLoad.Erlang.Equiv','KPI.Traffic.AMR']);
+const USED=new Set([...CQ,...TA5,...['DL','UL'].flatMap(d=>[...TBS(d,'TB'),...TBS(d,'ErrTB.Ibler')]),...['DL','UL'].flatMap(d=>[`N.PRB.${d}.Used.Avg`,`N.PRB.${d}.Avail.Avg`,`N.ThpVol.${d}.Cell`,`N.ThpTime.${d}.Cell`]),
+  'N.CCE.Used.Avg','N.CCE.Avail.Avg','N.UL.NI.Avg','N.ChMeas.MIMO.DL.Pair.Layer.Avg','N.ThpVol.DL.LastSlot','N.ThpTime.DL.RmvLastSlot','N.ThpVol.UE.UL.SmallPkt','N.ThpTime.UE.UL.RmvSmallPkt','N.User.RRCConn.Active.Avg','N.User.RRCConn.Max','N.User.NsaDc.PSCell.Avg','N.RA.Contention.Att','N.RA.Contention.Resolution.Succ','N.RA.Dedicated.Att','N.RA.Dedicated.Msg3',...DUR,ULT,'L.Thrp.bits.UE.UL.LastTTI','L.ChMeas.PRB.DL.Used.Avg','L.ChMeas.PRB.DL.Avail','L.ChMeas.PRB.UL.Used.Avg','L.ChMeas.PRB.UL.Avail','L.UL.Interference.Avg','L.RRC.ConnReq.Succ','L.RRC.ConnReq.Att','NR.bytes.DL','NR.bytes.UL','N.ThpVol.DL','N.ThpVol.UL','N.User.RRCConn.Avg','L.Thrp.bits.DL.PLMN','L.Thrp.bits.UL.PLMN','VS.PSLoad.DLThruput.MOCN','VS.PSLoad.ULThruput.MOCN','KPI.Traffic.HSDPA','KPI.Traffic.HSUPA','L.Thrp.bits.DL.LastTTI.PLMN','L.Thrp.Time.DL.RmvLastTTI.PLMN','L.Thrp.bits.UE.UL.SmallPkt.PLMN','L.Thrp.Time.UE.UL.RmvSmallPkt.PLMN','L.Thrp.Time.DL.PLMN','L.Thrp.Time.UL.PLMN','L.E-RAB.SuccEst.PLMN','L.E-RAB.AttEst.PLMN','L.E-RAB.AbnormRel.PLMN','L.E-RAB.NormRel.PLMN',...HO_A,...HO_S,'L.Traffic.User.Avg.PLMN','L.Traffic.User.Max.PLMN','LTE-Avg Users in a Cell PLMN','KEA_HSDPA_USER','L.CSFB.PrepAtt.PLMN','L.CSFB.E2W+E2G.PLMN','VS.CSLoad.Erlang.Equiv','KPI.Traffic.AMR']);
 /* nome curto (tabela) */
 const SH={vol_tot:'Volume',vol_dl:'Vol. DL',vol_ul:'Vol. UL',thp_dl:'Thp DL',thp_ul:'Thp UL',erab_sr:'E-RAB SR',erab_att:'E-RAB tent.',erab_drop:'E-RAB drop',ho_sr:'HO SR',ho_intra:'HO intra',ho_inter:'HO inter',usr_max:'Usuários máx.',csfb_att:'CSFB tent.',csfb_e2w:'CSFB E2W+E2G'};
 /* tecnologias do KPI para rótulo: na visão por célula, só as presentes */
