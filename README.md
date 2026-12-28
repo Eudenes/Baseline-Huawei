@@ -595,7 +595,7 @@ O RAN Sharing (seções 1–7) passa a usar os MMEs do grupo e os SCTPHOST/UPHOS
 
 A aba aceita qualquer resultado de KPI em CSV do MAE/U2020/PRS (cabeçalho com `Start Time`) e escolhe o tipo sozinha (dá para trocar em **Tipo de relatório**):
 - **TIM × VIVO**: arquivos com `CnOperator` (4G) ou contadores `.PLMNx` (3G). Igual ao de antes.
-- **Por célula**: os demais (2G/3G/4G/5G, 15 ou 60 min, ou só por NE). Blocos: Resumo, Destaques, Scorecard, Grade, Mapa de calor célula × hora,
+- **Por célula**: os demais (2G/3G/4G/5G, 15 ou 60 min, ou só por NE). Blocos: Resumo, Destaques, Scorecard, Grade, Mapas de calor (vários KPIs × hora),
   Ranking, Explorador, Painéis e Tabela. Vários arquivos das mesmas células se juntam por célula + hora.
 
 Contas: throughput DL = (`L.Thrp.bits.DL` − `LastTTI`) ÷ `L.Thrp.Time.DL.RmvLastTTI`; UL = (`L.Thrp.bits.UL` − `L.Thrp.bits.UE.UL.LastTTI`) ÷
@@ -603,6 +603,9 @@ Contas: throughput DL = (`L.Thrp.bits.DL` − `LastTTI`) ÷ `L.Thrp.Time.DL.RmvL
 Contador sem fórmula conhecida aparece em **Contadores**: média para taxas/médias, pico para máximos, soma para o resto.
 Hora sem nenhum registro aparece como "sem dados" (a linha não liga os pontos). **Marco da atividade › Manual** compara antes × depois.
 Banda pelo nome da célula (`4G-SITE-26-1A` → 2600 MHz).
+
+**Mapas de calor (v8.59):** em **KPIs** marque até 6; cada um vira um mapa, com as mesmas linhas e horas (o mouse destaca a mesma linha e hora em todos).
+**Linhas por** célula, site × banda, banda ou site; **Disposição** um embaixo do outro ou lado a lado. No PDF, cada mapa é um bloco; Copiar/PNG junta todos numa imagem.
 
 ## Copiar painel para e-mail (aba Relatórios de KPIs)
 

@@ -52,6 +52,10 @@ select,input[type=datetime-local],input[type=text]{width:100%;padding:5px 7px;bo
 .card .bar label{font-size:11px;color:var(--mut);display:flex;gap:4px;align-items:center}
 .card .opts{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 6px}
 .card .opts select{width:auto;max-width:280px}
+.card .opts details.kp{position:relative;font-size:12px}.card .opts details.kp summary{cursor:pointer;list-style:none;border:1px solid #cfd5e1;border-radius:6px;padding:4px 10px;background:#fff;font-weight:600}
+.card .opts details.kp summary::after{content:' ▾'}.card .opts details.kp>div{position:absolute;z-index:30;top:100%;left:0;margin-top:4px;background:#fff;border:1px solid #cfd5e1;border-radius:8px;box-shadow:0 8px 24px rgba(20,26,43,.18);padding:8px 12px;max-height:340px;overflow:auto;min-width:300px}
+.card .opts details.kp b{display:block;margin:6px 0 2px;color:#6b7385;font-size:11px}.card .opts details.kp label{display:flex;gap:6px;align-items:center;padding:2px 0;white-space:nowrap}.card .opts details.kp input{width:auto;margin:0}
+.heats{display:grid;gap:10px}.heats.h2{grid-template-columns:1fr 1fr}
 .empty{padding:60px;text-align:center;color:var(--mut);background:#fff;border-radius:10px;border:1px solid var(--line)}
 .empty b{color:var(--ink)}
 .note{padding:28px;text-align:center;color:var(--mut)}
@@ -240,12 +244,12 @@ const S={files:[],rec:[],view:'auto',mode:'op',per:60,techs:new Set(),units:{},t
   gran:'h',unit:'GB',actMode:'auto',actMan:null,from:null,to:null,sel:{},kSel:new Set(),
   logo:null,autoMode:new Map(),ovMode:{},
   opt:{score:{},grid:{by:'op',cols:3},exp:{k:'vol_tot',grp:'op',mode:'auto',pct:false,dual:'auto'},dist:{base:'post',sort:'mode',tech:'all'},sm:{k:'vol_tot',panel:'site',shared:false,cols:3},tbl:{k:'vol_tot',dim:'cell'},
-    g_alert:{lim:2},g_score:{by:'site'},g_grid:{by:'site',cols:3},g_heat:{k:'thp_dl',ord:'name',n:60},g_rank:{k:'thp_dl',ord:'worst',n:15,col:'band'},g_exp:{k:'vol_tot',grp:'band',mode:'auto',pct:false},g_sm:{k:'thp_dl',panel:'band',ser:'site',shared:false,cols:3},g_tbl:{dim:'cell',per:'all'}},
+    g_alert:{lim:2},g_score:{by:'site'},g_grid:{by:'site',cols:3},g_heat:{ks:null,by:'cell',lay:'v',ord:'name',n:60},g_rank:{k:'thp_dl',ord:'worst',n:15,col:'band'},g_exp:{k:'vol_tot',grp:'band',mode:'auto',pct:false},g_sm:{k:'thp_dl',panel:'band',ser:'site',shared:false,cols:3},g_tbl:{dim:'cell',per:'all'}},
   pick:{kpi:true,alert:true,heat:true,score:true,grid:true,exp:true,dist:true,sm:true,tbl:false},
   order:null,hide:new Set(),kPref:null,kKnown:null,pdfOr:'L'};
 /* ================= BLOCOS + CONFIGURAÇÃO SALVA ================= */
 const GEN=()=>S.mode==='gen';
-const BLKG={kpi:'Resumo',alert:'Destaques do período',score:'Scorecard de KPIs',grid:'Grade de KPIs (evolução)',heat:'Mapa de calor célula × hora',dist:'Ranking de células',exp:'Explorador de KPI',sm:'Painéis comparativos',tbl:'Tabela-resumo'};
+const BLKG={kpi:'Resumo',alert:'Destaques do período',score:'Scorecard de KPIs',grid:'Grade de KPIs (evolução)',heat:'Mapas de calor (vários KPIs × hora)',dist:'Ranking de células',exp:'Explorador de KPI',sm:'Painéis comparativos',tbl:'Tabela-resumo'};
 const avb=id=>GEN()||BLKO[id]!==undefined; // bloco existe neste tipo de relatório?
 const BLKO={kpi:'Resumo',score:'Scorecard de KPIs',grid:'Grade de KPIs (evolução)',dist:'Distribuição TIM × VIVO por célula',exp:'Explorador de KPI',sm:'Painéis comparativos',tbl:'Tabela-resumo'};
 const BLK=BLKG;
@@ -652,7 +656,10 @@ function gAlerts(rows,times,lim){const A=[];const cells=new Map();rows.forEach(r
     A.push({lvl:'info',title:`5 células levam ${fmtV(s5,0)}% do volume`,text:L.slice(0,5).map(x=>`${x.r.cell} (${fmtV(x.v)} ${S.unit})`).join(' · ')+`. Total: ${fmtV(t)} ${S.unit}.`})}}
   return A}
 
-/* ---------- Mapa de calor célula × hora ---------- */
+/* KPIs dos mapas de calor: os marcados; sem escolha, acessibilidade + tráfego + throughput (sem acessibilidade no arquivo, PRB DL) */
+const HEAT_MAX=6;
+function heatKs(o){let L=(o.ks||[]).map(kById).filter(Boolean);if(!L.length)L=[kById('rrc_sr')||kById('erab_sr')||kById('prb_dl'),kById('vol_tot'),kById('thp_dl')].filter(Boolean);return L.length?L:[kOr('')].filter(Boolean)}
+/* ---------- Mapa de calor linha × hora (um KPI) ---------- */
 function drawHeat(host,o){const W=o.W,k=o.k,mL=Math.min(230,20+Math.max(...o.rows.map(x=>x.name.length))*6.3),mT=84,rh=o.rows.length>60?14:18,H=mT+o.rows.length*rh+16;const s=svgRoot(host,W,H);head(s,W,o.title,o.sub);
   const n=o.times.length,cw=(W-mL-14)/n;const vs=o.rows.flatMap(x=>x.values).filter(v=>v!=null).sort((a,b)=>a-b);if(!vs.length)return s;const q=p=>vs[Math.min(vs.length-1,Math.floor(p*vs.length))];
   let lo=q(.03),hi=q(.97);if(hi<=lo){lo=vs[0];hi=vs[vs.length-1]}const lg=lo>0&&hi/lo>15,f=v=>hi<=lo?.5:lg?(Math.log(Math.max(v,lo))-Math.log(lo))/(Math.log(hi)-Math.log(lo)):(v-lo)/(hi-lo);
@@ -664,7 +671,10 @@ function drawHeat(host,o){const W=o.W,k=o.k,mL=Math.min(230,20+Math.max(...o.row
   const showV=cw>=38&&rh>=16;let lastG=null;
   o.rows.forEach((x,j)=>{const y=mT+j*rh;if(o.sep&&lastG!=null&&x.g!==lastG)E('line',{x1:12,x2:W-14,y1:y,y2:y,stroke:'#4a5163','stroke-width':1},s);lastG=x.g;T(s,mL-8,y+rh*.7,x.name,{'font-size':rh>15?10.5:9.5,'text-anchor':'end'});
     x.values.forEach((v,i)=>{const z=v==null?0:F(v);E('rect',{x:mL+i*cw+.5,y:y+1,width:Math.max(1,cw-1.5),height:rh-2,rx:2,fill:v==null?'#eef0f4':rampC(R,z),'data-r':j,'data-i':i},s);if(showV&&v!=null){const u=T(s,mL+(i+.5)*cw,y+rh*.7,fmtK(k,v),{'font-size':9,'text-anchor':'middle',fill:z>.52?'#fff':'#1d2330'});u.setAttribute('pointer-events','none')}})});
-  s.addEventListener('mousemove',e=>{const t=e.target;if(!t.dataset||t.dataset.r===undefined){tip();return}const x=o.rows[+t.dataset.r],v=x.values[+t.dataset.i];tip(`<b>${esc(x.name)}</b><br>${fmtD(o.times[+t.dataset.i])}<br>${esc(k.name)}: <b>${v==null?'sem dados':fmtK(k,v)+' '+unitK(k)}</b>`,e)});s.addEventListener('mouseleave',()=>tip());return s}
+  const hv={fill:'none',stroke:'#141a2b','stroke-width':1.5,'pointer-events':'none','data-ov':1,visibility:'hidden'},hc=E('rect',Object.assign({y:mT,width:cw,height:o.rows.length*rh},hv),s),hr=E('rect',Object.assign({x:mL,width:W-mL-14,height:rh},hv),s);
+  s._hl=(j,i)=>{const v=j==null?'hidden':'visible';hc.setAttribute('visibility',v);hr.setAttribute('visibility',v);if(j!=null){hc.setAttribute('x',mL+i*cw);hr.setAttribute('y',mT+j*rh)}};
+  const HL=(j,i)=>(o.peers||[s]).forEach(x=>x._hl(j,i));
+  s.addEventListener('mousemove',e=>{const t=e.target;if(!t.dataset||t.dataset.r===undefined){tip();HL();return}HL(+t.dataset.r,+t.dataset.i);const x=o.rows[+t.dataset.r],v=x.values[+t.dataset.i];tip(`<b>${esc(x.name)}</b><br>${fmtD(o.times[+t.dataset.i])}<br>${esc(k.name)}: <b>${v==null?'sem dados':fmtK(k,v)+' '+unitK(k)}</b>`,e)});s.addEventListener('mouseleave',()=>{tip();HL()});if(o.peers)o.peers.push(s);return s}
 
 /* ---------- Ranking (barras horizontais) ---------- */
 function drawRank(host,o){const W=o.W,k=o.k,it=o.items,rh=20,mL=Math.min(230,20+Math.max(...it.map(x=>x.name.length))*6.5),mR=190,mT=80,H=mT+it.length*rh+14;const s=svgRoot(host,W,H);head(s,W,o.title,o.sub);
@@ -706,11 +716,19 @@ function _drawGen(rows,times,A){const sub=scopeTxt(rows),hasA=A!=null&&A>S.from&
   if(on('grid')){const o=S.opt.g_grid;const c=card('grid','Grade de KPIs (evolução)',true,sel('g_grid','by','Séries por',gd('all','site','band','siteband','tech'),o.by)+sel('g_grid','cols','Colunas',{2:'2',3:'3',4:'4'},o.cols));bindOpts(c,'g_grid');
     if(!kList.length)c.querySelector('.host').innerHTML=noK;else multi(c,+o.cols,kList.map(k=>{const{ser}=gSeries(rows,k,o.by,times);return{ser,o:TS(k,ser,{title:k.name,sub:unitK(k)+(S.manyT?' · '+tl(k):'')})}}),'Evolução dos KPIs'+(o.by==='all'?'':' por '+GDIM[o.by].toLowerCase()),sub,o.by!=='all',hasA)}
 
-  /* 5. Mapa de calor */
-  if(on('heat')){const o=S.opt.g_heat;const k=kOr(o.k);const c=card('heat','Mapa de calor célula × hora',true,sel('g_heat','k','KPI',kOpts(),k.id)+sel('g_heat','ord','Ordem',{name:'Site e célula',worst:k.hb!=null?'Pior primeiro':'Maior primeiro'},o.ord)+sel('g_heat','n','Células',{20:'20',60:'60',0:'todas'},o.n));bindOpts(c,'g_heat');
-    const m=seriesK(rows,k,'cell',times),by=new Map();rows.forEach(r=>{if(!by.has(r.cell))by.set(r.cell,[]);by.get(r.cell).push(r)});let L=[...m.entries()].map(([name,values])=>{const r=by.get(name)[0];return{name,values,g:dimOf(r,'siteband'),v:aggK(by.get(name),k)??0}});const tot=L.length;
-    L.sort(o.ord==='worst'?worst(k):(a,b)=>a.g.localeCompare(b.g)||a.name.localeCompare(b.name));if(+o.n)L=L.slice(0,+o.n);
-    if(L.length)drawHeat(c.querySelector('.host'),{W:hostW(c),title:`${k.name} por célula e ${S.gran==='h'?'hora':'dia'} (${unitK(k)||'qtd'})`,sub:sub+(L.length<tot?` · mostrando ${L.length} de ${tot} células`:''),rows:L,times,k,sep:o.ord!=='worst'});else c.querySelector('.host').innerHTML='<div class="note">Sem dados para o KPI.</div>'}
+  /* 5. Mapas de calor: um por KPI marcado, todos com as mesmas linhas (na mesma ordem) e o mesmo eixo de horas */
+  if(on('heat')){const o=S.opt.g_heat;let ks=heatKs(o);const k0=ks[0],nm=GDIM[o.by].toLowerCase();
+    const pick=`<details class="kp"${S.heatOpen?' open':''}><summary>KPIs (${ks.length})</summary><div><span class="hint">Marque até ${HEAT_MAX}. O 1º marcado define “Pior primeiro”.</span>${CATS.map(cat=>{const L=K.filter(k=>k.cat===cat);return L.length?`<b>${esc(cat)}</b>`+L.map(k=>`<label><input type="checkbox" data-hk="${esc(k.id)}" ${ks.includes(k)?'checked':''}> ${esc(k.name)}</label>`).join(''):''}).join('')}</div></details>`;
+    const c=card('heat','Mapas de calor (vários KPIs × hora)',true,pick+sel('g_heat','by','Linhas por',gd('cell','siteband','band','site'),o.by)+sel('g_heat','lay','Disposição',{v:'Um embaixo do outro',h:'Lado a lado'},o.lay)+sel('g_heat','ord','Ordem',{name:'Site e nome',worst:k0&&k0.hb!=null?'Pior primeiro':'Maior primeiro'},o.ord)+sel('g_heat','n','Mostrar',{20:'20 linhas',60:'60 linhas',0:'todas'},o.n));bindOpts(c,'g_heat');
+    const dt=c.querySelector('details.kp');dt.ontoggle=()=>{S.heatOpen=dt.open};
+    dt.querySelectorAll('[data-hk]').forEach(x=>x.onchange=()=>{let L=ks.map(k=>k.id);if(x.checked){if(L.length>=HEAT_MAX){x.checked=false;toast(`Máximo de ${HEAT_MAX} mapas`);return}L.push(x.dataset.hk)}else L=L.filter(i=>i!==x.dataset.hk);if(!L.length){x.checked=true;toast('Deixe pelo menos 1 KPI');return}o.ks=L;render()});
+    const by=new Map();rows.forEach(r=>{const g=dimOf(r,o.by);if(!by.has(g))by.set(g,[]);by.get(g).push(r)});
+    let L=k0?[...by.entries()].map(([name,R])=>({name,g:o.by==='cell'?dimOf(R[0],'siteband'):o.by==='siteband'?dimOf(R[0],'site'):'',v:aggK(R,k0)})):[];const tot=L.length;
+    L.sort((a,b)=>o.ord==='worst'?(a.v==null)-(b.v==null)||worst(k0)(a,b):a.g.localeCompare(b.g)||a.name.localeCompare(b.name));if(+o.n)L=L.slice(0,+o.n);
+    const host=c.querySelector('.host');
+    if(!L.length)host.innerHTML='<div class="note">Sem dados para os KPIs marcados.</div>';else{const two=o.lay==='h'&&ks.length>1,W=hostW(c),peers=[];host.innerHTML=`<div class="heats${two?' h2':''}"></div>`;
+      ks.forEach(k=>{const d=document.createElement('div');host.firstChild.appendChild(d);const m=seriesK(rows,k,o.by,times);
+        const s=drawHeat(d,{W:two?Math.floor((W-10)/2):W,title:`${k.name} por ${nm} e ${S.gran==='h'?'hora':'dia'} (${unitK(k)||'qtd'})`,sub:sub+(L.length<tot?` · mostrando ${L.length} de ${tot}`:''),rows:L.map(x=>({name:x.name,g:x.g,values:m.get(x.name)||times.map(()=>null)})),times,k,sep:o.ord!=='worst',peers});if(!s._hl)s._hl=()=>{}})}}
 
   /* 6. Ranking */
   if(on('dist')){const o=S.opt.g_rank;const k=kOr(o.k);const c=card('dist','Ranking de células',true,sel('g_rank','k','KPI',kOpts(),k.id)+sel('g_rank','ord','Ordem',{worst:k.hb!=null?'Piores':'Maiores',best:k.hb!=null?'Melhores':'Menores'},o.ord)+sel('g_rank','n','Mostrar',{10:'10',15:'15',30:'30',0:'todas'},o.n)+sel('g_rank','col','Cor por',gd('band','site','tech'),o.col));bindOpts(c,'g_rank');
@@ -749,7 +767,7 @@ function card(id,ttl,full,optsHTML){const c=document.createElement('div');c.clas
   c.innerHTML=`<div class="bar"><span class="drag" title="Arraste para mudar a ordem">⠿</span><span class="ttl">${ttl}</span><button class="btn sm" type="button" data-up title="Mover para cima">▲</button><button class="btn sm" type="button" data-dn title="Mover para baixo">▼</button><label><input type="checkbox" ${S.pick[id]?'checked':''}> Painel</label><button class="btn sm" type="button" data-c>📋 Copiar</button><button class="btn sm" type="button" data-d>⬇ PNG</button><button class="btn sm" type="button" data-p>📄 PDF</button></div>${optsHTML?`<div class="opts">${optsHTML}</div>`:''}<div class="host"></div>`;
   c.querySelector('.bar input[type=checkbox]').onchange=e=>{S.pick[id]=e.target.checked;saveCfg()};
   c.querySelector('[data-up]').onclick=()=>moveBlock(id,-1,true);c.querySelector('[data-dn]').onclick=()=>moveBlock(id,1,true);
-  c.querySelector('[data-p]').onclick=async()=>{const cv=await cardCanvas(c);if(cv)makePDF([cv],id)};
+  c.querySelector('[data-p]').onclick=async()=>{const L=await cardCanvases(c);if(L.length)makePDF(L,id)};
   c.querySelector('[data-c]').onclick=async()=>copyCanvas(await cardCanvas(c));
   c.querySelector('[data-d]').onclick=async()=>dl(await cardCanvas(c),id);
   $('grid').appendChild(c);return c}
@@ -894,7 +912,10 @@ async function tableCanvas(tb,W){if(tb.bad)W=Math.max(W,360+tb.hd.length*120);co
     r.forEach((t,i)=>{g.font=(hd?'700 ':'')+'11px Segoe UI, Arial';g.fillStyle=tb.bad?(!hd&&i>1&&bad[i-2]?'#b42318':'#1d2330'):!hd&&i===n-1?(t==='SEM TRÁFEGO VIVO'?'#b42318':t==='Dedicada TIM'?'#1f4fc1':t==='Dedicada VIVO'?'#660099':t==='MOCN OK'?'#1b7a3d':'#6b7385'):'#1d2330';
       g.textAlign=i<2?'left':'right';g.fillText(String(t),i<2?x+4:x+cw[i]-6,y);x+=cw[i]});g.textAlign='left';g.strokeStyle='#e3e7ef';g.beginPath();g.moveTo(12,y+6);g.lineTo(W-12,y+6);g.stroke()};
   draw(tb.hd,64,true);tb.data.forEach((r,i)=>draw(r,64+rh*(i+1),false,tb.bad?tb.bad[i]:r[n-1]==='SEM TRÁFEGO VIVO'));return cv}
-async function cardCanvas(c){if(c._tbl)return tableCanvas(c._tbl,1200);const svg=c.querySelector('.host svg');if(!svg){toast('Nada para copiar');return null}const W=+svg.getAttribute('width'),H=+svg.getAttribute('height'),sc=2;const im=await svgImg(svg);
+/* card com vários gráficos (mapas de calor): uma imagem por gráfico no PDF, todas empilhadas em Copiar/PNG */
+async function cardCanvases(c){if(c._tbl)return[await tableCanvas(c._tbl,1200)];const L=[...c.querySelectorAll('.host svg')];if(!L.length){toast('Nada para copiar');return[]}const o=[];for(const x of L)o.push(await svgCanvas(x));return o}
+async function cardCanvas(c){const L=await cardCanvases(c);if(L.length<2)return L[0]||null;const cv=document.createElement('canvas');cv.width=Math.max(...L.map(x=>x.width));cv.height=L.reduce((a,x)=>a+x.height,0);const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);let y=0;L.forEach(x=>{g.drawImage(x,0,y);y+=x.height});return cv}
+async function svgCanvas(svg){const W=+svg.getAttribute('width'),H=+svg.getAttribute('height'),sc=2;const im=await svgImg(svg);
   const cv=document.createElement('canvas');cv.width=W*sc;cv.height=H*sc;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height);return cv}
 async function panelCanvas(){const cards=[...document.querySelectorAll('#grid .card')].filter(c=>S.pick[c.dataset.id]);if(!cards.length){toast('Marque “Painel” em pelo menos um gráfico');return null}
   const cvs=[];for(const c of cards){const cv=await cardCanvas(c);if(cv)cvs.push(cv)}if(!cvs.length)return null;const sc=2,W=Math.max(...cvs.map(c=>c.width)),gap=16*sc,hdr=46*sc;
@@ -948,7 +969,7 @@ async function makePDF(cvs,name){cvs=cvs.filter(Boolean);if(!cvs.length){toast('
   a.download=`${GEN()?'KPIs':'RANSharing'}_${name}_${new Date().toISOString().slice(0,16).replace(/[:T-]/g,'')}.pdf`;a.href=u;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
   toast(`✔ PDF gerado – ${pages.length} página(s)`)}catch(err){console.error(err);toast('Falha ao gerar PDF: '+err.message,4000)}}
 $('bPdf').onclick=async()=>{const cards=[...document.querySelectorAll('#grid .card')].filter(c=>S.pick[c.dataset.id]);if(!cards.length){toast('Marque “Painel” em pelo menos um bloco');return}
-  const cvs=[];for(const c of cards)cvs.push(await cardCanvas(c));makePDF(cvs,'relatorio')};
+  const cvs=[];for(const c of cards)cvs.push(...await cardCanvases(c));makePDF(cvs,'relatorio')};
 $('bAll').onclick=copyPanelHTML;$('bAllDl').onclick=async()=>dl(await panelCanvas(),'painel');
 $('repTitle').onchange=e=>{const v=e.target.value.trim()||null;if(GEN())S.titleG=v;else S.titleOp=v;setHead();render()};
 sortable($('grid'),'.card',ids=>{S.order=[...ids,...S.order.filter(x=>!ids.includes(x))];buildBlockList();saveCfg()});
