@@ -71,7 +71,7 @@ table.sum tr.bad td{background:#fff1f1}
 .tblwrap{max-height:480px;overflow:auto}
 .pill{display:inline-block;padding:1px 7px;border-radius:9px;font-size:11px}
 .p-ok{background:#e6f6ec;color:#1b7a3d}.p-no{background:#fde8e8;color:#b42318}.p-tim{background:#e7edfb;color:#1f4fc1}.p-vivo{background:#f1e5f8;color:#660099}.p-nd{background:#eef0f4;color:#6b7385}
-#logoPrev{height:28px;max-width:100%;display:block;margin:6px 0;background:#fff}
+#logoPrev,#logoCliPrev{height:28px;max-width:100%;display:block;margin:6px 0;background:#fff}
 body.pres aside{display:none}
 body.pres .card .bar .btn,body.pres .card .opts,body.pres .card .drag{display:none}
 .drag{cursor:grab;color:#9aa3b8;font-size:15px;line-height:1;padding:0 4px;user-select:none}
@@ -150,11 +150,16 @@ body.pres .card .bar .btn,body.pres .card .opts,body.pres .card .drag{display:no
     <div id="mapBox"></div>
   </div>
   <div class="sec col">
-    <h3>9 · Logo</h3>
+    <h3>9 · Logos</h3>
     <img id="logoPrev" alt="logo">
     <div class="row"><button class="btn sm" id="bLogo">Trocar logo</button><button class="btn sm" id="bLogoRst">Telebit (padrão)</button></div>
     <input type="file" id="fLogo" accept=".svg,.png,.jpg,.jpeg,.webp" style="display:none">
     <div class="hint" id="logoInfo">Logo Telebit embutido no arquivo.</div>
+    <div class="hint" style="margin-top:12px">Logo da operadora (TIM), ao lado do Telebit em todos os blocos, no PNG e no PDF:</div>
+    <img id="logoCliPrev" alt="logo da operadora" hidden>
+    <div class="row"><button class="btn sm" id="bLogoCli">Escolher logo da TIM</button><button class="btn sm" id="bLogoCliRst" hidden>Remover</button></div>
+    <input type="file" id="fLogoCli" accept=".svg,.png,.jpg,.jpeg,.webp" style="display:none">
+    <div class="hint" id="logoCliInfo">Nenhum logo da operadora ainda.</div>
   </div>
 </aside>
 <main id="main">
@@ -242,7 +247,7 @@ let K=[];   // catálogo efetivo (disponíveis + contadores brutos)
 /* ================= ESTADO ================= */
 const S={files:[],rec:[],view:'auto',mode:'op',per:60,techs:new Set(),units:{},titleOp:null,titleG:null,map3:{PLMN0:'TIM',PLMN1:'VIVO',PLMN2:'PLMN2',PLMN3:'PLMN3'},map4:{},
   gran:'h',unit:'GB',actMode:'auto',actMan:null,from:null,to:null,sel:{},kSel:new Set(),
-  logo:null,autoMode:new Map(),ovMode:{},
+  logo:null,logoCli:null,autoMode:new Map(),ovMode:{},
   opt:{score:{},grid:{by:'op',cols:3},exp:{k:'vol_tot',grp:'op',mode:'auto',pct:false,dual:'auto'},dist:{base:'post',sort:'mode',tech:'all'},sm:{k:'vol_tot',panel:'site',shared:false,cols:3},tbl:{k:'vol_tot',dim:'cell'},
     g_alert:{lim:2},g_score:{by:'site'},g_grid:{by:'site',cols:3},g_heat:{ks:null,by:'cell',lay:'v',ord:'name',n:60},g_rank:{k:'thp_dl',ord:'worst',n:15,col:'band'},g_exp:{k:'vol_tot',grp:'band',mode:'auto',pct:false},g_sm:{k:'thp_dl',panel:'band',ser:'site',shared:false,cols:3},g_tbl:{dim:'cell',per:'all'}},
   pick:{kpi:true,alert:true,heat:true,score:true,grid:true,exp:true,dist:true,sm:true,tbl:false},
@@ -296,6 +301,14 @@ function initLogo(){let s=null;try{s=localStorage.getItem('tbLogo')}catch(e){}
 $('bLogo').onclick=()=>$('fLogo').click();
 $('fLogo').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{setLogo(rd.result,true);$('logoInfo').textContent='Logo personalizado gravado.'};rd.readAsDataURL(f);e.target.value=''};
 $('bLogoRst').onclick=()=>{try{localStorage.removeItem('tbLogo')}catch(e){}initLogo()};
+/* logo da operadora: arquivo escolhido pelo usuário, gravado só neste navegador. Imagem grande é reduzida para caber no armazenamento */
+function setLogoCli(src,save){const im=new Image();im.onerror=()=>toast('Logo inválido');im.onload=()=>{const w=im.naturalWidth||200,h=im.naturalHeight||80;let ok=true;
+  if(save&&h>240&&!/^data:image\/svg/.test(src)){const c=document.createElement('canvas');c.height=240;c.width=Math.round(w*240/h);c.getContext('2d').drawImage(im,0,0,c.width,c.height);src=c.toDataURL('image/png')}
+  if(save)try{localStorage.setItem('tbLogoCli',src)}catch(e){ok=false}
+  S.logoCli={src,ar:w/h};$('logoCliPrev').src=src;$('logoCliPrev').hidden=$('bLogoCliRst').hidden=false;$('bLogoCli').textContent='Trocar logo';$('logoCliInfo').textContent=ok?'Gravado neste navegador.':'Vale só até fechar a página (o navegador não deixou gravar).';render()};im.src=src}
+$('bLogoCli').onclick=()=>$('fLogoCli').click();
+$('fLogoCli').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>setLogoCli(rd.result,true);rd.readAsDataURL(f);e.target.value=''};
+$('bLogoCliRst').onclick=()=>{try{localStorage.removeItem('tbLogoCli')}catch(e){}S.logoCli=null;$('logoCliPrev').hidden=$('bLogoCliRst').hidden=true;$('bLogoCli').textContent='Escolher logo da TIM';$('logoCliInfo').textContent='Nenhum logo da operadora ainda.';render()};
 
 /* ================= PARSE ================= */
 function csvLine(s){const o=[];let c='',q=false;for(let i=0;i<s.length;i++){const ch=s[i];if(q){if(ch=='"'){if(s[i+1]=='"'){c+='"';i++}else q=false}else c+=ch}else{if(ch=='"')q=true;else if(ch==','){o.push(c);c=''}else c+=ch}}o.push(c);return o.map(x=>x.trim())}
@@ -497,14 +510,16 @@ function delta(k,a,b){if(a==null||b==null)return null;const pp=k.unit==='%';cons
 /* ================= SVG HELPERS ================= */
 const NS='http://www.w3.org/2000/svg';const FONT='Segoe UI, Arial, sans-serif';
 const LOGO_H=28,LOGO_PAD=10;
-const logoW=()=>S.logo?Math.round(LOGO_H*S.logo.ar):0;
+/* logos do canto direito, da direita para a esquerda: Telebit e operadora. x = distância da borda direita até o fim do logo, na altura h */
+const logoList=(h,gap)=>{let x=0;return[S.logo,S.logoCli].filter(Boolean).map(l=>{const w=Math.round(h*(l.ar||4.3)),o={src:l.src,w,x};x+=w+gap;return o})};
+const logoW=()=>{const l=logoList(LOGO_H,14).pop();return l?l.x+l.w:0};
 function E(tag,a,p){const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
 function T(p,x,y,txt,a={}){const e=E('text',Object.assign({x,y,'font-family':FONT,'font-size':11,fill:'#1d2330'},a),p);e.textContent=txt;return e}
 function svgRoot(host,W,H){const s=E('svg',{xmlns:NS,width:W,height:H,viewBox:`0 0 ${W} ${H}`});E('rect',{x:0,y:0,width:W,height:H,fill:'#fff'},s);host.appendChild(s);return s}
 function head(s,W,title,sub){const lw=logoW();const maxC=Math.floor((W-24-(lw?lw+20:0))/6.2);
   T(s,12,22,title.length>maxC*0.85?title.slice(0,Math.floor(maxC*0.85)-1)+'…':title,{'font-size':15,'font-weight':700});
   if(sub)T(s,12,39,sub.length>maxC?sub.slice(0,maxC-1)+'…':sub,{'font-size':11,fill:'#6b7385'});
-  if(S.logo){const im=E('image',{x:W-LOGO_PAD-lw,y:6,width:lw,height:LOGO_H,preserveAspectRatio:'xMaxYMid meet'},s);im.setAttribute('href',S.logo.src);im.setAttributeNS('http://www.w3.org/1999/xlink','xlink:href',S.logo.src)}}
+  logoList(LOGO_H,14).forEach(l=>{const im=E('image',{x:W-LOGO_PAD-l.x-l.w,y:6,width:l.w,height:LOGO_H,preserveAspectRatio:'xMaxYMid meet'},s);im.setAttribute('href',l.src);im.setAttributeNS('http://www.w3.org/1999/xlink','xlink:href',l.src)})}
 function nstep(r){if(!(r>0))return 1;const raw=r/5,p=Math.pow(10,Math.floor(Math.log10(raw))),n=raw/p;return(n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p}
 function nrange(lo,hi,auto){if(!auto)lo=Math.min(0,lo);if(!isFinite(lo)||!isFinite(hi)){lo=0;hi=1}if(hi-lo<1e-9){const p=Math.abs(hi)*0.05||1;hi+=p;if(auto)lo-=p}
   const st=nstep(hi-lo);let a=Math.floor(lo/st+1e-9)*st,b=Math.ceil(hi/st-1e-9)*st;if(auto&&lo>=0&&a<0)a=0;if(b<=a)b=a+st;return{lo:a,hi:b,step:st}}
@@ -919,7 +934,7 @@ function svgImg(svg){return new Promise((res,rej)=>{const c=svg.cloneNode(true);
 function loadImg(src){return new Promise(r=>{if(!src)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src})}
 async function tableCanvas(tb,W){if(tb.bad)W=Math.max(W,360+tb.hd.length*120);const sc=2,rh=22,H=52+rh*(tb.data.length+1)+10,cv=document.createElement('canvas');cv.width=W*sc;cv.height=H*sc;const g=cv.getContext('2d');g.scale(sc,sc);g.fillStyle='#fff';g.fillRect(0,0,W,H);
   g.font='700 15px Segoe UI, Arial';g.fillStyle='#1d2330';g.fillText('Tabela-resumo – '+tb.title,12,24);
-  const li=await loadImg(S.logo&&S.logo.src);if(li){const lw=logoW();g.drawImage(li,W-LOGO_PAD-lw,6,lw,LOGO_H)}
+  for(const l of logoList(LOGO_H,14)){const li=await loadImg(l.src);if(li)g.drawImage(li,W-LOGO_PAD-l.x-l.w,6,l.w,LOGO_H)}
   const n=tb.hd.length;const cw=[Math.max(150,W*.17),130];const rest=(W-24-cw[0]-cw[1])/(n-2);for(let i=2;i<n;i++)cw.push(rest);
   const draw=(r,y,hd,bad)=>{let x=12;if(hd){g.fillStyle='#f1f3f7';g.fillRect(12,y-15,W-24,rh)}else if(bad===true){g.fillStyle='#fff1f1';g.fillRect(12,y-15,W-24,rh)}
     r.forEach((t,i)=>{g.font=(hd?'700 ':'')+'11px Segoe UI, Arial';g.fillStyle=tb.bad?(!hd&&i>1&&bad[i-2]?'#b42318':'#1d2330'):!hd&&i===n-1?(t==='SEM TRÁFEGO VIVO'?'#b42318':t==='Dedicada TIM'?'#1f4fc1':t==='Dedicada VIVO'?'#660099':t==='MOCN OK'?'#1b7a3d':'#6b7385'):'#1d2330';
@@ -968,10 +983,10 @@ function buildPDF(pages,PW,PH){const enc=new TextEncoder(),ch=[],off=[];let len=
 async function makePDF(cvs,name){cvs=cvs.filter(Boolean);if(!cvs.length){toast('Nada para exportar');return}toast('Gerando PDF…',15000);await new Promise(r=>setTimeout(r,30));
   try{const L=S.pdfOr!=='P',PW=L?842:595,PH=L?595:842,SC=2.5,W=Math.round(PW*SC),H=Math.round(PH*SC),M=Math.round(20*SC),HB=Math.round(34*SC),FB=Math.round(22*SC),GAP=Math.round(10*SC);
   const avW=W-2*M,top0=HB+Math.round(10*SC),bottom=H-FB,avH=bottom-top0,title=$('repTitle').value,stamp=new Date().toLocaleString('pt-BR');
-  const li=await loadImg(S.logo&&S.logo.src);const pages=[];let g=null,y=0;
+  const lh=Math.round(20*SC),pd=Math.round(4*SC),lg=[];for(const l of logoList(lh,Math.round(10*SC))){const im=await loadImg(l.src);if(im)lg.push(Object.assign(l,{im}))}const pages=[];let g=null,y=0;
   const newPage=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;g=c.getContext('2d');g.imageSmoothingQuality='high';g.fillStyle='#fff';g.fillRect(0,0,W,H);
     g.fillStyle='#141a2b';g.fillRect(0,0,W,HB);let tx=M;
-    if(li){const lh=Math.round(20*SC),lw=Math.round(lh*(S.logo.ar||4.3)),pd=Math.round(4*SC);g.fillStyle='#fff';g.fillRect(W-M-lw-2*pd,(HB-lh)/2-pd,lw+2*pd,lh+2*pd);g.drawImage(li,W-M-lw-pd,(HB-lh)/2,lw,lh)}
+    if(lg.length){const z=lg[lg.length-1],lw=z.x+z.w;g.fillStyle='#fff';g.fillRect(W-M-lw-2*pd,(HB-lh)/2-pd,lw+2*pd,lh+2*pd);lg.forEach(l=>g.drawImage(l.im,W-M-pd-l.x-l.w,(HB-lh)/2,l.w,lh))}
     g.fillStyle='#fff';g.font=`700 ${13*SC}px Segoe UI, Arial`;g.textBaseline='middle';g.fillText(title,tx,HB/2);g.textBaseline='alphabetic';pages.push(c);y=top0};
   for(const cv of cvs){let s=avW/cv.width,h=cv.height*s;if(h>avH&&h<=avH*1.6){s=avH/cv.height;h=avH}const w=cv.width*s,x=M+(avW-w)/2;
     if(h<=avH){if(!g||y+h>bottom)newPage();g.drawImage(cv,x,y,w,h);g.strokeStyle='#e3e7ef';g.lineWidth=SC;g.strokeRect(x,y,w,h);y+=h+GAP}
@@ -992,7 +1007,7 @@ S.mode='gen';setHead();buildBlockList();document.querySelectorAll('aside [data-o
 const tipEl=$('tip');function tip(h,e){if(!h){tipEl.style.display='none';return}tipEl.innerHTML=h;tipEl.style.display='block';const w=tipEl.offsetWidth,x=e.clientX+14+w>innerWidth?e.clientX-w-14:e.clientX+14;tipEl.style.left=x+'px';tipEl.style.top=Math.min(innerHeight-tipEl.offsetHeight-8,e.clientY+12)+'px'}
 let tT;function toast(m,ms=2200){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(tT);tT=setTimeout(()=>t.style.display='none',ms)}
 let rz,lastW=innerWidth;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(innerWidth!==lastW){lastW=innerWidth;render()}},200)});
-initLogo();
+initLogo();try{const s=localStorage.getItem('tbLogoCli');if(s)setLogoCli(s,false)}catch(e){}
 })();
 </script>
 </body>

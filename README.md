@@ -605,6 +605,7 @@ A aba aceita qualquer resultado de KPI em CSV ou XLSX (v8.63) do MAE/U2020/PRS (
 - **Por célula**: os demais (2G/3G/4G/5G, 15 ou 60 min, ou só por NE). Blocos: Resumo, Destaques, Scorecard, Grade, Mapas de calor (vários KPIs × hora),
   Ranking, Explorador, Painéis e Tabela. Vários arquivos das mesmas células se juntam por célula + hora.
 - **XLSX**: lê todas as abas que tenham o cabeçalho `Start Time` e dá o mesmo resultado do CSV. Pode misturar CSV e XLSX.
+- **Logo da operadora (v8.64):** em **9 · Logos**, escolha o arquivo do logo da TIM; ele fica ao lado do Telebit em todos os blocos, no PNG e no PDF. Fica gravado só no navegador de quem escolheu.
 
 Contas: throughput DL = (`L.Thrp.bits.DL` − `LastTTI`) ÷ `L.Thrp.Time.DL.RmvLastTTI`; UL = (`L.Thrp.bits.UL` − `L.Thrp.bits.UE.UL.LastTTI`) ÷
 `L.Thrp.Time.UE.UL.RmvLastTTI`, sempre Σ÷Σ. Disponibilidade = `L.Cell.Avail.Dur` ÷ período, só nas horas com registro. Usuários = soma das células, média das horas.
