@@ -860,8 +860,10 @@
       rh = 28,
       thH = 30,
       g0 = canvas(10, 10).g;
+    // fonte da célula; com falha/atenção sai em negrito, e a coluna tem de ser medida nessa mesma fonte (senão o nome corta com …)
     var cellFont = function (c) {
-      return c.pill || c.sev ? "600 12px " + FONT : c.mono ? "12px " + FMONO : "12.5px " + FONT;
+      if ((c.pill && c.l) || c.sev) return "600 12px " + FONT;
+      return (c.l === "down" || c.l === "warn" ? "700 " : "") + (c.pill ? "12px " + FONT : c.mono ? "12px " + FMONO : "12.5px " + FONT);
     };
     // largura de cada coluna (maior entre cabeçalho e células, com teto por coluna)
     blocks.forEach(function (b) {
@@ -971,7 +973,6 @@
             chip(g, x + 7, yy + 5, fit(g, c.s, cw - 30), col[0], col[1], cellFont(c), 8, rh - 10);
           } else {
             g.fillStyle = c.l === "ok" ? K.okfg : c.l === "warn" ? K.wrfg : c.l === "down" ? K.dn : K.txt;
-            if (c.l === "down" || c.l === "warn") g.font = "700 " + g.font;
             g.textBaseline = "middle";
             g.fillText(fit(g, c.s, cw - 16), x + 9, yy + rh / 2);
           }
