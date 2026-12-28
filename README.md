@@ -307,6 +307,12 @@ Editor do XML de configuração do site (o **CFGDATA.XML** exportado do MAE), no
   O site é identificado pelo **Network Element Name** (MO NE › NENAME). Mudou o NENAME → o histórico ganha um **item novo** com o nome
   novo (com todas as mudanças) e o item antigo fica como estava antes da troca. Item antigo que já tinha o nome trocado (antes da v8.47)
   é separado em dois ao ser aberto.
+- **Sites da equipe (v8.60)**: no endereço com login (Cloudflare) os sites ficam **na nuvem, para todos os usuários**: qualquer um abre e continua
+  de onde o outro parou. Cada mudança grava no navegador na hora e sobe sozinha (junta por até 45 s; sair da janela sobe já). O XML original sobe uma vez,
+  compactado. Os sites que já estavam no navegador sobem ao abrir a aba 17.
+  Se outra pessoa mudou o site, a lista mostra **versão nova de FULANO**: clique para carregar (a leitura entre computadores pode atrasar até 1 min).
+  Dois editando ao mesmo tempo: vale quem subiu primeiro, e a versão do outro vira um item “(cópia)”. ✕ tira da nuvem para todos (só quem criou ou
+  administrador). Sem internet, fica guardado aqui e sobe depois. No GitHub Pages / arquivo local continua só no navegador.
 - **Nome do site em todo o XML (v8.49)**: trocar o NENAME troca junto o **NODE › NODENAME** (mesmo passo do Desfazer); trocar o
   eNodeB/gNodeB Function Name atualiza também o cabeçalho da seção (`Id="eNodeBFunctionName=…"`). O arquivo sai com o nome atual
   (`SR-CE07CW_CFGDATA_editado.XML`). O **Conferir** avisa se os nomes ficaram diferentes e quantas vezes o nome antigo ainda aparece.
@@ -351,7 +357,8 @@ Editor do XML de configuração do site (o **CFGDATA.XML** exportado do MAE), no
   A última aba, **Outras MOs · mesma <chave>**, mostra as MOs da mesma seção com a mesma chave (ex.: tudo da LocalCellId escolhida).
 - **⬇ Gerar XML**: aplica as mudanças direto no texto original (o resto sai byte a byte igual, com CRLF), atualiza o comentário do
   enum/switch e recalcula o **CRC (SHA-256)** como a aba 14; "FID novo" grava um FID novo no cabeçalho. Sai `<arquivo>_editado.XML`.
-- **✓ Conferir**: CRC do XML novo, XML bem formado, valores mudados × faixas/enums da base MML e chave repetida nas MOs com linha nova.
+- **✓ Conferir**: CRC do XML novo, XML bem formado, valores mudados × faixas/enums da base MML, chave repetida nas MOs com linha nova,
+  máscara /32 nos DEVIP em Loopback e IP local (SCTPLNK, SCTPHOST, USERPLANEHOST, OMCH) que não existe no DEVIP (v8.60).
   A conferência de dependências entre MOs é a do MAE: importar na Planned Area e rodar **Check NE Data**.
 - MOs do gNodeB usam a base `data/mml/gnodeb` (também na aba 16).
 

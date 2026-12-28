@@ -28,6 +28,7 @@
   //   "n:<id>" linha nova inteira) · S.tabs MOs abertas (índice da classe) · S.cur MO na tela
   //   S.ed.lists listas trocadas inteiras { início do <X>: {n, e, els} } (SECTOREQMANTENNA…) · S.bot aba de baixo por MO ("L:<lista>" ou "rel")
   //   S.siteName nome do site = NE › NENAME (Network Element Name) quando o item do histórico foi criado/separado
+  //   S.cl vínculo do site aberto com a nuvem {cid: id na nuvem, x: hash do XML original, at: versão lida/gravada, by, own, dirty: falta subir, mine: última versão gravada daqui}
   //   G = grade de cima (MO), R = grade de baixo (lista da linha escolhida, como no MAE, ou outras MOs com a mesma chave) · AC cache de atributos por instância · CI cache por classe (colunas, enums)
   //   DB base MML (data/mml) por seção: { NODE:{CLASSE:{d,g,p:{nome minúsculo: parâmetro}}}, eNodeBFunction:{…} }
   var S = { id: null, file: "", M: null, ed: null, undo: [], redo: [], tabs: [], cur: -1, relSel: {} },
@@ -107,8 +108,11 @@
       created: S.created,
       updated: Date.now(),
       ed: S.ed,
-      nch: countChanges()
+      nch: countChanges(),
+      cl: clTouch(S.cl)
     };
+    S.cl = rec.cl;
+    clSoon();
     dbDo("sites", "readwrite", function (st) {
       st.put(rec);
     })
@@ -132,7 +136,10 @@
       })
       .then(dbAll)
       .then(function (all) {
-        var old = all.slice(MAX_SITES);
+        // o que ainda não subiu para a nuvem nunca é apagado daqui
+        var old = all.slice(MAX_SITES).filter(function (o) {
+          return !window.TB_CF || (o.cl && o.cl.at && !o.cl.dirty);
+        });
         return Promise.all(
           old.map(function (o) {
             return dbDel(o.id);
@@ -718,8 +725,10 @@
         created: S.created,
         updated: now - 1,
         ed: oldEd,
-        nch: countChanges(oldEd)
+        nch: countChanges(oldEd),
+        cl: clTouch(S.cl)
       };
+    S.cl = { x: S.cl && S.cl.x, dirty: true }; // o nome novo vira outro site na nuvem, com o mesmo XML original
     S.id = newName + "|" + now;
     S.created = now;
     S.siteName = newName;
@@ -732,8 +741,10 @@
       created: now,
       updated: now,
       ed: S.ed,
-      nch: countChanges()
+      nch: countChanges(),
+      cl: S.cl
     };
+    clSoon();
     return dbDo("sites", "readwrite", function (st) {
       st.put(oldRec);
     })
@@ -776,9 +787,9 @@
     '<button class="primary sm" type="button" id="seGen" title="Gera o XML com as mudanças e o CRC (SHA-256) recalculado">⬇ Gerar XML</button>' +
     '<span id="seStat" class="muted u-fs-12"></span></div></div>' +
     '<div class="se-body"><div class="se-left" id="seLeft">' +
-    '<div class="se-box se-sites"><div class="se-bh">Sites (últimos ' +
-    MAX_SITES +
-    ')</div><div class="se-sl" id="seSites"></div></div>' +
+    '<div class="se-box se-sites"><div class="se-bh">' +
+    (window.TB_CF ? "Sites da equipe" : "Sites (últimos " + MAX_SITES + ")") +
+    '</div><div class="se-gsync se-ssync" id="seSBar"><span id="seSSync" role="status"></span><button class="ghost sm" type="button" id="seSPull" title="Buscar agora os sites e as mudanças dos outros usuários">⟳ Atualizar</button></div><div class="se-sl" id="seSites"></div></div>' +
     '<div class="se-split-h" id="seSplitL" title="Arraste para mudar a altura"></div>' +
     '<div class="se-box se-nav"><div class="se-sub" role="tablist"><span role="tab" data-nav="grp" aria-selected="false">Object Group</span><span role="tab" data-nav="set" aria-selected="false">Grupos</span><span role="tab" data-nav="src" aria-selected="true">Pesquisa</span></div>' +
     '<div class="se-navp" id="seNavGrp" hidden><input type="search" id="seGrpQ" placeholder="Filtrar MO…" spellcheck="false"><label class="se-chk u-fs-12"><input type="checkbox" id="seGrpEmpty"> mostrar MOs sem instância</label><div class="se-tree" id="seTree"></div></div>' +
@@ -818,6 +829,7 @@
     "#pane-ed .se-site:hover{background:var(--c-alt)}",
     "#pane-ed .se-site.on{background:var(--c-info-bg);box-shadow:inset 3px 0 0 var(--c-accent)}",
     "#pane-ed .se-site b{font-family:var(--mono)}",
+    "#pane-ed .se-ssync{padding:5px 10px;border-bottom:1px solid var(--c-line2)}#pane-ed .se-ssync[hidden]{display:none}#pane-ed .se-site .nv{color:var(--c-warn);font-weight:600}",
     "#pane-ed .se-site small{color:var(--c-muted)}",
     "#pane-ed .se-site .x{grid-row:1/3;grid-column:2;align-self:center;color:var(--c-faint);padding:2px 6px;border-radius:4px}",
     "#pane-ed .se-site .x:hover{background:var(--c-danger);color:#fff}",
@@ -930,14 +942,14 @@
 
   // ---------------------------------------------------------------- mensagens
   var flT = 0;
-  function flash(msg) {
+  function flash(msg, ms) {
     var f = $("seFlash");
     f.textContent = msg;
     f.classList.add("on");
     clearTimeout(flT);
     flT = setTimeout(function () {
       f.classList.remove("on");
-    }, 2600);
+    }, ms || 2600);
   }
   function paintStatus(t) {
     $("seStat").textContent = S.M ? countChanges() + " mudança(s) · " + t : "";
@@ -1079,6 +1091,7 @@
     });
     S.created = rec ? rec.created : Date.now();
     S.siteName = neName();
+    S.cl = (rec && rec.cl) || { dirty: true };
     S.id = rec ? rec.id : S.siteName + "|" + Date.now();
     paintTop();
     renderTree();
@@ -1125,10 +1138,12 @@
           created: S.created,
           updated: Date.now(),
           ed: S.ed,
-          nch: 0
+          nch: 0,
+          cl: S.cl
         };
         return dbAddSite(rec, text).then(function () {
           renderSites();
+          clSoon();
           flash(S.siteName + " aberto · " + M.cls.length + " MOs · CRC " + (M.crcOk ? "ok" : "não confere"));
         });
       })
@@ -1138,7 +1153,7 @@
   }
   function openSaved(id) {
     flash("Abrindo do histórico…");
-    Promise.all([
+    return Promise.all([
       dbDo("sites", "readonly", function (st) {
         return st.get(id);
       }),
@@ -1163,6 +1178,7 @@
           if (nd0) delete oldEd.vals[nd0.a.vs];
           return forkSite(r[0].site, oldEd, S.siteName);
         }
+        if (window.TB_CF) return; // na nuvem a hora é a da última mudança, não a de abrir
         r[0].updated = Date.now();
         return dbDo("sites", "readwrite", function (st) {
           st.put(r[0]);
@@ -1173,51 +1189,441 @@
         flash("✖ " + e.message);
       });
   }
+  // ---------------------------------------------------------------- nuvem: sites da equipe (Worker /api/sites, só no endereço com login)
+  // Cada site = XML original (gzip, sobe uma vez) + mudanças. Grava primeiro aqui (IndexedDB) e sobe logo depois; sem internet, sobe na
+  // próxima vez. Duas pessoas no mesmo site: vale quem subiu primeiro, e a versão da outra vira um item separado "(cópia)".
+  // CL = { sites: resumos da nuvem por id · user · admin · t: hora da última busca · busy · err · timer · lastPush }
+  var CL = { sites: {}, user: "", admin: false, t: 0, busy: false, err: "", timer: 0, lastPush: 0, seen: {}, wrote: {} };
+  var CL_WAIT = 8000, // espera juntar mudanças antes de subir
+    CL_GAP = 45000; // intervalo mínimo entre gravações (o KV gratuito aceita 1.000 por dia para a equipe toda)
+  function clNewId() {
+    return "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  }
+  // marca o vínculo como "falta subir" (objeto novo: o registro gravado não muda por baixo)
+  function clTouch(cl) {
+    var c = Object.assign({}, cl || {});
+    c.dirty = true;
+    c.rev = (c.rev || 0) + 1;
+    return c;
+  }
+  function clSoon(now) {
+    if (!window.TB_CF) return;
+    clearTimeout(CL.timer);
+    CL.timer = setTimeout(clPush, now ? 0 : Math.max(CL_WAIT, CL.lastPush + CL_GAP - Date.now()));
+    clStat();
+  }
+  // pedido à nuvem; erro vira texto para a linha de situação (409 volta como resposta normal)
+  function clReq(qs, opt) {
+    return fetch("/api/sites" + qs, Object.assign({ cache: "no-store" }, opt || {}))
+      .catch(function () {
+        throw new Error("sem conexão com a nuvem");
+      })
+      .then(function (r) {
+        if (r.status === 401) throw new Error("sessão vencida: recarregue a página e entre de novo");
+        if (r.ok || r.status === 409) return r;
+        return r
+          .json()
+          .catch(function () {
+            return {};
+          })
+          .then(function (j) {
+            var e = new Error(j.e || "a nuvem respondeu erro " + r.status);
+            e.status = r.status;
+            throw e;
+          });
+      });
+  }
+  function clJson(qs, opt) {
+    return clReq(qs, opt).then(function (r) {
+      return r.json().then(function (j) {
+        j.status = r.status;
+        return j;
+      });
+    });
+  }
+  function clHash(bytes) {
+    return crypto.subtle.digest("SHA-256", bytes).then(function (h) {
+      return Array.from(new Uint8Array(h), function (b) {
+        return (b < 16 ? "0" : "") + b.toString(16);
+      }).join("");
+    });
+  }
+  function dbGet(store, id) {
+    return dbDo(store, "readonly", function (st) {
+      return st.get(id);
+    }).then(function (r) {
+      return r && r.id ? r : null;
+    });
+  }
+  // muda só o vínculo com a nuvem de um registro, sem perder uma mudança gravada no meio do caminho
+  function clPatch(id, fn) {
+    return dbDo("sites", "readwrite", function (st) {
+      st.get(id).onsuccess = function (e) {
+        var r = e.target.result;
+        if (!r) return;
+        r.cl = Object.assign({}, r.cl || {});
+        fn(r.cl, r);
+        if (S.id === id) S.cl = Object.assign({}, r.cl, S.cl && (S.cl.rev || 0) > (r.cl.rev || 0) ? { rev: S.cl.rev, dirty: true } : {});
+        st.put(r);
+      };
+    });
+  }
+  // sobe os sites que mudaram aqui (e os guardados antes de existir a nuvem). Uma aba do navegador por vez.
+  function clPush() {
+    if (!window.TB_CF || CL.busy) return Promise.resolve();
+    CL.busy = true;
+    CL.err = "";
+    clStat();
+    var run = function () {
+      return clPushAll();
+    };
+    var job = navigator.locks && navigator.locks.request ? navigator.locks.request("baselineHuawei.siteEdit.nuvem", run) : run();
+    return job
+      .catch(function (e) {
+        CL.err = e.message;
+      })
+      .then(function () {
+        CL.busy = false;
+        renderSites();
+      });
+  }
+  async function clPushAll() {
+    var L = (await dbAll()).filter(function (r) {
+      return !r.cl || !r.cl.at || r.cl.dirty;
+    });
+    for (var i = 0; i < L.length; i++) await clPushOne(L[i].id);
+    if (L.length) CL.lastPush = Date.now();
+  }
+  async function clPushOne(id) {
+    var r = await dbGet("sites", id);
+    if (!r || (r.cl && r.cl.at && !r.cl.dirty)) return;
+    var cl = r.cl || {},
+      x = cl.x,
+      rev = cl.rev || 0;
+    // id fixado antes de subir: se a resposta se perder, a próxima tentativa grava no mesmo lugar
+    if (!cl.cid) {
+      cl.cid = clNewId();
+      await clPatch(id, function (c) {
+        c.cid = cl.cid;
+      });
+    }
+    if (!x || !cl.at) {
+      var doc = await dbGet("xml", id);
+      if (!doc) return;
+      var bytes = CV.latin1(doc.text);
+      x = x || (await clHash(bytes));
+      if (!(await clJson("?has=1&x=" + x)).has) {
+        var gz = await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+        await clReq("?x=" + x, { method: "PUT", body: gz });
+      }
+    }
+    var m = { site: r.site, file: String(r.file).slice(0, 100), ver: r.ver, size: r.size, nch: r.nch, x: x };
+    var sent = cl.sent; // tentativa anterior sem resposta
+    await clPatch(id, function (c) {
+      c.sent = rev;
+    });
+    var j = await clJson("?id=" + cl.cid + "&base=" + (cl.at || 0) + "&m=" + encodeURIComponent(JSON.stringify(m)), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(r.ed)
+    });
+    if (j.status === 409) {
+      if (CL.wrote[cl.cid] === j.cur.at) {
+        // foi esta própria página que gravou por último (o registro daqui ficou com a versão anterior): segue a partir dela
+        await clPatch(id, function (c) {
+          c.at = c.mine = j.cur.at;
+        });
+        return clPushOne(id);
+      }
+      if (j.cur.by === CL.user && sent === rev && j.cur.nch === r.nch && j.cur.prev === (cl.at || 0)) {
+        // era a minha própria gravação, cuja resposta não chegou
+        j = { at: j.cur.at, by: j.cur.by, own: j.cur.own };
+      } else return clConflict(id, x, j.cur);
+    }
+    CL.wrote[cl.cid] = j.at;
+    CL.sites[cl.cid] = Object.assign({ id: cl.cid, at: j.at, by: j.by, own: j.own }, m);
+    await clPatch(id, function (c) {
+      c.x = x;
+      c.at = c.mine = j.at;
+      c.by = j.by;
+      c.own = j.own;
+      if ((c.rev || 0) === rev) delete c.dirty;
+    });
+  }
+  // outra pessoa gravou (ou apagou) este site antes: a versão dela fica na nuvem e a daqui sobe como item separado
+  async function clConflict(id, x, cur) {
+    await clPatch(id, function (c, r) {
+      delete c.at;
+      delete c.mine;
+      delete c.by;
+      delete c.own;
+      c.cid = clNewId();
+      c.x = x;
+      c.dirty = true;
+      c.copy = true;
+      r.file = String(r.file).replace(/^(\(cópia\) )?/, "(cópia) ");
+      if (S.id === id) S.file = r.file;
+    });
+    if (S.id === id) paintTop();
+    flash(
+      String(cur.by || "").toUpperCase() +
+        (cur.del ? " tirou este site da nuvem" : " mudou este site antes de você") +
+        ". A sua versão foi guardada como cópia, nada se perdeu."
+    );
+    return clPushOne(id);
+  }
+  // busca a lista da equipe (no máximo a cada 2 min; now = botão Atualizar) e sobe o que estiver pendente
+  function clSync(now) {
+    if (!window.TB_CF) return Promise.resolve(clStat());
+    if (!now && Date.now() - CL.t < 120000) return Promise.resolve();
+    CL.t = Date.now();
+    return clJson("")
+      .then(function (j) {
+        CL.err = "";
+        CL.user = j.user;
+        CL.admin = j.admin;
+        var old = CL.sites;
+        CL.sites = {};
+        j.sites.forEach(function (m) {
+          CL.sites[m.id] = old[m.id] && old[m.id].at > m.at ? old[m.id] : m; // a lista da nuvem pode atrasar até 1 min
+        });
+        return dbAll();
+      })
+      .then(function (L) {
+        // site apagado por outra pessoa, sem nada meu pendente e fechado: some daqui também
+        return Promise.all(
+          L.filter(function (r) {
+            var m = r.cl && CL.sites[r.cl.cid];
+            return m && m.del && !r.cl.dirty && r.id !== S.id && m.at > r.cl.at;
+          }).map(function (r) {
+            return dbDel(r.id);
+          })
+        );
+      })
+      .then(function () {
+        return clPush();
+      })
+      .catch(function (e) {
+        CL.err = e.message;
+        CL.t = 0;
+        renderSites();
+      });
+  }
+  // o site aberto mudou na nuvem? (a cada 1 min com a aba 17 na tela, e ao voltar para a janela)
+  function clWatch() {
+    if (!window.TB_CF || document.hidden || pane.hidden || !S.id || !S.cl || !S.cl.at) return;
+    var id = S.id,
+      cid = S.cl.cid;
+    clJson("?meta=1&id=" + cid)
+      .then(function (j) {
+        if (S.id !== id || j.m.at <= S.cl.at) return;
+        CL.sites[cid] = Object.assign({ id: cid }, j.m);
+        if (CL.seen[cid] !== j.m.at) {
+          CL.seen[cid] = j.m.at;
+          flash(
+            String(j.m.by).toUpperCase() +
+              (j.m.del ? " tirou este site da nuvem." : " mudou este site agora. Clique nele na lista para carregar."),
+            8000
+          );
+        }
+        renderSites();
+      })
+      .catch(function () {});
+  }
+  setInterval(clWatch, 60000);
+  document.addEventListener("visibilitychange", function () {
+    if (!window.TB_CF) return;
+    if (!document.hidden) clWatch();
+    else if (S.cl && S.cl.dirty) clSoon(true); // saiu da janela: sobe já
+  });
+  // baixa um site da nuvem (id = registro daqui que vai ser atualizado, ou vazio = site novo neste navegador) e abre
+  async function clOpen(cid, id) {
+    flash("Baixando da nuvem…");
+    var res = await clReq("?id=" + cid),
+      m = JSON.parse(decodeURIComponent(res.headers.get("X-Site"))),
+      ed = await res.json();
+    if (m.del) throw new Error("Este site foi tirado da nuvem por " + String(m.by).toUpperCase() + ".");
+    var mine = id ? await dbGet("sites", id) : null;
+    if (mine && mine.cl && mine.cl.dirty) return openSaved(id); // mudou aqui enquanto baixava
+    // a versão da nuvem não partiu da minha última gravação (as duas subiram quase juntas): guarda a minha como cópia
+    if (mine && mine.cl.mine && m.by !== CL.user && m.prev < mine.cl.mine) {
+      await clConflict(id, mine.cl.x, m);
+      id = "";
+    }
+    var doc = id ? await dbGet("xml", id) : null,
+      text = doc && mine.cl.x === m.x ? doc.text : "";
+    if (!text) {
+      var u8 = await gunzipU8(new Uint8Array(await (await clReq("?x=" + m.x, { cache: "default" })).arrayBuffer()));
+      if ((await clHash(u8)) !== m.x) throw new Error("O XML veio incompleto da nuvem. Tente de novo.");
+      text = bytesLatin1(u8);
+    }
+    var rec = {
+      id: id || m.site + "|" + Date.now(),
+      site: m.site,
+      file: m.file,
+      ver: m.ver,
+      size: m.size,
+      created: mine ? mine.created : Date.now(),
+      updated: m.at,
+      ed: ed,
+      nch: m.nch,
+      cl: { cid: cid, x: m.x, at: m.at, by: m.by, own: m.own }
+    };
+    CL.sites[cid] = Object.assign({ id: cid }, m);
+    await dbAddSite(rec, text);
+    await openSaved(rec.id);
+    if (m.by !== CL.user && Date.now() - m.at < 600000)
+      flash(
+        String(m.by).toUpperCase() +
+          " mexeu neste site há " +
+          Math.max(1, Math.round((Date.now() - m.at) / 60000)) +
+          " min. Combine antes de editar juntos.",
+        8000
+      );
+  }
+  // abre um item da lista: se a nuvem tem versão mais nova, baixa; sem conexão, abre a daqui
+  async function clPick(id, cid) {
+    try {
+      if (S.cl && S.cl.dirty) clSoon(true);
+      if (!id) return await clOpen(cid, "");
+      var r = await dbGet("sites", id);
+      if (!r || !window.TB_CF || !r.cl || !r.cl.at || r.cl.dirty) return await openSaved(id);
+      var m = null;
+      try {
+        m = (await clJson("?meta=1&id=" + r.cl.cid)).m;
+      } catch (e) {
+        if (e.status !== 404) flash("Sem a nuvem agora: abrindo a versão deste navegador.");
+      }
+      if (m && !m.del && m.at > r.cl.at) return await clOpen(r.cl.cid, id);
+      await openSaved(id);
+    } catch (e) {
+      flash("✖ " + e.message, 6000);
+    }
+  }
+  function clStat() {
+    var el = $("seSSync");
+    $("seSBar").hidden = false;
+    $("seSPull").hidden = !window.TB_CF;
+    $("seSPull").disabled = CL.busy;
+    el.className = CL.err ? "bad" : "";
+    el.textContent = !window.TB_CF
+      ? "Só neste navegador. Para a equipe, use o endereço com login."
+      : CL.err
+        ? "✖ " + CL.err + ". As mudanças estão guardadas aqui e sobem depois."
+        : CL.busy
+          ? "☁ Gravando / atualizando…"
+          : S.cl && S.cl.dirty && S.id
+            ? "☁ Mudanças sobem em instantes"
+            : "☁ Na nuvem, para todos os usuários";
+  }
+  $("seSPull").onclick = function () {
+    clSync(true);
+  };
+
+  // lista: sites deste navegador + os da equipe que ainda não foram abertos aqui
   function renderSites() {
-    dbAll()
+    clStat();
+    return dbAll()
       .then(function (all) {
-        $("seSites").innerHTML = all.length
-          ? all
-              .map(function (s) {
-                return (
-                  '<div class="se-site' +
-                  (s.id === S.id ? " on" : "") +
-                  '" data-site="' +
-                  esc(s.id) +
-                  '"><b>' +
-                  esc(s.site) +
-                  '</b><span class="x" data-sdel="' +
-                  esc(s.id) +
-                  '" title="Tirar do histórico">✕</span><small>' +
-                  esc(s.file) +
-                  " · " +
-                  (s.nch || 0) +
-                  " mudança(s) · " +
-                  new Date(s.updated).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) +
-                  "</small></div>"
-                );
-              })
-              .join("")
+        var here = {};
+        all.forEach(function (r) {
+          if (r.cl && r.cl.cid) here[r.cl.cid] = 1;
+        });
+        var L = all.map(function (r) {
+          var m = r.cl && CL.sites[r.cl.cid];
+          return {
+            id: r.id,
+            cid: "",
+            site: r.site,
+            file: r.file,
+            nch: r.nch,
+            t: r.updated,
+            by: r.cl && r.cl.by,
+            up: window.TB_CF && (!r.cl || !r.cl.at || r.cl.dirty),
+            nv: m && !m.del && r.cl.at && m.at > r.cl.at ? m.by : ""
+          };
+        });
+        Object.keys(CL.sites).forEach(function (cid) {
+          var m = CL.sites[cid];
+          if (!here[cid] && !m.del) L.push({ id: "", cid: cid, site: m.site, file: m.file, nch: m.nch, t: m.at, by: m.by });
+        });
+        L.sort(function (a, b) {
+          return b.t - a.t;
+        });
+        $("seSites").innerHTML = L.length
+          ? L.map(function (s) {
+              var ref = ' data-lid="' + esc(s.id) + '" data-cid="' + esc(s.cid) + '"';
+              return (
+                '<div class="se-site' +
+                (s.id && s.id === S.id ? " on" : "") +
+                '" data-site' +
+                ref +
+                "><b>" +
+                esc(s.site) +
+                '</b><span class="x" data-sdel title="' +
+                (window.TB_CF ? "Tirar da nuvem, para todos" : "Tirar do histórico") +
+                '">✕</span><small>' +
+                esc(s.file) +
+                " · " +
+                (s.nch || 0) +
+                " mudança(s) · " +
+                new Date(s.t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) +
+                (s.by ? " · " + esc(String(s.by).toUpperCase()) : "") +
+                (s.up ? " · ☁ falta subir" : "") +
+                (s.nv ? ' · <span class="nv">versão nova de ' + esc(String(s.nv).toUpperCase()) + "</span>" : "") +
+                "</small></div>"
+              );
+            }).join("")
           : '<div class="se-empty">Nenhum site ainda. Arraste o CFGDATA.XML (ou o pacote BKPFileOf…tar.gz) para esta aba ou clique em 📂 Abrir XML.</div>';
       })
       .catch(function () {
         $("seSites").innerHTML = '<div class="se-empty">O navegador não deixou guardar (IndexedDB bloqueado).</div>';
       });
   }
-  $("seSites").addEventListener("click", function (e) {
-    var d = e.target.closest("[data-sdel]");
-    if (d) {
-      e.stopPropagation();
-      var id = d.getAttribute("data-sdel");
-      if (!confirm("Tirar este site do histórico do navegador? As mudanças não geradas em XML se perdem.")) return;
-      dbDel(id).then(function () {
-        if (id === S.id) S.id = null;
-        renderSites();
-      });
-      return;
+  // tira um site: na nuvem vale para todos (só quem criou ou administrador); o que nunca subiu sai só daqui
+  async function dropSite(id, cid) {
+    try {
+      var r = id ? await dbGet("sites", id) : null,
+        c = cid || (r && r.cl && r.cl.at && r.cl.cid) || "";
+      if (
+        !confirm(
+          c
+            ? "Tirar este site da nuvem, para todos os usuários? As mudanças não geradas em XML se perdem."
+            : "Tirar este site do histórico do navegador? As mudanças não geradas em XML se perdem."
+        )
+      )
+        return;
+      if (c) {
+        var j = await clJson("?del=1&id=" + c + "&base=" + (r ? r.cl.at : CL.sites[c].at), { method: "POST" });
+        if (j.status === 409) {
+          CL.sites[c] = Object.assign({ id: c }, j.cur);
+          renderSites();
+          if (!j.cur.del)
+            return flash(String(j.cur.by).toUpperCase() + " mudou este site depois. Abra a versão nova antes de tirar.", 6000);
+        }
+        CL.sites[c] = Object.assign({}, CL.sites[c], { del: true, at: j.at || j.cur.at });
+      }
+      if (id) {
+        if (id === S.id) {
+          clearTimeout(saveT);
+          S.id = null;
+        }
+        await dbDel(id);
+      }
+      renderSites();
+    } catch (e) {
+      flash("✖ " + e.message, 6000);
     }
+  }
+  $("seSites").addEventListener("click", function (e) {
     var s = e.target.closest("[data-site]");
-    if (s && s.getAttribute("data-site") !== S.id) openSaved(s.getAttribute("data-site"));
+    if (!s) return;
+    var id = s.getAttribute("data-lid"),
+      cid = s.getAttribute("data-cid");
+    if (e.target.closest("[data-sdel]")) return void dropSite(id, cid);
+    // o site já aberto só recarrega se houver versão nova na nuvem
+    if (id && id === S.id && !s.querySelector(".nv")) return;
+    clPick(id, cid);
   });
   $("seOpen").onclick = function () {
     $("seFileIn").click();
@@ -3375,6 +3781,72 @@
     flash("⬇ " + nm + " · " + countChanges() + " mudança(s) · CRC " + r.crc.slice(0, 12) + "… (" + (Date.now() - t0) + " ms)");
   };
   // conferência: CRC, XML bem formado, faixas/enums da base MML, chave repetida e linha nova sem trocar a chave
+  // transmissão (caso SR-CE07CW, 12/2026): DEVIP em Loopback só com máscara /32, e todo IP local usado em SCTPLNK, SCTPHOST,
+  // USERPLANEHOST e OMCH tem de existir no DEVIP/IPADDR4 — senão sobrou IP do site modelo. Devolve [[ok, texto]…]
+  function ipCheck(M2) {
+    var rows = function (mo) {
+        var L = [];
+        M2.cls.forEach(function (C) {
+          if (C.name !== mo || M2.secs[C.sec].type !== "NODE") return;
+          C.insts.forEach(function (i) {
+            if (i.empty) return;
+            var o = {};
+            X.attrs(M2, i).forEach(function (a) {
+              if (!a.list) o[a.n] = a.v;
+            });
+            L.push(o);
+          });
+        });
+        return L;
+      },
+      dev = rows("DEVIP"),
+      have = {},
+      left = {},
+      out = [];
+    dev.concat(rows("IPADDR4")).forEach(function (r) {
+      have[r.IP] = 1;
+    });
+    if (!Object.keys(have).length) return out;
+    var loop = dev.filter(function (r) {
+      return r.PT === "6" && r.MASK !== "255.255.255.255";
+    });
+    out.push([
+      !loop.length,
+      loop.length
+        ? "DEVIP em Loopback precisa de máscara 255.255.255.255: " +
+          loop
+            .map(function (r) {
+              return esc(r.IP + " está com " + r.MASK);
+            })
+            .join(", ")
+        : "Máscara dos IPs em Loopback: /32"
+    ]);
+    [
+      ["SCTPLNK", "LOCIP"],
+      ["SCTPHOST", "SIGIP1V4"],
+      ["USERPLANEHOST", "LOCIPV4"],
+      ["OMCH", "IP"]
+    ].forEach(function (k) {
+      rows(k[0]).forEach(function (r) {
+        var ip = r[k[1]];
+        if (!ip || ip === "0.0.0.0" || have[ip]) return;
+        var t = k[0] + "." + k[1] + " = " + ip;
+        left[t] = (left[t] || 0) + 1;
+      });
+    });
+    var L = Object.keys(left);
+    out.push([
+      !L.length,
+      L.length
+        ? "IP local que não existe no DEVIP (sobrou do site modelo?): <ul><li>" +
+          L.map(function (t) {
+            return esc(t) + " · " + left[t] + " linha(s)";
+          }).join("</li><li>") +
+          "</li></ul>"
+        : "IPs locais de SCTPLNK, SCTPHOST, USERPLANEHOST e OMCH existem no DEVIP"
+    ]);
+    return out;
+  }
   $("seCheck").onclick = function () {
     if (!S.M) return flash("Abra o XML do site primeiro.");
     var r = genXml(),
@@ -3450,6 +3922,9 @@
           : "O nome antigo não aparece mais no XML"
       ]);
     }
+    ipCheck(M2).forEach(function (x) {
+      it.push(x);
+    });
     // valores mudados × base MML
     var vbad = [];
     S.M.cls.forEach(function (C) {
@@ -3581,6 +4056,7 @@
     onShow: function () {
       setTimeout(fit, 0);
       if (!$("seNavSet").hidden || GR.list.some(g => g.dirty)) grSync();
+      clSync();
     },
     openText: openText,
     _t: { S: S, G: G, R: R, clsInfo: clsInfo, rowsOf: rowsOf, rawOf: rawOf, genXml: genXml, undo: undo, redo: redo, loadBase: loadBase }

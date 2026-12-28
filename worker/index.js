@@ -383,6 +383,97 @@ async function gruposApi(env, s, req, url) {
   return json({ ok: 1, at: g.at, by: g.by });
 }
 
+// ------------------------------------------------------------------ sites da aba 17 (Edição de site) para todos os usuários
+// KV AUTH: "x:<sha256 do texto>" = XML original em gzip (gravado uma vez, nunca muda; vários sites podem usar o mesmo) ·
+// "s:<id>" = mudanças do site (JSON da página) com o resumo em metadata {site, file, ver, size, nch, x, at, by, prev, own, del}.
+//   GET /api/sites            lista (só os resumos)      GET ?id=…      mudanças (resumo no cabeçalho X-Site)
+//   GET ?id=…&meta=1          só o resumo                GET ?x=<hash>  XML original (gzip)     GET ?x=…&has=1  já existe?
+//   PUT ?x=<hash>             sobe o XML original        POST ?id=…&base=<at lido>&m=<resumo>   grava (409 = alguém gravou antes)
+//   POST ?id=…&base=…&del=1   apaga para todos (só quem criou ou administrador; some de vez em 30 dias)
+const SITE_ID = /^s[a-z0-9]{8,40}$/;
+const SITE_MAX = 24 * 1024 * 1024; // limite do KV: 25 MiB por valor
+async function sitesApi(env, s, req, url) {
+  if (!env.AUTH) return json({ e: "KV AUTH não ligado ao Worker." }, 503);
+  const q = url.searchParams;
+  const id = q.get("id") || "";
+  const x = q.get("x") || "";
+  if (x && !/^[0-9a-f]{64}$/.test(x)) return json({ e: "pedido inválido" }, 400);
+  if (id && !SITE_ID.test(id)) return json({ e: "pedido inválido" }, 400);
+  if (req.method === "GET") {
+    if (x) {
+      const b = await env.AUTH.get("x:" + x, "stream");
+      if (q.get("has")) {
+        if (b) await b.cancel();
+        return json({ has: !!b });
+      }
+      if (!b) return json({ e: "o XML original deste site não está na nuvem" }, 404);
+      return new Response(b, {
+        headers: { "Content-Type": "application/octet-stream", "Cache-Control": "private, max-age=31536000, immutable", ...SEC }
+      });
+    }
+    if (id) {
+      const r = await env.AUTH.getWithMetadata("s:" + id, "stream");
+      if (!r.value || !r.metadata) return json({ e: "este site não está na nuvem" }, 404);
+      if (q.get("meta")) {
+        await r.value.cancel();
+        return json({ m: r.metadata });
+      }
+      return new Response(r.value, {
+        headers: {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+          "X-Site": encodeURIComponent(JSON.stringify(r.metadata)),
+          ...SEC
+        }
+      });
+    }
+    const sites = [];
+    let cursor;
+    do {
+      const r = await env.AUTH.list({ prefix: "s:", cursor });
+      r.keys.forEach(k => k.metadata && sites.push({ id: k.name.slice(2), ...k.metadata }));
+      cursor = r.list_complete ? null : r.cursor;
+    } while (cursor);
+    return json({ user: s.u, admin: !!s.admin, sites });
+  }
+  if ((req.method !== "POST" && req.method !== "PUT") || !sameOrigin(req, url)) return json({ e: "pedido inválido" }, 400);
+  if (+(req.headers.get("Content-Length") || 0) > SITE_MAX) return json({ e: "arquivo grande demais para a nuvem" }, 413);
+  if (req.method === "PUT") {
+    if (!x) return json({ e: "pedido inválido" }, 400);
+    const b = await req.arrayBuffer();
+    const u = new Uint8Array(b, 0, Math.min(2, b.byteLength));
+    if (b.byteLength > SITE_MAX || u[0] !== 0x1f || u[1] !== 0x8b) return json({ e: "XML inválido" }, 400);
+    await env.AUTH.put("x:" + x, b);
+    return json({ ok: 1 });
+  }
+  if (!id) return json({ e: "pedido inválido" }, 400);
+  const key = "s:" + id;
+  const base = +q.get("base") || 0;
+  const cur = await env.AUTH.getWithMetadata(key, "text");
+  const cm = cur.metadata;
+  if (cm && cm.at > base) return json({ e: "conflito", cur: cm }, 409);
+  const at = Math.max(Date.now(), base + 1);
+  if (q.get("del")) {
+    if (!cm) return json({ ok: 1, at });
+    if (cm.own !== s.u && !s.admin)
+      return json({ e: "só quem criou (" + String(cm.own).toUpperCase() + ") ou um administrador tira este site da nuvem" }, 403);
+    await env.AUTH.put(key, cur.value || "{}", { metadata: { ...cm, del: true, at, by: s.u, prev: base }, expirationTtl: 30 * 86400 });
+    return json({ ok: 1, at });
+  }
+  let m = null;
+  try {
+    m = JSON.parse(q.get("m") || "");
+  } catch (e) {}
+  const t = await req.text();
+  if (!m || !m.site || !/^[0-9a-f]{64}$/.test(String(m.x)) || !/^\{/.test(t) || t.length > SITE_MAX)
+    return json({ e: "site inválido" }, 400);
+  const cut = (v, n) => String(v == null ? "" : v).slice(0, n);
+  const meta = { site: cut(m.site, 60), file: cut(m.file, 100), ver: cut(m.ver, 50), size: +m.size || 0, nch: +m.nch || 0, x: m.x };
+  Object.assign(meta, { at, by: s.u, prev: base, own: cm ? cm.own : s.u });
+  await env.AUTH.put(key, t, { metadata: meta });
+  return json({ ok: 1, at, by: s.u, own: meta.own });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -453,6 +544,7 @@ export default {
 
     if (P === "/api/hist") return histProxy(env, req, url);
     if (P === "/api/grupos") return gruposApi(env, s, req, url);
+    if (P === "/api/sites") return sitesApi(env, s, req, url);
 
     // troca da própria senha
     if (P === "/senha") {

@@ -279,6 +279,14 @@ npx prettier@3.3.3 --check --print-width 140 --trailing-comma none --arrow-paren
   cópia/fila (`dirty`). `grSave(g)` marca e sobe, `grSync()` busca. KV grátis: 1.000 listagens e 1.000 gravações/dia — não sincronizar em laço.
   Modelo inicial `GR_INTEG` = PPT “Ajustar parâmetros para integração”. `sortable()` = arrastar (abas do editor e lista do grupo).
 
+## Aba 17 · sites na nuvem (v8.60)
+
+- Worker `/api/sites` (`sitesApi`), KV `AUTH`: `x:<sha256>` = XML original em gzip (imutável, dividido entre sites) e `s:<id>` = `S.ed` em JSON com o
+  resumo em metadata (`at` = versão, `prev` = de qual versão partiu, `own`, `by`, `x`; apagado = `del:true` por 30 dias). Gravação com `base`; 409 = conflito.
+- Página: bloco “nuvem” do `site_edit.js` (`CL`, `S.cl`). IndexedDB é cópia/fila (`cl.dirty`); conflito vira item “(cópia)”. KV grátis: 1.000 gravações e
+  1.000 listagens por dia — manter `CL_GAP` e o intervalo do `clSync`; o `clWatch` usa leitura simples (`meta=1`).
+- `S.ed` guarda posições do texto original: só vale com o XML do mesmo hash. Nunca gravar XML ou dados de site no repositório.
+
 ## Histórico compartilhado com chave (v8.49)
 
 - No Cloudflare `TB_HIST_URL` = `/api/hist` (Worker `histProxy`): exige sessão e acrescenta `?k=HIST_KEY`. O Apps Script (`temAcesso_`) só cobra
