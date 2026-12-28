@@ -2567,7 +2567,7 @@
     });
     return out.length ? "*" + title + "*\n" + out.join("\n") : "";
   }
-  // ---------------------------------------------------------------- copiar como imagem (logo Telebit, desenho do DOC_MAIL)
+  // ---------------------------------------------------------------- copiar como imagem (logos TIM e Telebit, desenho do DOC_MAIL)
   // nível (ok/warn/down/na) de uma célula da tela, pelas classes do selo/valor/linha
   function cellLevel(td) {
     var el = td.querySelector(".pl, .vw, .led") || td.parentNode,
@@ -2669,7 +2669,7 @@
       }, 1600);
     };
     var blob = D.logoReady().then(function () {
-      var t = D.blocksShot(title, S.site || "—", blocks.length ? blocks : [{ t: "text", s: "Sem dados." }], badge);
+      var t = D.blocksShot(title, S.site || "—", blocks.length ? blocks : [{ t: "text", s: "Sem dados." }], badge, true); // true = site em destaque + logo da TIM
       if (D.framePrint) t = D.framePrint(t); // mesma moldura dos prints do e-mail (borda 2¼ pt + sombra leve)
       return new Promise(function (r) {
         t.c.toBlob(r, "image/png");
@@ -2747,7 +2747,7 @@
     im.type = "button";
     im.className = "ghost sm cpy";
     im.textContent = "🖼 Imagem";
-    im.title = "Copia este quadro como imagem (com a logo da Telebit), pronta para colar no WhatsApp ou no e-mail";
+    im.title = "Copia este quadro como imagem (com o nome do site e os logos TIM e Telebit), pronta para colar no WhatsApp ou no e-mail";
     im.setAttribute("data-img", sec.id);
     h.appendChild(im);
     var b = document.createElement("button");
