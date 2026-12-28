@@ -3834,6 +3834,21 @@
         left[t] = (left[t] || 0) + 1;
       });
     });
+    // o MAE recusa: "The peer IP address of a USERPLANEPEER MO must be different from the IP address in any configured DEVIP MO"
+    var self = rows("USERPLANEPEER").filter(function (r) {
+      return have[r.PEERIPV4];
+    });
+    out.push([
+      !self.length,
+      self.length
+        ? "USERPLANEPEER com IP do próprio site (o MAE recusa). Apague na MO USERPLANEPEER e na lista USERPLANEPEERREFS do EPGROUP: " +
+          self
+            .map(function (r) {
+              return esc("UPPEERID " + r.UPPEERID + " = " + r.PEERIPV4);
+            })
+            .join(", ")
+        : "Nenhum USERPLANEPEER com IP do próprio site"
+    ]);
     var L = Object.keys(left);
     out.push([
       !L.length,

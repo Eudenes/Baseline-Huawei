@@ -358,7 +358,7 @@ Editor do XML de configuração do site (o **CFGDATA.XML** exportado do MAE), no
 - **⬇ Gerar XML**: aplica as mudanças direto no texto original (o resto sai byte a byte igual, com CRLF), atualiza o comentário do
   enum/switch e recalcula o **CRC (SHA-256)** como a aba 14; "FID novo" grava um FID novo no cabeçalho. Sai `<arquivo>_editado.XML`.
 - **✓ Conferir**: CRC do XML novo, XML bem formado, valores mudados × faixas/enums da base MML, chave repetida nas MOs com linha nova,
-  máscara /32 nos DEVIP em Loopback e IP local (SCTPLNK, SCTPHOST, USERPLANEHOST, OMCH) que não existe no DEVIP (v8.60).
+  máscara /32 nos DEVIP em Loopback e IP local (SCTPLNK, SCTPHOST, USERPLANEHOST, OMCH) que não existe no DEVIP (v8.60) e USERPLANEPEER com IP do próprio site (v8.61).
   A conferência de dependências entre MOs é a do MAE: importar na Planned Area e rodar **Check NE Data**.
 - MOs do gNodeB usam a base `data/mml/gnodeb` (também na aba 16).
 
