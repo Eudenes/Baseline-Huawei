@@ -608,6 +608,7 @@ A aba aceita qualquer resultado de KPI em CSV do MAE/U2020/PRS (cabeçalho com `
 Contas: throughput DL = (`L.Thrp.bits.DL` − `LastTTI`) ÷ `L.Thrp.Time.DL.RmvLastTTI`; UL = (`L.Thrp.bits.UL` − `L.Thrp.bits.UE.UL.LastTTI`) ÷
 `L.Thrp.Time.UE.UL.RmvLastTTI`, sempre Σ÷Σ. Disponibilidade = `L.Cell.Avail.Dur` ÷ período, só nas horas com registro. Usuários = soma das células, média das horas.
 Contador sem fórmula conhecida aparece em **Contadores**: média para taxas/médias, pico para máximos, soma para o resto.
+Passe o mouse em qualquer gráfico de linha, área ou barra (Grade, Explorador e Painéis): o balão mostra os valores da hora embaixo do mouse.
 Hora sem nenhum registro aparece como "sem dados" (a linha não liga os pontos). **Marco da atividade › Manual** compara antes × depois.
 Banda pelo nome da célula (`4G-SITE-26-1A` → 2600 MHz).
 

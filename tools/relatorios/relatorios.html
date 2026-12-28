@@ -555,8 +555,9 @@ function drawTS(host,o){
       if(sp)E('path',{d:sp,fill:'none',stroke:c,'stroke-width':o.gen?2:o.mini?1.5:(ser[si].dash?2.2:1.8),'stroke-dasharray':ser[si].dash?'6,3':'none','stroke-linejoin':'round'},s);
       v.forEach((y,i)=>{if(keep(i)&&!keep(i-1)&&!keep(i+1))E('circle',{cx:X(i),cy:Y(y),r:o.gen?3.5:1.8,fill:c},s)})}});
   if(xa!=null){E('line',{x1:xa,x2:xa,y1:top-4,y2:top+ph,stroke:'#e8590c','stroke-width':2,'stroke-dasharray':'6,3'},s);if(!o.mini)T(s,xa,top-7,'▼ Início atividade '+fmtD(o.act),{'font-size':10,fill:'#e8590c','font-weight':700,'text-anchor':xa>W-170?'end':'middle'})}
-  const ov=E('rect',{x:mL,y:top,width:pw,height:ph,fill:'transparent','data-ov':1},s);const cl=E('line',{x1:0,x2:0,y1:top,y2:top+ph,stroke:'#141a2b','stroke-width':1,visibility:'hidden','data-ov':1},s);
-  ov.addEventListener('mousemove',e=>{const r=s.getBoundingClientRect(),sx=(e.clientX-r.left)*W/r.width;let i=mode==='bar'?Math.floor((sx-mL)/pw*n):Math.round((sx-mL)/pw*(n-1));i=Math.max(0,Math.min(n-1,i));
+  const ov=E('rect',{x:mL,y:top,width:pw,height:ph,fill:'transparent','data-ov':1},s);const cl=E('line',{x1:0,x2:0,y1:top,y2:top+ph,stroke:'#141a2b','stroke-width':1,visibility:'hidden','data-ov':1,'pointer-events':'none'},s); /* pointer-events: a linha da hora não pode roubar o mouse (o balão piscava) */
+  /* mede a própria área do gráfico: na grade e nos painéis o desenho é movido para outro <svg>, então medir "s" daria largura zero (balão preso na última hora) */
+  ov.addEventListener('mousemove',e=>{const r=ov.getBoundingClientRect(),f=r.width?(e.clientX-r.left)/r.width:0;let i=mode==='bar'?Math.floor(f*n):Math.round(f*(n-1));i=Math.max(0,Math.min(n-1,i));
     cl.setAttribute('x1',X(i));cl.setAttribute('x2',X(i));cl.setAttribute('visibility','visible');
     tip(`<b>${o.title?o.title+'<br>':''}${fmtD(o.times[i])}</b><br>`+ser.map((se,k)=>({se,v:se.values[k===k?i:i]})).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v).slice(0,14).map(({se,v})=>`<span class="sw" style="background:${se.color}"></span>${se.name}: <b>${(o.fmt||fmtV)(v)} ${o.unit||''}</b>`).join('<br>'),e)});
   ov.addEventListener('mouseleave',()=>{cl.setAttribute('visibility','hidden');tip()});
