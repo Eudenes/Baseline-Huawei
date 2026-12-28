@@ -422,7 +422,7 @@
   }
   // cabeçalho: logo à esquerda, título + site, e à direita o bloco que cada print quiser (usuários / severidades)
   var HEAD = 64,
-    BIGF = "800 24px "; // nome do site: destaque de todos os prints
+    BIGF = "400 24px "; // nome do site: destaque de todos os prints
   // logos do cabeçalho (TIM e Telebit), da esquerda para a direita: [imagem, x, y, largura, altura]
   function headLogos() {
     var x = 16,
