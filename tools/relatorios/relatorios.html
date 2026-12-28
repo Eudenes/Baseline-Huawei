@@ -99,9 +99,9 @@ body.pres .card .bar .btn,body.pres .card .opts,body.pres .card .drag{display:no
 <div class="wrap">
 <aside>
   <div class="sec">
-    <h3>1 · Arquivos (CSV do MAE, U2020 ou PRS)</h3>
-    <div class="drop" id="drop">Arraste os CSV aqui<br>ou <b>clique para selecionar</b><br><span class="hint">Aceita qualquer resultado de KPI por célula (2G, 3G, 4G, 5G) e os de RAN Sharing por operadora. Todas as colunas são lidas sozinhas.</span></div>
-    <input type="file" id="fi" multiple accept=".csv,.txt" style="display:none">
+    <h3>1 · Arquivos (CSV ou XLSX do MAE, U2020 ou PRS)</h3>
+    <div class="drop" id="drop">Arraste os CSV ou XLSX aqui<br>ou <b>clique para selecionar</b><br><span class="hint">Aceita qualquer resultado de KPI por célula (2G, 3G, 4G, 5G) e os de RAN Sharing por operadora. Todas as colunas são lidas sozinhas.</span></div>
+    <input type="file" id="fi" multiple accept=".csv,.txt,.xlsx,.xlsm,.xls" style="display:none">
     <div class="files" id="files"></div>
     <div class="hint">Tipo de relatório:</div>
     <div class="seg" id="segView"><button data-v="auto" class="on">Automático</button><button data-v="gen">Por célula</button><button data-v="op">TIM × VIVO</button></div>
@@ -158,7 +158,7 @@ body.pres .card .bar .btn,body.pres .card .opts,body.pres .card .drag{display:no
   </div>
 </aside>
 <main id="main">
-  <div class="empty" id="empty"><b>Carregue os arquivos CSV</b> de KPI exportados do MAE, U2020 ou PRS.<br>O tipo do relatório é reconhecido sozinho: por célula ou RAN Sharing TIM × VIVO.<br><br>A ordem dos blocos pode ser alterada arrastando ⠿ ou pelo menu “4 · Blocos do relatório” – fica salva para a próxima abertura.<br>Cada bloco tem 📋 (copiar imagem), ⬇ PNG, 📄 PDF e a caixa “Painel” para entrar na cópia/PDF do relatório.</div>
+  <div class="empty" id="empty"><b>Carregue os arquivos CSV ou XLSX</b> de KPI exportados do MAE, U2020 ou PRS.<br>O tipo do relatório é reconhecido sozinho: por célula ou RAN Sharing TIM × VIVO.<br><br>A ordem dos blocos pode ser alterada arrastando ⠿ ou pelo menu “4 · Blocos do relatório” – fica salva para a próxima abertura.<br>Cada bloco tem 📋 (copiar imagem), ⬇ PNG, 📄 PDF e a caixa “Painel” para entrar na cópia/PDF do relatório.</div>
   <div class="grid" id="grid" style="display:none"></div>
 </main>
 </div>
@@ -369,7 +369,19 @@ drop.onclick=()=>fi.click();
 drop.ondragover=e=>{e.preventDefault();drop.classList.add('ov')};drop.ondragleave=()=>drop.classList.remove('ov');
 drop.ondrop=e=>{e.preventDefault();drop.classList.remove('ov');load([...e.dataTransfer.files])};
 fi.onchange=()=>{load([...fi.files]);fi.value=''};
-async function load(fs){for(const f of fs){try{const txt=await f.text();const rec=parseFile(f.name,txt);S.files=S.files.filter(x=>x.name!==f.name);const tm=/Result:\s*(.+?)\s*\(\d{4}/.exec(txt.slice(0,400));S.files.push({name:f.name,rec,ttl:tm?tm[1].replace(/_/g,' ').trim():''});toast('✔ '+f.name+' · '+rec.length.toLocaleString('pt-BR')+' registros')}catch(err){toast('✖ '+f.name+': '+err.message,4000)}}rebuild()}
+/* Exportação em Excel: usa o SheetJS que a página do site já carregou (este arquivo roda num iframe da mesma origem);
+   aberto sozinho, busca a biblioteca em js/lib */
+async function xlsxLib(){if(window.XLSX)return window.XLSX;try{if(parent!==window&&parent.XLSX)return parent.XLSX}catch(e){}
+  for(const u of['js/lib/xlsx.full.min.js','../../js/lib/xlsx.full.min.js']){const ok=await new Promise(res=>{const s=document.createElement('script');s.src=u;s.onload=()=>res(true);s.onerror=()=>{s.remove();res(false)};document.head.appendChild(s)});if(ok&&window.XLSX)return window.XLSX}
+  throw new Error('leitor de Excel não carregou; exporte em CSV')}
+/* planilha -> um texto CSV por aba que tenha o cabeçalho "Start Time" (valor inteiro da célula, sem o arredondamento do formato);
+   assim o XLSX segue o mesmo caminho do CSV. Data gravada como número do Excel volta para o texto do MAE */
+function sheetsToCsv(X,buf){const W=X===window.XLSX?window:parent; /* bytes no formato da janela dona da biblioteca; os do iframe ela não reconhece */
+  const wb=X.read(new W.Uint8Array(new Uint8Array(buf)),{type:'array'}),p2=n=>String(n).padStart(2,'0'),out=[];
+  wb.SheetNames.forEach(n=>{const M=X.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:'',blankrows:false});const h=M.findIndex(l=>/^start time$/i.test(String(l[0]).trim()));if(h<0)return;
+    out.push(M.map((l,i)=>l.map((v,j)=>{if(i>h&&j===0&&typeof v==='number'){const d=X.SSF.parse_date_code(v);if(d)v=d.y+'-'+p2(d.m)+'-'+p2(d.d)+' '+p2(d.H)+':'+p2(d.M)+':'+p2(d.S)}return'"'+String(v).replace(/"/g,'""').replace(/\r?\n/g,' ')+'"'}).join(',')).join('\n'))});
+  if(!out.length)throw new Error('Cabeçalho "Start Time" não encontrado em nenhuma aba');return out}
+async function load(fs){for(const f of fs){try{const parts=/\.xls[xmb]?$/i.test(f.name)?sheetsToCsv(await xlsxLib(),await f.arrayBuffer()):[await f.text()];const txt=parts[0];const rec=parts.flatMap(t=>parseFile(f.name,t));S.files=S.files.filter(x=>x.name!==f.name);const tm=/Result:\s*(.+?)\s*\(\d{4}/.exec(txt.slice(0,400));S.files.push({name:f.name,rec,ttl:tm?tm[1].replace(/_/g,' ').trim():''});toast('✔ '+f.name+' · '+rec.length.toLocaleString('pt-BR')+' registros')}catch(err){toast('✖ '+f.name+': '+err.message,4000)}}rebuild()}
 /* escolhe os registros do tipo de relatório: "op" = só os por operadora; "gen" = por célula (junta contadores do mesmo
    célula+hora vindos de arquivos diferentes; célula que só tem arquivo por operadora entra com a soma das operadoras) */
 function buildView(){const all=S.files.flatMap(f=>f.rec),op=all.filter(r=>!r.gen),hasOp=op.some(r=>r.pk!=='*');const old=S.mode;

@@ -598,12 +598,13 @@ No **Executar no site** do script TX: para no 1º comando de configuração que 
 PING roda sozinho e o resultado (OK/NOK, recebidos, perda) aparece na tabela da seção 0.
 O RAN Sharing (seções 1–7) passa a usar os MMEs do grupo e os SCTPHOST/UPHOST VIVO da etapa 0.
 
-## Relatórios de KPIs (aba 11) — qualquer CSV de KPI (v8.58)
+## Relatórios de KPIs (aba 11) — qualquer CSV ou XLSX de KPI (v8.58)
 
-A aba aceita qualquer resultado de KPI em CSV do MAE/U2020/PRS (cabeçalho com `Start Time`) e escolhe o tipo sozinha (dá para trocar em **Tipo de relatório**):
+A aba aceita qualquer resultado de KPI em CSV ou XLSX (v8.63) do MAE/U2020/PRS (cabeçalho com `Start Time`) e escolhe o tipo sozinha (dá para trocar em **Tipo de relatório**):
 - **TIM × VIVO**: arquivos com `CnOperator` (4G) ou contadores `.PLMNx` (3G). Igual ao de antes.
 - **Por célula**: os demais (2G/3G/4G/5G, 15 ou 60 min, ou só por NE). Blocos: Resumo, Destaques, Scorecard, Grade, Mapas de calor (vários KPIs × hora),
   Ranking, Explorador, Painéis e Tabela. Vários arquivos das mesmas células se juntam por célula + hora.
+- **XLSX**: lê todas as abas que tenham o cabeçalho `Start Time` e dá o mesmo resultado do CSV. Pode misturar CSV e XLSX.
 
 Contas: throughput DL = (`L.Thrp.bits.DL` − `LastTTI`) ÷ `L.Thrp.Time.DL.RmvLastTTI`; UL = (`L.Thrp.bits.UL` − `L.Thrp.bits.UE.UL.LastTTI`) ÷
 `L.Thrp.Time.UE.UL.RmvLastTTI`, sempre Σ÷Σ. Disponibilidade = `L.Cell.Avail.Dur` ÷ período, só nas horas com registro. Usuários = soma das células, média das horas.
