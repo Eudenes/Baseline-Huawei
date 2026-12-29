@@ -559,7 +559,7 @@
         if (t.est)
           d.warn.push(
             f.name +
-              ": potência ESTIMADA, sem manual Huawei (" +
+              ": divisão por banda ESTIMADA, sem manual Huawei (" +
               t.tot +
               " W no total, " +
               t.max.A +
@@ -1734,7 +1734,7 @@
     if (Object.keys(estAau).length)
       m.push(
         Object.keys(estAau).join(", ") +
-          ": potência ESTIMADA, sem manual Huawei. O script abaixo usa essa estimativa: confirme antes de aplicar."
+          ": o total em W é o da etiqueta, mas a divisão por banda/portadora é ESTIMADA (sem manual Huawei). O script abaixo usa essa estimativa: confirme antes de aplicar."
       );
     var el = $("pwMsg");
     el.textContent = m.join("\n");

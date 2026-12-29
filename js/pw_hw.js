@@ -9,8 +9,8 @@
        1800+2100: 300 W; LTE de 5 MHz no máximo 60 W; 2 LTE por banda; 2100: 2 UMTS + 2 LTE
      • "AAU5733 Technical Specifications (V100R020C10, Draft A)": 2600 (B7/n7) 240 W no total, 32T32R, 2 LTE;
        a Typical Power Configuration não traz a AAU5733 → potência por portadora calculada (tabela T5733, pool)
-     • AAU5768 (1800+2100, 32T32R): SEM manual Huawei na pasta. 400 W no total vem de anúncio de revenda; 200 W por banda
-       é estimativa (tabela T5768, est) → a aba avisa em toda célula até conferir no manual ou no site
+     • AAU5768 (1800+2100, 32T32R): sem manual Huawei na pasta. 400 W no total e bandas = etiqueta do módulo (DSP BRDMFRINFO,
+       WD7MRTUEL004); 200 W por banda é estimativa (tabela T5768, est) → a aba avisa até conferir no manual
      • Regras gerais (cap. "RF Output Power Configuration Rules"): 2 LTE na mesma
        banda → mesma densidade espectral (W/MHz); potência balanceada entre canais.
    Exposto como window.PW_HW. Não mexe em nada fora da aba Potência.
@@ -413,7 +413,7 @@
     ]
   };
 
-  // AAU5768 (LTE FDD 1800+2100): ESTIMATIVA, sem manual Huawei. 400 W no total (revenda), 200 W por banda (metade do total,
+  // AAU5768 (LTE FDD 1800+2100): 400 W no total e bandas vêm da etiqueta (DSP BRDMFRINFO). ESTIMADO: 200 W por banda (metade do total,
   // igual ao teto por banda da AAU5726) e até 2 LTE por banda; LTE de 5 MHz ≤ 60 W (regra da AAU5726).
   // est: valores não confirmados (a aba avisa e não calcula com NR na mesma AAU). UMTS fica sem linha: digite a potência.
   T.T5768 = {
@@ -422,7 +422,7 @@
     tot: 400,
     est: true,
     max: { A: 200, B: 200 },
-    doc: "AAU5768 (1800+2100) — ESTIMATIVA sem manual Huawei: 400 W no total (revenda), 200 W por banda",
+    doc: "AAU5768 (1800+2100) — 400 W no total (etiqueta, DSP BRDMFRINFO); divisão por banda ESTIMADA em 200 W, sem manual Huawei",
     rows: [
       [1, 60, B5, 0, 0, 0, 0, []],
       [1, 200, B10, 0, 0, 0, 0, []],
