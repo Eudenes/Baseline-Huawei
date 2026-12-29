@@ -10,7 +10,7 @@
      • "AAU5733 Technical Specifications (V100R020C10, Draft A)": 2600 (B7/n7) 240 W no total, 32T32R, 2 LTE;
        a Typical Power Configuration não traz a AAU5733 → potência por portadora calculada (tabela T5733, pool)
      • AAU5768 (1800+2100, 32T32R): sem manual Huawei na pasta. 400 W no total e bandas lidos no módulo WD7MRTUEL004
-       (DSP BRDMFRINFO: 400W; DSP RRU: 560 = 56 dBm = 398 W somando os canais; 1800 LTE/NR, 2100 LTE/UMTS/NR); 200 W por banda é estimativa (tabela T5768, est) → a aba avisa até conferir no manual
+       (DSP BRDMFRINFO: 400W; DSP RRU: 560 = 56 dBm = 398 W somando os canais; 1800 LTE/NR, 2100 LTE/UMTS/NR); 192 W por banda (metade, com folga de 4%) é estimativa (tabela T5768, est) → a aba avisa até conferir no manual
      • Regras gerais (cap. "RF Output Power Configuration Rules"): 2 LTE na mesma
        banda → mesma densidade espectral (W/MHz); potência balanceada entre canais.
    Exposto como window.PW_HW. Não mexe em nada fora da aba Potência.
@@ -413,27 +413,29 @@
     ]
   };
 
-  // AAU5768 (LTE FDD 1800+2100): 400 W no total e bandas vêm da etiqueta (DSP BRDMFRINFO). ESTIMADO: 200 W por banda (metade do total,
+  // AAU5768 (LTE FDD 1800+2100): 400 W no total e bandas vêm da etiqueta (DSP BRDMFRINFO). ESTIMADO: metade do total por banda (200 W,
   // igual ao teto por banda da AAU5726) e até 2 LTE por banda; LTE de 5 MHz ≤ 60 W (regra da AAU5726).
   // est: valores não confirmados (a aba avisa e não calcula com NR na mesma AAU). UMTS fica sem linha: digite a potência.
+  // Folga de 4% (192 W por banda, 384 W na AAU): em campo o eNodeB recusou RS 161 com 8 células de 10 MHz, que somam 392 W.
+  // Limitar só a 398 W (56 dBm do DSP RRU) não resolveria: o RS continuaria 161. Com a folga ele desce para 160 (383 W).
   T.T5768 = {
     A: "1800",
     B: "2100",
     tot: 400,
     est: true,
-    max: { A: 200, B: 200 },
-    doc: "AAU5768 (1800+2100) — 400 W no total (etiqueta, DSP BRDMFRINFO); divisão por banda ESTIMADA em 200 W, sem manual Huawei",
+    max: { A: 192, B: 192 },
+    doc: "AAU5768 (1800+2100) — 400 W no total (etiqueta, DSP BRDMFRINFO); divisão por banda ESTIMADA em 192 W (folga de 4%), sem manual Huawei",
     rows: [
       [1, 60, B5, 0, 0, 0, 0, []],
-      [1, 200, B10, 0, 0, 0, 0, []],
-      [2, 100, BA, 0, 0, 0, 0, []],
+      [1, 192, B10, 0, 0, 0, 0, []],
+      [2, 96, BA, 0, 0, 0, 0, []],
       [0, 0, [], 0, 1, 0, 60, B5],
-      [0, 0, [], 0, 1, 0, 200, B10],
-      [0, 0, [], 0, 2, 0, 100, BA],
-      [1, 200, BA, 0, 1, 0, 200, BA],
-      [1, 200, BA, 0, 2, 0, 100, BA],
-      [2, 100, BA, 0, 1, 0, 200, BA],
-      [2, 100, BA, 0, 2, 0, 100, BA]
+      [0, 0, [], 0, 1, 0, 192, B10],
+      [0, 0, [], 0, 2, 0, 96, BA],
+      [1, 192, BA, 0, 1, 0, 192, BA],
+      [1, 192, BA, 0, 2, 0, 96, BA],
+      [2, 96, BA, 0, 1, 0, 192, BA],
+      [2, 96, BA, 0, 2, 0, 96, BA]
     ]
   };
 
