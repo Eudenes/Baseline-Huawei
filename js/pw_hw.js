@@ -504,6 +504,20 @@
     }
     return null;
   }
+  // RRU multibanda sem Technical Specifications na pasta: limite por canal (W) de cada banda, lido na etiqueta do
+  // "Hardware Description" (W da banda ÷ canais). A mesma conta bate com as Technical Specifications da RRU5502
+  // (320/4 = 80 W) e da RRU5512t (240/4 = 60 W).
+  // RRU5527t (Hardware Description 01, fig. 1-3): 2100 e 1800 = 480 W 4T4R → 120 W; 2600 = 240 W 4T4R → 60 W.
+  // Os 4*160W do BRDMFRINFO são o total do canal somando as bandas; o limite de cada par de bandas não consta.
+  var PLATE = { RRU5527T: { "1800": 120, "2100": 120, "2600": 60 } };
+  // limite da banda pela etiqueta do manual (null = modelo ou banda sem etiqueta cadastrada)
+  function plateCap(desc, band) {
+    var s = String(desc || "").toUpperCase(),
+      k = Object.keys(PLATE).filter(function (x) {
+        return new RegExp("(^|[^A-Z0-9])" + x + "(?![A-Z0-9])").test(s);
+      })[0];
+    return k && PLATE[k][band] ? { name: k.replace(/T$/, "t"), w: PLATE[k][band] } : null;
+  }
   // frequência (texto do LST CELL / UARFCN) → chave da doc
   function bandKey(freq, num) {
     var f = String(freq || "").toUpperCase(),
@@ -821,6 +835,7 @@
     DB: DB,
     T: T,
     find: find,
+    plateCap: plateCap,
     bandKey: bandKey,
     aauLookup: aauLookup,
     waterFill: waterFill,

@@ -704,6 +704,10 @@ gravados em `js/pw_hw.js` (79 modelos). Liga/desliga em **1 · Padrão → Limit
   10 + 10 MHz = 160 + 160 W; 2100 15+10 + 1800 10 MHz = 137 + 91 + 91 W. Limites já aceitos: 1800 até 160 W; 2100 até 200 W com 1 LTE ou 240 W com 2;
   o que uma banda não pode usar vai para a outra (1800 20 + 2100 10 MHz = 160 + 160 W). LTE de 5 MHz ≤ 60 W (regra da AAU5726).
   A aba avisa que é estimativa e não calcula com 3G ou 5G na mesma AAU: digite a potência.
+- **RRU5527t** (1800/2100/2600, `4*160W`, v8.77): os 160 W do `DSP BRDMFRINFO` são o total do canal para as três bandas. O limite de cada banda vem da
+  etiqueta no *RRU5527t Hardware Description* (W da banda ÷ 4 canais): 1800 e 2100 até **120 W por canal**, 2600 até **60 W por canal**, com a mesma densidade
+  nas portadoras (2600 20 + 10 MHz = 40 + 20 W, RS 182 nas duas). Com mais de uma banda na mesma RRU continua pedindo a potência digitada
+  (falta o *RRU5527t Technical Specifications* para o limite conjunto).
 
 Visual da tabela igual ao original (colunas RRU · LTE juntas · 3G · Auto · Usar). Na AAU Massive MIMO a coluna
 RRU mostra a potência total da portadora (Σ), "Auto" mostra o total da AAU (ex.: 300/300 W) e a coluna 3G vira o

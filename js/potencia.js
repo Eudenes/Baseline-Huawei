@@ -1027,6 +1027,14 @@
               var disc = pw.w > 40 ? g.margin : 0;
               w = pw.w - disc;
               src = pw.txt + (disc ? " − " + disc : " (40 W: sem desconto)") + (d && d.mode === "none" ? " · modelo fora da doc" : "");
+              // a etiqueta do BRDMFRINFO traz o total do canal para todas as bandas → limite só desta banda
+              var pc = HW && HW.plateCap && g.doc !== false ? HW.plateCap(u.desc, bkey) : null;
+              if (pc && pc.w < w) {
+                w = pc.w;
+                src = pc.name + " " + bkey + ": até " + pc.w + " W por canal (etiqueta do manual; " + pw.txt + " é o total das bandas)";
+                r.plate = true;
+                flags.push(["d", src, "hw"]);
+              }
             } else {
               w = g.defW;
               src = u.hasMfr ? "sem potência no BRDMFRINFO" : "sem BRDMFRINFO";
@@ -1251,7 +1259,7 @@
             sh.map(function (o) {
               return { id: o.id, bw: bwMHz(o.bwRaw) || 0 };
             }),
-            g.split
+            r.plate ? "bw" : g.split // limite da etiqueta: mesma densidade (W/MHz) nas portadoras, como a doc recomenda
           );
           if (unit !== 1) {
             Object.keys(part.w).forEach(function (id) {
