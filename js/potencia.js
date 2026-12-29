@@ -916,6 +916,7 @@
             dmm.row.t.tot +
             " W" +
             (dmm.cell[c.id] !== dmm.carrier[c.id] ? " · ÷" + Math.round(dmm.carrier[c.id] / dmm.cell[c.id]) : "");
+          if (dmm.row.t.est) r.est = dmm.f.name; // modelo com limite estimado: aviso no topo da aba
           if (!dmm.row.t.pool) flags.push(["d", (dmm.row.t.est ? "estimativa " : "doc ") + dmm.f.name + ": " + dmm.row.txt, "hw"]);
         }
         dmm.info.forEach(function (w) {
@@ -1728,7 +1729,7 @@
     // AAU com limite estimado (sem manual Huawei): aviso no topo, porque o script sai com esses valores
     var estAau = {};
     R.rows.forEach(function (r) {
-      if (r.mm && r.mm.row && r.mm.row.t.est) estAau[r.mm.f.name] = 1;
+      if (r.est) estAau[r.est] = 1;
     });
     if (Object.keys(estAau).length)
       m.push(
