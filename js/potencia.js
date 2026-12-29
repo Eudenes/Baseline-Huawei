@@ -561,17 +561,24 @@
             f.name +
               ": divisão por banda ESTIMADA, sem manual Huawei (" +
               t.tot +
-              " W no total, " +
+              " W no total; " +
+              t.A +
+              ": " +
               t.max.A +
-              " W por banda) — confirme antes de aplicar"
+              " W, " +
+              t.B +
+              ": " +
+              t.max.B +
+              " W) — confirme antes de aplicar"
           );
         // divide a potência do canal entre as portadoras que dividem o PA (igual, proporcional à banda ou manual)
         // respeitando o limite por canal da documentação Huawei
-        function put(keys, ex, ws0, band) {
+        // pool: W que as portadoras desta banda dividem (AAU5733: total da AAU; AAU5768: limite da banda, t.bandPool)
+        function put(keys, ex, ws0, band, pool) {
           var ws = ws0.slice();
           // 2 LTE na mesma banda com bandas diferentes: "proporcional à banda" = mesma densidade (W/MHz), sem passar do máximo da doc
-          // (AAU de potência única, como a AAU5733: sempre assim — os W totais são os mesmos e o RS das portadoras fica igual)
-          if ((ed.g.split === "bw" || t.pool) && keys.length > 1) {
+          // (AAU com pool, como a AAU5733 e a AAU5768: sempre assim — os W totais são os mesmos e o RS das portadoras fica igual)
+          if ((ed.g.split === "bw" || pool) && keys.length > 1) {
             var bws = keys.map(function (x) {
                 return bwOf(ex[x]) || 1;
               }),
@@ -581,10 +588,10 @@
                   return w / bws[i];
                 })
               );
-            // potência única (AAU5733): a densidade sai do total ÷ soma das larguras; 5 MHz continua ≤ 60 W
-            if (t.pool) {
+            // com pool a densidade sai do total ÷ soma das larguras (20 + 10 MHz = 2/3 + 1/3); 5 MHz continua ≤ 60 W
+            if (pool) {
               psd =
-                t.pool /
+                pool /
                 bws.reduce(function (a, b) {
                   return a + b;
                 }, 0);
@@ -598,7 +605,7 @@
               ws = bws.map(function (b) {
                 return psd * b;
               });
-              (t.pool ? d.info : d.warn).push(band + ": mesma densidade " + HW.fmtW(psd) + " W/MHz (regra da doc p/ 2 LTE)");
+              (pool ? d.info : d.warn).push(band + ": mesma densidade " + HW.fmtW(psd) + " W/MHz (regra da doc p/ 2 LTE)");
             }
           }
           keys.forEach(function (x, i) {
@@ -635,8 +642,9 @@
               );
           });
         }
-        put(ka, eA, lk.lteA, q.labelA);
-        put(kb, eB, lk.lteB, t.B || "");
+        var bp = t.bandPool || {};
+        put(ka, eA, lk.lteA, q.labelA, t.pool || bp.A);
+        put(kb, eB, lk.lteB, t.B || "", bp.B);
         // 3G existente acima do documentado
         d.nU = q.U;
         d.uCur = 0;

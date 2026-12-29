@@ -425,6 +425,8 @@
     tot: 400,
     est: true,
     max: { A: 86, B: 240 },
+    // 2 LTE na mesma banda dividem estes W pela largura (mesma densidade, regra da doc): 20 + 10 MHz no 2100 = 160 + 80 W
+    bandPool: { A: 86, B: 240 },
     doc: "AAU5768 (1800+2100) — 400 W no total (etiqueta, DSP BRDMFRINFO); por banda = valores aceitos em campo (1800: 86 W; 2100: 200 W com 1 LTE, 240 W com 2), sem manual Huawei",
     rows: [
       [1, 60, B5, 0, 0, 0, 0, []],
