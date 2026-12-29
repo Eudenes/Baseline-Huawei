@@ -1428,6 +1428,7 @@
         n: 1,
         why: ""
       };
+      if (!r.f && HW && u) r.f = HW.findNrEst([u.model, u.desc, u.name, u.type], HW.nrGroup(r.mhz)); // tabela de modelo equivalente
       r.mw = t.p == null && t.mw != null;
       if (c.rrus.length === 1) (by[c.rrus[0]] = by[c.rrus[0]] || []).push(r);
       else r.why = c.rrus.length ? "TRP em mais de um módulo de RF" : "sem ligação TRP → AAU (LST NRDUCELLCOVERAGE / SECTOREQM)";
@@ -1491,7 +1492,17 @@
       r.flags = [["i", "5G: Max Transmit Power por canal (não usa RS/PA/PB)"]];
       if (r.proW != null && r.ch) r.flags.push(["i", "total " + fmt(xround(r.proW * r.ch, 1)) + " W (" + r.ch + " canais)"]);
       if (r.lim != null) {
-        r.flags.push(["d", "doc " + r.f.name + ": " + r.ch + "x" + fmt(r.lim) + " W com " + r.n + " portadora(s) NR", "hw"]);
+        if (r.f.est)
+          r.flags.push([
+            "w",
+            r.f.name + ": limite ESTIMADO pela " + r.f.est + " (fora da tabela da Huawei) — confirme antes de aplicar",
+            "hw"
+          ]);
+        r.flags.push([
+          "d",
+          (r.f.est ? "estimativa " : "doc ") + r.f.name + ": " + r.ch + "x" + fmt(r.lim) + " W com " + r.n + " portadora(s) NR",
+          "hw"
+        ]);
         if (r.up && !r.man)
           r.flags.push([
             "i",
@@ -1778,6 +1789,14 @@
         Object.keys(estAau).join(", ") +
           ": o total em W é o da etiqueta, mas a divisão por banda/portadora é ESTIMADA (sem manual Huawei). O script abaixo usa essa estimativa: confirme antes de aplicar."
       );
+    // 5G com limite de um modelo equivalente: mesmo aviso no topo
+    var estNr = {};
+    R.nr.forEach(function (r) {
+      if (r.lim != null && r.f && r.f.est) estNr[r.f.name] = r.f.est;
+    });
+    Object.keys(estNr).forEach(function (n) {
+      m.push("5G " + n + ": limite por canal ESTIMADO pela " + estNr[n] + " (modelo fora da tabela da Huawei). Confirme antes de aplicar.");
+    });
     var el = $("pwMsg");
     el.textContent = m.join("\n");
     el.className = "pw-msg" + (m.length ? " warn" : "");

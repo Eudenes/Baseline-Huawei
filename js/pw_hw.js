@@ -831,6 +831,17 @@
     // prettier-ignore
     AAU5310: {"3500":{"ch":32,"t":{"20":[3.125],"30":[3.125],"40":[3.125],"50":[3.125],"60":[3.125],"70":[3.125],"80":[3.125],"90":[3.125],"100":[3.125]}}}
   };
+  // AAU 5G fora da tabela NR que usa a de um modelo equivalente, como ESTIMATIVA (a aba avisa). Só vale para o 5G de 3500.
+  // AAU5636m (WD7MQTRAKGC3, 64T64R 320W na etiqueta) = AAU5636w (mesmos 64T64R e 320 W): 5 W por canal em 100 MHz
+  var NR_EST = { AAU5636M: { as: "AAU5636W", name: "AAU5636m", like: "AAU5636w" } };
+  // modelo equivalente para o 5G (mesmo formato do find, com est: modelo de referência) ou null
+  function findNrEst(strs, group) {
+    var s = (strs || []).filter(Boolean).join(" ").toUpperCase(),
+      k = Object.keys(NR_EST).filter(function (x) {
+        return new RegExp("(^|[^A-Z0-9])" + x + "(?![A-Z0-9])").test(s);
+      })[0];
+    return k && group === "3500" ? { key: NR_EST[k].as, hw: DB[NR_EST[k].as], name: NR_EST[k].name, est: NR_EST[k].like } : null;
+  }
   // frequência central (MHz) de um NARFCN (3GPP TS 38.104) e o grupo usado na tabela NR
   function nrMHz(arfcn) {
     var n = +arfcn;
@@ -868,6 +879,7 @@
     find: find,
     bandKey: bandKey,
     aauLookup: aauLookup,
+    findNrEst: findNrEst,
     waterFill: waterFill,
     pairFill: pairFill,
     fmtW: fmtW,

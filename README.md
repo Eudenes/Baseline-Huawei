@@ -681,6 +681,7 @@ o TRP está em mW. Quando a potência atual está **abaixo** do limite da doc, a
 `MOD NRDUCELLTRP: NrDuCellTrpId, MaxTransmitPower`. Para não mexer, desmarque a célula. Se a atual está no limite ou acima, fica como está
 (baixar só com "Aplicar" ou digitando os W).
 O ⟳ Reler potência também lê o `LST NRDUCELLTRP` quando o site tem 5G. Conferido em campo na AAU5636w, 100 MHz (dez/2026): 350 → 369 (3,2 → 4,9 W por canal).
+A **AAU5636m** (64T64R, 320 W) não está na tabela da Huawei: no 5G de 3500 usa os limites da AAU5636w (5 W por canal em 100 MHz) como **estimativa**, com aviso (v8.80).
 
 ## Potência (aba 7) — limites da documentação Huawei
 
