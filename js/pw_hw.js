@@ -9,8 +9,8 @@
        1800+2100: 300 W; LTE de 5 MHz no máximo 60 W; 2 LTE por banda; 2100: 2 UMTS + 2 LTE
      • "AAU5733 Technical Specifications (V100R020C10, Draft A)": 2600 (B7/n7) 240 W no total, 32T32R, 2 LTE;
        a Typical Power Configuration não traz a AAU5733 → potência por portadora calculada (tabela T5733, pool)
-     • AAU5768 (1800+2100, 32T32R): sem manual Huawei na pasta. 400 W no total e bandas = etiqueta do módulo (DSP BRDMFRINFO,
-       WD7MRTUEL004); 200 W por banda é estimativa (tabela T5768, est) → a aba avisa até conferir no manual
+     • AAU5768 (1800+2100, 32T32R): sem manual Huawei na pasta. 400 W no total e bandas lidos no módulo WD7MRTUEL004
+       (DSP BRDMFRINFO: 400W; DSP RRU: 560 = 56 dBm = 398 W somando os canais; 1800 LTE/NR, 2100 LTE/UMTS/NR); 200 W por banda é estimativa (tabela T5768, est) → a aba avisa até conferir no manual
      • Regras gerais (cap. "RF Output Power Configuration Rules"): 2 LTE na mesma
        banda → mesma densidade espectral (W/MHz); potência balanceada entre canais.
    Exposto como window.PW_HW. Não mexe em nada fora da aba Potência.

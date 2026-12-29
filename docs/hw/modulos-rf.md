@@ -18,7 +18,7 @@ Notas de leitura:
 | AAU5636 | 2300, 2600, 3400 | LTE TDD, NR TDD | 64T64R | 320 W | eCPRI 10/25 | -36 V DC a -63 V DC | 28 kg, 35 kg |
 | AAU5711 | 1800 | LTE FDD | 32T32R | 160 W | CPRI 10,1/24,3 | -36 V DC a -57 V DC | 54 kg |
 | AAU5733 | 2600 (Band 7/n7) | LTE FDD, NR FDD | 32T32R | 240 W | CPRI 10,1/24,3 | -36 V DC a -63 V DC | 45 kg |
-| AAU5768 | 1800, 2100 (TX 1805–1880 e 2110–2170) | sem manual | 32T32R | 400 W (etiqueta, DSP BRDMFRINFO) | eCPRI | sem dado | sem dado |
+| AAU5768 | 1800, 2100 (TX 1805–1880 e 2110–2170) | 1800: LTE FDD, NR FDD; 2100: LTE FDD, UMTS, NR FDD | 32T32R | 400 W (DSP BRDMFRINFO e DSP RRU) | eCPRI | sem dado | sem dado |
 | AAU5972 | 1800 ativo (Band 3) + antena passiva 2100–2600 | LTE FDD | 8T8R | 8x30 W | CPRI 2,5/4,9/9,8 | -36 V DC a -57 V DC | 51 kg |
 | RRU3201 | 700, 2600 | LTE FDD | 2T2R | 2x40 W | CPRI 1,25/2,5 | -36 V DC a -57 V DC | 17.5 kg, 19 kg |
 | RRU3203 | 700 | LTE FDD | 2T2R | 2x40 W | CPRI 1,25/2,5 | -36 V DC a -57 V DC | 21 kg, 24 kg |

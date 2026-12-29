@@ -698,7 +698,7 @@ gravados em `js/pw_hw.js` (79 modelos). Liga/desliga em **1 · Padrão → Limit
   2 LTE = sempre a mesma densidade (20+20 MHz = 120 + 120 W; 20+10 MHz = 160 + 80 W), qualquer que seja a opção de divisão.
   LTE 5 MHz ≤ 60 W por segurança (regra da AAU5726, com aviso). Avisa se a soma passa de 240 W ou se a portadora fica abaixo de
   15 W (total ÷ 16). NR FDD na mesma AAU: não calcula sozinha, digite a potência do LTE.
-- **AAU5768** (1800+2100, 32T32R): **400 W no total**, lido na etiqueta do módulo (`DSP BRDMFRINFO`: `1800~2100A … 32T32R 400W`).
+- **AAU5768** (1800+2100, 32T32R): **400 W no total**, lido na etiqueta do módulo (`DSP BRDMFRINFO`: `1800~2100A … 32T32R 400W`) e no `DSP RRU` (56 dBm).
   A divisão é **estimada**, sem manual Huawei: 200 W por banda (metade do total). 1 LTE por banda = 200 W; 2 LTE na mesma banda =
   100 + 100 W; LTE 5 MHz ≤ 60 W. O topo da aba e cada célula avisam. Com UMTS ou NR FDD na mesma AAU não calcula: digite a potência do LTE.
 
