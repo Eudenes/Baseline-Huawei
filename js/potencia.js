@@ -681,9 +681,9 @@
       d.bands.forEach(function (b) {
         var w = hw.b[b].w;
         if (hw.variant && pw && pw.w > 0 && pw.w < w) w = pw.w; // AAU3940 2x30 W
-        if (pw && pw.w > 0 && pw.w !== hw.b[b].w && !hw.variant && !(pw.n && pw.n !== hw.b[b].ch))
+        if (pw && pw.w > 0 && pw.w !== hw.b[b].w && pw.w !== hw.tot && !hw.variant && !(pw.n && pw.n !== hw.b[b].ch))
           d.warn.push("BRDMFRINFO diz " + pw.txt + ", doc diz " + hw.b[b].ch + "x" + hw.b[b].w + " W — usei a doc");
-        var disc = w > 40 ? ed.g.margin : 0;
+        var disc = w > 40 && !hw.plate ? ed.g.margin : 0;
         d.bandW[b] = w - disc;
         d.cap.push(b + ": " + hw.b[b].ch + "x" + fmtP(w) + (disc ? " − " + disc : ""));
         var nl = Object.keys(carriers(bandsL[b] || [])).length;
@@ -788,7 +788,7 @@
         if (!opt && shared == null) d.indep = true; // a doc não fala em limite conjunto: cada banda com o seu
         if (!d.indep) {
           var it = L.map(function (c) {
-            return { id: c.id, band: bk(c), wt: ed.g.split === "bw" ? bwMHz(c.bwRaw) || 1 : 1 };
+            return { id: c.id, band: bk(c), wt: ed.g.split === "bw" || hw.plate ? bwMHz(c.bwRaw) || 1 : 1 };
           });
           var cap = {};
           d.bands.forEach(function (b) {
@@ -801,7 +801,19 @@
                 d.bands.reduce(function (a, b) {
                   return a + (d.uw[b] || 0);
                 }, 0);
-          var al = window.PW_HW.waterFill(it, cap, tot);
+          var al = hw.pair
+            ? window.PW_HW.pairFill(
+                it,
+                cap,
+                tot,
+                hw.pair,
+                hw.pair.w -
+                  ed.g.margin -
+                  hw.pair.b.reduce(function (a, b) {
+                    return a + (d.uw[b] || 0);
+                  }, 0)
+              )
+            : window.PW_HW.waterFill(it, cap, tot);
           L.forEach(function (c) {
             d.cell[c.id] = al[c.id];
             d.src[c.id] =
@@ -998,9 +1010,23 @@
           return d.multi && !d.indep;
         });
         r.docMulti = docMulti;
+        // RRU com limite lido na etiqueta do manual (hw.plate): divide pela largura; limite conjunto estimado → aviso no topo
+        var plate = dr.some(function (d) {
+          return d.f && d.f.hw.plate;
+        });
+        dr.forEach(function (d) {
+          if (docMulti && d.multi && d.f && d.f.hw.estSh) {
+            r.est = d.f.name;
+            flags.push(["w", d.f.name + ": limite das bandas juntas ESTIMADO pela RRU5526t/RRU5513t — confirme antes de aplicar", "hw"]);
+          }
+        });
         if (multi) {
           r.multi = true;
-          flags.push([docMulti ? "i" : "b", "RRU multibanda" + (docMulti ? " (limite conjunto da doc)" : ""), "hw"]);
+          flags.push([
+            docMulti ? "i" : "b",
+            "RRU multibanda" + (docMulti ? (r.est ? " (limite conjunto estimado)" : " (limite conjunto da doc)") : ""),
+            "hw"
+          ]);
         }
         var best = null;
         us.forEach(function (u) {
@@ -1020,21 +1046,13 @@
               "x" +
               fmtP(d.ulRule && d.ulRule[bkey] ? hb.ul : hb.w) +
               (d.ulRule && d.ulRule[bkey] ? " (UMTS+LTE)" : "") +
-              (hb.w > 40 && ed.g.margin ? " − " + ed.g.margin : "");
+              (hb.w > 40 && ed.g.margin && !d.f.hw.plate ? " − " + ed.g.margin : "");
           } else {
             var pw = parseW(u.desc);
             if (pw) {
               var disc = pw.w > 40 ? g.margin : 0;
               w = pw.w - disc;
               src = pw.txt + (disc ? " − " + disc : " (40 W: sem desconto)") + (d && d.mode === "none" ? " · modelo fora da doc" : "");
-              // a etiqueta do BRDMFRINFO traz o total do canal para todas as bandas → limite só desta banda
-              var pc = HW && HW.plateCap && g.doc !== false ? HW.plateCap(u.desc, bkey) : null;
-              if (pc && pc.w < w) {
-                w = pc.w;
-                src = pc.name + " " + bkey + ": até " + pc.w + " W por canal (etiqueta do manual; " + pw.txt + " é o total das bandas)";
-                r.plate = true;
-                flags.push(["d", src, "hw"]);
-              }
             } else {
               w = g.defW;
               src = u.hasMfr ? "sem potência no BRDMFRINFO" : "sem BRDMFRINFO";
@@ -1259,7 +1277,7 @@
             sh.map(function (o) {
               return { id: o.id, bw: bwMHz(o.bwRaw) || 0 };
             }),
-            r.plate ? "bw" : g.split // limite da etiqueta: mesma densidade (W/MHz) nas portadoras, como a doc recomenda
+            plate ? "bw" : g.split // limite da etiqueta: mesma densidade (W/MHz) nas portadoras, como a doc recomenda
           );
           if (unit !== 1) {
             Object.keys(part.w).forEach(function (id) {

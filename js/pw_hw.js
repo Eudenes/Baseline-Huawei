@@ -92,6 +92,26 @@
         { b: ["2100", "2600"], w: 100 }
       ]
     },
+    // RRU5527t: sem Technical Specifications. Limite de cada banda = etiqueta do "RRU5527t Hardware Description 01" (fig. 1-3):
+    // 1800 e 2100 480 W 4T4R → 120 W por canal; 2600 240 W 4T4R → 60 W (a mesma conta bate com a doc da RRU5502 e da RRU5512t).
+    // tot: total do canal no BRDMFRINFO (4*160W). sh 1800+2100 = 120 W é ESTIMATIVA (estSh): na RRU5513t e na RRU5526t
+    // (Technical Specifications V100R021C10) as duas juntas têm o mesmo limite de uma só, e o 2600 soma por fora.
+    // plate: usa o valor cheio da etiqueta por banda (sem o desconto de 1 W) e a mesma densidade (W/MHz) nas portadoras.
+    // pair: limite conjunto que vale também quando as três bandas transmitem.
+    RRU5527T: {
+      doc: "RRU5527t Hardware Description 01 (etiqueta)",
+      plate: true,
+      tot: 160,
+      estSh: true,
+      pair: { b: ["1800", "2100"], w: 120 },
+      b: { "1800": { ch: 4, w: 120 }, "2100": { ch: 4, w: 120, umts: 8 }, "2600": { ch: 4, w: 60 } },
+      sh: [
+        { b: ["1800", "2100", "2600"], w: 160 },
+        { b: ["1800", "2100"], w: 120 },
+        { b: ["1800", "2600"], w: 160 },
+        { b: ["2100", "2600"], w: 160 }
+      ]
+    },
     RRU5901: {
       doc: "RRU5901 " + D,
       b: { "1800": { ch: 4, w: 40, lte: 2 }, "2100": { ch: 4, w: 40, lte: 2, umts: 8 }, "AWS": { ch: 4, w: 40, lte: 3 } }
@@ -504,20 +524,6 @@
     }
     return null;
   }
-  // RRU multibanda sem Technical Specifications na pasta: limite por canal (W) de cada banda, lido na etiqueta do
-  // "Hardware Description" (W da banda ÷ canais). A mesma conta bate com as Technical Specifications da RRU5502
-  // (320/4 = 80 W) e da RRU5512t (240/4 = 60 W).
-  // RRU5527t (Hardware Description 01, fig. 1-3): 2100 e 1800 = 480 W 4T4R → 120 W; 2600 = 240 W 4T4R → 60 W.
-  // Os 4*160W do BRDMFRINFO são o total do canal somando as bandas; o limite de cada par de bandas não consta.
-  var PLATE = { RRU5527T: { "1800": 120, "2100": 120, "2600": 60 } };
-  // limite da banda pela etiqueta do manual (null = modelo ou banda sem etiqueta cadastrada)
-  function plateCap(desc, band) {
-    var s = String(desc || "").toUpperCase(),
-      k = Object.keys(PLATE).filter(function (x) {
-        return new RegExp("(^|[^A-Z0-9])" + x + "(?![A-Z0-9])").test(s);
-      })[0];
-    return k && PLATE[k][band] ? { name: k.replace(/T$/, "t"), w: PLATE[k][band] } : null;
-  }
   // frequência (texto do LST CELL / UARFCN) → chave da doc
   function bandKey(freq, num) {
     var f = String(freq || "").toUpperCase(),
@@ -751,6 +757,31 @@
     return flo;
   }
 
+  // waterFill com limite conjunto de um par de bandas dentro do total da RRU (hw.pair): se o par passar do limite dele,
+  // trava o par nesse limite e reparte de novo o que sobra do total com as outras bandas. pairCap: W do par p/ LTE
+  function pairFill(it, cap, total, pair, pairCap) {
+    var inP = function (x) {
+        return pair.b.indexOf(x.band) !== -1;
+      },
+      sum = function (o, l) {
+        return l.reduce(function (a, x) {
+          return a + o[x.id];
+        }, 0);
+      };
+    var al = waterFill(it, cap, total),
+      P = it.filter(inP),
+      O = it.filter(function (x) {
+        return !inP(x);
+      });
+    if (!P.length || sum(al, P) <= pairCap + 1e-9) return al;
+    var a = waterFill(P, cap, pairCap),
+      b = O.length ? waterFill(O, cap, total - sum(a, P)) : {};
+    Object.keys(b).forEach(function (id) {
+      a[id] = b[id];
+    });
+    return a;
+  }
+
   function inT(t, b) {
     return t.As ? t.As.indexOf(b) !== -1 : b === t.A || b === t.A2 || b === t.B;
   }
@@ -835,10 +866,10 @@
     DB: DB,
     T: T,
     find: find,
-    plateCap: plateCap,
     bandKey: bandKey,
     aauLookup: aauLookup,
     waterFill: waterFill,
+    pairFill: pairFill,
     fmtW: fmtW,
     nbMax: nbMax,
     NR: NR,
