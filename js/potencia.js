@@ -472,12 +472,13 @@
         var t = HW.T[tk];
         d.doc = t.doc;
         d.tbl = tk;
-        // AAU de potência única (AAU5733): NR FDD na mesma AAU gasta os mesmos W e a aba não lê a potência do NR
-        var nrs = t.pool
-          ? (M.nr || []).filter(function (c) {
-              return c.rrus.indexOf(k) !== -1;
-            })
-          : [];
+        // AAU de potência única (AAU5733) ou estimada (AAU5768): NR FDD na mesma AAU gasta os mesmos W e a aba não lê a potência do NR
+        var nrs =
+          t.pool || t.est
+            ? (M.nr || []).filter(function (c) {
+                return c.rrus.indexOf(k) !== -1;
+              })
+            : [];
         if (nrs.length) {
           d.err =
             "NR FDD " +
@@ -487,7 +488,7 @@
               })
               .join("+") +
             " divide os " +
-            t.pool +
+            t.tot +
             " W da " +
             f.name +
             " → digite a potência da célula LTE";
@@ -555,6 +556,15 @@
           );
           if (q.A.indexOf(5) !== -1) d.warn.push("LTE 5 MHz limitado a 60 W por segurança (regra da AAU5726) — confirme para a " + f.name);
         }
+        if (t.est)
+          d.warn.push(
+            f.name +
+              ": potência ESTIMADA, sem manual Huawei (" +
+              t.tot +
+              " W no total, " +
+              t.max.A +
+              " W por banda) — confirme antes de aplicar"
+          );
         // divide a potência do canal entre as portadoras que dividem o PA (igual, proporcional à banda ou manual)
         // respeitando o limite por canal da documentação Huawei
         function put(keys, ex, ws0, band) {
@@ -598,7 +608,7 @@
               d.cell[c.id] = w / cs.length;
               d.carrier[c.id] = w;
               d.src[c.id] =
-                (t.pool ? "calculado (" + t.pool + " W no total): portadora " : "doc: portadora ") +
+                (t.pool ? "calculado (" + t.pool + " W no total): portadora " : t.est ? "estimativa: portadora " : "doc: portadora ") +
                 band +
                 " = " +
                 HW.fmtW(w) +
@@ -906,7 +916,7 @@
             dmm.row.t.tot +
             " W" +
             (dmm.cell[c.id] !== dmm.carrier[c.id] ? " · ÷" + Math.round(dmm.carrier[c.id] / dmm.cell[c.id]) : "");
-          if (!dmm.row.t.pool) flags.push(["d", "doc " + dmm.f.name + ": " + dmm.row.txt, "hw"]);
+          if (!dmm.row.t.pool) flags.push(["d", (dmm.row.t.est ? "estimativa " : "doc ") + dmm.f.name + ": " + dmm.row.txt, "hw"]);
         }
         dmm.info.forEach(function (w) {
           flags.push(["i", w, "hw"]);
@@ -943,7 +953,7 @@
             warn = true;
           }
         } else if (r.man && dmm.carrier && dmm.carrier[c.id] && +e.w > dmm.carrier[c.id] + 1e-9) {
-          flags.push(["w", "acima da doc (" + HW.fmtW(dmm.carrier[c.id]) + " W)"]);
+          flags.push(["w", (dmm.row && dmm.row.t.est ? "acima da estimativa (" : "acima da doc (") + HW.fmtW(dmm.carrier[c.id]) + " W)"]);
           warn = true;
         }
       } else {
@@ -1714,6 +1724,16 @@
         "Rodada 2 (DSP BRDMFRINFO) ainda não processada: a potência das RRUs ficou no padrão de " +
           ed.g.defW +
           " W. Processe a rodada 2 na aba Entrada."
+      );
+    // AAU com limite estimado (sem manual Huawei): aviso no topo, porque o script sai com esses valores
+    var estAau = {};
+    R.rows.forEach(function (r) {
+      if (r.mm && r.mm.row && r.mm.row.t.est) estAau[r.mm.f.name] = 1;
+    });
+    if (Object.keys(estAau).length)
+      m.push(
+        Object.keys(estAau).join(", ") +
+          ": potência ESTIMADA, sem manual Huawei. O script abaixo usa essa estimativa: confirme antes de aplicar."
       );
     var el = $("pwMsg");
     el.textContent = m.join("\n");

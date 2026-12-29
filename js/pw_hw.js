@@ -9,6 +9,8 @@
        1800+2100: 300 W; LTE de 5 MHz no máximo 60 W; 2 LTE por banda; 2100: 2 UMTS + 2 LTE
      • "AAU5733 Technical Specifications (V100R020C10, Draft A)": 2600 (B7/n7) 240 W no total, 32T32R, 2 LTE;
        a Typical Power Configuration não traz a AAU5733 → potência por portadora calculada (tabela T5733, pool)
+     • AAU5768 (1800+2100, 32T32R): SEM manual Huawei na pasta. 400 W no total vem de anúncio de revenda; 200 W por banda
+       é estimativa (tabela T5768, est) → a aba avisa em toda célula até conferir no manual ou no site
      • Regras gerais (cap. "RF Output Power Configuration Rules"): 2 LTE na mesma
        banda → mesma densidade espectral (W/MHz); potência balanceada entre canais.
    Exposto como window.PW_HW. Não mexe em nada fora da aba Potência.
@@ -267,6 +269,7 @@
     AAU5711A: { mm: true, ch: 32, tbl: ["T5711A"] },
     AAU5711: { mm: true, ch: 32, tbl: ["T5711"] },
     AAU5733: { mm: true, ch: 32, tbl: ["T5733"] },
+    AAU5768: { mm: true, ch: 32, tbl: ["T5768"] },
     // Massive MIMO TDD (LTE TDD) — Typical Power Configuration Reference for AAU (07); NR fica fora da aba
     AAU5831: { mm: true, ch: 32, tbl: ["TM5831"] },
     AAU5339W: { mm: true, ch: 32, tbl: ["TM5339"] },
@@ -410,6 +413,30 @@
     ]
   };
 
+  // AAU5768 (LTE FDD 1800+2100): ESTIMATIVA, sem manual Huawei. 400 W no total (revenda), 200 W por banda (metade do total,
+  // igual ao teto por banda da AAU5726) e até 2 LTE por banda; LTE de 5 MHz ≤ 60 W (regra da AAU5726).
+  // est: valores não confirmados (a aba avisa e não calcula com NR na mesma AAU). UMTS fica sem linha: digite a potência.
+  T.T5768 = {
+    A: "1800",
+    B: "2100",
+    tot: 400,
+    est: true,
+    max: { A: 200, B: 200 },
+    doc: "AAU5768 (1800+2100) — ESTIMATIVA sem manual Huawei: 400 W no total (revenda), 200 W por banda",
+    rows: [
+      [1, 60, B5, 0, 0, 0, 0, []],
+      [1, 200, B10, 0, 0, 0, 0, []],
+      [2, 100, BA, 0, 0, 0, 0, []],
+      [0, 0, [], 0, 1, 0, 60, B5],
+      [0, 0, [], 0, 1, 0, 200, B10],
+      [0, 0, [], 0, 2, 0, 100, BA],
+      [1, 200, BA, 0, 1, 0, 200, BA],
+      [1, 200, BA, 0, 2, 0, 100, BA],
+      [2, 100, BA, 0, 1, 0, 200, BA],
+      [2, 100, BA, 0, 2, 0, 100, BA]
+    ]
+  };
+
   // tabelas de uma banda (LTE TDD): potência da portadora conforme o nº de portadoras
   function mmT(name, bands, ch, ws) {
     return {
@@ -543,7 +570,7 @@
           " LTE " +
           (t.As ? t.As.join("/") : t.A) +
           (t.B ? " + " + nU + " UMTS + " + nB + " LTE " + t.B : "") +
-          " não existe na Typical Power Configuration"
+          (t.est ? " sem dado para esta AAU" : " não existe na Typical Power Configuration")
       };
     var r = best.r,
       multi = r[0] + r[4] > 1,

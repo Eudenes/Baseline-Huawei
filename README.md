@@ -698,6 +698,9 @@ gravados em `js/pw_hw.js` (79 modelos). Liga/desliga em **1 · Padrão → Limit
   2 LTE = sempre a mesma densidade (20+20 MHz = 120 + 120 W; 20+10 MHz = 160 + 80 W), qualquer que seja a opção de divisão.
   LTE 5 MHz ≤ 60 W por segurança (regra da AAU5726, com aviso). Avisa se a soma passa de 240 W ou se a portadora fica abaixo de
   15 W (total ÷ 16). NR FDD na mesma AAU: não calcula sozinha, digite a potência do LTE.
+- **AAU5768** (1800+2100, 32T32R): **estimativa, sem manual Huawei**. 400 W no total vem de anúncio de revenda; 200 W por banda é
+  suposição (metade do total); o topo da aba avisa. 1 LTE por banda = 200 W; 2 LTE na mesma banda = 100 + 100 W; LTE 5 MHz ≤ 60 W. Toda célula mostra o aviso
+  "potência ESTIMADA". Com UMTS ou NR FDD na mesma AAU não calcula: digite a potência do LTE.
 
 Visual da tabela igual ao original (colunas RRU · LTE juntas · 3G · Auto · Usar). Na AAU Massive MIMO a coluna
 RRU mostra a potência total da portadora (Σ), "Auto" mostra o total da AAU (ex.: 300/300 W) e a coluna 3G vira o
