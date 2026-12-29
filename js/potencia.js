@@ -1398,7 +1398,8 @@
     return Math.floor(100 * Math.log10(w * 1000) + 1e-6);
   }
   // linhas do 5G: potência atual, limite da doc (AAU × nº de portadoras × largura) e valor proposto.
-  // Sem edição o proposto é o atual: a célula 5G só entra no script se o usuário aplicar a sugestão ou digitar os W
+  // Sem edição o proposto já é o limite da doc quando ele AUMENTA a potência (entra no script; desmarcar tira). Se a atual
+  // está no limite ou acima dele, o proposto fica igual ao atual: baixar só com "Aplicar" ou digitando os W
   function nrRows(M, lte) {
     var HW = window.PW_HW,
       T = readTrp(text),
@@ -1482,7 +1483,8 @@
       r.sug = r.lim != null && r.can ? nrMml(r.lim) : null;
       if (r.sug != null && Math.abs(r.sug - r.cur) <= 1) r.sug = r.cur; // diferença de arredondamento
       r.man = r.can && e != null && +e > 0;
-      r.pro = r.man ? nrMml(+e) : r.cur;
+      r.up = r.sug != null && r.sug > r.cur; // há aumento a sugerir
+      r.pro = r.man ? nrMml(+e) : r.up ? r.sug : r.cur;
       if (r.man && r.lim != null && Math.abs(+e - r.lim) < 1e-9) r.pro = r.sug;
       r.proW = r.pro != null ? mpW(r.pro) : r.curW;
       r.chg = r.can && r.pro !== r.cur;
@@ -1490,6 +1492,11 @@
       if (r.proW != null && r.ch) r.flags.push(["i", "total " + fmt(xround(r.proW * r.ch, 1)) + " W (" + r.ch + " canais)"]);
       if (r.lim != null) {
         r.flags.push(["d", "doc " + r.f.name + ": " + r.ch + "x" + fmt(r.lim) + " W com " + r.n + " portadora(s) NR", "hw"]);
+        if (r.up && !r.man)
+          r.flags.push([
+            "i",
+            "aumento sugerido: " + fmt(xround(r.curW, 1)) + " → " + fmt(r.lim) + " W/canal (+" + fmt((r.sug - r.cur) / 10, 1) + " dB)"
+          ]);
         if (r.proW > r.lim * 1.03) r.flags.push(["w", "acima da doc (" + fmt(r.lim) + " W/canal)"]);
       } else if (r.why) r.flags.push(["w", r.why + ": sem sugestão"]);
       if (r.mw) r.flags.push(["w", "TRP configurado em mW: só mostro o valor atual"]);
@@ -2057,8 +2064,8 @@
       '" value="' +
       (r.man ? esc(ed.n[r.trp]) : "") +
       '" placeholder="' +
-      (r.curW != null ? fmt(xround(r.curW, 2)) : "—") +
-      '" title="W por canal. Vazio = mantém a potência atual"' +
+      (r.up ? fmt(r.lim) : r.curW != null ? fmt(xround(r.curW, 2)) : "—") +
+      '" title="W por canal. Vazio = sugestão da doc quando ela aumenta a potência; senão mantém a atual. Para não mexer, desmarque a célula"' +
       (r.can ? "" : " disabled") +
       '></td><td class="cur mono" title="Max Transmit Power (0,1 dBm por canal)">' +
       (r.cur != null ? r.cur : r.curW != null ? fmt(xround(r.curW * 1000, 0)) + " mW" : "—") +
@@ -2152,7 +2159,7 @@
                   return x.trp;
                 }).join(",")
               ) +
-              '" title="Aplica no Proposto das células 5G desta AAU. Valor da doc Huawei, ainda não testado em campo por esta ferramenta">Aplicar</button>') +
+              '" title="Aplica no Proposto das células 5G desta AAU. Valor da doc Huawei">Aplicar</button>') +
           "</td></tr>"
         );
       })
@@ -2163,7 +2170,8 @@
     ed.n = ed.n || {};
     R.nr.forEach(function (r) {
       if (r.sug == null || (trps && trps.indexOf(r.trp) === -1)) return;
-      if (r.sug === r.cur) delete ed.n[r.trp];
+      if (r.sug >= r.cur)
+        delete ed.n[r.trp]; // aumento já é o proposto automático
       else ed.n[r.trp] = r.lim;
       delete ed.off[r.key];
     });

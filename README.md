@@ -677,8 +677,10 @@ As células **5G (NR)** aparecem na tabela 2, no card de sugestão e no mesmo sc
 **Max Transmit Power** do `LST NRDUCELLTRP`, em 0,1 dBm **por canal TX** (na tela: colunas RS/RSmml; coluna Usar em W por canal).
 Limite: linhas NR TDD da *Typical Power Configuration Reference for AAU* (AAU5310, 5313, 5339/w, 5612, 5613, 5614, 5631, 5636/w, 5639/w, 5649,
 5811, 5831), pela largura e pelo nº de portadoras. Sem sugestão (só a potência atual) quando o modelo não está na doc, há LTE na mesma AAU ou
-o TRP está em mW. Sem edição, o 5G **não entra no script**; entra ao aplicar a sugestão ou digitar os W: `MOD NRDUCELLTRP: NrDuCellTrpId, MaxTransmitPower`.
-O ⟳ Reler potência também lê o `LST NRDUCELLTRP` quando o site tem 5G. Sugestão do 5G ainda não testada em campo.
+o TRP está em mW. Quando a potência atual está **abaixo** do limite da doc, a aba já propõe o **aumento** e a célula entra no script (v8.79):
+`MOD NRDUCELLTRP: NrDuCellTrpId, MaxTransmitPower`. Para não mexer, desmarque a célula. Se a atual está no limite ou acima, fica como está
+(baixar só com "Aplicar" ou digitando os W).
+O ⟳ Reler potência também lê o `LST NRDUCELLTRP` quando o site tem 5G. Conferido em campo na AAU5636w, 100 MHz (dez/2026): 350 → 369 (3,2 → 4,9 W por canal).
 
 ## Potência (aba 7) — limites da documentação Huawei
 
