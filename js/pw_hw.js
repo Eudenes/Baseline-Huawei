@@ -413,22 +413,22 @@
     ]
   };
 
-  // ---------- AAU5768 (1800+2100): sem manual Huawei, valores = o que o eNodeB aceitou em campo ----------
-  // Regra (mesmo desenho da AAU5726, que divide os 300 W dela pelo nº de portadoras): com as duas bandas no ar,
-  // 320 W ÷ nº de portadoras LTE da AAU: 1+1 = 160 cada; 3 = ~107 cada; 2+2 = 80 cada. O 1800 fica em até 160 W.
-  // Campo (SR-BA001M, 4 células de 10 MHz por banda): aceitou RS 152 nas duas (159 + 159 W) e 161/125 (196 + 85 W);
-  // recusou RS 161 no 1800 com o 2100 também em 161 (196 + 196 W). O teto real das duas juntas fica entre 320 e 392 W.
+  // ---------- AAU5768 (1800+2100): sem manual Huawei, regra tirada da rede ----------
+  // Leitura de 97 AAUs (LST PDSCHCFG + LST CELLDLPCPDSCHPA): a potência é um total único dividido entre as portadoras das duas bandas.
+  // A soma nunca passa de ~329 W, seja qual for a divisão (145+104+80, 92+138+90, 86+158+80, 158+158…); por isso both = 320 W.
+  // Divisão: mesma densidade (W/MHz) em todas as portadoras, como a doc pede → o RS fica igual (15+10+10 MHz = 137+91+91 W).
+  // Limites do que já foi aceito: 1800 até 160 W; 2100 até 200 W com 1 LTE (RS 161 em 10 MHz) e 240 W com 2. O que sobra vai para a outra banda.
   // est: valores não confirmados no manual (a aba avisa e não calcula com NR na mesma AAU). UMTS fica sem linha: digite a potência.
   T.T5768 = {
     A: "1800",
     B: "2100",
     tot: 400,
     est: true,
-    both: 320, // W usados quando as duas bandas transmitem juntas
+    both: 320, // W somados quando as duas bandas transmitem juntas (bothSplit divide)
     max: { A: 160, B: 240 },
-    // 2 LTE na mesma banda dividem a soma da banda (linha abaixo) pela largura: mesma densidade, 20 + 10 MHz = 2/3 + 1/3
+    // 2 LTE na mesma banda dividem a soma da banda pela largura: mesma densidade, 20 + 10 MHz = 2/3 + 1/3
     bandShare: true,
-    doc: "AAU5768 (1800+2100) — 400 W no total (etiqueta, DSP BRDMFRINFO); divisão = valores aceitos em campo (320 W com as duas bandas), sem manual Huawei",
+    doc: "AAU5768 (1800+2100) — 400 W no total (etiqueta, DSP BRDMFRINFO); 320 W com as duas bandas = teto visto na rede, sem manual Huawei",
     rows: [
       [1, 60, B5, 0, 0, 0, 0, []],
       [1, 160, B10, 0, 0, 0, 0, []],
@@ -436,10 +436,11 @@
       [0, 0, [], 0, 1, 0, 60, B5],
       [0, 0, [], 0, 1, 0, 200, B10],
       [0, 0, [], 0, 2, 0, 120, BA],
-      [1, 160, BA, 0, 1, 0, 160, BA],
-      [1, 106, BA, 0, 2, 0, 107, BA],
-      [2, 80, BA, 0, 1, 0, 160, BA],
-      [2, 80, BA, 0, 2, 0, 80, BA]
+      // duas bandas: W = máximo por portadora; a divisão real sai do bothSplit
+      [1, 160, BA, 0, 1, 0, 200, BA],
+      [1, 160, BA, 0, 2, 0, 120, BA],
+      [2, 80, BA, 0, 1, 0, 200, BA],
+      [2, 80, BA, 0, 2, 0, 120, BA]
     ]
   };
 
@@ -540,6 +541,26 @@
     return list.indexOf(String(bw)) !== -1 || (bw < 5 && list.indexOf("5") !== -1);
   }
 
+  // Soma de cada banda quando a AAU tem um total único para as duas (t.both): divide pela largura e respeita o máximo da banda
+  // (linha r da tabela; LTE 5 MHz ≤ 60 W); o que uma banda não pode usar vai para a outra. Devolve [W banda A, W banda B]
+  function bothSplit(t, r, q) {
+    function sum(l) {
+      return l.reduce(function (a, bw) {
+        return a + +bw;
+      }, 0);
+    }
+    function max(l, w) {
+      return l.reduce(function (a, bw) {
+        return a + (+bw === 5 ? Math.min(w, 60) : w);
+      }, 0);
+    }
+    var mA = max(q.A, r[1]),
+      mB = max(q.B, r[6]),
+      wA = Math.min(mA, (t.both * sum(q.A)) / (sum(q.A) + sum(q.B))),
+      wB = Math.min(mB, t.both - wA);
+    return [Math.min(mA, t.both - wB), wB];
+  }
+
   // ---------- Massive MIMO: escolhe a linha da tabela típica ----------
   // q = { A: [bw da portadora LTE…], B: [bw…], U: nº portadoras UMTS na banda B } (portadora = EARFCN distinto)
   function aauLookup(tblKey, q) {
@@ -584,6 +605,25 @@
     function cap(w, bw) {
       return multi && +bw === 5 ? Math.min(w, 60) : w;
     } // nota da doc: LTE 5 MHz ≤ 60 W com várias portadoras
+    if (t.both && nA && nB) {
+      var bs = bothSplit(t, r, q);
+      return {
+        ok: true,
+        t: t,
+        row: r,
+        lteA: q.A.map(function () {
+          return bs[0] / nA;
+        }),
+        lteB: q.B.map(function () {
+          return bs[1] / nB;
+        }),
+        sumA: bs[0],
+        sumB: bs[1],
+        umts: r[5],
+        tot: bs[0] + bs[1],
+        txt: nA + "×LTE " + la + " " + fmtW(Math.round(bs[0])) + " W · " + nB + "×LTE " + t.B + " " + fmtW(Math.round(bs[1])) + " W"
+      };
+    }
     return {
       ok: true,
       t: t,
@@ -594,6 +634,8 @@
       lteB: q.B.map(function (bw) {
         return cap(r[6], bw);
       }),
+      sumA: r[0] * r[1],
+      sumB: r[4] * r[6],
       umts: r[5],
       tot: best.tot,
       txt:

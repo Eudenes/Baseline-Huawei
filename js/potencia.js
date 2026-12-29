@@ -563,7 +563,7 @@
               t.tot +
               " W no total; usa até " +
               t.both +
-              " W com as duas bandas, o que o site já aceitou; " +
+              " W com as duas bandas, o teto visto na rede; " +
               t.A +
               ": " +
               t.max.A +
@@ -575,7 +575,7 @@
           );
         // divide a potência do canal entre as portadoras que dividem o PA (igual, proporcional à banda ou manual)
         // respeitando o limite por canal da documentação Huawei
-        // pool: W que as portadoras desta banda dividem (AAU5733: total da AAU; AAU5768: soma da banda na linha da tabela, t.bandShare)
+        // pool: W que as portadoras desta banda dividem (AAU5733: total da AAU; AAU5768: soma da banda, lk.sumA/lk.sumB)
         function put(keys, ex, ws0, band, pool) {
           var ws = ws0.slice();
           // 2 LTE na mesma banda com bandas diferentes: "proporcional à banda" = mesma densidade (W/MHz), sem passar do máximo da doc
@@ -644,9 +644,8 @@
               );
           });
         }
-        var bs = t.bandShare ? lk.row : null;
-        put(ka, eA, lk.lteA, q.labelA, t.pool || (bs && bs[0] * bs[1]));
-        put(kb, eB, lk.lteB, t.B || "", bs && bs[4] * bs[6]);
+        put(ka, eA, lk.lteA, q.labelA, t.pool || (t.bandShare && lk.sumA));
+        put(kb, eB, lk.lteB, t.B || "", t.bandShare && lk.sumB);
         // 3G existente acima do documentado
         d.nU = q.U;
         d.uCur = 0;
