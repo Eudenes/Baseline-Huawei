@@ -699,9 +699,11 @@ gravados em `js/pw_hw.js` (79 modelos). Liga/desliga em **1 · Padrão → Limit
   LTE 5 MHz ≤ 60 W por segurança (regra da AAU5726, com aviso). Avisa se a soma passa de 240 W ou se a portadora fica abaixo de
   15 W (total ÷ 16). NR FDD na mesma AAU: não calcula sozinha, digite a potência do LTE.
 - **AAU5768** (1800+2100, 32T32R): **400 W no total**, lido na etiqueta do módulo (`DSP BRDMFRINFO`: `1800~2100A … 32T32R 400W`) e no `DSP RRU` (56 dBm).
-  Sem manual Huawei, o limite por banda usa o que o eNodeB já aceitou em campo (v8.73): **2100** = 200 W com 1 LTE (RS 161 em 10 MHz, 4 células)
-  ou 240 W com 2 LTE, divididos pela largura de cada portadora (20 + 10 MHz = 160 + 80 W, v8.74); **1800** = 86 W (RS 125 em 10 MHz, 4 células). No 1800 o RS 161 não entrou; o limite real fica entre
-  21 e 49 W por célula. LTE de 5 MHz ≤ 60 W (regra da AAU5726). A aba avisa que é estimativa e não calcula com 3G ou 5G na mesma AAU: digite a potência.
+  Sem manual Huawei, a divisão usa o que o eNodeB já aceitou em campo (v8.75). Com as **duas bandas no ar**, são **320 W ÷ nº de portadoras LTE** da AAU:
+  1800 + 2100 com 1 LTE cada = 160 + 160 W (RS 152 em 10 MHz, 4 células, PA −3, PB 1); 1 no 1800 + 2 no 2100 = 106 + 214 W; 2 + 2 = 160 + 160 W.
+  Com 2 LTE na mesma banda, a soma da banda é dividida pela largura (20 + 10 MHz = 2/3 + 1/3). O 1800 fica em até 160 W; só 2100 = 200 W com 1 LTE ou 240 W com 2.
+  O eNodeB recusou 196 + 196 W, então o teto real das duas juntas está entre 320 e 392 W. LTE de 5 MHz ≤ 60 W (regra da AAU5726).
+  A aba avisa que é estimativa e não calcula com 3G ou 5G na mesma AAU: digite a potência.
 
 Visual da tabela igual ao original (colunas RRU · LTE juntas · 3G · Auto · Usar). Na AAU Massive MIMO a coluna
 RRU mostra a potência total da portadora (Σ), "Auto" mostra o total da AAU (ex.: 300/300 W) e a coluna 3G vira o

@@ -10,7 +10,7 @@
      • "AAU5733 Technical Specifications (V100R020C10, Draft A)": 2600 (B7/n7) 240 W no total, 32T32R, 2 LTE;
        a Typical Power Configuration não traz a AAU5733 → potência por portadora calculada (tabela T5733, pool)
      • AAU5768 (1800+2100, 32T32R): sem manual Huawei na pasta. 400 W no total e bandas lidos no módulo WD7MRTUEL004
-       (DSP BRDMFRINFO: 400W; DSP RRU: 560 = 56 dBm = 398 W somando os canais; 1800 LTE/NR, 2100 LTE/UMTS/NR); limite por banda = valores aceitos em campo (tabela T5768, est) → a aba avisa até conferir no manual
+       (DSP BRDMFRINFO: 400W; DSP RRU: 560 = 56 dBm = 398 W somando os canais; 1800 LTE/NR, 2100 LTE/UMTS/NR); divisão = valores aceitos em campo (tabela T5768, est) → a aba avisa até conferir no manual
      • Regras gerais (cap. "RF Output Power Configuration Rules"): 2 LTE na mesma
        banda → mesma densidade espectral (W/MHz); potência balanceada entre canais.
    Exposto como window.PW_HW. Não mexe em nada fora da aba Potência.
@@ -413,32 +413,33 @@
     ]
   };
 
-  // AAU5768 (LTE FDD 1800+2100): 400 W no total e bandas vêm da etiqueta (DSP BRDMFRINFO). Sem manual Huawei: limites por banda = o que
-  // já está configurado/aceito em campo (leituras LST PDSCHCFG + CELLDLPCPDSCHPA de 3 sites, 4 células por portadora):
-  //   2100: aceitou 196 W com 1 portadora de 10 MHz (RS 161, 49 W por célula) e roda com 243 W em 2 portadoras (158 W de 15 MHz + 86 W de 10 MHz)
-  //   1800: roda com 86 W (RS 125, 21,4 W por célula); RS 161 (49 W por célula) não entrou, mesmo com só ~283 W somados na AAU.
-  // O limite real do 1800 está entre 21 e 49 W por célula: subir a linha do 1800 quando o teste em campo mostrar o valor.
+  // ---------- AAU5768 (1800+2100): sem manual Huawei, valores = o que o eNodeB aceitou em campo ----------
+  // Regra (mesmo desenho da AAU5726, que divide os 300 W dela pelo nº de portadoras): com as duas bandas no ar,
+  // 320 W ÷ nº de portadoras LTE da AAU: 1+1 = 160 cada; 3 = ~107 cada; 2+2 = 80 cada. O 1800 fica em até 160 W.
+  // Campo (SR-BA001M, 4 células de 10 MHz por banda): aceitou RS 152 nas duas (159 + 159 W) e 161/125 (196 + 85 W);
+  // recusou RS 161 no 1800 com o 2100 também em 161 (196 + 196 W). O teto real das duas juntas fica entre 320 e 392 W.
   // est: valores não confirmados no manual (a aba avisa e não calcula com NR na mesma AAU). UMTS fica sem linha: digite a potência.
   T.T5768 = {
     A: "1800",
     B: "2100",
     tot: 400,
     est: true,
-    max: { A: 86, B: 240 },
-    // 2 LTE na mesma banda dividem estes W pela largura (mesma densidade, regra da doc): 20 + 10 MHz no 2100 = 160 + 80 W
-    bandPool: { A: 86, B: 240 },
-    doc: "AAU5768 (1800+2100) — 400 W no total (etiqueta, DSP BRDMFRINFO); por banda = valores aceitos em campo (1800: 86 W; 2100: 200 W com 1 LTE, 240 W com 2), sem manual Huawei",
+    both: 320, // W usados quando as duas bandas transmitem juntas
+    max: { A: 160, B: 240 },
+    // 2 LTE na mesma banda dividem a soma da banda (linha abaixo) pela largura: mesma densidade, 20 + 10 MHz = 2/3 + 1/3
+    bandShare: true,
+    doc: "AAU5768 (1800+2100) — 400 W no total (etiqueta, DSP BRDMFRINFO); divisão = valores aceitos em campo (320 W com as duas bandas), sem manual Huawei",
     rows: [
       [1, 60, B5, 0, 0, 0, 0, []],
-      [1, 86, B10, 0, 0, 0, 0, []],
-      [2, 43, BA, 0, 0, 0, 0, []],
+      [1, 160, B10, 0, 0, 0, 0, []],
+      [2, 80, BA, 0, 0, 0, 0, []],
       [0, 0, [], 0, 1, 0, 60, B5],
       [0, 0, [], 0, 1, 0, 200, B10],
       [0, 0, [], 0, 2, 0, 120, BA],
-      [1, 86, BA, 0, 1, 0, 200, BA],
-      [1, 86, BA, 0, 2, 0, 120, BA],
-      [2, 43, BA, 0, 1, 0, 200, BA],
-      [2, 43, BA, 0, 2, 0, 120, BA]
+      [1, 160, BA, 0, 1, 0, 160, BA],
+      [1, 106, BA, 0, 2, 0, 107, BA],
+      [2, 80, BA, 0, 1, 0, 160, BA],
+      [2, 80, BA, 0, 2, 0, 80, BA]
     ]
   };
 
