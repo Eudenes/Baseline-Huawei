@@ -377,6 +377,12 @@ Cole a saída do MAE (Ctrl+V) no campinho **colar resposta ⌃V**: as respostas 
 comandos são reprocessadas (Placas & Células, Conexão física, Potência, Inter-Freq & CA, Status…), como no ⟳ Atualizar do MAE.
 Pode colar só parte (ex.: só o LST RRU): o resto da coleta fica como estava.
 
+## TAC do LTE e do 5G na Documentação lógica (v8.83)
+
+A aba 9 lê a TAC do `LST CNOPERATORTA` e do `LST GNBTRACKINGAREA` nos dois formatos do MAE: tabela (várias TACs) e
+`Tracking area code = N` (uma só). Se o comando aparece mais de uma vez na coleta, a resposta com erro é pulada.
+No LTE vale a primeira TAC que não é de NB-IoT; no 5G, a primeira da lista.
+
 ## Último status de todas as abas no histórico (v8.82)
 
 Toda resposta colada em qualquer aba (2, 4, 5, 6, 6 › RET, 7 e a colagem manual do e-mail na 9) troca na coleta **só os comandos colados** e

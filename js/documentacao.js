@@ -594,13 +594,46 @@
     ];
   }
   /* ===== Leitura de eNodeB ID / gNodeB ID / TAC a partir dos comandos colados ===== */
+  // resposta do comando no texto colado (ele pode aparecer mais de uma vez): a primeira com RETCODE = 0;
+  // sem nenhuma, a primeira com conteúdo e sem RETCODE. Resposta com erro é pulada
   function cmdBlock(t, cmd) {
     var c = cmd.replace(/\s+/g, '\\s+'),
-      m = new RegExp('%%[^\\n]*?' + c + '\\s*:[^\\n]*', 'i').exec(t) || new RegExp(c + '\\s*:[^\\n]*', 'i').exec(t);
-    if (!m) return '';
-    var rest = t.slice(m.index + m[0].length),
-      e = rest.search(/%%\/\*|\n-{3}\s+END|\n\s*(?:LST|DSP)\s+[A-Z0-9]+\s*:[^\n]*;/i);
-    return e >= 0 ? rest.slice(0, e) : rest;
+      res = [new RegExp('%%[^\\n]*?' + c + '\\s*:[^\\n]*', 'gi'), new RegExp(c + '\\s*:[^\\n]*', 'gi')],
+      semRc = '';
+    for (var i = 0; i < res.length; i++) {
+      var m;
+      while ((m = res[i].exec(t))) {
+        var rest = t.slice(m.index + m[0].length),
+          e = rest.search(/%%\/\*|\n-{3}\s+END|\n\s*(?:LST|DSP)\s+[A-Z0-9]+\s*:[^\n]*;/i),
+          b = e >= 0 ? rest.slice(0, e) : rest,
+          rc = /RETCODE\s*=\s*(\d+)/i.exec(b);
+        if (rc && +rc[1] === 0) return b;
+        if (!rc && !semRc && b.trim()) semRc = b;
+      }
+    }
+    return semRc;
+  }
+  // TACs da resposta: o MAE manda tabela quando há várias e "Tracking area code = N" quando há uma só
+  function tacRows(b) {
+    var rows = [],
+      col = -1,
+      nb = -1;
+    b.split('\n').forEach(function (l) {
+      var v = /^\s*Tracking area code\s*=\s*(\d+)/i.exec(l),
+        f = /^\s*NB-?IoT TA[^=]*=\s*(\S+)/i.exec(l),
+        p = l.trim().split(/\s{2,}|\t/);
+      if (v) rows.push({ tac: v[1], iot: false });
+      else if (f && rows.length) rows[rows.length - 1].iot = /TRUE/i.test(f[1]);
+      else if (/Tracking area code/i.test(l) && l.indexOf('=') < 0) {
+        p.forEach(function (h, i) {
+          if (/^Tracking area code/i.test(h)) col = i;
+          if (/^NB-?IoT TA/i.test(h)) nb = i;
+        });
+      } else if (col >= 0 && /^\d+$/.test(p[0]) && /^\d+$/.test(p[col] || '')) {
+        rows.push({ tac: p[col], iot: nb >= 0 && /TRUE/i.test(p[nb] || '') });
+      }
+    });
+    return rows;
   }
   // eNodeB ID / gNodeB ID / TAC lidos da Rodada 1
   function readIds() {
@@ -616,14 +649,16 @@
     m = /gNodeB ID\s*=\s*(\d+)/i.exec(b);
     if (m) r.docGnb = m[1];
     b = cmdBlock(t, 'LST GNBTRACKINGAREA');
-    m = /Tracking Area Code\s*=\s*(\d+)/i.exec(b);
-    if (m) r.docTac5 = m[1];
+    var nr = tacRows(b)[0];
+    if (nr) r.docTac5 = nr.tac;
     b = cmdBlock(t, 'LST CNOPERATORTA');
-    var rows = [];
-    b.split('\n').forEach(function (l) {
-      var x = /^\s*(\d+)\s+(\d+)\s+(\d+)(?:\s+(\S+))?/.exec(l);
-      if (x) rows.push({ tac: x[3], iot: /TRUE/i.test(x[4] || '') });
-    });
+    var rows = tacRows(b);
+    // tabela colada sem o cabeçalho: TA, operadora, TAC, NB-IoT
+    if (!rows.length)
+      b.split('\n').forEach(function (l) {
+        var x = /^\s*(\d+)\s+(\d+)\s+(\d+)(?:\s+(\S+))?/.exec(l);
+        if (x) rows.push({ tac: x[3], iot: /TRUE/i.test(x[4] || '') });
+      });
     var pick =
       rows.filter(function (x) {
         return !x.iot;
