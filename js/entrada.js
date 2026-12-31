@@ -53,12 +53,16 @@
   // usado pela aba 4 (Inter-Freq & CA): copiar os comandos de leitura e colar a resposta ali mesmo
   window.RODADA1 = {
     cmds: CA_CMDS.slice(),
-    // cola o texto na entrada e preenche as tabelas da aba 4 (matriz CA + vizinhanças IRAT); não mexe nas outras abas
+    // troca na coleta do site as respostas coladas, preenche as tabelas da aba 4 (matriz CA + vizinhanças IRAT) e salva no histórico;
+    // sem site carregado, só preenche as tabelas. Devolve { ok, txt } com o recado da tela
     fill: function (t) {
-      $("uniIn").value = t;
-      var r = window.CA_TOOL ? window.CA_TOOL.run(t) : false;
+      var k = cur.r1 ? window.TB_MANUAL.keep(t) : null;
+      if (k && !k.ok) return k;
+      if (!k) $("uniIn").value = t;
+      if (window.CA_TOOL) window.CA_TOOL.run(k ? cur.r1 : t);
       if (window.IRAT_TOOL) window.IRAT_TOOL.refresh();
-      return r;
+      if (k) manSave();
+      return k || { ok: true, txt: "Tabelas preenchidas. Não salvo no histórico: carregue o site na aba Entrada." };
     }
   };
   var ALL_CMDS = (window.PL_TOOL.cmds || []).slice();
@@ -152,6 +156,7 @@
   }
   function show(t) {
     var prev = curTab;
+    if (prev === "st" && t !== "st") stFlush();
     if (prev && prev !== t) tabScroll[prev] = window.scrollY;
     TABS.forEach(function (x) {
       var on = x === t;
@@ -259,8 +264,9 @@
   // Fica salvo neste navegador (localStorage) e
   // também no histórico compartilhado (Google Drive, via Apps Script — veja google-apps-script/Historico.gs).
   var HKEY = "baselineHuawei.historico.v1";
-  // cur = site aberto agora: id no histórico, ne (nome), r1/r2 = texto das Rodadas 1 e 2, r2At = quando a Rodada 2 entrou
-  var cur = { id: null, ne: "", r1: "", r2: "", r2At: null, created: null },
+  // cur = site aberto agora: id no histórico, ne (nome), r1/r2 = texto das Rodadas 1 e 2, r2At = quando a Rodada 2 entrou,
+  // stAt = hora do último status (aba 2) juntado à coleta, aux = leituras que ficam fora das Rodadas (ver AUX)
+  var cur = { id: null, ne: "", r1: "", r2: "", r2At: null, created: null, stAt: null, aux: null },
     loading = false,
     saveT = null;
   // histórico deste navegador (localStorage); lista vazia se não houver ou estiver corrompido
@@ -329,6 +335,84 @@
     var d = new Date(ts);
     return d.toLocaleDateString("pt-BR") + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   }
+  // ---------- leituras fora das Rodadas 1 e 2 (RNC da aba 4, varredura de RET, leituras do RanSharing) ----------
+  // Cada módulo guarda a sua no localStorage, por site; aqui elas entram na coleta do histórico para abrir em outro computador.
+  // AUX: id → chave do localStorage. AUXAT = hora em que cada chave mudou neste navegador
+  var AUXAT = "baselineHuawei.auxAt";
+  function neCore(n) {
+    return String(n || "")
+      .toUpperCase()
+      .replace(/\s+/g, "")
+      .replace(/^(SR|4G|5G|NR|MR|LTE|LR)-/, "");
+  }
+  var AUX = {
+    irRnc: function (n) {
+      return "TB_IRAT_RNC_" + n;
+    },
+    retScan: function (n) {
+      return "retald.scan." + n;
+    },
+    r4Read: function (n) {
+      return "rs4g.read." + neCore(n);
+    },
+    r4Tx: function (n) {
+      return "rs4g.txread." + neCore(n);
+    },
+    r4Rnc: function (n) {
+      return "rs4g.rnc." + neCore(n);
+    }
+  };
+  function auxTimes() {
+    try {
+      return JSON.parse(localStorage.getItem(AUXAT) || "{}") || {};
+    } catch (e) {
+      return {};
+    }
+  }
+  // leituras deste site guardadas neste navegador: { id: { v: texto, at: hora } } (null se não houver)
+  function auxLocal(ne) {
+    var o = {},
+      tm = auxTimes();
+    if (!ne || ne === "SEM-NOME") return null;
+    Object.keys(AUX).forEach(function (id) {
+      var k = AUX[id](ne),
+        v = null;
+      try {
+        v = localStorage.getItem(k);
+      } catch (e) {}
+      if (v != null) o[id] = { v: v, at: tm[k] || 0 };
+    });
+    return Object.keys(o).length ? o : null;
+  }
+  // devolve ao navegador as leituras da coleta aberta que forem mais novas que as daqui
+  function auxRestore(e) {
+    if (!e.aux) return;
+    var loc = auxLocal(e.ne) || {},
+      tm = auxTimes(),
+      n = 0;
+    Object.keys(AUX).forEach(function (id) {
+      var x = e.aux[id];
+      if (!x || (loc[id] && loc[id].at >= x.at)) return;
+      try {
+        localStorage.setItem(AUX[id](e.ne), x.v);
+        tm[AUX[id](e.ne)] = x.at;
+        n++;
+      } catch (err) {}
+    });
+    if (!n) return;
+    try {
+      localStorage.setItem(AUXAT, JSON.stringify(tm));
+    } catch (err) {}
+  }
+  // guarda na coleta a leitura ao vivo da aba 2 que ainda não foi salva
+  function stFlush(quiet) {
+    if (window.SITE_STATUS && window.SITE_STATUS.flush)
+      try {
+        window.SITE_STATUS.flush(quiet);
+      } catch (x) {
+        console.warn("[Status]", x);
+      }
+  }
   // "foto" do site para o histórico: Rodadas 1 e 2 + edições de CA, RRU, Potência e Baseline
   function snapshot() {
     return {
@@ -336,6 +420,8 @@
       r1: cur.r1,
       r2: cur.r2,
       r2At: cur.r2At || null,
+      stAt: cur.stAt || null,
+      aux: cur.aux || null,
       ca: window.CA_TOOL.getEdits(),
       rru: window.PL_TOOL.getRru(),
       pw: window.PW_TOOL ? window.PW_TOOL.getEdits() : null,
@@ -378,7 +464,8 @@
     };
   }
   // salva o site atual no histórico local (só se algo mudou) e agenda o envio para a nuvem
-  function saveNow() {
+  // (quiet = página fechando: só local; a nuvem recebe na próxima abertura)
+  function saveNow(quiet) {
     clearTimeout(saveT);
     saveT = null;
     if (!cur.r1 || loading) return;
@@ -393,7 +480,7 @@
     if (
       e &&
       Object.keys(s).every(function (k) {
-        return JSON.stringify(e[k]) === JSON.stringify(s[k]);
+        return JSON.stringify(e[k] == null ? null : e[k]) === JSON.stringify(s[k]);
       })
     )
       return;
@@ -410,7 +497,7 @@
     hWrite(list);
     if (ghOn()) {
       ghLocalCopy[e.id] = e;
-      ghQueue(e.id, 20000);
+      if (quiet !== true) ghQueue(e.id, 20000);
     }
     renderHist();
   }
@@ -715,14 +802,22 @@
   }
   // abre uma coleta salva: reprocessa a Rodada 1 e 2 e restaura as edições de todas as abas
   function openLocal(e) {
+    // coleta mais nova deste site? (só ela recebe as leituras da RNC/RET/RanSharing feitas depois de salvar)
+    var newest = !allEntries().some(function (x) {
+        return x.ne === e.ne && x.id !== e.id && (x.updated || 0) > (e.updated || 0);
+      }),
+      stAt = e.stAt || e.created;
     loading = true;
     try {
+      auxRestore(e);
       $("uniIn").value = e.r1;
       process(e.r1, e.id);
       cur.created = e.created;
+      cur.stAt = e.stAt || null;
+      cur.aux = newest ? auxLocal(e.ne) : e.aux || null;
       if (window.SITE_STATUS && window.SITE_STATUS.loadText)
         try {
-          window.SITE_STATUS.loadText(e.r1, e.created);
+          window.SITE_STATUS.loadText(e.r1, stAt);
         } catch (x) {
           console.warn("[Status]", x);
         }
@@ -745,12 +840,18 @@
     } finally {
       loading = false;
     }
+    window.dispatchEvent(new CustomEvent("tb:site-open", { detail: { ne: e.ne } })); // abas 4, 6 e 10 releem o que veio na coleta
+    if (JSON.stringify(cur.aux) !== JSON.stringify(e.aux || null)) scheduleSave();
     badges();
     renderHist();
-    histMsg("Site " + e.ne + " carregado (coleta de " + fmt(e.created) + ").", "ok");
+    histMsg(
+      "Site " + e.ne + " carregado (coleta de " + fmt(e.created) + (stAt !== e.created ? ", último status de " + fmt(stAt) : "") + ").",
+      "ok"
+    );
   }
   // abre pelo id: usa a cópia local ou baixa da nuvem se lá estiver mais nova
   function openEntry(id) {
+    stFlush();
     var l = hLoad().filter(function (x) {
         return x.id === id;
       })[0],
@@ -930,7 +1031,9 @@
     cur.r2 = "";
     cur.r2At = null;
     cur.created = null;
+    cur.stAt = null;
     cur.ne = neFrom(t);
+    cur.aux = auxLocal(cur.ne);
     $("neLbl").textContent = cur.ne;
     if (window.RETALD)
       try {
@@ -951,6 +1054,7 @@
       })[0];
       cur.id = same ? same.id : null;
       cur.created = same ? same.created : null;
+      cur.stAt = (same && same.stAt) || null;
       if (same && same.r2) {
         /* mesma coleta: mantém rodada 2 salva */ cur.r2 = same.r2;
         cur.r2At = same.r2At || null;
@@ -968,12 +1072,13 @@
       return;
     }
     histMsg("");
+    stFlush(); // a leitura ao vivo do site que estava aberto vai para a coleta dele antes da troca
     process(t, null);
     fillBaseline(true);
     badges();
     if (window.SITE_STATUS && window.SITE_STATUS.loadText)
       try {
-        window.SITE_STATUS.loadText(t, cur.created || Date.now());
+        window.SITE_STATUS.loadText(t, cur.stAt || cur.created || Date.now());
       } catch (e) {
         console.warn("[Status]", e);
       }
@@ -988,13 +1093,14 @@
   });
   $("uniReset").addEventListener("click", function () {
     if (!confirm("Limpar todos os dados da tela e começar uma nova apuração? (o histórico é mantido)")) return;
+    stFlush();
     saveNow();
     $("uniIn").value = "";
     $("uniFile").value = "";
     window.CA_TOOL.clear();
     window.PL_TOOL.reset();
     if (window.PW_TOOL) window.PW_TOOL.reset();
-    cur = { id: null, ne: "", r1: "", r2: "", r2At: null, created: null };
+    cur = { id: null, ne: "", r1: "", r2: "", r2At: null, created: null, stAt: null, aux: null };
     $("input4G").value = "";
     $("input5G").value = "";
     $("count4G").textContent = "0";
@@ -1109,6 +1215,7 @@
   });
   window.addEventListener("beforeunload", function (ev) {
     if (saveT) saveNow();
+    stFlush(true);
     if (Object.keys(ghTimers).length) {
       ghFlush();
       ev.preventDefault();
@@ -1133,7 +1240,30 @@
       .replace(/;+$/, "")
       .toUpperCase();
   }
+  // a linha i começa um relatório? É o +++ ou o eco %%CMD%% que o helper põe logo acima dele (sem +++ no texto: qualquer eco)
+  function repStart(lines, i, hasHdr) {
+    var hdr = function (x) {
+        return /^\s*\+\+\+/.test(x || "");
+      },
+      eco = function (x) {
+        return /^\s*%%[^%]+%%\s*$/.test(x || "");
+      };
+    if (!hasHdr) return /^\s*%%[^%]+%%/.test(lines[i]);
+    return hdr(lines[i]) ? !eco(lines[i - 1]) : eco(lines[i]) && hdr(lines[i + 1]);
+  }
+  // o comando k está na lista? (CLKSTAT e VSWRTEST valem com qualquer parâmetro: a leitura nova substitui a antiga)
+  function hasKey(keys, k) {
+    if (keys.indexOf(k) !== -1) return true;
+    var p = (k.match(/^(DSPCLKSTAT|STRVSWRTEST):/) || [])[0];
+    return (
+      !!p &&
+      keys.some(function (x) {
+        return x.indexOf(p) === 0;
+      })
+    );
+  }
   // tira da coleta os relatórios (+++ … %%CMD%% …) dos comandos refeitos e acrescenta as respostas novas
+  // (parte sem eco, "To be continued", acompanha o comando anterior)
   function swapReports(text, keys, fresh) {
     var lines = String(text || "").split("\n"),
       out = [],
@@ -1142,15 +1272,17 @@
     var hasHdr = lines.some(function (l) {
       return /^\s*\+\+\+/.test(l);
     });
+    var drop = false; // o último relatório com eco saiu?
     function flush() {
       if (!chunk.length) return;
       var m = null;
       for (var i = 0; i < chunk.length && !m; i++) m = chunk[i].match(/%%(?:\/\*\d+\*\/)?([^%\r\n]+)%%/);
-      if (!(m && keys.indexOf(cmdKey(m[1])) !== -1)) out = out.concat(chunk);
+      if (m) drop = hasKey(keys, cmdKey(m[1]));
+      if (!drop) out = out.concat(chunk);
       chunk = [];
     }
-    lines.forEach(function (l) {
-      var start = hasHdr ? /^\s*\+\+\+/.test(l) : /^\s*%%[^%]+%%/.test(l);
+    lines.forEach(function (l, i) {
+      var start = repStart(lines, i, hasHdr);
       if (start) {
         if (head) {
           out = out.concat(chunk);
@@ -1297,34 +1429,93 @@
       var m = null;
       for (var i = 0; i < chunk.length && !m; i++) m = chunk[i].match(/%%(?:\/\*\d+\*\/)?([^%\r\n]+)%%/);
       if (m) out.push({ key: cmdKey(m[1]), txt: chunk.join("\n") });
+      else if (out.length && chunk.length) out[out.length - 1].txt += "\n" + chunk.join("\n"); // continuação do comando anterior
       chunk = [];
     }
-    lines.forEach(function (l) {
-      if (hasHdr ? /^\s*\+\+\+/.test(l) : /^\s*%%[^%]+%%/.test(l)) flush();
+    lines.forEach(function (l, i) {
+      if (repStart(lines, i, hasHdr)) flush();
       chunk.push(l);
     });
     flush();
     return out;
   }
-  // junta o texto colado na coleta: comando da Rodada 2 → in2, o resto → Rodada 1 (ok = filtro opcional de comandos aceitos)
-  function mergePasted(text, ok) {
-    var k2 = r2Lines().map(cmdKey),
+  // comandos ao vivo da aba 2 (a hora deles vira a hora do último status da coleta)
+  function stKeys() {
+    return ((window.SITE_STATUS_CORE && window.SITE_STATUS_CORE.CMDS) || [])
+      .filter(function (c) {
+        return !c.cfg;
+      })
+      .map(function (c) {
+        return cmdKey(c.cmd);
+      });
+  }
+  // o texto colado é de outro site? (nome depois do +++ que não aparece na coleta aberta) → devolve o nome
+  function otherSite(text) {
+    var names = function (t) {
+      return (String(t || "").match(/^\s*\+\+\+[ \t]+\S+/gm) || []).map(function (l) {
+        return l.replace(/^\s*\+\+\+\s+/, "").toUpperCase();
+      });
+    };
+    var ok = names(cur.r1).concat(String(cur.ne).toUpperCase()),
+      bad = names(text).filter(function (n) {
+        return ok.indexOf(n) === -1;
+      });
+    return bad[0] || "";
+  }
+  function otherMsg(n) {
+    return { ok: false, other: true, txt: "O texto colado é do site " + n + ", e o site aberto é " + cur.ne + ". Nada foi alterado." };
+  }
+  // resposta avulsa do helper ({cmd, resp}) → relatório completo, com +++ e o eco do comando
+  function asReport(ne, x) {
+    var t = String(x.resp || "").replace(/\r/g, ""),
+      eco = "%%" + x.cmd + "%%",
+      hasEco = /%%[^%\n]+%%/.test(t);
+    if (/^\s*\+\+\+/m.test(t)) return hasEco ? t : t.replace(/^(\s*\+\+\+.*)$/m, "$1\n" + eco);
+    var d = new Date(),
+      p = function (n) {
+        return (n < 10 ? "0" : "") + n;
+      };
+    return (
+      "+++    " +
+      ne +
+      "        " +
+      [d.getFullYear(), p(d.getMonth() + 1), p(d.getDate())].join("-") +
+      " " +
+      [p(d.getHours()), p(d.getMinutes()), p(d.getSeconds())].join(":") +
+      "\n" +
+      (hasEco ? "" : eco + "\n") +
+      t
+    );
+  }
+  // junta o texto colado na coleta: comando da Rodada 2 → in2, o resto → Rodada 1 (ok = filtro opcional de comandos aceitos;
+  // only1 = ainda não há Rodada 2: tudo vai para a 1)
+  function mergePasted(text, ok, only1) {
+    var k2 = only1 ? [] : r2Lines().map(cmdKey),
+      now = Date.now(),
+      live = false,
       a1 = [],
       a2 = [],
       t1 = [],
       t2 = [];
     splitReports(text).forEach(function (r) {
       if (ok && !ok(r.key)) return;
+      if (stKeys().indexOf(r.key) !== -1) live = true;
       var is2 = k2.indexOf(r.key) !== -1,
         ks = is2 ? a2 : a1;
       if (ks.indexOf(r.key) === -1) ks.push(r.key);
       (is2 ? t2 : t1).push(r.txt);
     });
     var r2 = $("in2").value || cur.r2 || "";
+    // DSP CLKSTAT pode estar na Rodada 1 ou na 2: a leitura nova tira a antiga dos dois lugares
+    var clk = a1.concat(a2).filter(function (k) {
+      return /^DSPCLKSTAT:/.test(k);
+    });
+    if (clk.length && r2) r2 = swapReports(r2, clk, "");
+    if (live) cur.stAt = now;
     return {
       n1: a1.length,
       n2: a2.length,
-      r1: a1.length ? swapReports(cur.r1, a1, t1.join("\n")) : cur.r1,
+      r1: a1.length || clk.length ? swapReports(cur.r1, a1.concat(clk), t1.join("\n")) : cur.r1,
       r2: a2.length ? swapReports(r2, a2, t2.join("\n")) : r2
     };
   }
@@ -1379,6 +1570,7 @@
     // Potência colada: troca só esses comandos e reprocessa Potência LTE/3G (como o ⟳ Reler potência)
     pwApply: function (text) {
       if (!cur.r1) return { ok: false, txt: "Carregue o site na aba Entrada primeiro (Rodada 1)." };
+      if (otherSite(text)) return otherMsg(otherSite(text));
       var m = mergePasted(text, function (k) {
         return PW_KEYS.indexOf(k) !== -1 || /^LSTULOCELL:MODE=LOCALCELL/.test(k);
       });
@@ -1403,31 +1595,111 @@
     // texto colado com qualquer comando da coleta: troca as respostas e reprocessa todas as abas (Rodada 1 + 2)
     fullApply: function (text) {
       if (!cur.r1) return { ok: false, txt: "Carregue o site na aba Entrada primeiro (Rodada 1)." };
+      if (otherSite(text)) return otherMsg(otherSite(text));
       var m = mergePasted(text);
       if (!m.n1 && !m.n2) return { ok: false, txt: "Não reconheci resposta MML no texto colado (esperado +++ … %%COMANDO%% … --- END)." };
       var id = cur.id,
         created = cur.created,
+        stAt = cur.stAt,
+        aux = cur.aux,
+        r2At = m.n2 ? Date.now() : cur.r2At,
         r2 = m.r2;
       $("uniIn").value = m.r1;
       $("in1").value = m.r1;
       process(m.r1, id || null);
       if (id) cur.created = created;
+      cur.stAt = stAt;
+      cur.aux = aux;
+      if (window.SITE_STATUS && window.SITE_STATUS.loadText)
+        try {
+          window.SITE_STATUS.loadText(m.r1, stAt || created || Date.now());
+        } catch (x) {
+          console.warn("[Status]", x);
+        }
       if (r2.trim()) {
         $("in2").value = r2;
+        cur.r2 = $("in2").value;
+        cur.r2At = r2At;
         $("btn2").click();
       }
       manSave();
       return { ok: true, txt: "✔ atualizado às " + hora() + " (" + (m.n1 + m.n2) + " resposta(s) colada(s))" };
     },
-    // só guarda na coleta (histórico) as respostas coladas, sem reprocessar (a aba já leu sozinha — ex.: RET)
-    keep: function (text) {
-      if (!cur.r1) return;
-      var m = mergePasted(text);
-      if (!m.n1) return;
-      cur.r1 = m.r1;
-      $("uniIn").value = m.r1;
+    // texto de outro site? (null = é do site aberto, ou não há site aberto)
+    other: function (text) {
+      var n = cur.r1 ? otherSite(text) : "";
+      return n ? otherMsg(n) : null;
+    },
+    // só guarda na coleta (histórico) as respostas de leitura coladas, sem reprocessar (a aba já leu sozinha — ex.: Status, RET).
+    // quiet = página fechando (não chama a nuvem). Devolve { ok, txt }; other = o texto é de outro site
+    keep: function (text, quiet) {
+      if (!cur.r1) return { ok: false, txt: "Não salvo no histórico: carregue o site na aba Entrada." };
+      if (otherSite(text)) return otherMsg(otherSite(text));
+      var m = mergePasted(
+        text,
+        function (k) {
+          return /^(LST|DSP|CHK|STRVSWRTEST)/.test(k);
+        },
+        !cur.r2
+      );
+      if (!m.n1 && !m.n2) return { ok: false, txt: "Não reconheci resposta MML no texto colado (esperado +++ … %%COMANDO%% … --- END)." };
+      // texto colado na aba 1 e ainda não processado não é tocado
+      if ($("uniIn").value === cur.r1) $("uniIn").value = m.r1;
       $("in1").value = m.r1;
+      cur.r1 = m.r1;
+      if (cur.r2 && $("in2").value === cur.r2) {
+        $("in2").value = m.r2;
+        cur.r2 = $("in2").value;
+      }
+      if (quiet) saveNow(true);
+      else manSave();
+      return { ok: true, txt: "✔ salvo no histórico às " + hora() + " (" + (m.n1 + m.n2) + " resposta(s))" };
+    },
+    // o mesmo, para respostas lidas pelo helper: list = [{cmd, resp}] do site ne (só guarda se for o site aberto;
+    // resposta com erro não troca a leitura boa que já está na coleta)
+    keepResp: function (ne, list, quiet) {
+      if (!cur.r1 || String(ne).toUpperCase() !== String(cur.ne).toUpperCase()) return { ok: false };
+      list = list.filter(function (x) {
+        return x && !/^(REG|UNREG) NE/i.test(x.cmd || "") && /RETCODE\s*=\s*0\b/i.test(x.resp || "");
+      });
+      if (!list.length) return { ok: false };
+      return window.TB_MANUAL.keep(
+        list
+          .map(function (x) {
+            return asReport(cur.ne, x);
+          })
+          .join("\n"),
+        quiet
+      );
+    },
+    // um módulo gravou a leitura id (ver AUX) do site ne no navegador: marca a hora e leva para a coleta aberta
+    aux: function (id, ne) {
+      var k = AUX[id](ne),
+        tm = auxTimes();
+      tm[k] = Date.now();
+      try {
+        localStorage.setItem(AUXAT, JSON.stringify(tm));
+      } catch (e) {}
+      if (!cur.r1 || k !== AUX[id](cur.ne)) return;
+      var a = {},
+        novo = (auxLocal(cur.ne) || {})[id];
+      // sempre na ordem de AUX (o histórico compara o texto do JSON para saber se mudou)
+      Object.keys(AUX).forEach(function (x) {
+        var v = x === id ? novo : (cur.aux || {})[x];
+        if (v) a[x] = v;
+      });
+      cur.aux = a;
       manSave();
+    },
+    // relatórios de um comando dentro da coleta (texto completo, com o +++)
+    reports: function (text, prefix) {
+      return splitReports(text)
+        .filter(function (r) {
+          return r.key.indexOf(prefix) === 0;
+        })
+        .map(function (r) {
+          return r.txt;
+        });
     }
   };
   // liga um botão "Copiar comandos" e um campinho "colar resposta" (Ctrl+V) a uma aba

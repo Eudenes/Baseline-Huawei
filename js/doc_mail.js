@@ -1884,6 +1884,7 @@
     if (t.id === "dmAlm") redo();
     if (t.getAttribute("data-raw") && t.value.trim()) {
       var k = t.getAttribute("data-raw");
+      if (window.TB_MANUAL) window.TB_MANUAL.keep(t.value); // guarda na coleta do site (histórico)
       if (k === "lic") {
         setLic(t.value);
         redo();

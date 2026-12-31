@@ -134,6 +134,9 @@ Aba nova entra no grupo dela. A ordem do array `TABS` (entrada.js) tem de ser a 
    também em `window.TB_HIST_URL`). Guarda r1, r2 e as edições de CA, RRU, Potência e Baseline;
    edições nos painéis `ca/ph/bl/pw` salvam sozinhas (`scheduleSave`). Uma aba nova que precise
    sobreviver ao "Abrir" do histórico tem de entrar em `snapshot()` / `openLocal()`.
+   **Leitura nova numa aba (colada ou do helper) tem de ir para a coleta** (v8.82): `TB_MANUAL.keep(texto)` / `TB_MANUAL.keepResp(ne, [{cmd, resp}])`
+   troca só esses comandos em r1/r2 e salva. Leitura que não é da Rodada 1/2 (RNC, SCN ALD, RanSharing): entrada em `AUX` (entrada.js) +
+   `TB_MANUAL.aux(id, ne)` ao gravar e o evento `tb:site-open` para reler. `stAt` = hora do último status.
 7. Outros armazenamentos: `localStorage` por módulo (`rs4g.*`, `retald.v1.*`, `swCfgV2`, `engsiCacheV1`),
    IndexedDB no RS_4G (planilha MOU, ENG-SI), planilha Google (abas `sites`, `engsi*`).
 

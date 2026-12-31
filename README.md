@@ -377,6 +377,19 @@ Cole a saída do MAE (Ctrl+V) no campinho **colar resposta ⌃V**: as respostas 
 comandos são reprocessadas (Placas & Células, Conexão física, Potência, Inter-Freq & CA, Status…), como no ⟳ Atualizar do MAE.
 Pode colar só parte (ex.: só o LST RRU): o resto da coleta fica como estava.
 
+## Último status de todas as abas no histórico (v8.82)
+
+Toda resposta colada em qualquer aba (2, 4, 5, 6, 6 › RET, 7 e a colagem manual do e-mail na 9) troca na coleta **só os comandos colados** e
+salva na hora no histórico, na mesma linha do site (não cria coleta nova). Ao abrir o site pelo histórico, cada aba mostra o último status.
+
+- **Aba 2 · Status do site**: colar só parte dos comandos mantém o resto da tela. A leitura ao vivo também vai para o histórico: no
+  **⟳ Atualizar agora**, ao sair da aba, ao minimizar ou fechar a página e a cada 5 min (não a cada 15 s). O teste de VSWR também fica salvo.
+  Resposta com erro na leitura ao vivo não apaga a leitura boa que já estava salva.
+- **Também vão para o histórico** (antes ficavam só no navegador): retorno da RNC da aba 4, varredura de RET (SCN ALD) e as leituras TX, RS e
+  RNC da aba 10.
+- **Texto de outro site** (nome depois do `+++`) é recusado, para não misturar coletas.
+- Sem site carregado na aba 1, a tela é preenchida, mas não há onde salvar: a aba avisa.
+
 ## Criar objetos novos (aba Conexão física, v8.32)
 
 No pé de cada coluna do diagrama há um **+**: **+ BBP**, **+ RRU**, **+ SECTOR**, **+ SECTOREQM** e **+ Célula LTE**. O clique abre

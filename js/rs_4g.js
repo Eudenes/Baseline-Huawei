@@ -4727,8 +4727,17 @@
       a.remove();
     }, 3000);
   });
+  // leitura guardada → histórico do site (se for o site aberto na Entrada)
+  function toHist(id) {
+    if (window.TB_MANUAL) window.TB_MANUAL.aux(id, S.site);
+  }
+  // coleta aberta do histórico: relê as leituras que vieram nela
+  window.addEventListener("tb:site-open", function (e) {
+    if (S.site && core(e.detail.ne) === core(S.site)) setSite(S.site);
+  });
   function saveTxRead() {
     if (S.site) lsSet(LS_TXR + core(S.site), { t: S.txRead, at: S.txReadAt });
+    if (S.site) toHist("r4Tx");
   }
   // recupera a leitura TX salva deste site
   function loadTxRead() {
@@ -5206,6 +5215,7 @@
   }
   function saveRead() {
     if (S.site) lsSet(LS_READ + core(S.site), { t: S.readText, at: S.readAt });
+    if (S.site) toHist("r4Read");
   }
   $("r4Find").addEventListener("click", function () {
     setSite($("r4Site").value);
@@ -5365,6 +5375,7 @@
   }
   function rncSave() {
     if (S.site) lsSet(LS_RNC + core(S.site), { t: S.rnc.t, at: S.rnc.at });
+    if (S.site) toHist("r4Rnc");
   }
   // número decimal de um valor da RNC ("H'1A2B" hexa ou "Nome(12)")
   function decOf(v) {

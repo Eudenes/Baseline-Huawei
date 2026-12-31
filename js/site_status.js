@@ -695,6 +695,7 @@
     else paintClock();
   }, 250);
   document.addEventListener("visibilitychange", function () {
+    if (document.hidden) keepFlush();
     if (visible() && !S.paused) refresh(false);
   });
 
@@ -764,6 +765,26 @@
   }
   // leitura ao vivo no MAE (a cada 15 s com a aba visível): roda os comandos de status, guarda a configuração
   // que não muda (cfg) em cache, monta o modelo e redesenha; erros e MAE ocupado reagendam sozinhos
+  // ---- último status no histórico ----
+  // KQ = respostas da leitura ao vivo ainda não guardadas na coleta (comando → resposta), do site KQ.site.
+  // Vão para o histórico no "Atualizar agora", ao sair da aba, ao minimizar/fechar e a cada 5 min (não a cada 15 s: o histórico vai à nuvem)
+  var KQ = { site: "", r: {}, last: 0 },
+    KEEP_GAP = 5 * 60000;
+  function keepLater(site, list) {
+    if (KQ.site !== site) KQ = { site: site, r: {}, last: KQ.last };
+    list.forEach(function (x) {
+      if (x && x.cmd) KQ.r[x.cmd.split(":")[0] === "DSP CLKSTAT" ? "clk" : x.cmd] = x;
+    });
+  }
+  function keepFlush(quiet) {
+    var l = Object.keys(KQ.r).map(function (k) {
+      return KQ.r[k];
+    });
+    if (!l.length || !window.TB_MANUAL) return;
+    KQ.r = {};
+    KQ.last = Date.now();
+    window.TB_MANUAL.keepResp(KQ.site, l, quiet);
+  }
   async function refresh(manual) {
     if (S.running) return;
     syncSite();
@@ -846,6 +867,7 @@
       S.lastAt = Date.now();
       S.lastDur = S.lastAt - t0;
       S.snap = false;
+      keepLater(site, r);
       rebuild(true);
       var mb = C.mainBoard(S.model.hw);
       if (mb) S.mainSlot[site] = "SRN=" + mb.srn + ",SN=" + mb.slot;
@@ -856,6 +878,7 @@
         (Array.isArray(r2) ? r2 : []).forEach(function (x) {
           if (!/^(REG|UNREG) NE/.test(x.cmd)) resp[x.cmd] = x;
         });
+        keepLater(site, Array.isArray(r2) ? r2 : []);
         S.resp = resp;
         rebuild(false);
       }
@@ -871,6 +894,7 @@
         }
       });
       msg("");
+      if (manual || pane.hidden || Date.now() - KQ.last > KEEP_GAP) keepFlush();
     } catch (e) {
       msg("Falha na leitura de " + esc(site) + ": " + esc(e.message) + " — nova tentativa em 15 s.", "err");
     } finally {
@@ -1538,6 +1562,11 @@
         b = v.steps[1] || {},
         rows = C.parseVswrTest(a.resp || "");
       S.vswrTest = { site: site, at: Date.now(), rows: rows };
+      if (window.TB_MANUAL)
+        window.TB_MANUAL.keepResp(
+          site,
+          [rows.length && { cmd: VSWR_CMD, resp: a.resp }, b.ok && { cmd: "DSP VSWR:;", resp: b.resp }].filter(Boolean)
+        );
       if (b.ok && S.resp && site === S.site) {
         S.resp["DSP VSWR:;"] = { ok: true, resp: b.resp };
         rebuild(false);
@@ -2004,11 +2033,32 @@
       msg("Não reconheci resposta MML no texto colado (esperado +++ … --- END com o eco do comando).", "err");
       return;
     }
+    // guarda na coleta do site (histórico): ao abrir de novo, a aba mostra este status
+    var own = !!S.site && S.site === loadedSite(),
+      kept = own && window.TB_MANUAL ? window.TB_MANUAL.keep(txt) : { ok: false, txt: "Não salvo no histórico: carregue o site na aba 1." };
+    if (kept.other) {
+      msg(esc(kept.txt), "err");
+      return;
+    }
+    KQ.r = {}; // o que foi colado é mais novo que a leitura ao vivo pendente
     S.paused = true;
     try {
       localStorage.setItem(LS_P, "1");
     } catch (ex) {}
-    S.resp = resp;
+    // só os comandos colados trocam; o resto da tela continua com a última leitura do site
+    var n = Object.keys(resp).length,
+      all = {},
+      cache = S.cfg[S.site] || (S.cfg[S.site] = {});
+    Object.keys(S.resp || {}).forEach(function (k) {
+      if (!(resp["DSP CLKSTAT:SRN=0,SN=7;"] && /^DSP CLKSTAT:/.test(k))) all[k] = S.resp[k];
+    });
+    Object.keys(resp).forEach(function (k) {
+      all[k] = resp[k];
+    });
+    C.CMDS.forEach(function (c) {
+      if (c.cfg && resp[c.cmd]) cache[c.cmd] = resp[c.cmd];
+    });
+    S.resp = all;
     S.lastAt = Date.now();
     S.snap = true;
     S.regd = false;
@@ -2017,7 +2067,14 @@
     if (vrows && vrows.length) S.vswrTest = { site: S.site || "", at: Date.now(), rows: vrows };
     rebuild(true);
     if ($("ssPause")) $("ssPause").textContent = "▶ Retomar";
-    msg("Status montado de " + Object.keys(resp).length + " resposta(s) coladas (modo manual). “▶ Retomar” volta ao helper.", "info");
+    msg(
+      "Status atualizado com " +
+        n +
+        " resposta(s) coladas (modo manual). " +
+        (kept.ok ? "<b>Salvo no histórico.</b>" : esc(kept.txt)) +
+        " “▶ Retomar” volta ao helper.",
+      kept.ok ? "info" : "warn"
+    );
   }
   pane.addEventListener("click", function (e) {
     if (e.target && e.target.id === "ssCopyCmds")
@@ -2361,6 +2418,12 @@
     S.lastAt = at;
     S.lastDur = 0;
     S.snap = true;
+    // último teste de VSWR guardado na coleta (com a hora do +++ dele)
+    var vt = window.TB_MANUAL ? window.TB_MANUAL.reports(text, "STRVSWRTEST").pop() : "",
+      vr = vt ? C.parseVswrTest(vt) : [],
+      vd = vt && vt.match(/\+\+\+\s+\S+\s+(\d{4}-\d\d-\d\d)\s+(\d\d:\d\d:\d\d)/);
+    if (vr && vr.length) S.vswrTest = { site: S.site, at: vd ? new Date(vd[1] + "T" + vd[2]).getTime() : at, rows: vr };
+    KQ.r = {};
     S.model = null;
     S.changed = {};
     S.model = C.build(resp, { filters: S.filters });
@@ -2837,6 +2900,7 @@
     },
     loadText: loadText,
     addText: addText,
+    flush: keepFlush, // guarda já no histórico a leitura ao vivo pendente (ao sair da aba, trocar de site ou fechar a página)
     refresh: function () {
       return refresh(true);
     },

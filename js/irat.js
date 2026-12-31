@@ -2469,6 +2469,7 @@
     try {
       var s = siteName();
       if (s) localStorage.setItem(LS + s, $('irIn').value);
+      if (s && window.TB_MANUAL) window.TB_MANUAL.aux('irRnc', s); // leva para o histórico
     } catch (e) {}
     buildRnc();
     $('irPStat').textContent = 'Processado ✓';
@@ -2476,7 +2477,9 @@
   $('irClr').addEventListener('click', function () {
     $('irIn').value = '';
     try {
-      localStorage.removeItem(LS + siteName());
+      var s = siteName();
+      if (s) localStorage.setItem(LS + s, '');
+      if (s && window.TB_MANUAL) window.TB_MANUAL.aux('irRnc', s);
     } catch (e) {}
     buildRnc();
     $('irPStat').textContent = '';
@@ -2624,8 +2627,11 @@
     var b = $(id);
     if (b) b.addEventListener('click', later);
   });
-  var ht = $('histTbl');
-  if (ht) ht.addEventListener('click', later);
+  // coleta aberta do histórico: relê também o retorno da RNC que veio nela
+  window.addEventListener('tb:site-open', function () {
+    lastSite = null;
+    later();
+  });
   window.IRAT_TOOL = {
     refresh: refresh,
     parseRnc: parseRnc,

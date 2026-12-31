@@ -385,6 +385,21 @@
     lsSet(LS_G, G);
   }
 
+  // varredura (SCN ALD) → histórico: cópia só do resultado, sem as edições da caixa
+  function keepScan() {
+    lsSet("retald.scan." + S.site, { scan: S.scan, scanTs: S.scanTs });
+    if (window.TB_MANUAL) window.TB_MANUAL.aux("retScan", S.site);
+  }
+  // coleta aberta do histórico: mostra a varredura que veio nela
+  window.addEventListener("tb:site-open", function () {
+    var o = S && S.site && lsGet("retald.scan." + S.site, null);
+    if (!o || !o.scan || o.scanTs === S.scanTs) return;
+    S.scan = o.scan;
+    S.scanTs = o.scanTs;
+    save();
+    render();
+  });
+
   // modelo do site da aba Placas (células, RRUs, setores)
   function siteModel() {
     try {
@@ -1810,6 +1825,7 @@
     S.scan = rows;
     S.scanTs = now();
     save();
+    keepScan();
     render();
     msg("retScanMsg", "ok", "Resposta colada lida: " + rows.length + " linha(s).");
   };
@@ -1873,6 +1889,7 @@
         "leitura avulsa"
       );
       save();
+      if (window.TB_MANUAL) window.TB_MANUAL.keepResp(S.site, r); // guarda na coleta (histórico)
       render();
       msg("retReadMsg");
     } catch (e) {
@@ -1897,6 +1914,11 @@
     e.preventDefault();
     this.value = "";
     if (!txt.trim()) return;
+    var other = window.TB_MANUAL && window.TB_MANUAL.other(txt);
+    if (other) {
+      msg("retReadMsg", "er", "✖ " + esc(other.txt));
+      return;
+    }
     var before = JSON.stringify(S.cur);
     apply(txt, "colado");
     if (JSON.stringify(S.cur) === before) {
@@ -1905,8 +1927,8 @@
     }
     save();
     render();
-    msg("retReadMsg", "ok", "✔ RET atualizado com a resposta colada");
-    if (window.TB_MANUAL) window.TB_MANUAL.keep(txt); // guarda na coleta (histórico)
+    var k = window.TB_MANUAL ? window.TB_MANUAL.keep(txt) : { ok: false, txt: "" }; // guarda na coleta (histórico)
+    msg("retReadMsg", k.ok ? "ok" : "warn", "✔ RET atualizado com a resposta colada. " + esc(k.ok ? "Salvo no histórico." : k.txt));
   });
 
   // ---------------------------------------------------------------- varredura pelo helper (tarefa)
@@ -1977,9 +1999,15 @@
         rows = parseScan(a.resp || "");
       if (!rows.length) throw new Error(a.msg || v.note || "o SCN ALD não devolveu a tabela de resultado");
       if (b.ok || c.ok) apply(asText(["LST RET:;", "DSP RET:;"], [b.ok ? b.resp : "", c.ok ? c.resp : ""]), "varredura");
+      if (window.TB_MANUAL)
+        window.TB_MANUAL.keepResp(
+          S.site,
+          [b.ok && { cmd: "LST RET:;", resp: b.resp }, c.ok && { cmd: "DSP RET:;", resp: c.resp }].filter(Boolean)
+        );
       S.scan = rows;
       S.scanTs = now();
       save();
+      keepScan();
       render();
       var n = rows.filter(isRet).length;
       bar(100, "concluído · " + n + " RET · " + Math.round((Date.now() - t0) / 1000) + " s");

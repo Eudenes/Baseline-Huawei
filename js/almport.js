@@ -460,6 +460,7 @@
       if (!P) throw new Error("resposta do LST ALMPORT não reconhecida");
       S.ports = P;
       S.ts = stamp();
+      if (window.TB_MANUAL) window.TB_MANUAL.keepResp(S.site, r); // guarda na coleta (histórico)
       // o que já está no site deixa de ser edição
       Object.keys(S.ed).forEach(function (k) {
         var p = P.filter(function (x) {

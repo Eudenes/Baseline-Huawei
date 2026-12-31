@@ -1866,13 +1866,8 @@
         if (msg) msg.textContent = "Não consegui processar.";
         return;
       }
-      window.RODADA1.fill(txt);
-      if (msg) {
-        msg.textContent = "Tabelas preenchidas do texto colado.";
-        setTimeout(function () {
-          msg.textContent = "";
-        }, 2500);
-      }
+      var r = window.RODADA1.fill(txt);
+      if (msg) msg.textContent = r.ok ? r.txt : "✖ " + r.txt;
     });
   })();
 
