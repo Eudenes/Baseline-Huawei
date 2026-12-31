@@ -617,6 +617,16 @@ Passe o mouse em qualquer gráfico de linha, área ou barra (Grade, Explorador e
 Hora sem nenhum registro aparece como "sem dados" (a linha não liga os pontos). **Marco da atividade › Manual** compara antes × depois.
 Banda pelo nome da célula (`4G-SITE-26-1A` → 2600 MHz).
 
+**Base de KPIs da TIM (v8.81):** a aba também abre a planilha por célula e hora com as colunas `Date`, `Cell` e `TIM_…` (4G e 5G; se vier em .7z, extraia antes).
+KB da base = 1.024 bytes, então os GB daqui ficam 2,4% acima de um relatório que divide o KB por 1 milhão. Ela traz usuários **máximos** no 4G e **médios** no 5G.
+
+**Quatro gráficos do evento (v8.81, relatório Por célula):**
+- **Usuários por hora e dia:** um mapa por tecnologia (linhas = dias, colunas = horas), com o pico contornado.
+- **Offload 5G:** volume 5G ÷ (4G + 5G), total ou por site. Precisa dos arquivos do 4G e do 5G; só entram as horas completas nos dois.
+- **Vazão: melhor e pior célula:** as duas em destaque e as outras em cinza (o mouse mostra o nome). Média Σ÷Σ; célula com menos da metade das horas não disputa.
+- **Piores células em acesso:** pior hora de cada célula e quantas horas ficaram abaixo do limite. Conta: `TIM_ACC`; no MAE, RRC × E-RAB (ou o que houver) no 4G e
+  adição da perna 5G no 5G. Não contam horas com disponibilidade abaixo de 98% ou menos de 10 tentativas.
+
 **Mapas de calor (v8.59):** em **KPIs** marque até 6; cada um vira um mapa, com as mesmas linhas e horas (o mouse destaca a mesma linha e hora em todos).
 **Linhas por** célula, site × banda, banda ou site; **Disposição** um embaixo do outro ou lado a lado. No PDF, cada mapa é um bloco; Copiar/PNG junta todos numa imagem.
 
